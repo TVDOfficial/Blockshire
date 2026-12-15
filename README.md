@@ -21,7 +21,7 @@ Blockshire is a browser-based, voxel-inspired 3D settlement management game. Beg
 
 ## Management and construction
 
-Click villagers to assign professions from the inspector. The workforce panel shows live role counts and filters. Buildings support level 2 and 3 upgrades with functional benefits. Blueprints reserve materials, show placement feedback and require an on-site builder; construction and upgrades use striped safety barriers. The Inspect tool identifies blocks, animals, resources and the supply chest. Traders have separate Sell (default) and Buy tabs.
+Click villagers to assign professions from the inspector. The workforce panel shows live role counts and filters. Buildings support level 2 and 3 upgrades with functional benefits. Blueprints reserve materials, show placement feedback and require an on-site builder; construction and upgrades use striped safety barriers. The Inspect tool identifies blocks, animals, resources and the supply chest. Traders have separate Sell (default) and Buy tabs. Click trees or deposits to assign a one-off harvesting job. Manual clearing on owned land and harvested resources in developed areas are permanent; wilderness resources regenerate. Tree farms provide managed, renewable timber inside the settlement.
 
 ## Getting started
 
