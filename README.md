@@ -1,3 +1,5 @@
+<p align="center"><img src="logo.svg" width="110" alt="Blockshire crest"></p>
+
 # Blockshire
 
 **Build a village. Grow a kingdom. Survive a living world.**
@@ -15,7 +17,7 @@ Blockshire is a browser-based, voxel-inspired 3D settlement management game. Beg
 - **Trade:** Wandering merchants enter from the world boundary, walk to a market or camp, offer trades, and depart. Repeat visits are separated by multi-day cooldowns.
 - **Defend your kingdom:** Build walls, gates, archer towers and ballistas. Assign military professions, respond to raids and dragons, extinguish fires and repair damaged buildings. Guards and archers remain active during the night, while civilians return to their cottages or rest at camp.
 - **Explore dimensions:** Unlock portals and travel between the Overworld, Nether and End.
-- **Watch the world evolve:** Procedural terrain, deterministic scenery, staged wilderness tree regrowth without stumps, animated characters and animals, civilian sleep schedules, and day/night progression. The developed village footprint expands with construction and excludes new tree growth; woodcutters can gather from neighbouring forests.
+- **Watch the world evolve:** Procedural terrain, deterministic scenery, staged wilderness tree regrowth without stumps, articulated characters with hand-attached tools, wandering sheep, cows, pigs and chickens, civilian sleep schedules, and day/night progression. The developed village footprint expands with construction and excludes new tree growth; woodcutters can gather from neighbouring forests.
 
 ## Getting started
 
@@ -68,6 +70,8 @@ The Canvas renderer starts first so the world remains visible while the GPU rend
 Blockshire/
 ├── index.html   # Game interface and styling
 ├── game.js      # Simulation, rendering, navigation and input
+├── logo.svg     # Original voxel crest
+├── favicon.svg  # Browser tab icon
 ├── README.md    # Project documentation
 └── vercel.json  # Static hosting configuration
 ```
