@@ -2,18 +2,20 @@
 
 **Build a village. Grow a kingdom. Survive a living world.**
 
+[![Play Blockshire](https://img.shields.io/badge/Play-Blockshire-527d3d?style=for-the-badge)](https://blockshire.vercel.app)
+
 Blockshire is a browser-based, voxel-inspired 3D settlement management game. Begin with a single villager, establish a home, organise resource production, expand into surrounding territories and defend your growing civilisation against a dynamic world.
 
 > **Development status:** Frontier — early playable prototype. The simulation and compatibility renderer are working; advanced GPU graphics and performance are still under development.
 
 ## Gameplay
 
-- **Build and expand:** Place cottages, town halls, storage, wells, farms, mines, workshops, roads, bridges and defensive structures. Purchase neighbouring territories using earned gold.
+- **Build and expand:** Place cottages, town halls, storage, wells, farms, mines, workshops, roads, bridges and defensive structures and street lanterns that illuminate the village after dusk. Purchase neighbouring territories using earned gold.
 - **Manage a living population:** Assign villagers professions, gather resources, recruit settlers and equip guards. Workers visibly travel and perform tasks using obstacle-aware navigation.
 - **Trade:** Wandering merchants enter from the world boundary, walk to a market or camp, offer trades, and depart. Repeat visits are separated by multi-day cooldowns.
-- **Defend your kingdom:** Build walls, gates, archer towers and ballistas. Assign military professions, respond to raids and dragons, extinguish fires and repair damaged buildings.
+- **Defend your kingdom:** Build walls, gates, archer towers and ballistas. Assign military professions, respond to raids and dragons, extinguish fires and repair damaged buildings. Guards and archers remain active during the night, while civilians return to their cottages or rest at camp.
 - **Explore dimensions:** Unlock portals and travel between the Overworld, Nether and End.
-- **Watch the world evolve:** Procedural terrain, deterministic scenery, staged tree regrowth, animated characters and animals, and day/night progression.
+- **Watch the world evolve:** Procedural terrain, deterministic scenery, staged wilderness tree regrowth without stumps, animated characters and animals, civilian sleep schedules, and day/night progression. The developed village footprint expands with construction and excludes new tree growth; woodcutters can gather from neighbouring forests.
 
 ## Getting started
 
