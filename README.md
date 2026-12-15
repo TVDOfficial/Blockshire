@@ -1,0 +1,99 @@
+# Blockshire
+
+**Build a village. Grow a kingdom. Survive a living world.**
+
+Blockshire is a browser-based, voxel-inspired 3D settlement management game. Begin with a single villager, establish a home, organise resource production, expand into surrounding territories and defend your growing civilisation against a dynamic world.
+
+> **Development status:** Frontier — early playable prototype. The simulation and compatibility renderer are working; advanced GPU graphics and performance are still under development.
+
+## Gameplay
+
+- **Build and expand:** Place cottages, town halls, storage, wells, farms, mines, workshops, roads, bridges and defensive structures. Purchase neighbouring territories using earned gold.
+- **Manage a living population:** Assign villagers professions, gather resources, recruit settlers and equip guards. Workers visibly travel and perform tasks using obstacle-aware navigation.
+- **Trade:** Wandering merchants enter from the world boundary, walk to a market or camp, offer trades, and depart. Repeat visits are separated by multi-day cooldowns.
+- **Defend your kingdom:** Build walls, gates, archer towers and ballistas. Assign military professions, respond to raids and dragons, extinguish fires and repair damaged buildings.
+- **Explore dimensions:** Unlock portals and travel between the Overworld, Nether and End.
+- **Watch the world evolve:** Procedural terrain, deterministic scenery, staged tree regrowth, animated characters and animals, and day/night progression.
+
+## Getting started
+
+No account, API key, server-side database or build step is required.
+
+```bash
+git clone https://github.com/TVDOfficial/Blockshire.git
+cd Blockshire
+python -m http.server 8000
+```
+
+Open [http://localhost:8000](http://localhost:8000) in Chrome or Edge with hardware acceleration enabled. A local HTTP server is recommended over opening files directly.
+
+Start by assigning your first villager to woodcutting, then place a cottage. Recruit another settler once housing and resources allow. Use the **?** menu to explore the developed kingdom scenario and experiment with defensive systems. The scenario backs up your current village locally.
+
+## Controls
+
+| Input | Action |
+| --- | --- |
+| Left-click | Select an object or place a building |
+| Left-click + drag | Orbit the camera |
+| Right-click / middle-click + drag | Pan the camera |
+| Scroll wheel | Zoom towards the cursor |
+| WASD | Move the camera |
+| Space | Pause or resume |
+| Escape | Cancel placement |
+| Home | Focus the settlement |
+| Map | Aerial overview |
+| Defence | Toggle defensive coverage |
+| HD | Toggle higher-resolution rendering |
+
+The people, inspector, construction and territory panels can be collapsed. Sandbox event controls are available in the inspector.
+
+## Technical architecture
+
+| Component | Technology |
+| --- | --- |
+| Interface | HTML, CSS, vanilla JavaScript |
+| Primary rendering | Three.js r160.1, loaded from jsDelivr |
+| Fallback rendering | Native WebGL2 and Canvas compatibility |
+| Simulation | Client-side resource, population, construction, navigation and event systems |
+| Persistence | Browser localStorage (save key: `blockshire-save-v2`) |
+| Hosting | Static web hosting / Vercel |
+
+The Canvas renderer starts first so the world remains visible while the GPU renderer loads. The game upgrades to the advanced renderer when supported and falls back if initialisation or rendering fails. The compatibility renderer does not reproduce all GPU shader effects.
+
+### Repository structure
+
+```text
+Blockshire/
+├── index.html   # Game interface and styling
+├── game.js      # Simulation, rendering, navigation and input
+├── README.md    # Project documentation
+└── vercel.json  # Static hosting configuration
+```
+
+### Deployment
+
+Import this repository into Vercel as an **Other** (static) project, using the repository root. No environment variables or application build step are needed. The production branch is `main`.
+
+### Saves and troubleshooting
+
+Progress is stored in the current browser and origin, not synchronised to a server. Moving from a local file to a hosted domain creates a separate save location. Clearing site data can remove saved progress. The developed kingdom scenario supports local backup and restore.
+
+If the viewport fails to render, try an updated desktop browser with hardware acceleration enabled, or append `?cpu=1` to the URL to use Canvas compatibility mode. `?offline=1` skips the external Three.js import.
+
+## Roadmap
+
+- Improve water, material quality, lighting, animation and asset detail.
+- Continue refining collision avoidance, navigation and simulation balance.
+- Expand technology, biome variety, production chains and world events.
+- Improve interface accessibility and large-kingdom performance.
+- Explore cloud saves, multiplayer and player trading in later releases.
+
+## Known limitations
+
+Frontier is a single-player prototype with procedural assets, a client-side simulation and local saves. The advanced Three.js and WebGL2 renderers still need testing across GPU-enabled browsers; compatibility rendering has been tested in previous development iterations. Multiplayer and cloud synchronisation are not implemented.
+
+## Feedback
+
+Report bugs or suggest features through [GitHub Issues](https://github.com/TVDOfficial/Blockshire/issues). Include browser and OS, rendering mode, steps to reproduce and a screenshot where useful.
+
+Blockshire is an independent voxel-inspired project and is not affiliated with Mojang or Microsoft.
