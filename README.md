@@ -19,6 +19,10 @@ Blockshire is a browser-based, voxel-inspired 3D settlement management game. Beg
 - **Explore dimensions:** Unlock portals and travel between the Overworld, Nether and End.
 - **Watch the world evolve:** Procedural terrain, deterministic scenery, staged wilderness tree regrowth without stumps, articulated characters with hand-attached tools, wandering sheep, cows, pigs and chickens, civilian sleep schedules, and day/night progression. The developed village footprint expands with construction and excludes new tree growth; woodcutters can gather from neighbouring forests.
 
+## Management and construction
+
+Click villagers to assign professions from the inspector. The workforce panel shows live role counts and filters. Buildings support level 2 and 3 upgrades with functional benefits. Blueprints reserve materials, show placement feedback and require an on-site builder; construction and upgrades use striped safety barriers. The Inspect tool identifies blocks, animals, resources and the supply chest. Traders have separate Sell (default) and Buy tabs.
+
 ## Getting started
 
 No account, API key, server-side database or build step is required.
@@ -57,7 +61,7 @@ The people, inspector, construction and territory panels can be collapsed. Sandb
 | --- | --- |
 | Interface | HTML, CSS, vanilla JavaScript |
 | Primary rendering | Three.js r160.1, loaded from jsDelivr |
-| Fallback rendering | Native WebGL2 and Canvas compatibility |
+| Fallback rendering | Native WebGL2 and depth-tested Canvas compatibility |
 | Simulation | Client-side resource, population, construction, navigation and event systems |
 | Persistence | Browser localStorage (save key: `blockshire-save-v2`) |
 | Hosting | Static web hosting / Vercel |
