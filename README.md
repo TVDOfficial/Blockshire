@@ -123,3 +123,7 @@ Build a fishing dock on a dry riverbank and assign a Fisher. HD mode adds jumpin
 ## Households
 
 Each cottage houses one household. Travellers walk in when a house is vacant (normally within two game days if accessible). Eligible unrelated adults pair and share a cottage, freeing another house. Couples may have two children; children mature after five game days and are assigned homes before immigrants. Adults eat two food daily, children one. No recruitment fee.
+
+## Civic progression
+
+Town Square population cap 6; upgrade to Town Hall (16), Grand Town Hall (32), Civic Palace (64). Each upgrade requires population, completed cottages and materials. Elect a mayor and individually enable five optional policies: idle jobs, food balance, paths, signs, repairs. Cottages house one adult at level 1, a couple at level 2, and two children as well at level 3. Population caps prevent new births and immigration but never remove existing residents. Upgraded buildings have visual improvements and inspector descriptions. Existing family households are retained.
