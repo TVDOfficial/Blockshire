@@ -139,3 +139,5 @@ Select an adult villager and choose Clear village to temporarily clear wild tree
 ## Custom HUD layout
 
 The HUD measures the actual header, footer, toolbars and notices to keep side panels clear. Use Layout to move the title, resources, clock, villagers, inspector, construction, minimap, camera toolbar and panel controls. Drag outlined widgets or focus a widget and use arrow keys. Done saves positions locally, with separate desktop and narrow-screen layouts. Reset layout restores defaults. Custom positions may overlap by choice; all widgets are clamped inside the viewport.
+
+While placing or moving a rotatable blueprint, press R or click Rotate 90° in the placement controls. The 3D ghost, facing arrow and orientation update immediately; the chosen rotation is retained when built. Escape cancels. Symmetrical road tiles and wires do not show a rotation control.
