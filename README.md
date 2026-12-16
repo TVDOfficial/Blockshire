@@ -145,3 +145,7 @@ While placing or moving a rotatable blueprint, press R or click Rotate 90° in t
 ## Audio
 
 The soundtrack and effects are original procedural Web Audio compositions, with no external samples, paid services, or third-party music. Day/night and danger music, water ambience, wildlife, UI feedback, work, footsteps, construction, resource delivery and combat cues are generated locally. Audio starts on a user gesture. Settings (gear beside Help) control music and sound effects independently, with persistent volume sliders (35% music, 60% effects by default). Audio is muted while the tab is hidden. No audio assets need downloading or attribution.
+
+### Real-time background mode
+
+The hidden tab uses a dedicated worker heartbeat (with timer fallback) and runs simulation at normal speed without drawing. There is no accumulated simulation debt, and no accelerated catch-up on return. Callback delays over 1.5 seconds are treated as suspension and skipped. Browser freezing/discarding can still interrupt progress. Closing saves the game and does not accrue offline time.
