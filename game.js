@@ -122,19 +122,41 @@ function recruit(){window.openFamilies()}
 function loc(o){return {x:o.x,z:o.z}}
 function isBridge(t){return ['bridge','cobblebridge','quartzbridge'].includes(t)}
 function bridgeAt(x,z){return roadLookup().roads.get(Math.round(x)+','+Math.round(z))?.type==='bridge'}
-// Infer a continuous crossing profile from both banks, including old saves and queued tiles.
-// Each transverse row uses the same elevation; four shallow treads per tile.
+// A connected crossing gets one shared axis and bank-to-bank grade, not one axis per tile.
 let bridgeProfileCache=null;
-function bridgeProfile(x,z){let X=Math.round(x),Z=Math.round(z),k=X+','+Z;
- if(!bridgeProfileCache||bridgeProfileCache.state!==S||bridgeProfileCache.rev!==navRevision||bridgeProfileCache.realm!==R())bridgeProfileCache={state:S,rev:navRevision,realm:R(),map:new Map(),tiles:new Set([...S.roads.filter(r=>onrealm(r)&&isBridge(r.type)),...buildings().filter(b=>b.hp>0&&isBridge(b.type))].map(r=>r.x+','+r.z))};
- let c=bridgeProfileCache;if(c.map.has(k))return c.map.get(k);
- let options=[];for(let [dx,dz] of [[1,0],[0,1]]){let banks=[];for(let sign of [-1,1]){let bank=null;for(let d=0;d<=24;d++){let xx=X+dx*d*sign,zz=Z+dz*d*sign;if(!inside(xx,zz))break;if(!wet(xx,zz)&&(!c.tiles.has(xx+','+zz)||d===0||!wet(xx+dx*sign,zz+dz*sign))){bank={d:d*sign,y:ground(xx,zz)+.045};break}}banks.push(bank)}
- if(banks.every(Boolean)&&banks[1].d>banks[0].d){let connected=0;for(let d=banks[0].d;d<=banks[1].d;d++)if(c.tiles.has((X+dx*d)+','+(Z+dz*d)))connected++;options.push({dx,dz,a:banks[0],b:banks[1],score:connected/(banks[1].d-banks[0].d+1)})}}
- let p=options.sort((a,b)=>b.score-a.score||a.b.d-a.a.d-(b.b.d-b.a.d))[0]||null;c.map.set(k,p);return p}
-function bridgeDeckHeight(x,z){let X=Math.round(x),Z=Math.round(z);if(!wet(X,Z))return ground(X,Z)+.045;let p=bridgeProfile(X,Z);if(!p)return Math.max(0,ground(X,Z))+.045;let t=clamp(((x-X)*p.dx+(z-Z)*p.dz-p.a.d)/(p.b.d-p.a.d),0,1);return p.a.y+(p.b.y-p.a.y)*t}
-function bridgeSurface(r){let x=r.x,z=r.z,p=bridgeProfile(x,z),dx=p?.dx||0,dz=p?.dz||1,material=r.material||r.type,colors=material==='cobblebridge'?['#82877d','#9da096','#737b73','#a9aaa0']:material==='quartzbridge'?['#dfdbcd','#f0ede2','#c9c7bf','#e7e2d6']:wood;
- yOffset=0;stableSeed(x,z,72);for(let i=0;i<4;i++){let offset=(i-1.5)*.25,xx=x+dx*offset,zz=z+dz*offset,h=bridgeDeckHeight(xx,zz);for(let j=0;j<(material==='bridge'?1:2);j++){let cross=material==='bridge'?0:(j-.5)*.5;cube(xx+dz*cross,h-.16,zz+dx*cross,dx?.25:(material==='bridge'?1:.5),.16,dz?.25:(material==='bridge'?1:.5),pick(colors))}}
- if(wet(x,z)){let h=bridgeDeckHeight(x,z),base=ground(x,z),stone=material!=='bridge',col=stone?'#74786f':'#785334';for(let side of [-1,1]){let xx=x+dz*side*.35,zz=z+dx*side*.35;cube(xx,base,zz,stone?.23:.13,Math.max(.1,h-base-.12),stone?.23:.13,col)}if(stone&&p&&p.b.d-p.a.d>=4){let span=p.b.d-p.a.d;for(let i=0;i<4;i++){let off=(i-1.5)*.25,t=clamp((off-p.a.d)/span,0,1),deck=bridgeDeckHeight(x+dx*off,z+dz*off),arch=Math.min(deck-.22,base+.18+Math.sin(t*Math.PI)*Math.max(.15,Math.min(p.a.y,p.b.y)-base-.4));for(let side of [-1,1])cube(x+dx*off+dz*side*.36,arch,z+dz*off+dx*side*.36,dx?.25:.22,Math.max(.12,deck-arch),dz?.25:.22,col)}}}if(p&&p.b.d-p.a.d>=3){let tiles=bridgeProfileCache.tiles;for(let side of [-1,1]){if(tiles.has((x+dz*side)+','+(z+dx*side)))continue;let cross=side*.43,stone=material!=='bridge',col=stone?(material==='quartzbridge'?'#d7d2c5':'#84897e'):'#8d714e';for(let end of [-1,1]){let off=end*.43,h=bridgeDeckHeight(x+dx*off,z+dz*off);cube(x+dx*off+dz*cross,h,z+dz*off+dx*cross,.09,stone?.42:.56,.09,col)}for(let i=0;i<8;i++){let off=(i-3.5)/8,h=bridgeDeckHeight(x+dx*off,z+dz*off),sag=stone?0:.09*Math.sin((i+.5)/8*Math.PI);cube(x+dx*off+dz*cross,h+(stone?.30:.47)-sag,z+dz*off+dx*cross,dx?.13:(stone?.13:.045),stone?.12:.045,dz?.13:(stone?.13:.045),stone?col:'#b6a17a')}}}yOffset=0}
+function bridgeProfiles(){
+ if(bridgeProfileCache?.state===S&&bridgeProfileCache.rev===navRevision&&bridgeProfileCache.realm===R())return bridgeProfileCache;
+ let tiles=new Map(),profiles=new Map();
+ for(let r of [...S.roads.filter(r=>onrealm(r)&&isBridge(r.type)),...buildings().filter(b=>b.hp>0&&isBridge(b.type))])tiles.set(r.x+','+r.z,r);
+ let seen=new Set(),median=a=>{a.sort((x,y)=>x-y);let i=Math.floor(a.length/2);return a.length%2?a[i]:(a[i-1]+a[i])/2};
+ for(let [key,first] of tiles){if(seen.has(key))continue;let group=[first];seen.add(key);
+ for(let i=0;i<group.length;i++){let q=group[i];for(let [dx,dz] of [[1,0],[-1,0],[0,1],[0,-1]]){let k=(q.x+dx)+','+(q.z+dz);if(tiles.has(k)&&!seen.has(k)){seen.add(k);group.push(tiles.get(k))}}}
+ let water=group.filter(q=>wet(q.x,q.z)),options=[];
+ for(let [dx,dz] of [[1,0],[0,1]]){let lanes=new Map(),along=q=>q.x*dx+q.z*dz,cross=q=>q.x*dz+q.z*dx;
+ for(let q of water){let k=cross(q);if(!lanes.has(k))lanes.set(k,[]);lanes.get(k).push(q)}
+ let ends=[],coverage=0;
+ for(let lane of lanes.values()){let q=lane[0],a=null,b=null;for(let sign of [-1,1])for(let d=1;d<=24;d++){let x=q.x+dx*d*sign,z=q.z+dz*d*sign;if(!inside(x,z))break;if(!wet(x,z)){let e={pos:x*dx+z*dz,y:ground(x,z)+.045};if(sign<0)a=e;else b=e;break}}
+ if(a&&b){ends.push({a,b});coverage+=lane.length/(b.pos-a.pos-1||1)}}
+ if(ends.length){let lo=median(ends.map(e=>e.a.pos)),hi=median(ends.map(e=>e.b.pos));options.push({dx,dz,lo,hi,y0:median(ends.map(e=>e.a.y)),y1:median(ends.map(e=>e.b.y)),score:coverage/lanes.size,span:hi-lo})}}
+ let p=options.sort((a,b)=>b.score-a.score||a.span-b.span)[0]||null;
+ for(let q of group)profiles.set(q.x+','+q.z,p);
+ }
+ return bridgeProfileCache={state:S,rev:navRevision,realm:R(),tiles,profiles}
+}
+function bridgeProfile(x,z){return bridgeProfiles().profiles.get(Math.round(x)+','+Math.round(z))||null}
+function bridgeGrade(p,x,z){return p.y0+(p.y1-p.y0)*clamp((x*p.dx+z*p.dz-p.lo)/Math.max(1,p.hi-p.lo),0,1)}
+function bridgeDeckHeight(x,z){let X=Math.round(x),Z=Math.round(z),p=bridgeProfile(X,Z);return p?bridgeGrade(p,x,z):Math.max(0,ground(X,Z))+.045}
+function bridgeSurface(r){let x=r.x,z=r.z,p=bridgeProfile(x,z),dx=p?.dx??0,dz=p?.dz??1,material=r.material||r.type,stone=material!=='bridge',colors=material==='cobblebridge'?['#82877d','#9da096','#737b73','#a9aaa0']:material==='quartzbridge'?['#dfdbcd','#f0ede2','#c9c7bf','#e7e2d6']:['#b59669','#c4a77b','#bfa075','#ad8c60'];
+ yOffset=0;stableSeed(x,z,72);
+ // Full-width, edge-to-edge deck. Apply the same grade to every vertex.
+ let h=bridgeDeckHeight(x,z),start=v.length;
+ cube(x,h-.18,z,1,.18,1,stone?'#777b72':'#8c6b46');
+ for(let i=0;i<4;i++){let off=(i-1.5)*.25;for(let j=0;j<(stone?2:1);j++){let cross=stone?(j-.5)*.5:0;cube(x+dx*off+dz*cross,h-.045,z+dz*off+dx*cross,dx?.25:(stone?.5:1),.045,dz?.25:(stone?.5:1),colors[(i+j)%colors.length])}}
+ if(p)for(let i=start;i<v.length;i+=9)v[i+1]+=bridgeGrade(p,v[i],v[i+2])-h;
+ // Simple structural piers, with clear walking surface; no floating decorative strips.
+ if(wet(x,z)&&p&&Math.round(x*dx+z*dz-p.lo)%3===0){let base=ground(x,z);if(h-base>.2)cube(x,base,z,stone?.36:.18,h-base-.18,stone?.36:.18,stone?'#74786f':'#785334')}
+ yOffset=0
+}
 // Collision-aware navigation: physical clearance, reachable approach cells, no centre-of-building targets.
 const ACTOR_RADIUS=.29;let navCache=null;
 function navData(){if(navCache?.revision===navRevision&&navCache.realm===R()&&navCache.state===S)return navCache;let obs=buildings().filter(b=>b.hp>0&&!(b.type==='redwire'&&complete(b))).map(b=>({x:b.x,z:b.z,rx:specs[b.type].size*.5,rz:specs[b.type].size*.5,gate:b.type==='gate'&&complete(b),rotation:b.rotation||0}));let roads=new Map(S.roads.filter(onrealm).map(r=>[r.x+','+r.z,r.type]));let resource=new Map();for(let n of makeNodes(R()))if(!resourceHidden(n)&&(!S.depleted[n.id]||n.type==='wood'&&growStage(n)>=2)&&!blocked(n.x,n.z)&&!roads.has(n.x+','+n.z)&&['wood','stone','ore','quartz','gems','redstone'].includes(n.type)){resource.set(n.x+','+n.z,{x:n.x,z:n.z,rx:n.type==='wood'?.24:.46,rz:n.type==='wood'?.24:.46})}let buckets=new Map();for(let o of [...obs,...campObstacles(),...resource.values()])for(let x=Math.floor(o.x-o.rx-1);x<=Math.ceil(o.x+o.rx+1);x++)for(let z=Math.floor(o.z-o.rz-1);z<=Math.ceil(o.z+o.rz+1);z++){let k=x+','+z;if(!buckets.has(k))buckets.set(k,[]);buckets.get(k).push(o)}return navCache={revision:navRevision,realm:R(),state:S,roads,buckets}}
