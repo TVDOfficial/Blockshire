@@ -173,3 +173,7 @@ Grid and Snap toggles appear during construction or relocation. Both default to 
 ## Recreation and roads
 
 Village construction includes parks, benches, flower beds and fountains. Idle adults visit recreation sites and children choose reachable play areas near home. Bench visits reserve a spot; villagers rest beside benches. Roads use textured earth, cobble or quartz and automatically form matching steps on the lower road tile when connected to a higher road tile up to one block above. Children use stable destinations, builders use reachable approaches, and resource deliveries select accessible storage.
+
+## Underground mines and logistics
+
+Miners wear yellow hard hats with headlamps and work out of sight underground during daylight. Level 1 miners deliver each load themselves. Level 2 unlocks a 24-item animated minecart and one Hauler job; level 3 increases capacity to 40, adds a second Hauler and increases extraction speed. Without active haulers a miner collects the full cart. The mine inspector lists miners, underground occupants and haulers; click names to reassign. Job capacity is role-specific. Reassigning or sleeping releases underground state. Cart stock is saved with the mine.
