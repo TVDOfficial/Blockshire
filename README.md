@@ -153,3 +153,7 @@ The hidden tab uses a dedicated worker heartbeat (with timer fallback) and runs 
 ### Responsive HUD and lighting
 
 Widgets can be dragged directly by their handles (or panel headings); use Layout to reset. Resource counters and Settings are more readable; touch supports orbit, two-finger pan and pinch zoom. Small and landscape phone screens use scrollable controls. Lighting uses a shared time-of-day curve for Three.js, WebGL2 and canvas fallback, with darker blue moonlit nights, warm local lamps and dimmed water. The clock is not changed by the lighting system.
+
+## Expanded world
+
+World bounds are 144 × 144 blocks (81 claimable 16 × 16 territories), with original coordinates preserved. The minimap and expansion view cover the new bounds. Distant wilderness uses simpler tree geometry, while close detail is unchanged on camera rotation. Camera movement no longer disables reflections or lowers rendering resolution. Dynamic shadows update when geometry changes. Villager separation uses gentle sideways movement; narrow passages allow temporary overlap rather than deadlocking.
