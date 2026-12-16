@@ -165,3 +165,7 @@ Settings > Graphics or the quality button opens persistent HD, Auto and Low pres
 ## Workplace prerequisites
 
 Specialist professions require completed buildings in their realm. Mine/farm/barracks support 2, 3, 4 staff at levels 1–3; fishing dock, animal pen, blacksmith, tower/ballista and well support 1, 2, 3. Staff are assigned to individual workplaces; the inspector shows occupancy and next-level capacity. Temporary clearing and manual gathering orders do not require a workplace and reserve the normal profession. Excess staff become Idle. Basic gathering and building remain unrestricted.
+
+## Building placement grid and tools
+
+Grid and Snap toggles appear during construction or relocation. Both default to on and save locally. Snap aligns odd-sized buildings to integer cell centres and even-sized buildings to half-integer centres. With snap off, multi-tile structures use quarter-block positioning; single-tile infrastructure remains aligned. Occupied terrain cells determine ownership, water and height validation: buildings can touch the edge of claimed land and span adjacent owned territories. Hammer, pickaxe, axe and hoe heads are turned 90 degrees around the shaft before the grip/shoulder animation.
