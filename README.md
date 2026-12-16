@@ -169,3 +169,7 @@ Specialist professions require completed buildings in their realm. Mine/farm/bar
 ## Building placement grid and tools
 
 Grid and Snap toggles appear during construction or relocation. Both default to on and save locally. Snap aligns odd-sized buildings to integer cell centres and even-sized buildings to half-integer centres. With snap off, multi-tile structures use quarter-block positioning; single-tile infrastructure remains aligned. Occupied terrain cells determine ownership, water and height validation: buildings can touch the edge of claimed land and span adjacent owned territories. Hammer, pickaxe, axe and hoe heads are turned 90 degrees around the shaft before the grip/shoulder animation.
+
+## Recreation and roads
+
+Village construction includes parks, benches, flower beds and fountains. Idle adults visit recreation sites and children choose reachable play areas near home. Bench visits reserve a spot; villagers rest beside benches. Roads use textured earth, cobble or quartz and automatically form matching steps on the lower road tile when connected to a higher road tile up to one block above. Children use stable destinations, builders use reachable approaches, and resource deliveries select accessible storage.
