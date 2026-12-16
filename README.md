@@ -177,3 +177,7 @@ Village construction includes parks, benches, flower beds and fountains. Idle ad
 ## Underground mines and logistics
 
 Miners wear yellow hard hats with headlamps and work out of sight underground during daylight. Level 1 miners deliver each load themselves. Level 2 unlocks a 24-item animated minecart and one Hauler job; level 3 increases capacity to 40, adds a second Hauler and increases extraction speed. Without active haulers a miner collects the full cart. The mine inspector lists miners, underground occupants and haulers; click names to reassign. Job capacity is role-specific. Reassigning or sleeping releases underground state. Cart stock is saved with the mine.
+
+## Performance and builder recovery
+
+Static resources are rendered in 16 independently updated scenery chunks. Chest and construction changes no longer regenerate every tree. Grid routing uses a priority heap, cached edge checks and failed-route memoization. Builders retain idle routes, recover from blocked starting positions, probe one approach per retry and temporarily skip inaccessible jobs. The minimap terrain and unchanged HUD markup are cached. Diagnostics expose path search totals and maximum search duration.
