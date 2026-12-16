@@ -119,3 +119,7 @@ A normal day lasts 6.5 minutes (five minutes awake, 90 seconds at night). Sunris
 ## Fishing, transport and technology
 
 Build a fishing dock on a dry riverbank and assign a Fisher. HD mode adds jumping fish. Road signs are editable and display labels in the world. Two completed boat harbours on the same connected waterway allow explicit boat journeys and automatic fallback routes when walking is impossible. Redstone components require a town hall and five villagers; the powered mob grinder requires eight villagers and a blacksmith. Redstone is mined or collected at mines. Connect a lever via wire to lamps or the grinder. The grinder currently produces timed loot, not individually simulated hostile mobs.
+
+## Households
+
+Each cottage houses one household. Travellers walk in when a house is vacant (normally within two game days if accessible). Eligible unrelated adults pair and share a cottage, freeing another house. Couples may have two children; children mature after five game days and are assigned homes before immigrants. Adults eat two food daily, children one. No recruitment fee.
