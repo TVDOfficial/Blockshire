@@ -115,3 +115,7 @@ Blockshire is an independent voxel-inspired project and is not affiliated with M
 ## Village time
 
 A normal day lasts 6.5 minutes (five minutes awake, 90 seconds at night). Sunrise 06:00, lanterns on at 19:00, bedtime 21:00. Manual or automatic night skipping requires all local civilians asleep and no active fires or enemies. Guards and archers remain on duty. Calendar upkeep and resource growth are preserved; construction does not advance instantly.
+
+## Fishing, transport and technology
+
+Build a fishing dock on a dry riverbank and assign a Fisher. HD mode adds jumping fish. Road signs are editable and display labels in the world. Two completed boat harbours on the same connected waterway allow explicit boat journeys and automatic fallback routes when walking is impossible. Redstone components require a town hall and five villagers; the powered mob grinder requires eight villagers and a blacksmith. Redstone is mined or collected at mines. Connect a lever via wire to lamps or the grinder. The grinder currently produces timed loot, not individually simulated hostile mobs.
