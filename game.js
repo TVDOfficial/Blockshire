@@ -162,6 +162,34 @@ function bridgeDeckHeight(x,z){
  let a=x*p.dx+z*p.dz,sample=Math.floor((a+.5)*4)/4-.375;
  return bridgeGrade(p,p.dx*sample,p.dz*sample)
 }
+// Decorative rails only: share the existing deck profile and never change collision or deck height.
+function bridgeDecorations(r,p){
+ if(!p||p.hi-p.lo<3)return;
+ let x=r.x,z=r.z,dx=p.dx,dz=p.dz,material=r.material||r.type,stone=material!=='bridge',tiles=bridgeProfiles().tiles;
+ let along=x*dx+z*dz;
+ if(!wet(x,z))return;
+ let post=stone?(material==='quartzbridge'?'#d4cfc1':'#777e73'):'#80603d',rail=stone?(material==='quartzbridge'?'#e1dccf':'#9a9e92'):'#b39a70';
+ for(let side of [-1,1]){
+  // No rail inside a multi-tile deck. Both completed and planned neighbours count.
+  if(tiles.has((x+dz*side)+','+(z+dx*side)))continue;
+  let cx=dz*side*.43,cz=dx*side*.43;
+  let point=t=>({x:x+dx*t+cx,z:z+dz*t+cz});
+  let height=t=>bridgeDeckHeight(x+dx*clamp(t,-.499,.499),z+dz*clamp(t,-.499,.499));
+  // One post per tile, plus a terminal post where the next wet span tile ends.
+  let posts=[-.44];
+  if(!tiles.has((x+dx)+','+(z+dz))||!wet(x+dx,z+dz))posts.push(.44);
+  for(let t of posts){let q=point(t),h=height(t);cube(q.x,h,q.z,stone?.12:.085,stone?.43:.51,stone?.12:.085,post);cube(q.x,h+(stone?.43:.51),q.z,.14,.045,.14,post)}
+  // Continuous short rail sections; stepped vertical joins connect differing slab heights.
+  for(let level of (stone?[.30]:[.22,.42])){
+   for(let i=0;i<4;i++){let t=(i-1.5)*.25,q=point(t),h=height(t)+level,th=stone?.09:.035;
+    cube(q.x,h,q.z,dx?.25:th,th,dz?.25:th,rail);
+    if(i<3){let next=height(t+.25)+level;if(Math.abs(next-h)>.001){let edge=point(t+.125);cube(edge.x,Math.min(h,next),edge.z,th,Math.abs(next-h)+th,th,rail)}}
+   }
+   let nx=x+dx,nz=z+dz;
+   if(tiles.has(nx+','+nz)&&wet(nx,nz)){let h=height(.375)+level,next=bridgeDeckHeight(nx-dx*.375,nz-dz*.375)+level;if(Math.abs(next-h)>.001){let q=point(.5),th=stone?.09:.035;cube(q.x,Math.min(h,next),q.z,th,Math.abs(next-h)+th,th,rail)}}
+  }
+ }
+}
 function bridgeSurface(r){
  let x=r.x,z=r.z,p=bridgeProfile(x,z),dx=p?.dx??0,dz=p?.dz??1,material=r.material||r.type,stone=material!=='bridge',colors=material==='cobblebridge'?['#82877d','#9da096','#737b73','#a9aaa0']:material==='quartzbridge'?['#dfdbcd','#f0ede2','#c9c7bf','#e7e2d6']:['#b59669','#c4a77b','#bfa075','#ad8c60'];
  yOffset=0;stableSeed(x,z,72);
@@ -173,6 +201,7 @@ function bridgeSurface(r){
   for(let j=0;j<(stone?2:1);j++){let cross=stone?(j-.5)*.5:0;cube(xx+dz*cross,base,zz+dx*cross,dx?.25:(stone?.5:1),h-base,dz?.25:(stone?.5:1),colors[(i+j)%colors.length])}
  }
  if(wet(x,z)&&p&&Math.round(x*dx+z*dz-p.lo)%3===0){let base=ground(x,z),h=bridgeDeckHeight(x,z);if(h-base>.2)cube(x,base,z,stone?.36:.18,h-base-.13,stone?.36:.18,stone?'#74786f':'#785334')}
+ bridgeDecorations(r,p);
  yOffset=0
 }
 // Collision-aware navigation: physical clearance, reachable approach cells, no centre-of-building targets.
