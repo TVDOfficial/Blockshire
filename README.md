@@ -131,3 +131,7 @@ Town Square population cap 6; upgrade to Town Hall (16), Grand Town Hall (32), C
 ## Kingdom progression and background simulation
 
 Open Kingdom progression for the six permanent ranks. Population, plots, civic upgrades, industry, defences and royal buildings gate advancement. City rank unlocks additional settlement halls; residents and buildings are grouped by nearest hall, with optional local mayor job assignments and a shared treasury. Kingdom and Empire raise population limits to 150 and 300. Royal food and guard policies are opt-in. Raiders scale with rank. Normal speed and pause are the only speed controls. Background simulation is on by default; use ?dev=1 and Help > Developer settings to disable it. Hidden tabs use a simulation timer without rendering. Browser freezing/throttling may interrupt progress. Page hide saves the current world; no offline catch-up is applied.
+
+## Clear village
+
+Select an adult villager and choose Clear village to temporarily clear wild trees, stone, mineral deposits and bushes on claimed land. They use normal gathering animations and deliver supplies to storage. Farms, livestock and buildings are untouched. Cleared nodes do not regrow. The worker returns to the previous profession when finished or cancelled; cargo is delivered before cancelling. Blocked resources are retried and reported rather than silently skipped.
