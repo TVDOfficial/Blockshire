@@ -181,3 +181,7 @@ Miners wear yellow hard hats with headlamps and work out of sight underground du
 ## Performance and builder recovery
 
 Static resources are rendered in 16 independently updated scenery chunks. Chest and construction changes no longer regenerate every tree. Grid routing uses a priority heap, cached edge checks and failed-route memoization. Builders retain idle routes, recover from blocked starting positions, probe one approach per retry and temporarily skip inaccessible jobs. The minimap terrain and unchanged HUD markup are cached. Diagnostics expose path search totals and maximum search duration.
+
+## Raised foundations and livestock
+
+Buildings may span unequal dry owned terrain; masonry fills the height difference without flattening neighbouring terrain. Herders reserve individual wild animals, approach from a safe offset, lead them by a visible rope, and escort them through a swinging gate into their assigned pen. Animal species are retained. Pen upgrades increase capacity, staffing and daily food production, with breeding at level 2 and faster breeding at level 3. Farm upgrades increase harvest yield and speed and add hay, barrels and covered storage. Every adult profession has a distinct outfit and appropriate tools. Existing upgrade benefits remain in place.
