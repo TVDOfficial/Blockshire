@@ -161,3 +161,7 @@ World bounds are 144 × 144 blocks (81 claimable 16 × 16 territories), with ori
 ## Graphics settings
 
 Settings > Graphics or the quality button opens persistent HD, Auto and Low presets and individual shadow, light-halo bloom, water and fish toggles. HD is default. Camera movement does not disable effects or lower resolution. Native WebGL2 caches static shadow maps and updates a separate moving actor depth map. Three.js updates shadows on geometry changes. CPU fallback does not support GPU shadows or reflective water.
+
+## Workplace prerequisites
+
+Specialist professions require completed buildings in their realm. Mine/farm/barracks support 2, 3, 4 staff at levels 1–3; fishing dock, animal pen, blacksmith, tower/ballista and well support 1, 2, 3. Staff are assigned to individual workplaces; the inspector shows occupancy and next-level capacity. Temporary clearing and manual gathering orders do not require a workplace and reserve the normal profession. Excess staff become Idle. Basic gathering and building remain unrestricted.
