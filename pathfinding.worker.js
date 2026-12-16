@@ -1,5 +1,5 @@
 'use strict';
-const MIN=-72,MAX=72,WORLD_SIZE=144,ACTOR_RADIUS=.29,RADIUS=20;
+let MIN=-72,MAX=72,WORLD_SIZE=144;const ACTOR_RADIUS=.29,RADIUS=20;
 let snapshot=null;
 const R=()=>snapshot.realm,S={terrainEdits:{}},inside=(x,z)=>x>=MIN&&x<MAX&&z>=MIN&&z<MAX,dist2=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z),navData=()=>snapshot;
 const river=x=>13+Math.sin(x*.115)*4+Math.sin(x*.28)*1.4;
@@ -27,4 +27,4 @@ function search(w,p){
  }
  return best?result(best,false):null;
 }
-self.onmessage=e=>{let m=e.data;if(m.type==='snapshot'){snapshot=m.nav;S.terrainEdits=m.edits;return}if(m.type==='route'){try{self.postMessage({id:m.id,result:search(m.w,m.p)})}catch(error){self.postMessage({id:m.id,result:null,error:String(error)})}}};
+self.onmessage=e=>{let m=e.data;if(m.type==='snapshot'){snapshot=m.nav;MIN=m.min??-72;MAX=m.max??72;WORLD_SIZE=MAX-MIN;S.terrainEdits=m.edits;return}if(m.type==='route'){try{self.postMessage({id:m.id,result:search(m.w,m.p)})}catch(error){self.postMessage({id:m.id,result:null,error:String(error)})}}};
