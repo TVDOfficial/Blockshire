@@ -111,3 +111,7 @@ Frontier is a single-player prototype with procedural assets, a client-side simu
 Report bugs or suggest features through [GitHub Issues](https://github.com/TVDOfficial/Blockshire/issues). Include browser and OS, rendering mode, steps to reproduce and a screenshot where useful.
 
 Blockshire is an independent voxel-inspired project and is not affiliated with Mojang or Microsoft.
+
+## Village time
+
+A normal day lasts 6.5 minutes (five minutes awake, 90 seconds at night). Sunrise 06:00, lanterns on at 19:00, bedtime 21:00. Manual or automatic night skipping requires all local civilians asleep and no active fires or enemies. Guards and archers remain on duty. Calendar upkeep and resource growth are preserved; construction does not advance instantly.
