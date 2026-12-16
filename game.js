@@ -167,17 +167,19 @@ function bridgeDecorations(r,p){
  if(!p||p.hi-p.lo<3)return;
  let x=r.x,z=r.z,dx=p.dx,dz=p.dz,material=r.material||r.type,stone=material!=='bridge',tiles=bridgeProfiles().tiles;
  let along=x*dx+z*dz;
- if(!wet(x,z))return;
+ // Rail the full crossing envelope, including dry landing cells beside a wet lane.
+ if(along<Math.floor(p.lo)||along>Math.ceil(p.hi))return;
+ let completed=roadLookup().roads,hasDeck=(xx,zz)=>isBridge(completed.get(xx+','+zz)?.type);
  let post=stone?(material==='quartzbridge'?'#d4cfc1':'#777e73'):'#80603d',rail=stone?(material==='quartzbridge'?'#e1dccf':'#9a9e92'):'#b39a70';
  for(let side of [-1,1]){
   // No rail inside a multi-tile deck. Both completed and planned neighbours count.
-  if(tiles.has((x+dz*side)+','+(z+dx*side)))continue;
+  if(hasDeck(x+dz*side,z+dx*side))continue;
   let cx=dz*side*.43,cz=dx*side*.43;
   let point=t=>({x:x+dx*t+cx,z:z+dz*t+cz});
   let height=t=>bridgeDeckHeight(x+dx*clamp(t,-.499,.499),z+dz*clamp(t,-.499,.499));
   // One post per tile, plus a terminal post where the next wet span tile ends.
   let posts=[-.44];
-  if(!tiles.has((x+dx)+','+(z+dz))||!wet(x+dx,z+dz))posts.push(.44);
+  if(!hasDeck(x+dx,z+dz)||along>=Math.ceil(p.hi))posts.push(.44);
   for(let t of posts){let q=point(t),h=height(t);cube(q.x,h,q.z,stone?.12:.085,stone?.43:.51,stone?.12:.085,post);cube(q.x,h+(stone?.43:.51),q.z,.14,.045,.14,post)}
   // Continuous short rail sections; stepped vertical joins connect differing slab heights.
   for(let level of (stone?[.30]:[.22,.42])){
@@ -186,7 +188,34 @@ function bridgeDecorations(r,p){
     if(i<3){let next=height(t+.25)+level;if(Math.abs(next-h)>.001){let edge=point(t+.125);cube(edge.x,Math.min(h,next),edge.z,th,Math.abs(next-h)+th,th,rail)}}
    }
    let nx=x+dx,nz=z+dz;
-   if(tiles.has(nx+','+nz)&&wet(nx,nz)){let h=height(.375)+level,next=bridgeDeckHeight(nx-dx*.375,nz-dz*.375)+level;if(Math.abs(next-h)>.001){let q=point(.5),th=stone?.09:.035;cube(q.x,Math.min(h,next),q.z,th,Math.abs(next-h)+th,th,rail)}}
+   if(hasDeck(nx,nz)&&along<Math.ceil(p.hi)){let h=height(.375)+level,next=bridgeDeckHeight(nx-dx*.375,nz-dz*.375)+level;if(Math.abs(next-h)>.001){let q=point(.5),th=stone?.09:.035;cube(q.x,Math.min(h,next),q.z,th,Math.abs(next-h)+th,th,rail)}}
+  }
+ }
+}
+// Only genuinely long, completed, high-clearance crossings receive arches.
+function bridgeArchPlan(p){
+ if(!p||p.hi-p.lo<10)return null;
+ let clearance=Math.min(p.y0,p.y1)+.85-.13;
+ if(clearance<1.25)return null;
+ let bays=Math.max(2,Math.ceil((p.hi-p.lo)/6));
+ return {span:(p.hi-p.lo)/bays,rise:Math.min(clearance-.35,2.5)};
+}
+function bridgeArches(r,p,plan){
+ let x=r.x,z=r.z,dx=p.dx,dz=p.dz,material=r.material||r.type,stone=material!=='bridge',base=ground(x,z);
+ if(!wet(x,z))return;
+ let roads=roadLookup().roads,has=(xx,zz)=>isBridge(roads.get(xx+','+zz)?.type);
+ let col=material==='quartzbridge'?'#c9c5b7':stone?'#777e73':'#80603d';
+ let sides=stone?[0]:[-1,1].filter(side=>!has(x+dz*side,z+dx*side));
+ for(let i=0;i<8;i++){
+  let off=(i-3.5)/8,xx=x+dx*off,zz=z+dz*off,u=xx*dx+zz*dz-p.lo;
+  if(u<0||u>p.hi-p.lo)continue;
+  let f=clamp((u%plan.span)/plan.span,0,1),deck=bridgeDeckHeight(xx,zz)-.13;
+  let arch=Math.min(deck-.12,base+.15+Math.sin(Math.PI*f)*plan.rise);
+  if(arch<base||deck<=arch)continue;
+  for(let side of sides){
+   let cross=side*.35,width=stone?1:.16,top=stone?deck:Math.min(deck,arch+.18);
+   cube(xx+dz*cross,arch,zz+dx*cross,dx?.125:width,top-arch,dz?.125:width,col);
+   if(f<.075||f>.925){let w=stone?1:.22;if(arch>base)cube(xx+dz*cross,base,zz+dx*cross,dx?.125:w,arch-base,dz?.125:w,col)}
   }
  }
 }
@@ -200,7 +229,7 @@ function bridgeSurface(r){
   let base=Math.min(h,prev,next)-.13;
   for(let j=0;j<(stone?2:1);j++){let cross=stone?(j-.5)*.5:0;cube(xx+dz*cross,base,zz+dx*cross,dx?.25:(stone?.5:1),h-base,dz?.25:(stone?.5:1),colors[(i+j)%colors.length])}
  }
- if(wet(x,z)&&p&&Math.round(x*dx+z*dz-p.lo)%3===0){let base=ground(x,z),h=bridgeDeckHeight(x,z);if(h-base>.2)cube(x,base,z,stone?.36:.18,h-base-.13,stone?.36:.18,stone?'#74786f':'#785334')}
+ let arch=bridgeArchPlan(p);if(arch)bridgeArches(r,p,arch);else if(wet(x,z)&&p&&Math.round(x*dx+z*dz-p.lo)%3===0){let base=ground(x,z),h=bridgeDeckHeight(x,z);if(h-base>.2)cube(x,base,z,stone?.36:.18,h-base-.13,stone?.36:.18,stone?'#74786f':'#785334')}
  bridgeDecorations(r,p);
  yOffset=0
 }
