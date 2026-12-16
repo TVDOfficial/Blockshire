@@ -135,3 +135,7 @@ Open Kingdom progression for the six permanent ranks. Population, plots, civic u
 ## Clear village
 
 Select an adult villager and choose Clear village to temporarily clear wild trees, stone, mineral deposits and bushes on claimed land. They use normal gathering animations and deliver supplies to storage. Farms, livestock and buildings are untouched. Cleared nodes do not regrow. The worker returns to the previous profession when finished or cancelled; cargo is delivered before cancelling. Blocked resources are retried and reported rather than silently skipped.
+
+## Custom HUD layout
+
+The HUD measures the actual header, footer, toolbars and notices to keep side panels clear. Use Layout to move the title, resources, clock, villagers, inspector, construction, minimap, camera toolbar and panel controls. Drag outlined widgets or focus a widget and use arrow keys. Done saves positions locally, with separate desktop and narrow-screen layouts. Reset layout restores defaults. Custom positions may overlap by choice; all widgets are clamped inside the viewport.
