@@ -1,0 +1,30 @@
+'use strict';
+const MIN=-72,MAX=72,WORLD_SIZE=144,ACTOR_RADIUS=.29,RADIUS=20;
+let snapshot=null;
+const R=()=>snapshot.realm,S={terrainEdits:{}},inside=(x,z)=>x>=MIN&&x<MAX&&z>=MIN&&z<MAX,dist2=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z),navData=()=>snapshot;
+const river=x=>13+Math.sin(x*.115)*4+Math.sin(x*.28)*1.4;
+function wet(x,z,r=R()){if(r==='Overworld')return Math.abs(z-river(x))<2.5||(x<-23&&Math.abs(x+27+Math.sin(z*.17)*2)<2&&z<12);if(r==='Nether')return Math.abs(z-13-Math.sin(x*.19)*3)<2.8;return false}
+function ground(x,z,r=R()){if(wet(x,z,r))return -.85;let edited=S.terrainEdits?.[r+':'+Math.round(x)+','+Math.round(z)];if(Number.isFinite(edited))return edited;if(Math.abs(x)<10&&Math.abs(z)<10)return 0;let edge=Math.max(Math.abs(x)-12,Math.abs(z)-12,0),n=(Math.sin(x*.18)+Math.cos(z*.16)+Math.sin((x+z)*.12))*0.45;return Math.max(0,Math.min(5,Math.floor((edge*.11+n)*2)*.5))}
+function walkable(x,z,goalBuilding=null,raider=false,r=ACTOR_RADIUS){if(x<MIN-.5+r||x>MAX-.5-r||z<MIN-.5+r||z>MAX-.5-r)return false;let n=navData();for(let a of [-r,r])for(let b of [-r,r]){let X=Math.round(x+a),Z=Math.round(z+b);if(wet(X,Z)&&n.roads.get(X+','+Z)!=='bridge')return false}for(let o of n.buckets.get(Math.floor(x)+','+Math.floor(z))||[]){if(o.gate&&!raider){let dx=x-o.x,dz=z-o.z;if(o.rotation%2)[dx,dz]=[dz,dx];if(Math.abs(dx-.85)<.275+r&&Math.abs(dz)<.35+r||Math.abs(dx+.85)<.275+r&&Math.abs(dz)<.35+r)return false;continue}if(Math.abs(x-o.x)<o.rx+r&&Math.abs(z-o.z)<o.rz+r)return false}return true}
+function segmentClear(x,z,X,Z,raider=false){let d=Math.hypot(X-x,Z-z),n=Math.max(1,Math.ceil(d/.15));for(let i=1;i<=n;i++)if(!walkable(x+(X-x)*i/n,z+(Z-z)*i/n,null,raider))return false;return true}
+class RouteHeap{constructor(){this.a=[]}get length(){return this.a.length}push(q){let a=this.a,i=a.length;a.push(q);while(i){let p=(i-1)>>1;if(a[p].f<=q.f)break;a[i]=a[p];i=p}a[i]=q}pop(){let a=this.a,q=a[0],tail=a.pop();if(a.length){let i=0;while(i*2+1<a.length){let c=i*2+1;if(c+1<a.length&&a[c+1].f<a[c].f)c++;if(a[c].f>=tail.f)break;a[i]=a[c];i=c}a[i]=tail}return q}}
+const LAND_DIRS=[[1,0],[-1,0],[0,1],[0,-1],[1,1],[-1,1],[1,-1],[-1,-1]];
+function landEdge(nav,x,z,dir,raid){let cache=raid?(nav.raidEdges??=new Int8Array(WORLD_SIZE*WORLD_SIZE*8)):(nav.landEdges??=new Int8Array(WORLD_SIZE*WORLD_SIZE*8)),k=((x-MIN)*WORLD_SIZE+z-MIN)*8+dir;if(cache[k])return cache[k]===1;let [dx,dz]=LAND_DIRS[dir],X=x+dx,Z=z+dz,ok=inside(X,Z)&&segmentClear(x,z,X,Z,raid)&&(Math.abs(ground(X,Z)-ground(x,z))<=1.05||nav.roads.get(X+','+Z)==='bridge'||nav.roads.get(x+','+z)==='bridge');cache[k]=ok?1:-1;return ok}
+function search(w,p){
+ const raid=w.kind==='raid',nav=snapshot,roads=nav.roads,dist=dist2(w,p),local=(x,z)=>inside(x,z)&&Math.hypot(x-w.x,z-w.z)<=RADIUS, key=(x,z)=>(x-MIN)*WORLD_SIZE+z-MIN;
+ const starts=[];for(let x=Math.round(w.x)-1;x<=Math.round(w.x)+1;x++)for(let z=Math.round(w.z)-1;z<=Math.round(w.z)+1;z++)if(local(x,z)&&walkable(x,z,null,raid)&&segmentClear(w.x,w.z,x,z,raid))starts.push({x,z});
+ if(!starts.length)return null;
+ const exact=walkable(p.x,p.z,null,raid),near=dist<=RADIUS,goals=[];
+ if(near){let gx=Math.round(p.x),gz=Math.round(p.z);for(let r=0;r<=5&&!goals.length;r++)for(let x=gx-r;x<=gx+r;x++)for(let z=gz-r;z<=gz+r;z++)if(Math.max(Math.abs(x-gx),Math.abs(z-gz))===r&&local(x,z)&&walkable(x,z,null,raid)&&(!exact||segmentClear(x,z,p.x,p.z,raid)))goals.push({x,z});}
+ const goalKeys=new Set(goals.map(g=>key(g.x,g.z))),heur=(x,z)=>{let d=Math.hypot(x-p.x,z-p.z);if(goals.length){d=Infinity;for(let g of goals)d=Math.min(d,Math.hypot(x-g.x,z-g.z));}return d*.72};
+ const heap=new RouteHeap(),prev=new Map(),scores=new Map(),points=new Map();let best=null,bestScore=Infinity;
+ for(let q of starts){let k=key(q.x,q.z),g=dist2(w,q);scores.set(k,g);points.set(k,q);heap.push({...q,k,g,f:g+heur(q.x,q.z)});}
+ function result(q,final){let route=[];for(let k=q.k;k!==undefined;k=prev.get(k)){let a=points.get(k);route.unshift({x:a.x,z:a.z});}if(route.length&&dist2(w,route[0])<.08)route.shift();if(final&&exact&&segmentClear(q.x,q.z,p.x,p.z,raid)&&dist2(q,p)>.02)route.push({x:p.x,z:p.z});return {route,final};}
+ while(heap.length){let q=heap.pop();if(q.g!==scores.get(q.k))continue;
+ if(goalKeys.has(q.k))return result(q,true);
+ let remaining=dist2(q,p),travel=dist2(q,w),score=remaining+q.g*.12;if(!near&&travel>2&&remaining<dist-1&&score<bestScore){best=q;bestScore=score;}
+ for(let i=0;i<8;i++){let [dx,dz]=LAND_DIRS[i],x=q.x+dx,z=q.z+dz;if(!local(x,z)||!landEdge(nav,q.x,q.z,i,raid))continue;let k=key(x,z),g=q.g+Math.hypot(dx,dz)*(roads.has(x+','+z)?.72:1)+Math.abs(ground(x,z)-ground(q.x,q.z))*.28;if(g>=(scores.get(k)??Infinity))continue;scores.set(k,g);prev.set(k,q.k);points.set(k,{x,z});heap.push({x,z,k,g,f:g+heur(x,z)});}
+ }
+ return best?result(best,false):null;
+}
+self.onmessage=e=>{let m=e.data;if(m.type==='snapshot'){snapshot=m.nav;S.terrainEdits=m.edits;return}if(m.type==='route'){try{self.postMessage({id:m.id,result:search(m.w,m.p)})}catch(error){self.postMessage({id:m.id,result:null,error:String(error)})}}};
