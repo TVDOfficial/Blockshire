@@ -185,3 +185,7 @@ Static resources are rendered in 16 independently updated scenery chunks. Chest 
 ## Raised foundations and livestock
 
 Buildings may span unequal dry owned terrain; masonry fills the height difference without flattening neighbouring terrain. Herders reserve individual wild animals, approach from a safe offset, lead them by a visible rope, and escort them through a swinging gate into their assigned pen. Animal species are retained. Pen upgrades increase capacity, staffing and daily food production, with breeding at level 2 and faster breeding at level 3. Farm upgrades increase harvest yield and speed and add hay, barrels and covered storage. Every adult profession has a distinct outfit and appropriate tools. Existing upgrade benefits remain in place.
+
+## Relocating the settlement centre
+
+Select the town square or hall and choose Move. The whole centre (hall, supplies, lighting and plaza) relocates instantly for free, preserving government, rank, building level and population capacity. The normal placement grid, rotation and owned dry land checks apply. The original centre position remains the default for old saves until moved.
