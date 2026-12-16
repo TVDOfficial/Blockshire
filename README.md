@@ -141,3 +141,7 @@ Select an adult villager and choose Clear village to temporarily clear wild tree
 The HUD measures the actual header, footer, toolbars and notices to keep side panels clear. Use Layout to move the title, resources, clock, villagers, inspector, construction, minimap, camera toolbar and panel controls. Drag outlined widgets or focus a widget and use arrow keys. Done saves positions locally, with separate desktop and narrow-screen layouts. Reset layout restores defaults. Custom positions may overlap by choice; all widgets are clamped inside the viewport.
 
 While placing or moving a rotatable blueprint, press R or click Rotate 90° in the placement controls. The 3D ghost, facing arrow and orientation update immediately; the chosen rotation is retained when built. Escape cancels. Symmetrical road tiles and wires do not show a rotation control.
+
+## Audio
+
+The soundtrack and effects are original procedural Web Audio compositions, with no external samples, paid services, or third-party music. Day/night and danger music, water ambience, wildlife, UI feedback, work, footsteps, construction, resource delivery and combat cues are generated locally. Audio starts on a user gesture. Settings (gear beside Help) control music and sound effects independently, with persistent volume sliders (35% music, 60% effects by default). Audio is muted while the tab is hidden. No audio assets need downloading or attribution.
