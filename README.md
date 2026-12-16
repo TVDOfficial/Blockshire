@@ -149,3 +149,7 @@ The soundtrack and effects are original procedural Web Audio compositions, with 
 ### Real-time background mode
 
 The hidden tab uses a dedicated worker heartbeat (with timer fallback) and runs simulation at normal speed without drawing. There is no accumulated simulation debt, and no accelerated catch-up on return. Callback delays over 1.5 seconds are treated as suspension and skipped. Browser freezing/discarding can still interrupt progress. Closing saves the game and does not accrue offline time.
+
+### Responsive HUD and lighting
+
+Widgets can be dragged directly by their handles (or panel headings); use Layout to reset. Resource counters and Settings are more readable; touch supports orbit, two-finger pan and pinch zoom. Small and landscape phone screens use scrollable controls. Lighting uses a shared time-of-day curve for Three.js, WebGL2 and canvas fallback, with darker blue moonlit nights, warm local lamps and dimmed water. The clock is not changed by the lighting system.

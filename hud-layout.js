@@ -4,8 +4,8 @@ const KEY='blockshire-hud-layout-v1', root=document.documentElement, body=docume
 const widgets=Object.entries({brand:'.brand',resources:'.res',clock:'.time',villagers:'#left',inspector:'#right',construction:'#buildDock',minimap:'#mapDock',camera:'.cam',controls:'.statusDock'}).map(([id,selector])=>({id,el:document.querySelector(selector),dx:0,dy:0})).filter(w=>w.el);
 let positions={desktop:{},mobile:{}},editing=false,drag=null,scheduled=false,suppressClick=false;
 try{let data=JSON.parse(localStorage.getItem(KEY)||'null');if(data&&typeof data==='object')for(let k of ['desktop','mobile'])if(data[k]&&typeof data[k]==='object')for(let w of widgets){let p=data[k][w.id];if(p&&Number.isFinite(p.x)&&Number.isFinite(p.y))positions[k][w.id]={x:Math.max(0,Math.min(1,p.x)),y:Math.max(0,Math.min(1,p.y))}}}catch(e){}
-const viewport=()=>({w:root.clientWidth||innerWidth,h:root.clientHeight||innerHeight,m:innerWidth<=740?8:14});
-const profile=()=>innerWidth<=740?'mobile':'desktop';
+const viewport=()=>({w:root.clientWidth||innerWidth,h:root.clientHeight||innerHeight,m:innerWidth<=740||(innerWidth<=950&&innerHeight<=560)?8:14});
+const profile=()=>innerWidth<=740||(innerWidth<=950&&innerHeight<=560)?'mobile':'desktop';
 const clamp=(v,a,b)=>Math.max(a,Math.min(Math.max(a,b),v));
 const rect=el=>el?.getBoundingClientRect();
 const visible=el=>!!(el&&el.getClientRects().length);
@@ -42,7 +42,7 @@ function endDrag(e){if(!drag||e.pointerId!==drag.id)return;let d=drag;drag=null;
 document.addEventListener('pointerup',endDrag,true);document.addEventListener('pointercancel',endDrag,true);document.addEventListener('lostpointercapture',endDrag,true);
 document.addEventListener('click',e=>{if(e.target.closest('[data-drag-handle]')||suppressClick){e.preventDefault();e.stopImmediatePropagation()}suppressClick=false},true);
 document.addEventListener('keydown',e=>{if(editing&&e.key==='Escape'){edit(false);e.preventDefault();e.stopImmediatePropagation();return}let w=widgets.find(w=>w.handle===e.target),d={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]}[e.key];if(w&&d){let r=rect(w.el),step=e.shiftKey?25:8;remember(w,r.left+d[0]*step,r.top+d[1]*step);save();e.preventDefault();e.stopImmediatePropagation()}},true);
-window.addEventListener('resize',schedule);window.addEventListener('orientationchange',schedule);document.addEventListener('fullscreenchange',schedule);document.addEventListener('visibilitychange',()=>{if(!document.hidden)schedule()});
+let previousProfile=profile();window.addEventListener('resize',()=>{if(profile()!==previousProfile){previousProfile=profile();document.getElementById('left').classList.remove('show');document.getElementById('right').classList.remove('show')}schedule()});window.addEventListener('orientationchange',schedule);document.addEventListener('fullscreenchange',schedule);document.addEventListener('visibilitychange',()=>{if(!document.hidden)schedule()});
 if(typeof ResizeObserver!=='undefined'){let observer=new ResizeObserver(schedule);for(let el of [document.querySelector('.top'),document.querySelector('.bottom'),document.querySelector('.toast'),document.getElementById('warning'),document.getElementById('renderNotice'),document.getElementById('expandLegend'),...widgets.map(w=>w.el)])if(el)observer.observe(el)}
 window.addEventListener('pagehide',save);layout();
 })();
