@@ -3,7 +3,9 @@ let MIN=-72,MAX=72,WORLD_SIZE=144;const ACTOR_RADIUS=.29,RADIUS=20;
 let snapshot=null;
 const R=()=>snapshot.realm,S={terrainEdits:{}},inside=(x,z)=>x>=MIN&&x<MAX&&z>=MIN&&z<MAX,dist2=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z),navData=()=>snapshot;
 const river=x=>13+Math.sin(x*.115)*4+Math.sin(x*.28)*1.4;
-function wet(x,z,r=R()){if(r==='Overworld')return Math.abs(z-river(x))<2.5||(x<-23&&Math.abs(x+27+Math.sin(z*.17)*2)<2&&z<12);if(r==='Nether')return Math.abs(z-13-Math.sin(x*.19)*3)<2.8;return false}
+// Broad canyon reaches alternate with narrow, approachable crossings.
+function riverHalfWidth(x){if(S.terrainVersion!==2)return 2.5;let a=Math.abs(x),reach=a<28?0:Math.min(1,(a-28)/12),wave=Math.pow(Math.max(0,Math.cos((a-48)*Math.PI/32)),2);return 2.5+reach*wave*(x<0?7.5:6.5)}
+function wet(x,z,r=R()){if(r==='Overworld')return Math.abs(z-river(x))<riverHalfWidth(x)||(x<-23&&Math.abs(x+27+Math.sin(z*.17)*2)<2&&z<12);if(r==='Nether')return Math.abs(z-13-Math.sin(x*.19)*3)<2.8;return false}
 function ground(x,z,r=R()){if(wet(x,z,r))return -.85;let edited=S.terrainEdits?.[r+':'+Math.round(x)+','+Math.round(z)];if(Number.isFinite(edited))return edited;if(Math.abs(x)<10&&Math.abs(z)<10)return 0;let edge=Math.max(Math.abs(x)-12,Math.abs(z)-12,0),n=(Math.sin(x*.18)+Math.cos(z*.16)+Math.sin((x+z)*.12))*0.45;return Math.max(0,Math.min(5,Math.floor((edge*.11+n)*2)*.5))}
 function walkable(x,z,goalBuilding=null,raider=false,r=ACTOR_RADIUS){if(x<MIN-.5+r||x>MAX-.5-r||z<MIN-.5+r||z>MAX-.5-r)return false;let n=navData();for(let a of [-r,r])for(let b of [-r,r]){let X=Math.round(x+a),Z=Math.round(z+b);if(wet(X,Z)&&n.roads.get(X+','+Z)!=='bridge')return false}for(let o of n.buckets.get(Math.floor(x)+','+Math.floor(z))||[]){if(o.gate&&!raider){let dx=x-o.x,dz=z-o.z;if(o.rotation%2)[dx,dz]=[dz,dx];if(Math.abs(dx-.85)<.275+r&&Math.abs(dz)<.35+r||Math.abs(dx+.85)<.275+r&&Math.abs(dz)<.35+r)return false;continue}if(Math.abs(x-o.x)<o.rx+r&&Math.abs(z-o.z)<o.rz+r)return false}return true}
 function segmentClear(x,z,X,Z,raider=false){let d=Math.hypot(X-x,Z-z),n=Math.max(1,Math.ceil(d/.15));for(let i=1;i<=n;i++)if(!walkable(x+(X-x)*i/n,z+(Z-z)*i/n,null,raider))return false;return true}
@@ -27,4 +29,4 @@ function search(w,p){
  }
  return best?result(best,false):null;
 }
-self.onmessage=e=>{let m=e.data;if(m.type==='snapshot'){snapshot=m.nav;MIN=m.min??-72;MAX=m.max??72;WORLD_SIZE=MAX-MIN;S.terrainEdits=m.edits;return}if(m.type==='route'){try{self.postMessage({id:m.id,result:search(m.w,m.p)})}catch(error){self.postMessage({id:m.id,result:null,error:String(error)})}}};
+self.onmessage=e=>{let m=e.data;if(m.type==='snapshot'){snapshot=m.nav;MIN=m.min??-72;MAX=m.max??72;WORLD_SIZE=MAX-MIN;S.terrainEdits=m.edits;S.terrainVersion=m.terrainVersion??1;return}if(m.type==='route'){try{self.postMessage({id:m.id,result:search(m.w,m.p)})}catch(error){self.postMessage({id:m.id,result:null,error:String(error)})}}};
