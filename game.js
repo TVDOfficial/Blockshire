@@ -144,17 +144,33 @@ function bridgeProfiles(){
  return bridgeProfileCache={state:S,rev:navRevision,realm:R(),tiles,profiles}
 }
 function bridgeProfile(x,z){return bridgeProfiles().profiles.get(Math.round(x)+','+Math.round(z))||null}
-function bridgeGrade(p,x,z){return p.y0+(p.y1-p.y0)*clamp((x*p.dx+z*p.dz-p.lo)/Math.max(1,p.hi-p.lo),0,1)}
-function bridgeDeckHeight(x,z){let X=Math.round(x),Z=Math.round(z),p=bridgeProfile(X,Z);return p?bridgeGrade(p,x,z):Math.max(0,ground(X,Z))+.045}
-function bridgeSurface(r){let x=r.x,z=r.z,p=bridgeProfile(x,z),dx=p?.dx??0,dz=p?.dz??1,material=r.material||r.type,stone=material!=='bridge',colors=material==='cobblebridge'?['#82877d','#9da096','#737b73','#a9aaa0']:material==='quartzbridge'?['#dfdbcd','#f0ede2','#c9c7bf','#e7e2d6']:['#b59669','#c4a77b','#bfa075','#ad8c60'];
+// Minecraft-style horizontal treads: never shear or rotate the deck into a ramp.
+function bridgeGrade(p,x,z){
+ let pos=x*p.dx+z*p.dz, span=Math.max(1,p.hi-p.lo), t=clamp((pos-p.lo)/span,0,1);
+ let delta=p.y1-p.y0;
+ if(Math.abs(delta)<.001)return p.y0;
+ // Half-block elevation changes, with smaller final adjustment for edited terrain.
+ let steps=Math.max(1,Math.ceil(Math.abs(delta)/.5)), count=Math.round(t*steps);
+ return p.y0+Math.sign(delta)*Math.min(Math.abs(delta),count*.5)
+}
+function bridgeDeckHeight(x,z){
+ let X=Math.round(x),Z=Math.round(z),p=bridgeProfile(X,Z);
+ if(!p)return Math.max(0,ground(X,Z))+.045;
+ // Match the exact horizontal tread rendered under the actor.
+ let a=x*p.dx+z*p.dz, sample=Math.floor((a+.5)*4)/4-.375;
+ return bridgeGrade(p,p.dx*sample,p.dz*sample)
+}
+function bridgeSurface(r){
+ let x=r.x,z=r.z,p=bridgeProfile(x,z),dx=p?.dx??0,dz=p?.dz??1,material=r.material||r.type,stone=material!=='bridge',colors=material==='cobblebridge'?['#82877d','#9da096','#737b73','#a9aaa0']:material==='quartzbridge'?['#dfdbcd','#f0ede2','#c9c7bf','#e7e2d6']:['#b59669','#c4a77b','#bfa075','#ad8c60'];
  yOffset=0;stableSeed(x,z,72);
- // Full-width, edge-to-edge deck. Apply the same grade to every vertex.
- let h=bridgeDeckHeight(x,z),start=v.length;
- cube(x,h-.18,z,1,.18,1,stone?'#777b72':'#8c6b46');
- for(let i=0;i<4;i++){let off=(i-1.5)*.25;for(let j=0;j<(stone?2:1);j++){let cross=stone?(j-.5)*.5:0;cube(x+dx*off+dz*cross,h-.045,z+dz*off+dx*cross,dx?.25:(stone?.5:1),.045,dz?.25:(stone?.5:1),colors[(i+j)%colors.length])}}
- if(p)for(let i=start;i<v.length;i+=9)v[i+1]+=bridgeGrade(p,v[i],v[i+2])-h;
- // Simple structural piers, with clear walking surface; no floating decorative strips.
- if(wet(x,z)&&p&&Math.round(x*dx+z*dz-p.lo)%3===0){let base=ground(x,z);if(h-base>.2)cube(x,base,z,stone?.36:.18,h-base-.18,stone?.36:.18,stone?'#74786f':'#785334')}
+ // One layer of solid planks or masonry. No coplanar overlay (z-fighting).
+ for(let i=0;i<4;i++){
+  let off=(i-1.5)*.25,xx=x+dx*off,zz=z+dz*off,h=bridgeDeckHeight(xx,zz);
+  let prev=p?bridgeGrade(p,xx-dx*.25,zz-dz*.25):h,next=p?bridgeGrade(p,xx+dx*.25,zz+dz*.25):h;
+  let base=Math.min(h,prev,next)-.18;
+  for(let j=0;j<(stone?2:1);j++){let cross=stone?(j-.5)*.5:0;cube(xx+dz*cross,base,zz+dx*cross,dx?.25:(stone?.5:1),h-base,dz?.25:(stone?.5:1),colors[(i+j)%colors.length])}
+ }
+ if(wet(x,z)&&p&&Math.round(x*dx+z*dz-p.lo)%3===0){let base=ground(x,z),h=bridgeDeckHeight(x,z);if(h-base>.2)cube(x,base,z,stone?.36:.18,h-base-.18,stone?.36:.18,stone?'#74786f':'#785334')}
  yOffset=0
 }
 // Collision-aware navigation: physical clearance, reachable approach cells, no centre-of-building targets.
