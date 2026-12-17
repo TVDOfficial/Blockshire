@@ -515,6 +515,14 @@ function replacementPlans(free){
   return {q,b}
  })
 }
+// A first newcomer gets a short tutorial wait only while the village has
+// never welcomed a second adult. Later arrivals and replacements stay unchanged.
+const FIRST_SETTLER_WAIT=.015;
+function firstTutorialSettler(){
+ return R()==='Overworld'&&(S.progression?.chapter||0)===0&&!(S.realmGovernment?.rank||0)&&!S.progression?.goals?.settler&&!S.replacementQueue?.length&&S.workers.length===1&&
+  S.workers[0].realm==='Overworld'&&!isChild(S.workers[0])
+}
+function firstSettlerReady(){return S.r.food>=4&&!activeHostiles('Overworld')}
 function immigrationStatus(){
  if(S.workers.length>=populationCap())return 'Population limit reached · complete chapter objectives';
  let free=vacantHouses('Overworld'),waiting=adults().filter(w=>w.realm==='Overworld'&&w.waitingHome).length;
@@ -526,6 +534,7 @@ function immigrationStatus(){
   return hours>0?'Replacement settler expected in '+hours+' in-game hours.':'Replacement settler · waiting for a safe route into town';
  }
  if(!free.length)return 'Build a vacant cottage to attract a settler';
+ if(firstTutorialSettler())return !firstSettlerReady()?(activeHostiles('Overworld')?'First settler · waiting until the village is safe':'First settler · stock at least 4 food'):'Vacant home · first settler expected shortly';
  return S.arrivalDue==null?'Vacant home · settler expected within 2 days':'Next settler in '+Math.max(0,Math.ceil((S.arrivalDue-calendarNow())*24))+' in-game hours'
 }
 function homeApproaches(b){let q=specs[b.type].size/2+.75;return [buildingEntrance(b,.75),...[[-q,0],[q,0],[0,-q],[0,q]].map(([x,z])=>({x:b.x+x,z:b.z+z}))].filter(p=>walkable(p.x,p.z))}
@@ -535,6 +544,7 @@ function replacementCamp(){
 }
 function immigrationApproaches(b){return b.goals||homeApproaches(b)}
 function finishImmigration(w,b,record){
+ const first=!record&&firstTutorialSettler();
  delete w.destination;delete w.kind;delete w.arrivalGoal;delete w.replaces;
  w.joinedOn=calendarNow();w.homeId=b.id;S.workers.push(w);S.incoming=null;S.arrivalDue=null;
  if(record){
@@ -544,7 +554,7 @@ function finishImmigration(w,b,record){
   if(restored)w.playerProfession=true;
   log(w.name+(b.id==null?' arrived and will camp until housing opens.':' arrived and moved into a vacant cottage.')+(restored?' The '+role.toLowerCase()+' position is filled again.':role!=='Idle'?' The previous job is no longer available.':''));
   saveGame(true);
- }else log(w.name+' arrived and moved into a vacant cottage.');
+ }else {log(w.name+' arrived and moved into a vacant cottage.');if(first){chapterIndex();saveGame(true)}}
  uiDirty=true
 }
 function immigrationTick(dt){
@@ -572,7 +582,10 @@ function immigrationTick(dt){
  let plan=plans.find(p=>p.q.due<=now);
  if(!plan){
   if(!usable.length){S.arrivalDue=null;return}
-  if(S.arrivalDue==null){S.arrivalDue=now+.35+Math.random()*.65;return}
+  const first=firstTutorialSettler();
+  if(first&&!firstSettlerReady())return;
+  if(S.arrivalDue==null){S.arrivalDue=now+(first?FIRST_SETTLER_WAIT:.35+Math.random()*.65);if(first)saveGame(true);return}
+  if(first&&S.arrivalDue>now+FIRST_SETTLER_WAIT+1e-9){S.arrivalDue=now+FIRST_SETTLER_WAIT;saveGame(true)}
   if(now<S.arrivalDue)return
  }
  let destinations=plan?replacementDestinations(plan):usable;
@@ -592,7 +605,7 @@ function immigrationTick(dt){
      w.replaces=plan.q.id;
      if(w.name===plan.q.name){let pool=w.gender==='female'?femaleNames:maleNames;w.name=pool[(pool.indexOf(w.name)+1)%pool.length]}
     }
-    if(landPath(w,goal)!==null){S.incoming=w;log(plan?'A replacement settler is approaching the village.':'A traveller is approaching the village.');return}
+    if(landPath(w,goal)!==null){S.incoming=w;log(plan?'A replacement settler is approaching the village.':'A traveller is approaching the village.');if(!plan&&firstTutorialSettler())saveGame(true);return}
     clearWorkerRoute(w)
    }
   }
@@ -600,7 +613,36 @@ function immigrationTick(dt){
  S.arrivalRetry=S.elapsed+5
 }
 function populationTick(dt){if(populationTick.state!==S||S.elapsed>=(populationTick.next||0)){populationTick.state=S;populationTick.next=S.elapsed+1;familyTick()}immigrationTick(dt)}
-window.openFamilies=()=>{syncHousing();let homes=familyHouses(),rows=homes.map(b=>'<div class="family-row"><b>Cottage '+b.id+'</b><span>'+ (residents(b).map(w=>escapeText(w.name)+(isChild(w)?' (child)':w.waitingHome?' (awaiting home)':'')).join(', ')||'Vacant')+'</span></div>').join('');modal('<div class="eyebrow">Population & housing</div><h1>Village households</h1><p>'+adults().length+' adults · '+S.workers.filter(isChild).length+' children · '+vacantHouses().length+' vacant homes</p><p class="goal-tip">'+immigrationStatus()+'</p>'+rows+'<p>Level 1 houses one adult; level 2 supports a couple; level 3 supports two children as well. Children grow up after five game days and get priority for vacant homes. Town Hall upgrades increase the population cap.</p><button onclick="closeModal()">Close</button>')};
+function housingOccupancy(home){
+ const people=residents(home),lv=levelOf(home),adultBeds=lv>=2?2:1,childBeds=lv>=3?2:0;
+ const children=people.filter(isChild).length,adults=people.length-children;
+ const status=!people.length?'Vacant':adults>=adultBeds&&children>=childBeds?'Full':'Partly occupied';
+ return {people,status,beds:adultBeds+childBeds,adultBeds,childBeds};
+}
+function housingRoster(people){
+ return people.map(w=>escapeText(w.name)+(isChild(w)?' (child)':w.waitingHome?' (waiting for home)':'')).join(', ');
+}
+function houseOccupancyMarkup(home){
+ const {people,status,beds,adultBeds,childBeds}=housingOccupancy(home);
+ return '<div class="upgrade-box housing-occupancy"><h3>Household</h3><p><b>'+status+'</b> · '+people.length+' / '+beds+' beds occupied</p>'+
+ (people.length?'<p class="housing-residents">'+housingRoster(people)+'</p>':'')+
+ '<p class="muted">'+adultBeds+(adultBeds===1?' adult bed':' adult beds')+(childBeds?' · '+childBeds+' child beds':'')+'</p></div>';
+}
+function housingSummary(homes){
+ const counts={'Vacant':0,'Partly occupied':0,'Full':0};
+ for(const home of homes)counts[housingOccupancy(home).status]++;
+ return '<div class="game-metrics housing-summary" aria-label="'+escapeText(R())+' housing">'+Object.entries(counts).map(([status,n])=>'<div><small>'+status+'</small><b>'+n+'</b></div>').join('')+'</div>';
+}
+window.openFamilies=()=>{
+ syncHousing();
+ const homes=familyHouses(),present=workers(),children=present.filter(isChild).length,rows=homes.map(home=>{
+  const {people,status,beds}=housingOccupancy(home);
+  return '<div class="family-row"><b>Cottage '+home.id+'</b><span><b>'+status+'</b> · '+people.length+' / '+beds+' beds occupied'+(people.length?'<br>'+housingRoster(people):'')+'</span></div>';
+ }).join('');
+ modal('<div class="eyebrow">Population & housing · '+escapeText(R())+'</div><h1>Village households</h1>'+housingSummary(homes)+
+ '<p class="muted">'+(present.length-children)+' adults · '+children+' children here</p><p class="goal-tip">'+immigrationStatus()+'</p>'+(rows||'<p>No completed cottages in this realm yet.</p>')+
+ '<p>Level 1 houses one adult; level 2 supports a couple; level 3 supports two children as well. Children grow up after five game days and get priority for vacant homes. Town Hall upgrades increase the population cap.</p><button onclick="closeModal()">Close</button>');
+};
 function familyInfo(w){let p=S.workers.find(p=>p.id===w.partnerId),b=houseFor(w),kids=S.workers.filter(c=>w.children.includes(c.id));return '<div class="family-info"><p>'+ (isChild(w)?'Child · grows up in '+Math.max(0,Math.ceil(CHILD_DAYS-(calendarNow()-w.bornOn)))+' days':'Adult'+(w.waitingHome?' · waiting for own home':''))+'</p><p>Home: '+(b?'Cottage '+b.id:'Camp')+'</p>'+(p?'<p>Partner: '+escapeText(p.name)+'</p>':'')+(kids.length?'<p>Children: '+kids.map(c=>escapeText(c.name)).join(', ')+'</p>':'')+(w.parents.length?'<p>Parents: '+w.parents.map(id=>escapeText(S.workers.find(p=>p.id===id)?.name||'Unknown')).join(', ')+'</p>':'')+'</div>'}
 function activeHostiles(realm=R()){return S.events.some(e=>e.realm===realm&&e.hp>0)}
 function sleepTick(w,dt){
@@ -1654,7 +1696,7 @@ const chapterGoals=[
  {id:'resources',title:'Receive your first delivery',done:()=>S.harvest>0,progress:()=>Math.min(1,S.harvest)+' / 1 delivery · '+deliveryQuestDetail(),intro:'Collect raw materials and deliver them to the village supply chest.',steps:['Your assigned villager gathers supplies automatically.','Keep the game running during daylight until they return to storage.'],tip:'Click a particular tree or rock to assign a one-off clearing order.',actions:[['View gatherer','people']]},
  {id:'clearObstacle',title:'Clear an obstacle for your cottage',done:starterObstacleDone,progress:()=>starterObstacleDone()?'Site ready':'Clear one resource on owned land',intro:'Practise clearing space before building. A one-off order temporarily gives an available villager the right job; they return to their usual profession after delivering the materials.',steps:['Use Locate obstacle, then click or tap the marked resource in the world.','Choose Mine deposit, Cut down tree, or Harvest berries in the inspector.','Let the villager finish. Resources on owned land stay cleared.'],tip:'If your villager is carrying supplies or the game is paused, let them finish delivering before assigning the order.',actions:[['Locate obstacle','clearObstacle']]},
  {id:'cottage',title:'Build a cottage',done:()=>!!goalBuilding('house')&&complete(goalBuilding('house')),progress:()=>goalBuildProgress('house'),intro:'A cottage provides a home for one household.',cost:()=>specs.house.cost,steps:['Collect the materials shown above.','Open Village and select Cottage.','Find clear, dry, owned land. Click when the placement preview is green.','Wait for the builder to arrive and finish the house.'],tip:'Clear trees and rocks or flatten land if the preview is red. Press R to rotate before placing.',actions:[['Open cottage blueprint','house'],['Gather materials','people']]},
- {id:'settler',title:'Welcome a second settler',done:()=>adults().length>=2,progress:()=>Math.min(2,adults().length)+' / 2 adults',intro:'Travellers arrive naturally when a home is vacant. No recruitment payment is needed.',requirements:()=>[{ok:vacantHouses('Overworld').length>0,text:'Vacant homes: '+vacantHouses('Overworld').length}],steps:['Build a cottage for your first villager.','Build another cottage to provide a vacant home.','Keep the game running. A traveller normally walks into town within two game days.','Click the new adult to assign a profession.'],tip:'Adult children get the first vacant homes. Adults consume two food per day; children consume one.',actions:[['View households','recruit'],['Open cottage blueprint','house']]},
+ {id:'settler',title:'Welcome a second settler',done:()=>adults().length>=2,progress:()=>Math.min(2,adults().length)+' / 2 adults',intro:'Travellers arrive naturally when a home is vacant. No recruitment payment is needed.',requirements:()=>[{ok:vacantHouses('Overworld').length>0,text:'Vacant homes: '+vacantHouses('Overworld').length}],steps:['Build a cottage for your first villager.','Build another cottage to provide a vacant home.','Keep the game running. With at least 4 food and no active threat, your first newcomer will start walking to the vacant cottage shortly.','Click the new adult to assign a profession.'],tip:'Adult children get the first vacant homes. Adults consume two food per day; children consume one.',actions:[['View households','recruit'],['Open cottage blueprint','house']]},
  {id:'farm',title:'Establish a farm',done:()=>!!goalBuilding('farm')&&complete(goalBuilding('farm')),progress:()=>goalBuildProgress('farm'),intro:'A wheat farm provides renewable food.',cost:()=>specs.farm.cost,steps:['Collect the materials shown above.','Open Production and choose Wheat farm.','Place it on clear, level, owned land and wait for construction.','Assign a villager as Farmer to harvest wheat and deliver food.'],tip:'This objective specifically requires a completed wheat farm, not a melon farm.',actions:[['Open wheat farm blueprint','farm'],['Choose a villager','people']]},
  {id:'territory',title:'Claim new territory',done:()=>S.owned.Overworld.length>1,progress:()=>Math.min(2,S.owned.Overworld.length)+' / 2 Overworld territories',intro:'Buy neighbouring plots to grow your kingdom.',cost:()=>({gold:goalPlotCost()}),requirements:()=>[{ok:R()==='Overworld',text:'Currently in the Overworld'}],steps:['Earn gold from trading or daily cottage income when food is available.','Click Expand land to see the overhead plot map.','Select a gold-outlined neighbouring plot to inspect its price.','Click Claim territory in the inspector.'],tip:'The first neighbouring plot costs 100 gold. Purchasing land does not automatically clear trees and rocks.',actions:[['Open expansion map','expand'],['Open trading post','trade']]},
  {id:'defence',title:'Defeat a hostile creature',done:()=>S.kills>0,progress:()=>Math.min(1,S.kills)+' / 1 enemies defeated',intro:'Defeat a wandering hostile creature. Finish the Barracks and assign an active Guard to trigger the first encounter.',requirements:()=>[{ok:!!readyDefence(),text:'Finished Barracks with a local Guard assigned'},{ok:S.r.arrows>0,text:S.r.arrows+' arrows available (archers only)'}],steps:['Unlock the Barracks by establishing your farm, welcoming a settler and claiming land. Build the Barracks to unlock Guard positions.','Assign a Guard. Archers are optional and require a tower and arrows.','Keep the Barracks staffed. One weak zombie will approach shortly after the Guard takes the post.','Defenders automatically respond. Defeat one hostile creature to unlock Chapter II.'],tip:'Early settlements encounter only one weak mob at a time. Full raids unlock in Chapter II. No test raid is needed.',actions:[['Choose defenders','people'],['Open defence buildings','defence']]}
@@ -1759,7 +1801,7 @@ function onboardingPlan(q){
  }
  if(['cottage','settler','farm'].includes(q.id)){
   let type=q.id==='farm'?'farm':'house',b=buildings().find(b=>b.type===type&&b.hp>0&&!complete(b));
-  if(q.id==='settler'){let vacant=vacantHouses('Overworld')[0];if(vacant)return plan('arrival','A vacant cottage attracts a settler automatically. Keep the game running; no recruitment payment is needed.','View households',{building:vacant})}
+  if(q.id==='settler'){let vacant=vacantHouses('Overworld')[0];if(vacant){if(firstTutorialSettler()&&!S.incoming&&!firstSettlerReady()&&!activeHostiles('Overworld'))return rolePlan('Forager','Stock at least 4 food before the first settler arrives.');return plan('arrival',firstTutorialSettler()&&activeHostiles('Overworld')?'Your first settler waits until the village is safe.':'A vacant cottage attracts a settler automatically. Keep the game running; no recruitment payment is needed.','View households',{building:vacant})}}
   if(b)return construction(b);
   return material(type,q.id==='settler'?'Build another cottage to welcome a settler.':'');
  }
@@ -1867,7 +1909,7 @@ function tutorialGuide(){
   else targetEl=nav('people');
  }
  else if(plan.kind==='waitWorker'){world=plan.worker;worldLabel=plan.worker.name+' · '+plan.worker.role;height=2;if(speed===0)tip='Press Play to resume the simulation. '+tip}
- else if(plan.kind==='construction'||plan.kind==='arrival'){world=plan.building;worldLabel=plan.kind==='arrival'?'Vacant cottage':'Construction in progress';height=2}
+ else if(plan.kind==='construction'){world=plan.building;worldLabel='Construction in progress';height=2}
  else if(plan.kind==='clearObstacle'){
   if(right&&selected?.kind==='resource'&&selected.id===plan.node.id)targetEl=sel.querySelector('[onclick^="harvestOrder("]');
   else{world=plan.node;worldLabel=STARTER_OBSTACLES[plan.node.type][0];height=plan.node.type==='wood'?1.45:.63}
@@ -2065,7 +2107,7 @@ function renderSelectionContent(el){if(removePathMode){el.innerHTML='<b>Remove p
  let w=S.workers.find(w=>w.id===selected.id);if(!w){el.innerHTML='No villager selected.';return}
  let child=isChild(w),step=onboardingPlan(activeQuest()),suggestion=step?.kind==='role'&&step.worker?.id===w.id?step:null;
  el.innerHTML=workerInspectorMarkup(w,child,suggestion);return
- }let b=S.buildings.find(b=>b.id===selected.id);if(!b){selected=null;return renderSelectionContent(el)}if(b.type==='civic'){el.innerHTML=civicInspector()+'<button class="gold" onclick="openKingdom()">Kingdom progression</button>';return}let t=specs[b.type],lv=levelOf(b),up=b.upgrade,c=complete(b)&&!up&&lv<3&&upgradeInfo[b.type]?upgradeCost(b):null;el.innerHTML=`<div class="building-details"><div class="inspect-kicker">${b.hp<=0?'RUINS':complete(b)?'LEVEL '+lv:'CONSTRUCTION SITE'}</div><b>${t.icon} ${t.name}</b><p class="muted">${t.desc}</p><p>${b.hp<=0?'<span class="bad">Destroyed</span>':b.progress<1?'Building '+Math.floor(b.progress*100)+'%':'Condition '+Math.ceil(b.hp)+'%'} ${b.fire>0?'<span class="bad">🔥 On fire</span>':''}</p><div class="meter"><i style="width:${b.hp<=0?0:b.progress<1?b.progress*100:b.hp}%"></i></div>${b.hp>0&&b.progress<1?'<p class="muted">Materials reserved · builder required</p>':''}${buildingIncidentInfo(b)}${storageBuildingCapacity(b)?'<p>Storage capacity · '+storageBuildingCapacity(b)+' units</p>':''}${b.hp>0&&up?`<p>Upgrading to level ${up.to} · ${Math.floor(up.progress*100)}%</p><div class="meter"><i style="width:${up.progress*100}%"></i></div>`:''}${complete(b)&&b.type==='house'?`<p>${['','One adult','Two partners','Two partners + two children'][Math.min(3,lv)]} · ${residents(b).length?residents(b).map(w=>escapeText(w.name)+(isChild(w)?' (child)':w.waitingHome?' (waiting for home)':'')).join(', '):'Vacant household'}</p>`:''}${complete(b)?workplaceInfo(b):''}${complete(b)&&b.type==='treefarm'?`<p>${farmTreeStage(b)===3?'Timber ready for a woodcutter':'Growing · '+Math.ceil(((b.timberReady??0)-S.elapsed)/DAY_SECONDS)+' day(s) remaining'}</p>`:''}${c?`<div class="upgrade-box"><b>Upgrade to level ${lv+1}</b><p class="muted">${upgradeBenefit(b)}${jobSlots(b)?' · Worker capacity '+jobSlots(b)+' → '+jobSlots(b,lv+1):''}</p>${upgradeRequirements(b).map(r=>`<p class="${r.ok?'good':'muted'}">${r.ok?'✓':'○'} ${r.text}</p>`).join('')}<p class="muted">Requires 70% condition and no fire.</p><button class="gold" ${!can(c)||upgradeRequirements(b).some(r=>!r.ok)||b.hp<70||b.fire>0?'disabled':''} onclick="upgradeBuilding(${b.id})">Upgrade · ${costText(c)}</button></div>`:complete(b)&&lv>=3?'<p class="good">Maximum level reached</p>':''}${complete(b)&&electrical(b)?`${redstoneSignalInfo(b)}${b.type==='ironfarm'?ironFarmStatus(b):''}`:''}${complete(b)&&b.type==='sign'?`<p>Sign: ${escapeText(b.label||'Village')}</p>`:''}${complete(b)?`<p class="building-orientation">Orientation · ${((b.rotation||0)%4)*90}°</p>`:''}</div><div class="building-actions">${b.hp>0&&b.progress<1?`<button onclick="prioritizeBuild(${b.id})">${b.priority?'Normal priority':'Prioritize construction'}</button><button onclick="cancelBuildOrder(${b.id})">Cancel construction</button>`:''}${complete(b)&&b.type==='mine'?mineWorkerActions(b):''}${complete(b)&&b.type==='lever'?`<button onclick="toggleLever(${b.id})">Switch ${b.on?'off':'on'}</button>`:''}${complete(b)&&b.type==='sign'?`<button onclick="editRoadSign(${b.id})">Edit text</button>`:''}${complete(b)&&Object.values(PORTAL_REALMS).includes(b.type)?'<button onclick="realmUI()">Realm travel</button>':''}${complete(b)&&b.type==='harbor'?`<button onclick="openHarbor(${b.id})">Boat travel</button>`:''}${complete(b)&&b.type==='outpost'?`<button onclick="openSettlement(${b.id})">Manage settlement</button>`:''}${complete(b)&&['castle','palace'].includes(b.type)?`<button onclick="openKingdom()">Royal government</button>`:''}${complete(b)&&!up&&!b.fire?`<button onclick="moveBuilding(${b.id})">Move</button><button onclick="rotateBuilding(${b.id})">Rotate 90°</button>`:''}${b.hp>0&&b.hp<100?`<button class="repair-action" onclick="repairBuilding(${b.id})">Repair · 5🪵 3🪨</button>`:''}${b.hp<=0?`<button class="gold" ${!can(rebuildCost(b))?'disabled':''} onclick="rebuildRuins(${b.id})">Rebuild · ${costText(rebuildCost(b))}</button>`:''}<button class="demolish-action" onclick="removeBuilding(${b.id})">${b.hp<=0?'Clear ruins':'Demolish'}</button></div>`}
+ }let b=S.buildings.find(b=>b.id===selected.id);if(!b){selected=null;return renderSelectionContent(el)}if(b.type==='civic'){el.innerHTML=civicInspector()+'<button class="gold" onclick="openKingdom()">Kingdom progression</button>';return}let t=specs[b.type],lv=levelOf(b),up=b.upgrade,c=complete(b)&&!up&&lv<3&&upgradeInfo[b.type]?upgradeCost(b):null;el.innerHTML=`<div class="building-details"><div class="inspect-kicker">${b.hp<=0?'RUINS':complete(b)?'LEVEL '+lv:'CONSTRUCTION SITE'}</div><b>${t.icon} ${t.name}</b><p class="muted">${t.desc}</p><p>${b.hp<=0?'<span class="bad">Destroyed</span>':b.progress<1?'Building '+Math.floor(b.progress*100)+'%':'Condition '+Math.ceil(b.hp)+'%'} ${b.fire>0?'<span class="bad">🔥 On fire</span>':''}</p><div class="meter"><i style="width:${b.hp<=0?0:b.progress<1?b.progress*100:b.hp}%"></i></div>${b.hp>0&&b.progress<1?'<p class="muted">Materials reserved · builder required</p>':''}${buildingIncidentInfo(b)}${storageBuildingCapacity(b)?'<p>Storage capacity · '+storageBuildingCapacity(b)+' units</p>':''}${b.hp>0&&up?`<p>Upgrading to level ${up.to} · ${Math.floor(up.progress*100)}%</p><div class="meter"><i style="width:${up.progress*100}%"></i></div>`:''}${complete(b)&&b.type==='house'?houseOccupancyMarkup(b):''}${complete(b)?workplaceInfo(b):''}${complete(b)&&b.type==='treefarm'?`<p>${farmTreeStage(b)===3?'Timber ready for a woodcutter':'Growing · '+Math.ceil(((b.timberReady??0)-S.elapsed)/DAY_SECONDS)+' day(s) remaining'}</p>`:''}${c?`<div class="upgrade-box"><b>Upgrade to level ${lv+1}</b><p class="muted">${upgradeBenefit(b)}${jobSlots(b)?' · Worker capacity '+jobSlots(b)+' → '+jobSlots(b,lv+1):''}</p>${upgradeRequirements(b).map(r=>`<p class="${r.ok?'good':'muted'}">${r.ok?'✓':'○'} ${r.text}</p>`).join('')}<p class="muted">Requires 70% condition and no fire.</p><button class="gold" ${!can(c)||upgradeRequirements(b).some(r=>!r.ok)||b.hp<70||b.fire>0?'disabled':''} onclick="upgradeBuilding(${b.id})">Upgrade · ${costText(c)}</button></div>`:complete(b)&&lv>=3?'<p class="good">Maximum level reached</p>':''}${complete(b)&&electrical(b)?`${redstoneSignalInfo(b)}${b.type==='ironfarm'?ironFarmStatus(b):''}`:''}${complete(b)&&b.type==='sign'?`<p>Sign: ${escapeText(b.label||'Village')}</p>`:''}${complete(b)?`<p class="building-orientation">Orientation · ${((b.rotation||0)%4)*90}°</p>`:''}</div><div class="building-actions">${b.hp>0&&b.progress<1?`<button onclick="prioritizeBuild(${b.id})">${b.priority?'Normal priority':'Prioritize construction'}</button><button onclick="cancelBuildOrder(${b.id})">Cancel construction</button>`:''}${complete(b)&&b.type==='mine'?mineWorkerActions(b):''}${complete(b)&&b.type==='lever'?`<button onclick="toggleLever(${b.id})">Switch ${b.on?'off':'on'}</button>`:''}${complete(b)&&b.type==='sign'?`<button onclick="editRoadSign(${b.id})">Edit text</button>`:''}${complete(b)&&Object.values(PORTAL_REALMS).includes(b.type)?'<button onclick="realmUI()">Realm travel</button>':''}${complete(b)&&b.type==='harbor'?`<button onclick="openHarbor(${b.id})">Boat travel</button>`:''}${complete(b)&&b.type==='outpost'?`<button onclick="openSettlement(${b.id})">Manage settlement</button>`:''}${complete(b)&&['castle','palace'].includes(b.type)?`<button onclick="openKingdom()">Royal government</button>`:''}${complete(b)&&!up&&!b.fire?`<button onclick="moveBuilding(${b.id})">Move</button><button onclick="rotateBuilding(${b.id})">Rotate 90°</button>`:''}${b.hp>0&&b.hp<100?`<button class="repair-action" onclick="repairBuilding(${b.id})">Repair · 5🪵 3🪨</button>`:''}${b.hp<=0?`<button class="gold" ${!can(rebuildCost(b))?'disabled':''} onclick="rebuildRuins(${b.id})">Rebuild · ${costText(rebuildCost(b))}</button>`:''}<button class="demolish-action" onclick="removeBuilding(${b.id})">${b.hp<=0?'Clear ruins':'Demolish'}</button></div>`}
 let inspectorLastMarkup='',inspectorLastKey='',inspectorActionMarkup='';
 function renderSelection(force=false){
  let el=$('selection'),panel=$('right');bindInspectorInput();
@@ -4685,7 +4727,7 @@ function updateVillageAlerts(){let el=$('villageAlerts');if(!el){el=document.cre
 let villageOverviewTab='summary';
 window.setOverviewTab=t=>{if(['summary','construction','discoveries'].includes(t)){villageOverviewTab=t;window.openVillageOverview()}};
 window.openVillageOverview=()=>{let alerts=villageAlerts(),jobs=buildings().filter(buildJob),found=discoveries().filter(d=>d.realm===R()&&!d.claimed),content='';
- if(villageOverviewTab==='summary')content='<div class="game-metrics"><div><small>Residents</small><b>'+workers().length+'</b></div><div><small>Vacant homes</small><b>'+vacantHouses().length+'</b></div><div><small>Building orders</small><b>'+jobs.length+'</b></div></div><h3>Needs attention</h3>'+(alerts.length?alerts.map(([title,desc])=>'<div class="upgrade-box"><b>'+escapeText(title)+'</b><p>'+escapeText(desc)+'</p></div>').join(''):'<p class="good">Your settlement is running smoothly.</p>')+'<h3>Settlement services</h3>'+menuRow('♟','Households','Residents, arrivals and available homes','openFamilies()')+menuRow('▤','Storage','Manage shared inventory','openTownStorage()')+menuRow('♧','Community','Festivals and trade','openCommunity()');
+ if(villageOverviewTab==='summary')content='<div class="game-metrics"><div><small>Residents</small><b>'+workers().length+'</b></div><div><small>Building orders</small><b>'+jobs.length+'</b></div></div><h3>Housing · '+escapeText(R())+'</h3>'+housingSummary(familyHouses())+'<h3>Needs attention</h3>'+(alerts.length?alerts.map(([title,desc])=>'<div class="upgrade-box"><b>'+escapeText(title)+'</b><p>'+escapeText(desc)+'</p></div>').join(''):'<p class="good">Your settlement is running smoothly.</p>')+'<h3>Settlement services</h3>'+menuRow('♟','Households','Residents, arrivals and available homes','openFamilies()')+menuRow('▤','Storage','Manage shared inventory','openTownStorage()')+menuRow('♧','Community','Festivals and trade','openCommunity()');
  if(villageOverviewTab==='construction')content='<h3>Active orders · '+jobs.length+'</h3>'+(jobs.length?jobs.map(b=>'<div class="row line"><span>'+escapeText(specs[b.type].name)+' · '+(b.progress<1?Math.floor(b.progress*100)+'%':b.upgrade?'Upgrade':'Repair')+'</span>'+(b.progress<1?'<button onclick="prioritizeBuild('+b.id+');openVillageOverview()">'+(b.priority?'Normal':'Prioritize')+'</button>':'')+'</div>').join(''):'<p>No pending construction.</p>');
  if(villageOverviewTab==='discoveries')content='<h3>Unclaimed discoveries · '+found.length+'</h3>'+(found.length?found.map(q=>'<div class="row line"><span>'+escapeText(q.name)+'</span><button onclick="focusDiscovery(\''+q.id+'\')">Locate</button></div>').join(''):'<p>No unclaimed discoveries.</p>');
  modal('<div class="eyebrow">Kingdom</div><h1>Settlement overview</h1><div class="settings-tabs">'+[['summary','Overview'],['construction','Construction'],['discoveries','Discoveries']].map(([k,label])=>'<button class="'+(villageOverviewTab===k?'gold':'')+'" aria-pressed="'+(villageOverviewTab===k)+'" onclick="setOverviewTab(\''+k+'\')">'+label+'</button>').join('')+'</div>'+content)};
