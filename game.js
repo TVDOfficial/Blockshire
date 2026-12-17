@@ -661,28 +661,106 @@ window.resolveCouncil=(id,index)=>{
 
 function sim(dt){if(devOptions.instant&&S.elapsed>=(sim.nextInstant||0)){sim.nextInstant=S.elapsed+.15;devFinishConstruction()}if(jobSyncState!==S||S.elapsed-jobSyncAt>=1){jobSyncState=S;jobSyncAt=S.elapsed;syncJobs()}let opened=S.elapsed-(S.chestOpenedAt??-99)<.8;S.elapsed+=dt;if(opened&&S.elapsed-(S.chestOpenedAt??-99)>=.8)objectsDirty=true;advanceClock(dt);advancedTick(dt);populationTick(dt);mayorTick();kingdomTick();councilTick();regionalTick();traderTick(dt);hostileTick();
 migrateClearing();for(let k of Object.keys(S.depleted))if(S.depleted[k]<=S.elapsed){let n=makeNodes(R()).find(n=>n.id===k);if(n&&n.type!=='animals'&&developedLand(n))permanentlyClear(n);else delete S.depleted[k];navRevision++;sceneryDirty=true}if(S.elapsed-growthVisualAt>=2){growthVisualAt=S.elapsed;let signature=makeNodes(R()).filter(n=>n.type==='wood'&&S.depleted[n.id]&&!resourceHidden(n)).map(n=>n.id+':'+growStage(n)).join('|')+'|'+buildings().filter(b=>b.type==='treefarm'&&complete(b)).map(b=>b.id+':'+farmTreeStage(b)).join('|');if(signature!==sim.growthSignature){sim.growthSignature=signature;navRevision++;objectsDirty=true}}tickAnimals(dt);tickMineCarts(dt);for(let w of workers())workerTick(w,dt);separateWorkers(dt);mayorOffscreenColony(dt);let wasAttacked=S.events.some(e=>e.realm===R()&&e.hp>0);eventTick(dt);if(R()==='Overworld'&&wasAttacked&&!activeHostiles()){let g=hostileSchedule();if(g.barracksAt!=null)g.nextMob=Math.max(g.nextMob||0,calendarNow()+.5)}for(let b of buildings()){if(b.fire>0&&b.hp>0){let well=buildings().some(w=>w.type==='well'&&complete(w)&&dist2(w,b)<=10+3*(levelOf(w)-1));b.fire=clamp(b.fire+dt*(well?-.24:.027),0,1);let old=Math.floor(b.hp/10);b.hp=Math.max(0,b.hp-dt*b.fire*(well?.25:1.5));if(Math.floor(b.hp/10)!==old)objectsDirty=true;if(b.hp===0){buildingIncident(b,b.fireOrigin==='Dragon attack'?'Dragon fire':'Fire',b.fireOrigin==='Dragon attack'?'Burned down after being set alight by a dragon.':b.fireOrigin?'Burned down after fire spread from a nearby building.':'Burned down in a fire.');b.fire=0;navRevision++;log(`${specs[b.type].name} burned down.`);objectsDirty=true}else if(Math.random()<dt*.04*b.fire){let near=buildings().find(c=>c!==b&&c.hp>0&&!c.fire&&dist2(b,c)<(specs[b.type].size+specs[c.type].size)/2+2&&!['wall','well','tower'].includes(c.type));if(near){near.fire=.4;near.fireOrigin='Spread from '+specs[b.type].name;buildingIncident(near,'Fire spread','Caught fire from a nearby '+specs[b.type].name.toLowerCase()+'.');log('Fire spread to a nearby building!')}}}}tickGrinders(dt);if(S.autoSkipNight&&sleepReadiness().ready)skipNight();if(S.elapsed-saveAt>12&&performance.now()-(sim.lastRealSave||0)>10000){saveAt=S.elapsed;sim.lastRealSave=performance.now();saveGame(true)}}
-function modal(html){
- let d=$('dialog');d.classList.remove('title-screen');d.innerHTML=html;d.classList.add('management-screen');
- if(d.querySelector('.title-menu')){d.classList.add('title-screen');d.setAttribute('role','dialog');d.setAttribute('aria-modal','true');d.querySelector('h1').id='gameWindowTitle';d.setAttribute('aria-labelledby','gameWindowTitle');d.scrollTop=0;window.gameHUD?.hidePanels();$('modal').classList.add('show');return}
- let heading=d.querySelector('h1'),eyebrow=d.querySelector('.eyebrow'),header=document.createElement('header');header.className='game-window-header';
- let copy=document.createElement('div');copy.className='game-window-heading';
- if(eyebrow)copy.append(eyebrow);if(heading){heading.id='gameWindowTitle';copy.append(heading)}else{let h=document.createElement('h1');h.id='gameWindowTitle';h.textContent='Blockshire';copy.append(h)}
- let close=document.createElement('button');close.type='button';close.className='window-close';close.setAttribute('aria-label','Close window');close.textContent='×';close.onclick=closeModal;header.append(copy,close);
- let content=document.createElement('div');content.className='window-scroll';while(d.firstChild)content.append(d.firstChild);d.append(header,content);d.setAttribute('role','dialog');d.setAttribute('aria-modal','true');d.setAttribute('aria-labelledby','gameWindowTitle');
- // Keep screen-specific controls and IDs intact. Long windows get independent scrolling.
- d.scrollTop=0;window.gameHUD?.hidePanels();$('modal').classList.add('show');
-}function closeModal(){if($('dialog').classList.contains('title-screen')){$('dialog').classList.remove('title-screen');S.tutorialIntroduced=true;saveGame(true)}$('modal').classList.remove('show');window.gameHUD?.sync();if(lineDraw)clearLine()}$('modal').onclick=e=>{if(e.target===$('modal'))closeModal()};window.closeModal=closeModal;
+let modalFocusOrigin=null;
+function modal(html,{kind='',focus=''}={}){
+ const layer=$('modal'),d=$('dialog');
+ if(!layer.classList.contains('show'))modalFocusOrigin=focus&&document.activeElement!==document.body?document.activeElement:null;
+ d.dataset.window=kind;d.dataset.focusedWindow=focus?'true':'false';
+ d.classList.remove('title-screen');d.innerHTML=html;d.classList.add('management-screen');
+ if(d.querySelector('.title-menu')){d.classList.add('title-screen');d.setAttribute('role','dialog');d.setAttribute('aria-modal','true');d.querySelector('h1').id='gameWindowTitle';d.setAttribute('aria-labelledby','gameWindowTitle');d.scrollTop=0;window.gameHUD?.hidePanels();layer.classList.add('show');return}
+ const heading=d.querySelector('h1'),eyebrow=d.querySelector('.eyebrow'),header=document.createElement('header');header.className='game-window-header';
+ const copy=document.createElement('div');copy.className='game-window-heading';
+ if(eyebrow)copy.append(eyebrow);if(heading){heading.id='gameWindowTitle';copy.append(heading)}else{const h=document.createElement('h1');h.id='gameWindowTitle';h.textContent='Blockshire';copy.append(h)}
+ const close=document.createElement('button');close.type='button';close.className='window-close';close.setAttribute('aria-label','Close window');close.textContent='×';close.onclick=closeModal;header.append(copy,close);
+ const footer=d.querySelector(':scope > .window-actions');
+ footer?.remove();
+ const content=document.createElement('div');content.className='window-scroll';while(d.firstChild)content.append(d.firstChild);
+ d.append(header,content);if(footer)d.append(footer);
+ d.setAttribute('role','dialog');d.setAttribute('aria-modal','true');d.setAttribute('aria-labelledby','gameWindowTitle');
+ d.scrollTop=0;window.gameHUD?.hidePanels();layer.classList.add('show');
+ if(focus)d.querySelector(focus)?.focus({preventScroll:true});
+}
+function closeModal(){
+ const d=$('dialog'),layer=$('modal'),wasOpen=layer.classList.contains('show');
+ if(d.classList.contains('title-screen')){d.classList.remove('title-screen');S.tutorialIntroduced=true;saveGame(true)}
+ layer.classList.remove('show');window.gameHUD?.sync();if(lineDraw)clearLine();
+ if(wasOpen){
+  const origin=modalFocusOrigin;modalFocusOrigin=null;
+  if(origin?.isConnected&&origin.getClientRects().length)origin.focus({preventScroll:true});
+  else if(d.dataset.focusedWindow==='true'){
+   const key=d.dataset.window==='intro'?'people':'tools';
+   const fallback=touchGame()?$('mobileNav')?.querySelector('[data-mobile-tab="'+key+'"]'):$('quickSettings');
+   fallback?.focus({preventScroll:true})
+  }
+ }
+}
+$('modal').onclick=e=>{if(e.target===$('modal'))closeModal()};
+window.closeModal=closeModal;
+document.addEventListener('keydown',e=>{
+ const d=$('dialog');
+ if(e.key!=='Tab'||d.dataset.focusedWindow!=='true'||!$('modal').classList.contains('show'))return;
+ const items=[...d.querySelectorAll('button:not([disabled]),summary,input:not([disabled]),select:not([disabled]),a[href]')].filter(n=>n.getClientRects().length>0);
+ if(!items.length)return;
+ const active=document.activeElement,first=items[0],last=items.at(-1);
+ if(!items.includes(active)||(!e.shiftKey&&active===last)||(e.shiftKey&&active===first)){
+  e.preventDefault();(e.shiftKey?last:first).focus()
+ }
+});
 function traderQuotes(){return [['Sell 10 wood','wood',10,'gold',15],['Sell 10 stone','stone',10,'gold',14],['Sell 8 food','food',8,'gold',18],['Sell 3 ore','ore',3,'gold',20],['Sell 1 emerald','emerald',1,'gold',20],['Sell 20 redstone','redstone',20,'gold',12],['Sell 20 arrows','arrows',20,'gold',8],['Sell 5 armour','gear',5,'gold',15],['Sell 5 quartz','quartz',5,'gold',10],['Buy 10 wood','gold',24,'wood',10],['Buy 10 stone','gold',24,'stone',10],['Buy 10 food','gold',32,'food',10],['Buy 1 armour','gold',30,'gear',1],['Buy 12 arrows','gold',12,'arrows',12],['Buy emerald','gold',25,'emerald',1]].map(a=>has('market')&&a[3]==='gold'?[...a.slice(0,4),Math.floor(a[4]*(1.1+.1*bestLevel('market')))]:a).map(lifeQuote)}
 let tradeTab='sell';window.setTradeTab=t=>{if(['sell','buy'].includes(t)){tradeTab=t;tradeUI(true)}};function tradeUI(keep=false){if(keep!==true)tradeTab='sell';let active=traderHere();modal(`<div class="eyebrow">${active?'Wandering trader · In town':'Wandering trader · '+traderLabel()}</div><h1>Trading post</h1>${active&&S.trader.specialist?'<p>'+escapeText(S.trader.specialist)+' visiting · <button onclick="openLifeVisitors()">View commission</button></p>':''}<p>${active?'Exchange your surplus resources for gold and emeralds, or buy supplies.':traderLabel()+'. Traders travel physically through the world and need a clear route into the village.'}</p>${active?`<div class="trade-tabs"><button class="${tradeTab==='sell'?'active':''}" onclick="setTradeTab('sell')">Sell</button><button class="${tradeTab==='buy'?'active':''}" onclick="setTradeTab('buy')">Buy</button></div>`+traderQuotes().filter(a=>a[0].toLowerCase().startsWith(tradeTab)).map((a,i)=>`<div class="row line"><span>${a[0]} <small class="muted">${a[2]} ${icons[a[1]]} → ${a[4]} ${icons[a[3]]}</small></span><button ${S.r[a[1]]<a[2]?'disabled':''} onclick="doTrade('${a[1]}',${a[2]},'${a[3]}',${a[4]})">${tradeTab==='sell'?'Sell':'Buy'}</button></div>`).join(''):(!S.tutorialTraderUsed&&!S.trader&&R()==='Overworld'?'<button onclick="callMerchant()">Invite first trader (once)</button>':'')}${traderVisible()?'<button onclick="focusTrader()">Locate trader</button>':''}<button onclick="closeModal()">Close</button>`)}window.doTrade=(a,n,b,m)=>{if(!traderHere()||S.r[a]<n||!traderQuotes().some(q=>q[1]===a&&q[2]===n&&q[3]===b&&q[4]===m))return;if(!storageCanExchange(a,n,b,m))return toast('Not enough storage space for this purchase.');pay({[a]:n});add(b,m);lifeTrade(a==='gold'?b:a,a==='gold',a==='gold'?m:n);log(`Traded ${n} ${a} for ${m} ${b}.`);tradeUI(true);renderUI()};window.callMerchant=()=>{if(S.tutorialTraderUsed||S.trader||R()!=='Overworld')return;if(beginVisit()){S.tutorialTraderUsed=true;closeModal();if(!speed){speed=1;document.querySelectorAll('[data-speed]').forEach(b=>b.classList.toggle('active',+b.dataset.speed===1))}focusTrader();saveGame(true)}else tradeUI();renderUI()};
 function realmUI(){modal(`<div class="eyebrow">Beyond the Overworld</div><h1>Realms</h1><p>Construct portals to reach different lands. Your workers travel with you only when you send them.</p>${['Overworld','Nether','End'].map(r=>`<div class="row line"><span><b>${r}</b><br><small class="muted">${r==='Nether'?'Lava rivers, quartz and ore':r==='End'?'Pale terrain, rare gems and ore':'Forests, rivers and settlement'}</small></span><button ${S.unlocks.includes(r)?'':'disabled'} onclick="travel('${r}')">${R()===r?'Current':S.unlocks.includes(r)?'Enter':'Locked'}</button></div>`).join('')}<button onclick="closeModal()">Close</button>`)}window.travel=r=>{if(!S.unlocks.includes(r))return;if(r!==R()){let w=localAdults().find(w=>w.role==='Idle'&&!w.clearOrder&&!w.partnerId&&!w.children.length&&!w.parents.length)||localAdults().find(w=>!w.clearOrder&&!w.partnerId&&!w.children.length&&!w.parents.length);if(w&&w.id===governance().mayorId)w=null;if(w&&(!S.workers.some(w=>w.realm===r)||r==='Overworld'&&workers().length===1)){w.realm=r;w.homeId=null;w.x=0;w.z=1;setRole(w,r==='Overworld'?'Woodcutter':'Idle')}S.realm=r;selected=null;mode=null;terrainDirty=objectsDirty=uiDirty=true;home();log(`Entered the ${r}.`)}closeModal();renderUI()};
-function audioSettings(){let a=window.BlockshireAudio,c=a?.settings;if(!c)return toast('Audio is unavailable.');modal(`<div id="audioSettingsPanel"><div class="eyebrow">Game settings</div><h1>Audio</h1><div class="settings-tabs"><button class="gold" onclick="audioSettings()">Audio</button><button onclick="graphicsSettings()">Graphics</button></div><p>Original Blockshire music and environmental sounds. Changes save automatically on this device.</p><div class="audio-option"><div><b>Music</b><small>Gentle day and night soundtrack</small></div><button id="musicToggle" aria-pressed="${c.music}" onclick="toggleAudio('music')">${c.music?'On':'Off'}</button></div><label class="audio-slider" for="musicVolume"><span>Music volume</span><output id="musicValue">${c.musicVolume}%</output><input type="range" id="musicVolume" min="0" max="100" value="${c.musicVolume}" oninput="setAudioVolume('musicVolume',this.value)"></label><div class="audio-option"><div><b>Sound effects</b><small>Work, construction, wildlife, water and alerts</small></div><button id="effectsToggle" aria-pressed="${c.effects}" onclick="toggleAudio('effects')">${c.effects?'On':'Off'}</button></div><label class="audio-slider" for="effectsVolume"><span>Effects volume</span><output id="effectsValue">${c.effectsVolume}%</output><input type="range" id="effectsVolume" min="0" max="100" value="${c.effectsVolume}" oninput="setAudioVolume('effectsVolume',this.value)"></label><p class="muted">Audio starts after your first interaction and is muted when the tab is hidden. ${a.available?'':'This browser does not support Web Audio.'}</p><button onclick="BlockshireAudio.sound('preview')">Test effects</button><button onclick="BlockshireAudio.reset();audioSettings()">Reset defaults</button><button onclick="gameMenu()">‹ Settings</button><button class="gold" onclick="closeModal()">Done</button></div>`)}window.audioSettings=audioSettings;window.toggleAudio=k=>{let a=window.BlockshireAudio;if(!a||!['music','effects'].includes(k))return;a.set(k,!a.settings[k]);let b=$(k+'Toggle');b.textContent=a.settings[k]?'On':'Off';b.setAttribute('aria-pressed',String(a.settings[k]))};window.setAudioVolume=(k,v)=>{let a=window.BlockshireAudio;if(!a||!['musicVolume','effectsVolume'].includes(k))return;a.set(k,v);$(k==='musicVolume'?'musicValue':'effectsValue').textContent=a.settings[k]+'%'};
+function audioControls(expanded=false,heading=true){
+ const audio=window.BlockshireAudio,c=audio?.settings;
+ if(!c)return '<p class="muted">Audio settings are unavailable.</p>';
+ const toggle=(key,label)=>`<button type="button" class="audio-switch" id="${key}Toggle" aria-label="${label}" aria-pressed="${c[key]}" onclick="toggleAudio('${key}')"><span>${label}</span><span class="audio-switch-state" data-audio-state aria-hidden="true">${c[key]?'On':'Off'}</span></button>`;
+ const volume=(key,label)=>`<label class="audio-volume" for="${key}Volume"><span>${label}</span><output id="${key}Value" for="${key}Volume">${c[key+'Volume']}%</output><input type="range" id="${key}Volume" min="0" max="100" value="${c[key+'Volume']}" aria-label="${label}" aria-valuetext="${c[key+'Volume']}%" oninput="setAudioVolume('${key}Volume',this.value)"></label>`;
+ return `<section id="audioSettingsPanel" class="sound-settings"${heading?' aria-labelledby="soundHeading"':' aria-label="Audio preferences"'}>${heading?'<h2 id="soundHeading">Audio</h2>':''}
+  <div class="audio-choices">${toggle('music','Music')}${toggle('effects','Sound effects')}</div>
+  <details class="sound-levels"${expanded?' open':''}><summary>Volume &amp; test sound</summary><div class="sound-levels-body">
+   ${volume('music','Music volume')}${volume('effects','Sound effects volume')}
+   <div class="sound-level-actions"><button type="button" id="previewSound" onclick="BlockshireAudio.sound('preview')"${c.effects&&c.effectsVolume>0?'':' disabled'}>Test sound</button><button type="button" onclick="resetAudioPreferences()">Reset audio defaults</button></div>
+   <p class="muted">${audio.available?'Changes save on this device. The game is silent in a hidden tab.':'This browser does not support Web Audio.'}</p>
+  </div></details>
+ </section>`;
+}
+function audioSettings(){
+ modal('<div class="eyebrow">Settings</div><h1>Audio</h1>'+audioControls(true,false)+
+  '<footer class="window-actions"><button type="button" onclick="gameMenu()">Back to settings</button><button type="button" class="gold" onclick="closeModal()">Done</button></footer>',
+  {kind:'audio',focus:'#musicToggle'});
+}
+function syncAudioControls(c,kind){
+ const keys=kind?[kind]:['music','effects'];
+ for(const key of keys){
+  const button=$(key+'Toggle'),volume=$(key+'Volume'),percent=$(key+'Value');
+  if(button){
+   button.setAttribute('aria-pressed',String(c[key]));
+   button.querySelector('[data-audio-state]').textContent=c[key]?'On':'Off';
+  }
+  if(volume){volume.value=c[key+'Volume'];volume.setAttribute('aria-valuetext',c[key+'Volume']+'%')}
+  if(percent)percent.textContent=c[key+'Volume']+'%';
+ }
+ const test=$('previewSound');if(test)test.disabled=!c.effects||c.effectsVolume<=0;
+}
+window.audioSettings=audioSettings;
+window.toggleAudio=key=>{
+ const audio=window.BlockshireAudio;if(!audio||!['music','effects'].includes(key))return;
+ audio.set(key,!audio.settings[key]);syncAudioControls(audio.settings,key);
+};
+window.setAudioVolume=(key,value)=>{
+ const audio=window.BlockshireAudio;if(!audio||!['musicVolume','effectsVolume'].includes(key))return;
+ audio.set(key,value);syncAudioControls(audio.settings,key==='musicVolume'?'music':'effects');
+};
+window.resetAudioPreferences=()=>{
+ const audio=window.BlockshireAudio;if(!audio)return;
+ audio.reset();syncAudioControls(audio.settings);
+};
 function worldSound(name,p=null,strength=1){if(!window.BlockshireAudio||document.hidden)return;let d=p?Math.hypot(p.x-target[0],p.z-target[2]):0,range=Math.max(10,distance*.9);if(p&&d>range)return;let dx=p?p.x-target[0]:0,dz=p?p.z-target[2]:0,pan=p?clamp((dx*Math.cos(az)-dz*Math.sin(az))/range,-1,1):0;window.BlockshireAudio.sound(name,strength*(p?Math.max(.08,1-d/range):1),pan)}
 let audioUpdateAt=-Infinity;function updateWorldAudio(now){if(!window.BlockshireAudio||now-audioUpdateAt<450)return;audioUpdateAt=now;let water=0;if(R()==='Overworld'){let d=Math.abs(target[2]-river(target[0]));water=Math.max(0,1-d/12)*Math.min(1,24/distance)}window.BlockshireAudio.updateScene({night:nightHours(),realm:R(),danger:S.events.some(e=>e.realm===R()&&e.hp>0),water,paused:speed===0||$('modal').classList.contains('show')});if(speed===0||$('modal').classList.contains('show'))return;let nearby=workers().filter(w=>!w.sleepState&&dist2(w,{x:target[0],z:target[2]})<Math.max(10,distance*.7));let walking=nearby.find(w=>S.elapsed-(w.movedAt??-100)<.16);if(walking)worldSound('step',walking,.28);let working=nearby.find(w=>w.phase==='work'&&S.elapsed-(w.movedAt??-100)>.16);if(working)worldSound(working.role==='Woodcutter'?'chop':working.role==='Miner'?'mine':working.role==='Fisher'?'fish':'step',working,.5)}
-function helpUI(){modal('<div class="eyebrow">Field guide</div><h1>Controls</h1><h3>Explore</h3><p>Drag to orbit · right-drag to pan · scroll to zoom. On touchscreens, drag with one finger to pan. Pinch to zoom, twist to turn, or slide two fingers up or down together to tilt. After tilting, use Reset tilt to return to the normal angle. Switch one-finger camera mode in Menu.</p><h3>Build</h3><p>Open Build and select a blueprint. On a phone, tap the terrain to position the preview, then tap Build here. Use Find if the preview leaves the screen. On a computer, click a green placement tile to build.</p><h3>Manage</h3><p>Select a villager or building to inspect it. Follow the current quest for your next step.</p><button onclick="gameMenu()">‹ Settings</button> <button class="gold" onclick="closeModal()">Back to game</button> <button onclick="restartTutorial();closeModal()">Restart guided tips</button>')}
+function helpUI(){modal('<div class="eyebrow">Field guide</div><h1>Controls</h1><h3>Explore</h3><p>Drag to orbit · right-drag to pan · scroll to zoom. On touchscreens, drag with one finger to pan. Double-tap and keep the second finger down, then drag up to zoom in or down to zoom out. You can also pinch to zoom and twist to turn. Slide two fingers together to tilt up or down and turn left or right, even diagonally. Reset tilt restores the normal angle. Change one-finger drag in Menu.</p><h3>Build</h3><p>Open Build and select a blueprint. On a phone, tap the terrain to position the preview, then tap Build here. Use Find if the preview leaves the screen. On a computer, click a green placement tile to build.</p><h3>Manage</h3><p>Select a villager or building to inspect it. Follow the current quest for your next step.</p><button onclick="gameMenu()">‹ Settings</button> <button class="gold" onclick="closeModal()">Back to game</button> <button onclick="restartTutorial();closeModal()">Restart guided tips</button>')}
 function titleScreen(){let existing=S.tutorialIntroduced||S.day>1||S.elapsed>1||S.buildings.some(b=>b.type==='house');modal('<div class="title-menu"><img src="logo.svg" alt=""><div class="title-kicker">KINGDOMS &amp; CONQUEST</div><h1>Blockshire</h1><div class="title-rule"></div><div class="title-actions"><button class="gold" onclick="enterKingdom()">'+(existing?'Continue':'Start playing')+'</button>'+(existing?'<button onclick="resetGame()">New game</button>':'')+'</div></div>');$('dialog').classList.add('title-screen')}
 window.enterKingdom=()=>{S.tutorialIntroduced=true;saveGame(true);closeModal();renderUI()};
 function menuRow(icon,title,desc,action){return '<button class="menu-row" onclick="'+action+'"><span class="menu-symbol" aria-hidden="true">'+icon+'</span><span class="menu-label"><b>'+title+'</b><small>'+desc+'</small></span><span class="menu-chevron" aria-hidden="true">›</span></button>'}
-window.gameMenu=()=>{modal('<h1>Settings</h1><div class="pause-summary"><img src="logo.svg" alt=""><div><b>Blockshire</b><small>'+escapeText(tier())+' · Day '+S.day+'</small></div><span class="pause-tag">Paused</span></div><button class="gold resume-game" onclick="closeModal()">Resume game</button><section class="menu-section settings-quick"><h3>Save &amp; recovery</h3>'+menuRow('↓','Save game','Save your current kingdom','saveGame();closeModal()')+menuRow('↗','Save & world management','Export, import and recover a world','openSaveManagement()')+'</section><section class="menu-section"><h3>Gameplay & preferences</h3>'+menuRow('◷','Gameplay · Offline progress','Work while you are away','openOfflineSettings()')+menuRow('♜','Leadership','Settlement governance and assistant controls','openGovernance()')+menuRow('▣','Graphics','Visual quality and performance','graphicsSettings()')+menuRow('♫','Audio','Music and sound effects','audioSettings()')+menuRow('⌨','Controls & tutorials','Camera, building and tutorial tips','helpUI()')+'</section><section class="menu-section"><h3>Support</h3>'+menuRow('≡','Diagnostics','Game logs, worker status and performance','openDiagnostics()')+'</section>'+'<details class="menu-section advanced-world"><summary>Reset options</summary><button class="menu-row danger reset-world-row" onclick="resetGame()"><span class="menu-symbol" aria-hidden="true">↻</span><span class="menu-label"><b>Reset world</b><small>Start again from day one · backup retained</small></span><span class="menu-chevron" aria-hidden="true">›</span></button></details>'+(new URLSearchParams(location.search).has('dev')?'<section class="menu-section"><h3>Testing tools</h3>'+menuRow('◇','Demo kingdom','Load a test world','loadDemo()')+'</section>':''))};
+window.gameMenu=()=>{modal('<h1>Settings</h1><div class="pause-summary"><img src="logo.svg" alt=""><div><b>Blockshire</b><small>'+escapeText(tier())+' · Day '+S.day+'</small></div><span class="pause-tag">Paused</span></div><button id="resumeSettings" class="gold resume-game" onclick="closeModal()">Resume game</button>'+audioControls()+'<section class="menu-section settings-quick"><h3>Save &amp; recovery</h3>'+menuRow('↓','Save game','Save your current kingdom','saveGame();closeModal()')+menuRow('↗','Save & world management','Export, import and recover a world','openSaveManagement()')+'</section><section class="menu-section"><h3>Gameplay & preferences</h3>'+menuRow('◷','Gameplay · Offline progress','Work while you are away','openOfflineSettings()')+menuRow('♜','Leadership','Settlement governance and assistant controls','openGovernance()')+menuRow('▣','Graphics','Visual quality and performance','graphicsSettings()')+menuRow('⌨','Controls & tutorials','Camera, building and tutorial tips','helpUI()')+'</section><section class="menu-section"><h3>Support</h3>'+menuRow('≡','Diagnostics','Game logs, worker status and performance','openDiagnostics()')+'</section>'+'<details class="menu-section advanced-world"><summary>Reset options</summary><button class="menu-row danger reset-world-row" onclick="resetGame()"><span class="menu-symbol" aria-hidden="true">↻</span><span class="menu-label"><b>Reset world</b><small>Start again from day one · backup retained</small></span><span class="menu-chevron" aria-hidden="true">›</span></button></details>'+(new URLSearchParams(location.search).has('dev')?'<section class="menu-section"><h3>Testing tools</h3>'+menuRow('◇','Demo kingdom','Load a test world','loadDemo()')+'</section>':''),{kind:'settings',focus:'#resumeSettings'})};
 window.openSaveManagement=()=>modal('<div class="eyebrow">Game menu</div><h1>Saved worlds</h1><section class="menu-section">'+menuRow('↓','Export save','Download a backup','exportKingdom()')+menuRow('↑','Import save','Load a backup file','importKingdom()')+menuRow('↶','Recover autosave','Restore the previous autosave','recoverKingdom()')+menuRow('↶','Restore previous village','Recover a world from before a reset','restoreVillage()')+'</section>'+(new URLSearchParams(location.search).has('dev')?'<section class="menu-section"><h3>Developer</h3>'+menuRow('◇','Demo kingdom','Load a test world','loadDemo()')+menuRow('≡','Developer settings','Debug controls','openDevSettings()')+'</section>':'')+'<section class="menu-section"><h3>Start over</h3><button class="danger" onclick="resetGame()">Reset kingdom</button><p class="muted">Start a new world. Your current kingdom is backed up before resetting.</p></section><button onclick="gameMenu()">‹ Settings</button>');
 window.openResourceLedger=()=>{modal('<div class="eyebrow">Kingdom inventory</div><h1>Resources</h1><div class="inventory-grid">'+Object.entries(S.r).filter(([k,v])=>v>0||['wood','stone','food','gold'].includes(k)).map(([k,v])=>'<div><span>'+(icons[k]||'')+' '+escapeText(k)+'</span><b>'+Math.floor(v).toLocaleString()+'</b></div>').join('')+'</div><button onclick="openTownStorage()">Manage storage</button> <button class="gold" onclick="closeModal()">Done</button>')};
 
@@ -848,7 +926,14 @@ function tutorialFrame(t){
  if(!blocked)for(let el of document.querySelectorAll('.top>.panel,#questGuide,#tutorialHint,#mobileNav,#right.show,#left.show,#buildDock.mobile-open,#buildDock.mobile-placement,#managementDock.mobile-open,.cam.mobile-open,#mapDock.phone-map-open,#worldToolBar,#councilNotice')){if(tutorialVisible(el)&&tutorialRectOverlaps(rect,el.getBoundingClientRect())){blocked=true;break}}
  m.hidden=blocked
 }
-function tutorialWelcome(){modal('<div class="eyebrow">Chapter I · A new home</div><h1>Welcome to Blockshire</h1><p>You are the Chief of a new settlement. Your first villager needs work and shelter.</p><div class="guide-intro"><p><b>1. Explore</b> · Drag to move or rotate the camera. Pinch on a phone, or scroll on a computer to zoom.</p><p><b>2. Follow the gold highlights</b> · They point to the next button or object. Tap the villager to assign a profession.</p><p><b>3. Build at your own pace</b> · Your quest guide teaches new features as they unlock.</p></div><button class="gold" onclick="startGuidedGame()">Start guided game</button> <button onclick="skipGuidedGame()">Play without tips</button>')}
+function tutorialWelcome(){
+ modal('<div class="eyebrow">Chapter I · A new home</div><h1>Welcome to Blockshire</h1>'+
+  '<p class="intro-lead">A new settlement starts with one villager. You decide how it grows.</p>'+
+  '<article class="intro-first"><span class="intro-step" aria-hidden="true">01</span><div><div class="eyebrow">Your first task</div><h2>Give your villager a job</h2><p>Open People, choose your villager and assign the Woodcutter profession. You’ll use that timber for your first cottage.</p></div></article>'+
+  '<p class="intro-guide"><b>Look for the gold hints.</b> They show you what to do next as new features unlock.</p>'+
+  '<footer class="window-actions"><button type="button" onclick="skipGuidedGame()">Play without tips</button><button type="button" id="beginGuided" class="gold" onclick="startGuidedGame()">Start guided game</button></footer>',
+  {kind:'intro',focus:'#beginGuided'});
+}
 window.startGuidedGame=()=>{S.progression.guideWelcome=true;S.progression.tutorialDismissed=false;questCollapsed=touchGame();closeModal();saveGame(true);renderUI()};
 window.skipGuidedGame=()=>{S.progression.guideWelcome=true;window.dismissTutorial();closeModal()};
 function tutorialModalGuide(q){let d=$('dialog'),h=d.querySelector('#gameWindowTitle')?.textContent||'',targetEl=null,tip='',key='';
@@ -863,7 +948,7 @@ function tutorialModalGuide(q){let d=$('dialog'),h=d.querySelector('#gameWindowT
  else if(h==='Great projects'){key='projects';targetEl=find('[onclick^="lifeFund("]');tip='Fund stages whenever you have spare resources. Projects never expire.'}
  else if(h==='World landmarks'){key='landmarks';targetEl=find('[onclick^="lifeFocusLandmark("], [onclick^="lifeRestore("]');tip='Locate a cache, collect it and contribute restoration materials to preserve the monument.'}
  else if(h==='Travelling specialists'){key='visitors';targetEl=find('[onclick^="lifeCommission("]');tip='Complete commissions when you have spare supplies. They stay available after the visitor leaves.'}
- else if(h==='Settings'){key='settings';tip='Change preferences here. Save and reset actions are grouped at the top.'}
+ else if(h==='Settings'){key='settings';tip='Change preferences here. Music and sound are right here. Save and recover below.'}
  else if(h==='Living economy'){key='economy';tip='Review prices before buying or selling. Supplies, seasons and recent trading influence prices.'}
  else if(h==='Settlement reputations'){key='reputation';tip='Each settlement has its own scores. Improve local services, jobs and defences to build its reputation.'}
  else if(h==='Offline progress'){key='offline';tip='Enable limited work while away. You can return whenever you want without raids or hunger being simulated in your absence.'}
@@ -1657,8 +1742,44 @@ function screenRay(cx,cy){let rect=canvas.getBoundingClientRect(),eye=eyePositio
 function panPlane(cx,cy,y){let {eye,dir}=screenRay(cx,cy);if(dir[1]>-.065)return null;let t=(y-eye[1])/dir[1];if(t<0||t>distance*6)return null;return [eye[0]+dir[0]*t,y,eye[2]+dir[2]*t]}
 function panCamera(x0,y0,x1,y1){stopFollowing();let a=panPlane(x0,y0,target[1]),b=panPlane(x1,y1,target[1]);let dx=x1-x0,dy=y1-y0,s=2*distance*Math.tan(.73/2)/Math.max(1,canvas.clientHeight),sx=a&&b?a[0]-b[0]:(-Math.cos(az)*dx-Math.sin(az)*dy/Math.max(.35,Math.sin(el)))*s,sz=a&&b?a[2]-b[2]:(Math.sin(az)*dx-Math.cos(az)*dy/Math.max(.35,Math.sin(el)))*s;let max=Math.hypot(dx,dy)*s*3,mag=Math.hypot(sx,sz);if(mag>max&&mag>0){sx*=max/mag;sz*=max/mag}target[0]=clamp(target[0]+sx,MIN,MAX);target[2]=clamp(target[2]+sz,MIN,MAX)}
 window.cancelPlacement=()=>{resetTools();mode=null;selected=null;hover=null;overlayKey='';renderUI();renderSelection(true)};
-const touchPoints=new Map();let touchMulti=false,touchCameraMode='pan';try{if(localStorage.getItem(KEY+'-touch-camera-v2')==='orbit')touchCameraMode='orbit'}catch(_){};window.toggleTouchCamera=()=>{touchCameraMode=touchCameraMode==='orbit'?'pan':'orbit';try{localStorage.setItem(KEY+'-touch-camera-v2',touchCameraMode)}catch(_){};window.gameHUD?.sync();toast(touchCameraMode==='orbit'?'One finger rotates · two fingers pan and zoom':'One finger pans · two fingers rotate and zoom')};
-let touchCameraGesture=null,touchCameraFrame=0;
+const touchPoints=new Map();let touchMulti=false,touchCameraMode='pan';try{if(localStorage.getItem(KEY+'-touch-camera-v2')==='orbit')touchCameraMode='orbit'}catch(_){};window.toggleTouchCamera=()=>{touchCameraMode=touchCameraMode==='orbit'?'pan':'orbit';try{localStorage.setItem(KEY+'-touch-camera-v2',touchCameraMode)}catch(_){};window.gameHUD?.sync();toast(touchCameraMode==='orbit'?'One finger turns the camera':'One finger pans the camera')};
+let touchCameraGesture=null,touchCameraFrame=0,pendingWorldTap=null;
+const MAP_TAP_GAP=260,MAP_TAP_RADIUS=30,MAP_TAP_AGE=300;
+function worldTapContext(){
+ return [S,R(),mode,moveId,expandMode,flattenMode,removePathMode,inspectTool,touchBuildDrawing,
+  touchPlacement(),document.body.dataset.hudPanel,militaryState().placing];
+}
+function tapContextMatches(tap){
+ return touchGame()&&!player&&!$('modal').classList.contains('show')&&
+  worldTapContext().every((value,i)=>value===tap.context[i]);
+}
+function finishWorldTap(commit=false){
+ const tap=pendingWorldTap;pendingWorldTap=null;
+ if(!tap)return;
+ clearTimeout(tap.timer);
+ if(commit&&tap.action&&tapContextMatches(tap)){
+  clickWorld({clientX:tap.x,clientY:tap.y,pointerType:'touch'});
+  if(touchPlacement())renderTouchPlacement()
+ }
+}
+function queueWorldTap(e,drag,action){
+ if(!touchGame()){if(action)clickWorld(e);return}
+ if(e.timeStamp-drag.startedAt>MAP_TAP_AGE)return;
+ finishWorldTap(true);
+ const tap={x:e.clientX,y:e.clientY,at:e.timeStamp,action,context:worldTapContext()};
+ pendingWorldTap=tap;tap.timer=setTimeout(()=>{if(pendingWorldTap===tap)finishWorldTap(true)},MAP_TAP_GAP);
+}
+function takeMapZoom(e){
+ const tap=pendingWorldTap;
+ if(!tap)return false;
+ const gap=e.timeStamp-tap.at;
+ const match=gap>=0&&gap<=MAP_TAP_GAP&&Math.hypot(e.clientX-tap.x,e.clientY-tap.y)<=MAP_TAP_RADIUS&&tapContextMatches(tap);
+ // A matched map gesture consumes both taps, even when the second finger never drags.
+ finishWorldTap(!match);
+ return match
+}
+document.addEventListener('pointerdown',e=>{if(e.target!==canvas&&pendingWorldTap)finishWorldTap()},true);
+document.addEventListener('keydown',e=>{if(pendingWorldTap&&e.key==='Escape')finishWorldTap()},true);
 function touchPair(){
  const [a,b]=touchPoints.values();
  return a&&b?{a,b,x:(a.x+b.x)/2,y:(a.y+b.y)/2,d:Math.max(8,Math.hypot(a.x-b.x,a.y-b.y)),angle:Math.atan2(b.y-a.y,b.x-a.x)}:null
@@ -1674,7 +1795,7 @@ window.resetTouchTilt=()=>{
 };
 function startTouchCameraGesture(){
  const p=touchPair();
- if(p)touchCameraGesture={start:p,last:p,kind:null,waitUntil:0,canTilt:touchGame()&&!expandMode&&p.d>=30&&Math.abs(p.a.x-p.b.x)>=1.12*Math.abs(p.a.y-p.b.y)}
+ if(p)touchCameraGesture={start:p,last:p,kind:null,waitUntil:0,canOrbit:touchGame()&&!expandMode&&p.d>=24}
 }
 function stopTouchCameraGesture(commit=false){
  if(touchCameraFrame){cancelAnimationFrame(touchCameraFrame);touchCameraFrame=0}
@@ -1691,19 +1812,17 @@ function advanceTouchCamera(final){
  if(!g.kind){
   const start=g.start,dx=to.x-start.x,dy=to.y-start.y;
   const ax=to.a.x-start.a.x,ay=to.a.y-start.a.y,bx=to.b.x-start.b.x,by=to.b.y-start.b.y;
-  const scale=Math.abs(to.d-start.d),turn=Math.abs(touchAngle(start.angle,to.angle));
-  const vertical=g.canTilt&&Math.abs(dy)>=8&&Math.abs(dx)<=Math.abs(dy)*.55;
-  const pinch=scale>=Math.max(7,start.d*.08),twist=turn>.12&&Math.min(start.d,to.d)>=24;
-  if(vertical&&ay*by>0&&Math.min(Math.abs(ay),Math.abs(by))>=5&&
-     Math.abs(ay-by)<=Math.max(7,Math.abs(dy)*.42)&&!pinch&&!twist){
-   g.kind='tilt'
-  }else{
-   if(!pinch&&!twist&&Math.hypot(dx,dy)<9)return;
-   // Pointer moves are sent separately for each contact. Give the second
-   // finger one short window to catch up before locking an apparent twist.
-   const lagging=g.canTilt&&Math.abs(dy)>=4&&Math.abs(dx)<=Math.abs(dy)*.75&&
-    Math.abs(ax-bx)<Math.max(7,start.d*.10)&&(ay*by>=0||Math.min(Math.abs(ay),Math.abs(by))<3);
-   if(lagging&&!final){
+  const major=Math.max(Math.hypot(ax,ay),Math.hypot(bx,by)),minor=Math.min(Math.hypot(ax,ay),Math.hypot(bx,by));
+  const drift=Math.hypot(dx,dy),spread=Math.hypot(ax-bx,ay-by)*.5;
+  const pinch=Math.abs(to.d-start.d)>=Math.max(7,start.d*.08);
+  const twist=Math.abs(touchAngle(start.angle,to.angle))>.12&&Math.min(start.d,to.d)>=24;
+  const parallel=g.canOrbit&&drift>=8&&minor>=4&&drift>spread*1.5&&ax*bx+ay*by>0;
+  if(parallel)g.kind='orbit';
+  else{
+   if(!pinch&&!twist&&drift<9)return;
+   // Contacts can arrive one browser event apart. Wait briefly before treating
+   // a single moved finger as pinching or twisting, not as a diagonal orbit.
+   if(g.canOrbit&&minor<Math.min(5,major*.3)&&!final){
     const now=performance.now();g.waitUntil ||= now+44;
     if(now<g.waitUntil){queueTouchCamera();return}
    }
@@ -1711,15 +1830,21 @@ function advanceTouchCamera(final){
   }
  }
  const from=g.last;g.last=to;
- if(g.kind==='tilt'){
-  const shift=to.y-from.y;if(!shift)return;
-  stopFollowing();const next=clamp(el+shift*.006,.23,1.52);
-  if(next===el)return;
-  el=next;touchTiltUsed=Math.abs(el-DEFAULT_CAMERA_PITCH)>.004;overlayKey='';
-  window.gameHUD?.sync();
+ if(g.kind==='orbit'){
+  const deadzone=d=>Math.sign(d)*Math.max(0,Math.abs(d)-5);
+  const dx=deadzone(to.x-g.start.x)-deadzone(from.x-g.start.x);
+  const dy=deadzone(to.y-g.start.y)-deadzone(from.y-g.start.y);
+  if(!dx&&!dy)return;
+  stopFollowing();
+  const before=canResetTouchTilt(),pitch=clamp(el+dy*.006,.23,1.52);
+  az+=dx*.006;
+  if(pitch!==el){el=pitch;touchTiltUsed=Math.abs(el-DEFAULT_CAMERA_PITCH)>.004}
+  overlayKey='';
+  if(before!==canResetTouchTilt())window.gameHUD?.sync();
   return
  }
- // Original zoom, yaw and focal point preservation for non-tilt gestures.
+ // Pinch and twist retain their anchored zoom/yaw path. Territory overview
+ // also keeps the old two-finger pan rather than tilting its map.
  if(to.x===from.x&&to.y===from.y&&to.d===from.d&&to.angle===from.angle)return;
  stopFollowing();const anchor=panPlane(from.x,from.y,target[1]);
  const turn=touchAngle(from.angle,to.angle);
@@ -1752,6 +1877,7 @@ function abandonPlacementGesture(d){
 function touchDown(e){
  touchPoints.set(e.pointerId,{x:e.clientX,y:e.clientY});
  if(touchPoints.size===2){
+  finishWorldTap();
   if(!touchMulti){
    touchMulti=true;
    abandonPlacementGesture(drag);drag=null;
@@ -1790,16 +1916,21 @@ canvas.onpointerdown=e=>{
   playerLook={id:e.pointerId,x:e.clientX,y:e.clientY};return
  }
  const touching=e.pointerType==='touch';
+ let zoom=false;
  if(touching){
-  e.preventDefault();canvas.setPointerCapture(e.pointerId);
+  e.preventDefault();
+  if(!touchPoints.size)zoom=takeMapZoom(e);
+  if($('modal').classList.contains('show'))return;
+  canvas.setPointerCapture(e.pointerId);
   if(touchDown(e))return
- }
+ }else if(pendingWorldTap)finishWorldTap();
  if(drag||![0,1,2].includes(e.button))return;
  if(!touching){e.preventDefault();canvas.setPointerCapture(e.pointerId)}
  const staged=touchPlacement();
  drag={x:e.clientX,y:e.clientY,startX:e.clientX,startY:e.clientY,
   pan:touching?(staged||touchCameraMode==='pan'||expandMode):(e.button!==0||e.shiftKey||staged),
-  button:e.button,id:e.pointerId,moved:false,staged};
+  button:e.button,id:e.pointerId,moved:false,staged,startedAt:e.timeStamp,zoom};
+ if(zoom){canvas.style.cursor='ns-resize';if(staged)renderTouchPlacement();return}
  if(touching&&staged&&e.button===0){
   const ghost=pickTouchGhost(e);
   if(ghost){drag.ghost=ghost;canvas.style.cursor='grabbing';renderTouchPlacement();return}
@@ -1827,6 +1958,14 @@ canvas.onpointermove=e=>{
  if(e.pointerType==='touch'&&touchMove(e))return;
  if(drag&&e.pointerId===drag.id){
   const dx=e.clientX-drag.x,dy=e.clientY-drag.y;
+  if(drag.zoom){
+   if(!drag.moved){
+    if(Math.abs(dy)<6||Math.abs(dy)<Math.abs(dx)*.62)return;
+    drag.moved=true;stopFollowing()
+   }
+   if(dy)zoomAround(drag.startX,drag.startY,Math.exp(clamp(dy,-160,160)*.0085));
+   drag.x=e.clientX;drag.y=e.clientY;return
+  }
   if(!drag.moved&&Math.hypot(e.clientX-drag.startX,e.clientY-drag.startY)<(drag.ghost?5:3))return;
   drag.moved=true;
   if(drag.ghost){moveTouchGhost(e,drag.ghost);return}
@@ -1855,9 +1994,11 @@ function endDrag(e,click=false){
   if(staged)renderTouchPlacement();
   return
  }
+ if(d.zoom){if(staged)renderTouchPlacement();return}
  if(d.ghost){
-  // Touch-up only leaves a staged preview. It is not a world tap or a build.
+  // Touch-up only leaves a staged preview. The tap is eligible for zoom, not a build.
   if(d.moved)moveTouchGhost(e,d.ghost);
+  else if(touching)queueWorldTap(e,d,false);
   renderTouchPlacement();
   return
  }
@@ -1868,17 +2009,19 @@ function endDrag(e,click=false){
   }
   clearLine()
  }
- if(!d.moved&&(!d.pan||touching||staged)&&d.button===0)clickWorld(e);
+ if(!d.moved&&(!d.pan||touching||staged)&&d.button===0){
+  if(touching)queueWorldTap(e,d,true);else clickWorld(e)
+ }
  if(staged)renderTouchPlacement()
 }
 canvas.onpointerup=e=>endDrag(e,true);
 canvas.onpointercancel=e=>endDrag(e);
 canvas.onlostpointercapture=e=>endDrag(e);
 window.addEventListener('blur',()=>{
- abandonPlacementGesture(drag);drag=null;stopTouchCameraGesture();touchPoints.clear();touchMulti=false;canvas.style.cursor='grab';
+ finishWorldTap();abandonPlacementGesture(drag);drag=null;stopTouchCameraGesture();touchPoints.clear();touchMulti=false;canvas.style.cursor='grab';
  if(touchPlacement())renderTouchPlacement()
 });
-canvas.addEventListener('wheel',e=>{e.preventDefault();if(player){if(!player.firstPerson)distance=clamp(distance*Math.exp(e.deltaY*.0014),3,10);return}let before=panPlane(e.clientX,e.clientY,target[1]);let delta=e.deltaY*(e.deltaMode===1?16:e.deltaMode===2?canvas.clientHeight:1);distance=clamp(distance*Math.exp(clamp(delta,-180,180)*.0014),5,240);let after=panPlane(e.clientX,e.clientY,target[1]);if(before&&after){target[0]=clamp(target[0]+before[0]-after[0],MIN,MAX);target[2]=clamp(target[2]+before[2]-after[2],MIN,MAX)}},{passive:false});document.addEventListener('keydown',e=>{if(player){let k=e.key.toLowerCase();if(k==='v'&&!e.repeat){e.preventDefault();playerToggleView();return}if(k==='escape'){e.preventDefault();playerStop();return}if(['w','a','s','d','arrowup','arrowdown','arrowleft','arrowright','shift',' '].includes(k)){e.preventDefault();playerKeys.add(k);if(k===' '&&!e.repeat)playerJump()}return}if(e.key==='Escape'){e.preventDefault();if(window.gameHUD?.back())return;if(followedWorkerId!==null){window.stopFollowingWorker();return}if(lineDraw){window.clearDrawnLine();return}if(moveId!==null){let id=moveId;resetTools();selected=id==='town'?{kind:'town',id:'core'}:{kind:'building',id};renderUI();renderSelection(true);toast('Move cancelled');return}document.activeElement?.blur?.();closeModal();if(expandMode)toggleExpansion(false);resetTools();inspectTool=false;$('inspectTool').classList.remove('active');$('inspectTool').setAttribute('aria-pressed','false');selected=null;mode=null;overlayKey='';renderUI();renderSelection(true);return}if(['INPUT','SELECT','TEXTAREA'].includes(document.activeElement?.tagName))return;if(e.key.toLowerCase()==='r'&&canRotateBlueprint(mode)&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&!$('modal').classList.contains('show')&&!document.body?.classList.contains('hud-edit')){e.preventDefault();if(!e.repeat)window.rotateBlueprint();return}if(e.key===' '){e.preventDefault();speed=speed?0:1;document.querySelectorAll('[data-speed]').forEach(b=>b.classList.toggle('active',+b.dataset.speed===speed))}let k=e.key.toLowerCase(),s=distance*.035;if(['w','a','s','d','arrowup','arrowdown','arrowleft','arrowright'].includes(k))stopFollowing();if(k==='w'||k==='arrowup'){target[0]-=Math.sin(az)*s;target[2]-=Math.cos(az)*s}if(k==='s'||k==='arrowdown'){target[0]+=Math.sin(az)*s;target[2]+=Math.cos(az)*s}if(k==='a'||k==='arrowleft'){target[0]-=Math.cos(az)*s;target[2]+=Math.sin(az)*s}if(k==='d'||k==='arrowright'){target[0]+=Math.cos(az)*s;target[2]-=Math.sin(az)*s}target[0]=clamp(target[0],MIN,MAX);target[2]=clamp(target[2],MIN,MAX)});$('home').onclick=()=>{if(expandMode)toggleExpansion(false);home()};$('overhead').onclick=()=>{stopFollowing();target=[0,0,0];distance=220;el=1.48;az=.01;touchTiltUsed=false;window.gameHUD?.sync()};$('coverage').onclick=()=>{cover=!cover;$('coverage').classList.toggle('active',cover)};$('quality').onclick=()=>window.graphicsSettings();$('fullscreen').onclick=()=>{if(document.fullscreenElement)document.exitFullscreen();else document.documentElement.requestFullscreen?.()};window.addEventListener('beforeunload',()=>{saveGame(true)});
+canvas.addEventListener('wheel',e=>{e.preventDefault();if(player){if(!player.firstPerson)distance=clamp(distance*Math.exp(e.deltaY*.0014),3,10);return}let before=panPlane(e.clientX,e.clientY,target[1]);let delta=e.deltaY*(e.deltaMode===1?16:e.deltaMode===2?canvas.clientHeight:1);distance=clamp(distance*Math.exp(clamp(delta,-180,180)*.0014),5,240);let after=panPlane(e.clientX,e.clientY,target[1]);if(before&&after){target[0]=clamp(target[0]+before[0]-after[0],MIN,MAX);target[2]=clamp(target[2]+before[2]-after[2],MIN,MAX)}},{passive:false});document.addEventListener('keydown',e=>{if($('modal').classList.contains('show')){if(e.key==='Escape'){e.preventDefault();closeModal()}return}if(e.key!=='Escape'&&(e.target?.closest?.('input,select,textarea,[contenteditable=true]')||((e.key===' '||e.key==='Enter')&&e.target?.closest?.('button,summary,a[href]'))))return;if(player){let k=e.key.toLowerCase();if(k==='v'&&!e.repeat){e.preventDefault();playerToggleView();return}if(k==='escape'){e.preventDefault();playerStop();return}if(['w','a','s','d','arrowup','arrowdown','arrowleft','arrowright','shift',' '].includes(k)){e.preventDefault();playerKeys.add(k);if(k===' '&&!e.repeat)playerJump()}return}if(e.key==='Escape'){e.preventDefault();if(window.gameHUD?.back())return;if(followedWorkerId!==null){window.stopFollowingWorker();return}if(lineDraw){window.clearDrawnLine();return}if(moveId!==null){let id=moveId;resetTools();selected=id==='town'?{kind:'town',id:'core'}:{kind:'building',id};renderUI();renderSelection(true);toast('Move cancelled');return}document.activeElement?.blur?.();closeModal();if(expandMode)toggleExpansion(false);resetTools();inspectTool=false;$('inspectTool').classList.remove('active');$('inspectTool').setAttribute('aria-pressed','false');selected=null;mode=null;overlayKey='';renderUI();renderSelection(true);return}if(['INPUT','SELECT','TEXTAREA'].includes(document.activeElement?.tagName))return;if(e.key.toLowerCase()==='r'&&canRotateBlueprint(mode)&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&!$('modal').classList.contains('show')&&!document.body?.classList.contains('hud-edit')){e.preventDefault();if(!e.repeat)window.rotateBlueprint();return}if(e.key===' '){e.preventDefault();speed=speed?0:1;document.querySelectorAll('[data-speed]').forEach(b=>b.classList.toggle('active',+b.dataset.speed===speed))}let k=e.key.toLowerCase(),s=distance*.035;if(['w','a','s','d','arrowup','arrowdown','arrowleft','arrowright'].includes(k))stopFollowing();if(k==='w'||k==='arrowup'){target[0]-=Math.sin(az)*s;target[2]-=Math.cos(az)*s}if(k==='s'||k==='arrowdown'){target[0]+=Math.sin(az)*s;target[2]+=Math.cos(az)*s}if(k==='a'||k==='arrowleft'){target[0]-=Math.cos(az)*s;target[2]+=Math.sin(az)*s}if(k==='d'||k==='arrowright'){target[0]+=Math.cos(az)*s;target[2]-=Math.sin(az)*s}target[0]=clamp(target[0],MIN,MAX);target[2]=clamp(target[2],MIN,MAX)});$('home').onclick=()=>{if(expandMode)toggleExpansion(false);home()};$('overhead').onclick=()=>{stopFollowing();target=[0,0,0];distance=220;el=1.48;az=.01;touchTiltUsed=false;window.gameHUD?.sync()};$('coverage').onclick=()=>{cover=!cover;$('coverage').classList.toggle('active',cover)};$('quality').onclick=()=>window.graphicsSettings();$('fullscreen').onclick=()=>{if(document.fullscreenElement)document.exitFullscreen();else document.documentElement.requestFullscreen?.()};window.addEventListener('beforeunload',()=>{saveGame(true)});
 const GRAPHICS_PRESETS={HD:{shadows:true,bloom:true,water:true,fish:true},Auto:{shadows:true,bloom:false,water:true,fish:false},Low:{shadows:false,bloom:false,water:false,fish:false}};let graphics={...GRAPHICS_PRESETS.HD};
 let qualityMode='HD',renderScale=1,cameraMotionAt=-Infinity,perfFPS=0,perfMS=0,perfSampleAt=0,perfFrames=0,lastCameraKey='',cameraMoving=false;
 try{let saved=JSON.parse(localStorage.getItem(KEY+'-graphics')||'null');if(saved&&GRAPHICS_PRESETS[saved.preset]){qualityMode=saved.preset;graphics={...GRAPHICS_PRESETS[qualityMode]};for(let k of Object.keys(graphics))if(typeof saved.options?.[k]==='boolean')graphics[k]=saved.options[k]}}catch(_){}
@@ -2004,13 +2147,14 @@ function offlineWork(seconds){
  chapterIndex();return report
 }
 function offlineDuration(seconds){let minutes=Math.floor(seconds/60);return minutes<60?minutes+' min':Math.floor(minutes/60)+'h '+minutes%60+'m'}
+const OFFLINE_THREAT_REASON='Work paused safely because of an existing threat.';
 function settleOffline(now=Date.now()){
  let since=awaySince??S.offlineAt,eligible=awaySince!==null?awayEligible:S.offlineEligible;
  awaySince=null;awayEligible=false;backgroundMode='inactive';
  S.offlineAt=now;S.offlineEligible=false;
  let seconds=Number.isFinite(since)?Math.max(0,(now-since)/1000):0;
  if(seconds<120)return null;
- let reason=!backgroundEnabled?'Offline progress is disabled.':!eligible?'The game was paused when you left.':S.events.some(e=>e.hp>0)||S.buildings.some(b=>b.hp>0&&b.fire>0)?'Work paused safely because of an existing threat.':'';
+ let reason=!backgroundEnabled?'Offline progress is disabled.':!eligible?'The game was paused when you left.':S.events.some(e=>e.hp>0)||S.buildings.some(b=>b.hp>0&&b.fire>0)?OFFLINE_THREAT_REASON:'';
  let report=reason?{seconds:Math.floor(seconds),workSeconds:0,resources:{},buildings:[],construction:0,deliveries:0,reason}:offlineWork(seconds);
  backgroundSimulatedSeconds+=report.workSeconds;S.lastOfflineReport=report;let l=life();l.reports.unshift(report);l.reports=l.reports.slice(0,12);lifeLog('Returned after '+offlineDuration(seconds)+' · '+report.deliveries+' deliveries.');return report
 }
@@ -2018,11 +2162,11 @@ function beginAway(){
  if(loadingReplacementSave)return;
  if(awaySince===null){awaySince=Date.now();awayEligible=backgroundEnabled&&speed>0;backgroundMode=awayEligible?'offline':'paused';saveGame(true)}
 }
-function visibilityChanged(){let now=performance.now();if(document.hidden){beginAway()}else{backgroundFrozen=false;last=now;if(awaySince!==null){let report=settleOffline();saveGame(true);renderUI();if(report&&!$('modal').classList.contains('show'))window.openLifeReturn()}uiDirty=true}}
+function visibilityChanged(){let now=performance.now();if(document.hidden){beginAway()}else{backgroundFrozen=false;last=now;if(awaySince!==null){let report=settleOffline();saveGame(true);renderUI();if(shouldShowOfflineRecap(report)&&!$('modal').classList.contains('show'))window.openLifeReturn()}uiDirty=true}}
 function suspendBackground(){beginAway();backgroundFrozen=true;saveGame(true)}
 function resumeBackground(){backgroundFrozen=false;last=performance.now();visibilityChanged()}
 document.addEventListener('visibilitychange',visibilityChanged);document.addEventListener('freeze',suspendBackground);document.addEventListener('resume',resumeBackground);window.addEventListener('pagehide',suspendBackground);window.addEventListener('pageshow',e=>{if(e.persisted)resumeBackground()});
-window.openOfflineSettings=()=>{let report=S.lastOfflineReport;modal('<div class="eyebrow">Game settings</div><h1>Offline progress</h1><p>Villagers can make limited deliveries and advance existing construction while you are away. Up to two hours of absence count at a reduced rate, with at most two gathering trips per worker, twelve deliveries and two existing building orders per visit. No raids, hunger, population changes or mayor spending occur while away.</p><button class="gold" aria-pressed="'+backgroundEnabled+'" onclick="toggleBackgroundSimulation()">Offline progress: '+(backgroundEnabled?'On':'Off')+'</button>'+(report?'<h3>Last visit</h3><p>Away '+offlineDuration(report.seconds)+' · '+report.deliveries+' deliveries</p><p>'+costText(report.resources)+'</p>'+(report.buildings.length?'<p>'+report.buildings.map(escapeText).join(' · ')+'</p>':''):'')+'<button onclick="gameMenu()">‹ Settings</button>')};
+window.openOfflineSettings=()=>{let report=S.lastOfflineReport;modal('<div class="eyebrow">Game settings</div><h1>Offline progress</h1><p>Villagers can make limited deliveries and advance existing construction while you are away. Up to two hours of absence count at a reduced rate, with at most two gathering trips per worker, twelve deliveries and two existing building orders per visit. No raids, hunger, population changes or mayor spending occur while away.</p><button class="gold" aria-pressed="'+backgroundEnabled+'" onclick="toggleBackgroundSimulation()">Offline progress: '+(backgroundEnabled?'On':'Off')+'</button>'+(report?menuRow('↶','View last return','Deliveries and existing construction','openLifeReturn()'):'')+'<button onclick="gameMenu()">‹ Settings</button>')};
 window.openDevSettings=()=>window.openOfflineSettings();
 window.toggleBackgroundSimulation=()=>{backgroundEnabled=!backgroundEnabled;try{localStorage.setItem(KEY+'-background',backgroundEnabled?'on':'off')}catch(e){}saveGame(true);window.openOfflineSettings()};
 const frameProfile={simulation:0,geometry:0,render:0,ui:0},frameSamples=[],geometrySamples=[],geometryTotals={};let geometryCurrent=null;function measureGeometry(k,fn){let start=performance.now();try{return fn()}finally{let ms=performance.now()-start;if(geometryCurrent)geometryCurrent[k]=(geometryCurrent[k]||0)+ms;let p=geometryTotals[k]??={calls:0,totalMs:0,maxMs:0};p.calls++;p.totalMs+=ms;p.maxMs=Math.max(p.maxMs,ms)}}function frameSummary(){let result={};for(let k of Object.keys(frameProfile)){let a=frameSamples.map(p=>p[k]);result[k]={averageMs:a.length?a.reduce((n,v)=>n+v,0)/a.length:0,maxMs:a.length?Math.max(...a):0}}return result}function frame(t){if(!renderer)return;if(document.hidden){last=t;requestAnimationFrame(frame);return}try{cameraActivity(t);updateDetailOrigin();let frameStart=performance.now();let dt=Math.max(0,Math.min(.10,(t-last)/1000));optionalRoadBudget=2;last=t;let phase=performance.now();if(simulationAllowed())runSimulation(dt*speed);frameProfile.simulation=performance.now()-phase;phase=performance.now();updateFollowCamera(dt);playerTick(dt);geometryCurrent={frame:frameCount,navRevision,cameraMoving,terrainDirty,objectsDirty,sceneryDirty,speed};if(terrainDirty){terrainDirty=false;terrainData=measureGeometry('terrainGenerate',terrainGeometry);waterData=measureGeometry('waterGenerate',waterGeometry);measureGeometry('terrainUpload',()=>renderer.update('terrain',terrainData));measureGeometry('waterUpload',()=>renderer.update('water',waterData));terrainData=waterData=null}if((objectsDirty||sceneryDirty)&&!cameraMoving&&t-lastSceneryBuild>1000&&!geometryCurrent.terrainDirty){lastSceneryBuild=t;sceneryDirty=false;measureGeometry('scenery',()=>updateScenery(renderer))}else if(objectsDirty)sceneryDirty=true;if(objectsDirty){objectsDirty=false;objectData=measureGeometry('objectsGenerate',worldObjects);measureGeometry('objectsUpload',()=>renderer.update('objects',objectData));objectData=null}if(t-lastDynamic>(renderer.name==='Canvas 3D fallback'?80:cameraMoving?80:perfFPS<25?100:50)){lastDynamic=t;dynamicData=measureGeometry('dynamicGenerate',()=>dynamicGeometry(t/1000));measureGeometry('dynamicUpload',()=>renderer.update('dynamic',dynamicData))}measureGeometry('placement',()=>updatePlacementMesh(renderer));geometryCurrent.actors={...dynamicCounts};geometrySamples.push(geometryCurrent);if(geometrySamples.length>120)geometrySamples.shift();geometryCurrent=null;frameProfile.geometry=performance.now()-phase;phase=performance.now();renderer.render(t/1000);drawBloom();frameProfile.render=performance.now()-phase;phase=performance.now();updateWorldAudio(t);drawPlacementOverlay();renderTouchPlacement();tutorialFrame(t);if(t-uiAt>(cameraMoving?1200:750)){uiAt=t;renderUI()}else if(uiDirty&&t-questRefreshAt>=250){questRefreshAt=t;renderGoals();if($('right').classList.contains('show'))renderSelection()}if(toastUntil&&t>toastUntil){toastUntil=0;$('toast').hidden=true;$('toast').textContent=''}frameProfile.ui=performance.now()-phase;frameSamples.push({...frameProfile});if(frameSamples.length>60)frameSamples.shift();frameCount++;perfMS=performance.now()-frameStart;perfFrame(t);}catch(e){console.error('Frame failed',e);if(renderer?.name!=='Canvas 3D fallback'){recoverRenderer(e)}else{speed=0;showRenderNotice('World paused: '+e.message+' · save is unchanged');return}}requestAnimationFrame(frame)}
@@ -2370,7 +2514,7 @@ document.addEventListener('keyup',e=>playerKeys.delete(e.key.toLowerCase()));win
 }
 
 function loadingStage(text,percent){let status=$('loadingStatus'),bar=$('loadingProgress');if(status)status.textContent=text;if(bar)bar.style.width=percent+'%'}
-async function boot(){loadingStage('Reading your saved settlement…',18);await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));initPlayerControls();initDevMenu();$('toast').hidden=true;$('toast').textContent='';S.diagnosticLog=Array.isArray(S.diagnosticLog)?S.diagnosticLog.slice(-300):[];migrateMayorSigns();worldBounds();if(S.townPosition)home();for(let w of S.workers){cancelHerd(w);clearLeisure(w);delete w.idleUntil;delete w.buildLastMove;delete w.dropChoice;delete w.dropRetry}hd=qualityMode!=='Low';$('quality').textContent=graphicsLabel();syncHousing();syncJobs();governance();S.workers.forEach(w=>{ensureIdentity(w);clearWorkerRoute(w);delete w.jobFailures;delete w.jobRetryAt;delete w.waitReason;delete w.idleGoal;delete w.idleUntil;delete w.buildApproach;delete w.buildRouteRevision});if(S.trader)ensureIdentity(S.trader);migrateClearing();lifeInit();let returnReport=settleOffline();saveGame(true);loadingStage('Preparing villagers and interface…',48);renderTabs();renderUI();await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));loadingStage('Building terrain and starting graphics…',75);await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));try{if(!new URLSearchParams(location.search).has('cpu')){let surface=gpuSurface();try{renderer=makeNative(surface);primeRenderer(renderer);surface.style.visibility='visible';surface.addEventListener('webglcontextlost',e=>{e.preventDefault();if(renderer?.surface===surface)recoverRenderer(Error('WebGL context lost'))})}catch(e){recordGpuError('WebGL2 startup',e);surface.remove();renderer=null}}if(!renderer){renderer=makeSoftware();primeRenderer(renderer)}loadingStage('Your settlement is ready',100);$('loading').classList.add('hidden');$('engine').textContent=renderer.name}catch(e){console.error(e);$('fatal').style.display='block';$('fatalText').textContent=e.message;return}last=performance.now();requestAnimationFrame(frame);if(document.hidden)visibilityChanged();S.tutorialIntroduced=true;setTimeout(tryGPU,100);if(returnReport)window.openLifeReturn();else if(!S.progression.guideWelcome&&!S.progression.tutorialDismissed&&S.day===1&&S.elapsed<1&&!S.harvest)tutorialWelcome()};
+async function boot(){loadingStage('Reading your saved settlement…',18);await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));initPlayerControls();initDevMenu();$('toast').hidden=true;$('toast').textContent='';S.diagnosticLog=Array.isArray(S.diagnosticLog)?S.diagnosticLog.slice(-300):[];migrateMayorSigns();worldBounds();if(S.townPosition)home();for(let w of S.workers){cancelHerd(w);clearLeisure(w);delete w.idleUntil;delete w.buildLastMove;delete w.dropChoice;delete w.dropRetry}hd=qualityMode!=='Low';$('quality').textContent=graphicsLabel();syncHousing();syncJobs();governance();S.workers.forEach(w=>{ensureIdentity(w);clearWorkerRoute(w);delete w.jobFailures;delete w.jobRetryAt;delete w.waitReason;delete w.idleGoal;delete w.idleUntil;delete w.buildApproach;delete w.buildRouteRevision});if(S.trader)ensureIdentity(S.trader);migrateClearing();lifeInit();let returnReport=settleOffline();saveGame(true);loadingStage('Preparing villagers and interface…',48);renderTabs();renderUI();await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));loadingStage('Building terrain and starting graphics…',75);await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));try{if(!new URLSearchParams(location.search).has('cpu')){let surface=gpuSurface();try{renderer=makeNative(surface);primeRenderer(renderer);surface.style.visibility='visible';surface.addEventListener('webglcontextlost',e=>{e.preventDefault();if(renderer?.surface===surface)recoverRenderer(Error('WebGL context lost'))})}catch(e){recordGpuError('WebGL2 startup',e);surface.remove();renderer=null}}if(!renderer){renderer=makeSoftware();primeRenderer(renderer)}loadingStage('Your settlement is ready',100);$('loading').classList.add('hidden');$('engine').textContent=renderer.name}catch(e){console.error(e);$('fatal').style.display='block';$('fatalText').textContent=e.message;return}last=performance.now();requestAnimationFrame(frame);if(document.hidden)visibilityChanged();S.tutorialIntroduced=true;setTimeout(tryGPU,100);if(shouldShowOfflineRecap(returnReport))window.openLifeReturn();else if(!S.progression.guideWelcome&&!S.progression.tutorialDismissed&&S.day===1&&S.elapsed<1&&!S.harvest)tutorialWelcome()};
 // First two buildings of each type stay affordable; expansion gradually increases marginal cost.
 function constructionMultiplier(count){return Math.min(2.5,1+Math.max(0,count-1)*.10)}
 function baseConstructionCost(type){return specs[type].baseCost||specs[type].cost}
@@ -2433,7 +2577,46 @@ window.lifeFund=i=>{let p=LIFE_PROJECTS[i],l=life(),n=l.projects[i]||0;if(!p||ki
 window.openLifeProjects=()=>modal('<h1>Great projects</h1><p>Multi-stage commissions and permanent honours. No deadlines, no lost progress.</p>'+LIFE_PROJECTS.map((p,i)=>{let n=life().projects[i]||0,done=n===p[2].length,locked=kingdomState().rank<p[1],req=['','35 completed roads','Completed library','Two regional trade or alliance partners','Completed royal palace'][i];return lifeCard(p[0],'<div class="meter"><i style="width:'+n/p[2].length*100+'%"></i></div><p>'+n+' / '+p[2].length+' stages · '+(done?p[4]:locked?'Unlocks at '+RANKS[p[1]].name:costText(p[2][n]))+'</p>'+(req?'<p>'+req+'</p>':'')+lifeButton(done?'Completed':'Fund next stage','lifeFund('+i+')',done||locked||!lifeProjectReady(i)||!can(p[2][n]||{})))}).join('')+lifeBack());
 function lifeDay(){let l=life();for(let c of settlementCenters()){let r=lifeRep(c),old=l.reputation[c.id];l.reputation[c.id]=r;if(old&&lifeRepLabel(old)!==lifeRepLabel(r))lifeLog(c.name+' is now known as '+lifeRepLabel(r)+'.')}lifeMarketDay();let season=seasonName();if(S.day>1&&(S.day-1)%7===0){lifeLog(({Spring:'Planting fair',Summer:'Midsummer gathering',Autumn:'Harvest celebration',Winter:'Winter lantern festival'})[season]);for(let w of S.workers)if(w.hp>0)needs(w).happiness=clamp(needs(w).happiness+4,0,100)}l.daily={day:S.day,pop:S.workers.length,food:S.r.food,wood:S.r.wood,stone:S.r.stone,gold:S.r.gold,season,building:S.buildings.filter(b=>b.hp>0&&(b.progress<1||b.upgrade)).length};lifeLog('Council report: '+l.daily.pop+' residents · '+l.daily.building+' construction orders · '+season+'.')}
 window.openLivingKingdom=()=>{let l=life(),d=l.daily;modal('<h1>Kingdom chronicle</h1>'+menuRow('♜','Settlement reputations','Local identities','openLifeReputation()')+menuRow('✦','Travelling specialists','Optional visitor commissions','openLifeVisitors()')+menuRow('▤','Blueprint collection',l.styles.length+' / '+LIFE_STYLES.length+' designs','openLifeBlueprints()')+menuRow('⚖','Living economy','Current market conditions','openLifeEconomy()')+menuRow('◇','World landmarks','Discover and restore monuments','openLifeLandmarks()')+menuRow('★','Great projects','Long-term ambitions and honours','openLifeProjects()')+(S.lastOfflineReport?menuRow('↶','Welcome-back report','News from your settlement','openLifeReturn()'):'')+(d?lifeCard('Council report · Day '+d.day,'<p>'+d.pop+' residents · '+d.season+' · '+d.building+' building orders</p><p>'+costText({food:d.food,wood:d.wood,stone:d.stone,gold:d.gold})+'</p>'):'')+'<h3>Chronicle entries</h3>'+l.journal.slice(0,15).map(e=>'<p>Day '+e.day+' · '+escapeText(e.message)+'</p>').join('')+lifeButton('Close','closeModal()'))};
-window.openLifeReturn=()=>{let r=S.lastOfflineReport;if(!r)return;let gains=Object.entries(r.resources||{});modal('<h1>Welcome home, '+playerTitle()+'</h1><div class="return-scroll"><p>You were away for <b>'+offlineDuration(r.seconds)+'</b>.</p><h3>Resources delivered</h3>'+(gains.length?gains.map(([k,v])=>'<p>'+(icons[k]||'')+' '+k+' +'+v+'</p>').join(''):'<p>No resources delivered this time.</p>')+'<h3>Settlement news</h3><p>'+r.deliveries+' deliveries · '+(r.construction>0?'Construction progressed':'No construction progress')+'</p>'+((r.buildings||[]).map(b=>'<p>✓ '+escapeText(b)+' completed</p>').join(''))+'<p>'+(r.reason?escapeText(r.reason):'Existing work continued at a limited rate.')+'</p><p>No raids, hunger or compulsory decisions were simulated while away.</p></div>'+lifeButton('Return to settlement','closeModal()')+lifeButton('Chronicle','openLivingKingdom()'))};
+function offlineResourceGains(report){
+ const resources=report?.resources;
+ return resources&&typeof resources==='object'?Object.entries(resources).filter(([k,v])=>/^[a-z][a-z0-9_-]{0,39}$/i.test(k)&&typeof v==='number'&&Number.isFinite(v)&&v>0):[];
+}
+function offlineBuildingNames(report){
+ return Array.isArray(report?.buildings)?report.buildings.filter(name=>typeof name==='string'&&name.trim()).slice(0,10):[];
+}
+function offlineReportDidWork(report){
+ return !!report&&(report.deliveries>0||report.construction>.001||offlineResourceGains(report).length>0||offlineBuildingNames(report).length>0);
+}
+function shouldShowOfflineRecap(report){
+ return offlineReportDidWork(report)||report?.reason===OFFLINE_THREAT_REASON;
+}
+function recapDuration(s){
+ if(!Number.isFinite(s)||s<0)return 'Not recorded';
+ if(s<86400)return offlineDuration(s);
+ const d=Math.floor(s/86400),hours=Math.floor(s%86400/3600);
+ return d+'d'+(hours?' '+hours+'h':'');
+}
+window.openLifeReturn=()=>{
+ const r=S.lastOfflineReport;if(!r||typeof r!=='object')return;
+ const gains=offlineResourceGains(r),finished=offlineBuildingNames(r),built=r.construction>.001;
+ const deliveries=Number.isFinite(r.deliveries)?Math.max(0,Math.floor(r.deliveries)):0;
+ const hasWork=offlineReportDidWork(r),reason=typeof r.reason==='string'?r.reason:'';
+ const icon='<svg width="48" height="48" viewBox="0 0 48 48" aria-hidden="true"><path d="M9 23 24 10l15 13M14 22v16h20V22M21 38V27h6v11M30 13v-4h5v8M7 38h34" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><path d="M21 6V3M9 11 6 8m33 3 3-3" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" opacity=".6"/></svg>';
+ const subtitle=reason?'Work paused while you were away':hasWork?'Your settlement made progress':'No changes to report';
+ modal(`<div class="eyebrow">Village chronicle · Last return</div><h1>Welcome home</h1>
+  <article class="return-overview"><div class="return-emblem">${icon}</div><div><b>${subtitle}</b><span>Time away: <strong>${recapDuration(r.seconds)}</strong></span></div></article>
+  ${reason?'<p class="return-note">'+escapeText(reason)+'</p>':''}
+  ${gains.length?`<section class="recap-section"><h2>Added to storage</h2><ul class="return-resources">${gains.map(([key,count])=>`<li><span class="return-resource-icon" aria-hidden="true">${Object.hasOwn(icons,key)?icons[key]:'•'}</span><span>${escapeText(key[0].toUpperCase()+key.slice(1).replace(/[_-]/g,' '))}</span><b>+${count.toLocaleString()}</b></li>`).join('')}</ul></section>`:''}
+  ${deliveries||built||finished.length?`<section class="recap-section"><h2>Village activity</h2><ul class="return-activity">
+    ${deliveries?`<li><span aria-hidden="true">◆</span> ${deliveries} ${deliveries===1?'delivery made':'deliveries made'}</li>`:''}
+    ${finished.map(name=>'<li><span aria-hidden="true">✓</span> Completed: <b>'+escapeText(name)+'</b></li>').join('')}
+    ${built&&!finished.length?'<li><span aria-hidden="true">◆</span> Work advanced on existing construction.</li>':''}
+   </ul></section>`:''}
+  ${!hasWork&&!reason?'<p class="return-note">No deliveries or construction progress were recorded this visit.</p>':''}
+  <details class="return-details"><summary>How offline progress works</summary><p>Only limited deliveries and existing construction are counted. No raids, food consumption or required decisions are simulated while you are away.</p></details>
+  <footer class="window-actions"><button type="button" onclick="openLivingKingdom()">Chronicle</button><button type="button" id="resumeReturn" class="gold" onclick="closeModal()">Continue playing</button></footer>`,
+  {kind:'return',focus:'#resumeReturn'});
+};
 function lifeInit(){if(!life().daily)lifeDay();let dock=$('managementDock');if(dock&&!$('lifeButton')){let b=document.createElement('button');b.id='lifeButton';b.textContent='▤ Chronicle';b.title='Kingdom chronicle';b.onclick=()=>window.openLivingKingdom();dock.querySelector('.management-group')?.append(b)}}
 
 

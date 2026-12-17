@@ -1,0 +1,201 @@
+/* Settlement arrival and audio preferences. These styles do not change play-area gestures. */
+.unified-hud #dialog[data-window="return"],
+.unified-hud #dialog[data-window="intro"],
+.unified-hud #dialog[data-window="audio"] {
+  width: min(100%, 580px);
+}
+#dialog > .window-actions {
+  display: flex;
+  flex: 0 0 auto;
+  justify-content: flex-end;
+  align-items: stretch;
+  gap: 8px;
+  padding: 12px 16px;
+  border-top: 1px solid #99b38648;
+  background: #192a22;
+}
+#dialog > .window-actions button {
+  min-height: 44px;
+  margin: 0;
+  padding: 9px 15px;
+  line-height: 1.2;
+}
+#dialog > .window-actions .gold { min-width: min(48%, 180px); }
+#dialog[data-window] :is(button,summary,input):focus-visible {
+  outline: 2px solid #f3d48b;
+  outline-offset: 2px;
+}
+#dialog .return-overview, #dialog .intro-first {
+  display: grid;
+  grid-template-columns: auto minmax(0,1fr);
+  align-items: center;
+  gap: 14px;
+  padding: 14px;
+  margin: 0 0 14px;
+  border: 1px solid #b4c2884e;
+  border-radius: 13px;
+  background: linear-gradient(128deg,#344b34,#273b30 70%);
+}
+#dialog .return-emblem {
+  display: grid;
+  place-items: center;
+  width: 55px;
+  height: 55px;
+  color: #efd08a;
+  background: #23372c;
+  border: 1px solid #dbc98b48;
+  border-radius: 12px;
+}
+#dialog .return-emblem svg { width: 40px; height: 40px; }
+#dialog .return-overview b {
+  display: block;
+  margin-bottom: 4px;
+  color: #f8f0ca;
+  font-size: 17px;
+  line-height: 1.2;
+}
+#dialog .return-overview span, #dialog .return-note,
+#dialog .return-details p, #dialog .intro-guide {
+  color: #d3e2c8;
+  line-height: 1.45;
+}
+#dialog .return-overview strong { color: #f2d88a; }
+#dialog :is(.recap-section,.sound-settings) h2, #dialog .intro-first h2 {
+  color: #f1f0dc;
+  font-size: 16px;
+  line-height: 1.24;
+  margin: 0 0 8px;
+}
+#dialog .recap-section { margin: 0 0 13px; }
+#dialog .return-resources, #dialog .return-activity { list-style: none; padding: 0; margin: 0; }
+#dialog .return-resources {
+  display: grid;
+  grid-template-columns: repeat(auto-fit,minmax(min(140px,100%),1fr));
+  gap: 6px;
+}
+#dialog .return-resources li {
+  display: grid;
+  grid-template-columns: auto minmax(0,1fr) auto;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+  min-height: 43px;
+  padding: 6px 8px;
+  border: 1px solid #8da77f46;
+  border-radius: 8px;
+  background: #283d30;
+  overflow-wrap: anywhere;
+  color: #f2f0dd;
+}
+#dialog .return-resource-icon { font-size: 16px; line-height: 1; }
+#dialog .return-resources b { color: #cde7a1; font-variant-numeric: tabular-nums; }
+#dialog .return-activity {
+  display: grid;
+  gap: 6px;
+  color: #e9eddb;
+  line-height: 1.4;
+}
+#dialog .return-activity li > span { margin-right: 3px; color: #d6d28b; }
+#dialog .return-note {
+  padding: 9px 11px;
+  border-inline-start: 3px solid #b9a362;
+  background: #debf6920;
+  border-radius: 0 8px 8px 0;
+}
+#dialog :is(.return-details,.sound-levels) {
+  border: 1px solid #819b754a;
+  border-radius: 9px;
+  padding: 0 9px;
+  margin: 8px 0 0;
+  background: #1d3026;
+}
+#dialog :is(.return-details,.sound-levels) summary {
+  min-height: 44px;
+  align-content: center;
+  cursor: pointer;
+  font-weight: 650;
+  color: #e7ead7;
+}
+#dialog .return-details p { margin: 0 0 10px; }
+#dialog .intro-lead { font-size: 16px; line-height: 1.45; margin: 0 0 14px; }
+#dialog .intro-first .intro-step {
+  display: grid;
+  place-items: center;
+  align-self: start;
+  width: 42px;
+  height: 42px;
+  border-radius: 9px;
+  color: #213327;
+  background: #e1c57b;
+  font-variant-numeric: tabular-nums;
+  font-size: 17px;
+  font-weight: 800;
+}
+#dialog .intro-first p, #dialog .intro-guide { margin: 0; }
+#dialog .intro-first .eyebrow { margin: 1px 0 4px; }
+#dialog .sound-settings { margin: 12px 0 15px; }
+#dialog .audio-choices { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 7px; }
+#dialog .audio-switch {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-width: 0;
+  width: 100%;
+  min-height: 48px;
+  margin: 0;
+  padding: 8px 10px;
+  border-radius: 8px;
+  text-align: left;
+  font-weight: 730;
+  line-height: 1.15;
+  background: #293b32;
+  color: #f4f0dc;
+}
+#dialog .audio-switch:hover { background: #354f3e; border-color: #b9cc9189; }
+#dialog .audio-switch-state {
+  display: grid;
+  place-items: center;
+  min-width: 42px;
+  min-height: 27px;
+  padding: 3px 7px;
+  color: #dae2d2;
+  background: #182820;
+  border: 1px solid #a1b88b69;
+  border-radius: 20px;
+  font-weight: 760;
+  font-size: 12px;
+}
+#dialog .audio-switch[aria-pressed="true"] .audio-switch-state {
+  background: #cfdea7;
+  color: #243824;
+}
+#dialog .sound-levels-body { display: grid; gap: 9px; padding: 0 3px 9px; }
+#dialog .audio-volume { display: grid; grid-template-columns: 1fr auto; gap: 1px 8px; }
+#dialog .audio-volume output { font-variant-numeric: tabular-nums; color: #e6cd86; }
+#dialog .audio-volume input {
+  grid-column: 1 / -1;
+  width: 100%;
+  min-height: 36px;
+  margin: 0;
+  cursor: pointer;
+  accent-color: #e3c77f;
+}
+#dialog .sound-level-actions { display: flex; gap: 7px; flex-wrap: wrap; }
+#dialog .sound-level-actions button { min-height: 44px; margin: 0; }
+#dialog .sound-levels-body p { margin: 0; }
+@media (max-width: 480px) {
+  #dialog > .window-actions { padding: 10px 14px calc(10px + env(safe-area-inset-bottom,0px)); }
+  #dialog > .window-actions button { flex: 1 1 auto; }
+  #dialog .return-overview, #dialog .intro-first { padding: 11px; gap: 10px; }
+  #dialog .return-emblem { width: 45px; height: 45px; }
+  #dialog .return-emblem svg { width: 35px; height: 35px; }
+}
+@media (max-width: 350px) {
+  #dialog .audio-choices { grid-template-columns: 1fr; }
+  #dialog > .window-actions button { padding-inline: 9px; }
+}
+@media (max-height: 470px) and (orientation: landscape) {
+  #dialog > .window-actions { padding: 6px 12px; }
+  #dialog .return-overview, #dialog .intro-first { margin-bottom: 9px; }
+}
