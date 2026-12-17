@@ -64,7 +64,7 @@ function houseBeds(b){return [0,1,2,4][Math.min(3,levelOf(b))]}
 function bestLevel(type){return Math.max(0,...buildings().filter(b=>b.type===type&&complete(b)).map(levelOf))}
 let blockedIndex=null;function blocked(x,z,ignore=null){if(blockedIndex?.state!==S||blockedIndex.rev!==navRevision||blockedIndex.realm!==R()){let cells=new Map();for(let b of buildings()){if(b.hp<=0)continue;let h=specs[b.type].size*.5;for(let X=Math.floor((b.x-h)/4);X<=Math.floor((b.x+h)/4);X++)for(let Z=Math.floor((b.z-h)/4);Z<=Math.floor((b.z+h)/4);Z++){let k=X+','+Z;if(!cells.has(k))cells.set(k,[]);cells.get(k).push(b)}}blockedIndex={state:S,rev:navRevision,realm:R(),cells}}return (blockedIndex.cells.get(Math.floor(x/4)+','+Math.floor(z/4))||[]).some(b=>b!==ignore&&b.hp>0&&Math.abs(b.x-x)<specs[b.type].size*.5&&Math.abs(b.z-z)<specs[b.type].size*.5)}
 function resourceDelay(n){let variation=hash(n.x,n.z,81);return DAY_SECONDS*(n.type==='wood'?5+Math.floor(variation*3):n.type==='food'?2+variation:n.type==='animals'?3+variation:10+variation*4)}
-let sceneryDirty=false;function depleteNode(n,manual=false){worldSound(n.type==='wood'?'chop':['stone','ore','redstone','quartz','gems'].includes(n.type)?'mine':'step',n,.8);migrateClearing();if(n.type!=='animals'&&(developedLand(n)||manual&&own(n.x,n.z)))permanentlyClear(n);else S.depleted[n.id]=S.elapsed+resourceDelay(n);navRevision++;sceneryDirty=true}
+let sceneryDirty=false;function depleteNode(n,manual=false){worldSound(n.type==='wood'?'chop':['stone','ore','redstone','quartz','gems'].includes(n.type)?'mine':'step',n,.8);migrateClearing();if(n.type!=='animals'&&(developedLand(n)||manual&&own(n.x,n.z)))permanentlyClear(n);else S.depleted[n.id]=S.elapsed+resourceDelay(n);if(manual&&S.cleared[n.id])recordStarterObstacleClear(n);navRevision++;sceneryDirty=true}
 function growStage(n){let due=S.depleted[n.id];if(!due)return 3;if(n.type!=='wood')return 0;let age=1-(due-S.elapsed)/resourceDelay(n);return age<.25?0:age<.65?1:2}
 function migrateGrowth(){if(S.growthVersion===1)return;for(let r of ['Overworld','Nether','End'])for(let n of makeNodes(r))if(S.depleted[n.id])S.depleted[n.id]=S.elapsed+resourceDelay(n);S.growthVersion=1}
 migrateGrowth();let growthVisualAt=-1;
@@ -1179,9 +1179,35 @@ function goalBuildProgress(type){let b=goalBuilding(type);return b?complete(b)?'
 function goalPlotCost(){let prices=[];for(let x=-PLOT_RADIUS;x<=PLOT_RADIUS;x++)for(let z=-PLOT_RADIUS;z<=PLOT_RADIUS;z++){let k=x+','+z;if(!S.owned.Overworld.includes(k)&&[[x-1,z],[x+1,z],[x,z-1],[x,z+1]].some(p=>S.owned.Overworld.includes(p.join(','))))prices.push(territoryCost(k))}return prices.length?Math.min(...prices):0}
 const gatheringRoles=['Woodcutter','Miner','Forager'];
 function gatheringAssigned(){return !!S.progression?.goals?.resources||S.harvest>0||adults().some(w=>gatheringRoles.includes(w.primaryRole||w.role))}
+const STARTER_OBSTACLES={stone:['stone deposit','Mine deposit'],wood:['tree','Cut down tree'],food:['berry bush','Harvest berries']};
+let starterObstacleCache;
+function starterObstacle(){
+ if(R()!=='Overworld')return null;
+ if(starterObstacleCache?.state===S&&starterObstacleCache.revision===navRevision)return starterObstacleCache.node;
+ const home=townLocal(0,2.6),local=makeNodes(R()).filter(n=>Object.hasOwn(STARTER_OBSTACLES,n.type)&&dist2(n,home)<=11&&own(n.x,n.z)&&validNode(n));
+ const result=(node=null)=>(starterObstacleCache={state:S,revision:navRevision,node},node);
+ if(!walkable(home.x,home.z))return result();
+ for(const type of Object.keys(STARTER_OBSTACLES)){
+  const accessible=local.filter(n=>n.type===type).sort((a,b)=>dist2(a,home)-dist2(b,home))
+   .filter(n=>gatheringApproaches(home,n).slice(0,4).some(p=>exactRoute(home,p)!==null));
+  // Never point a new player at the last accessible source of a starter resource.
+  if(accessible.length>=2)return result(accessible[0]);
+ }
+ return result();
+}
+function recordStarterObstacleClear(n){
+ if(R()!=='Overworld'||!Object.hasOwn(STARTER_OBSTACLES,n.type)||goalBuilding('house')||S.progression.goals.clearObstacle)return;
+ const wasLesson=onboardingActive()&&S.progression.goals.resources;
+ S.progression.goals.clearObstacle=true;uiDirty=true;
+ if(wasLesson&&selected?.kind==='resource'&&selected.id===n.id){selected=null;window.gameHUD?.hidePanels()}
+}
+function starterObstacleDone(){
+ return !!S.progression.goals.clearObstacle||!!S.progression.goals.cottage||S.progression.chapter>0||!!goalBuilding('house')||R()==='Overworld'&&!!S.progression.goals.resources&&!starterObstacle();
+}
 const chapterGoals=[
  {id:'profession',title:'Assign your first profession',done:gatheringAssigned,progress:()=>gatheringAssigned()?'Profession assigned':'Choose a gathering job',intro:'Give your first villager a job so they can collect supplies.',steps:['Select your villager.','Choose Woodcutter, Miner or Forager in the profession list.'],tip:'You can change professions whenever you need different supplies.',actions:[['Choose villager','people']]},
  {id:'resources',title:'Receive your first delivery',done:()=>S.harvest>0,progress:()=>Math.min(1,S.harvest)+' / 1 delivery · '+deliveryQuestDetail(),intro:'Collect raw materials and deliver them to the village supply chest.',steps:['Your assigned villager gathers supplies automatically.','Keep the game running during daylight until they return to storage.'],tip:'Click a particular tree or rock to assign a one-off clearing order.',actions:[['View gatherer','people']]},
+ {id:'clearObstacle',title:'Clear an obstacle for your cottage',done:starterObstacleDone,progress:()=>starterObstacleDone()?'Site ready':'Clear one resource on owned land',intro:'Practise clearing space before building. A one-off order temporarily gives an available villager the right job; they return to their usual profession after delivering the materials.',steps:['Use Locate obstacle, then click or tap the marked resource in the world.','Choose Mine deposit, Cut down tree, or Harvest berries in the inspector.','Let the villager finish. Resources on owned land stay cleared.'],tip:'If your villager is carrying supplies or the game is paused, let them finish delivering before assigning the order.',actions:[['Locate obstacle','clearObstacle']]},
  {id:'cottage',title:'Build a cottage',done:()=>!!goalBuilding('house')&&complete(goalBuilding('house')),progress:()=>goalBuildProgress('house'),intro:'A cottage provides a home for one household.',cost:()=>specs.house.cost,steps:['Collect the materials shown above.','Open Village and select Cottage.','Find clear, dry, owned land. Click when the placement preview is green.','Wait for the builder to arrive and finish the house.'],tip:'Clear trees and rocks or flatten land if the preview is red. Press R to rotate before placing.',actions:[['Open cottage blueprint','house'],['Gather materials','people']]},
  {id:'settler',title:'Welcome a second settler',done:()=>adults().length>=2,progress:()=>Math.min(2,adults().length)+' / 2 adults',intro:'Travellers arrive naturally when a home is vacant. No recruitment payment is needed.',requirements:()=>[{ok:vacantHouses('Overworld').length>0,text:'Vacant homes: '+vacantHouses('Overworld').length}],steps:['Build a cottage for your first villager.','Build another cottage to provide a vacant home.','Keep the game running. A traveller normally walks into town within two game days.','Click the new adult to assign a profession.'],tip:'Adult children get the first vacant homes. Adults consume two food per day; children consume one.',actions:[['View households','recruit'],['Open cottage blueprint','house']]},
  {id:'farm',title:'Establish a farm',done:()=>!!goalBuilding('farm')&&complete(goalBuilding('farm')),progress:()=>goalBuildProgress('farm'),intro:'A wheat farm provides renewable food.',cost:()=>specs.farm.cost,steps:['Collect the materials shown above.','Open Production and choose Wheat farm.','Place it on clear, level, owned land and wait for construction.','Assign a villager as Farmer to harvest wheat and deliver food.'],tip:'This objective specifically requires a completed wheat farm, not a melon farm.',actions:[['Open wheat farm blueprint','farm'],['Choose a villager','people']]},
@@ -1237,7 +1263,7 @@ function returnToTownForQuest(){
  if(!player)return;
  playerStop();toast('Back in town view for this quest')
 }
-function questNavigate(action){closeModal();if(action==='town'){returnToTownForQuest();return window.selectTownCore()}if(action==='rank')return window.openKingdom();if(action==='mayor')return window.openGovernance();if(action==='scout')return window.openRegionalWorld();return window.goalAction(action)}
+function questNavigate(action){closeModal();if(action==='town'){returnToTownForQuest();return window.selectTownCore()}if(action==='clearObstacle'){const n=starterObstacle();if(n)onboardingAction({kind:'clearObstacle',node:n});return}if(action==='rank')return window.openKingdom();if(action==='mayor')return window.openGovernance();if(action==='scout')return window.openRegionalWorld();return window.goalAction(action)}
 window.questNavigate=questNavigate;
 window.questGuideAction=()=>{let q=activeQuest();if(q)window.openStoryQuest(q.id);else window.openObjectives()};
 window.questQuickAction=()=>{let q=activeQuest();if(onboardingAction(onboardingPlan(q)))return;let w=firstGatherer();if(q?.id==='resources'&&w){closeModal();returnToTownForQuest();return window.focusWorker(w.id)}if(q)questNavigate(q.action);else window.openKingdom()};
@@ -1279,6 +1305,13 @@ function onboardingPlan(q){
  const construction=b=>{let w=localAdults().find(w=>w.role==='Builder'||w.autoBuild);if(!w)return rolePlan('Builder','Assign a Builder to finish '+specs[b.type].name+'.');return plan('construction',w.name+' is your builder. '+Math.floor(b.progress*100)+'% complete. '+(nightHours()?'Work resumes in daylight.':'Let the simulation run.'),'Focus construction',{building:b,worker:w})};
  if(q.id==='profession')return rolePlan('Woodcutter','Collect timber for your first home.');
  if(q.id==='resources'){let w=firstGatherer();return w?plan('waitWorker',w.name+' · '+workerStatus(w)+'. Let them deliver their first supplies to camp.','Focus '+w.name,{worker:w}):rolePlan('Woodcutter','Assign a gathering profession first.')}
+ if(q.id==='clearObstacle'){
+  const n=starterObstacle(),w=localAdults().find(w=>w.manualOrder?.id===n?.id&&n);
+  if(w)return plan('waitWorker',w.name+' is clearing the '+STARTER_OBSTACLES[n.type][0]+'. '+(nightHours()?'Work resumes in daylight.':'Let the game run.'),'Focus '+w.name,{worker:w});
+  if(n){const [name,order]=STARTER_OBSTACLES[n.type],tap=touchGame()?'Tap':'Click',inspecting=selected?.kind==='resource'&&selected.id===n.id;
+   return plan('clearObstacle',inspecting?'Choose '+order+' to give an available villager a one-off job.':tap+' the marked '+name+', then choose '+order+'.','Locate obstacle',{node:n});
+  }
+ }
  if(['cottage','settler','farm'].includes(q.id)){
   let type=q.id==='farm'?'farm':'house',b=buildings().find(b=>b.type===type&&b.hp>0&&!complete(b));
   if(q.id==='settler'){let vacant=vacantHouses('Overworld')[0];if(vacant)return plan('arrival','A vacant cottage attracts a settler automatically. Keep the game running; no recruitment payment is needed.','View households',{building:vacant})}
@@ -1302,10 +1335,14 @@ function onboardingPlan(q){
 }
 function onboardingCard(p){if(!p)return '';let cost=p.cost?'<div class="onboard-cost">'+Object.entries(p.cost).map(([k,n])=>{let have=Math.floor(S.r[k]||0);return '<span class="'+(have>=n?'ready':'missing')+'">'+(icons[k]||'')+' '+escapeText(k)+' <b>'+have+'/'+n+'</b></span>'}).join('')+'</div>':'';return '<div class="onboard-next"><small>NEXT STEP</small><p>'+escapeText(p.tip)+'</p>'+cost+'</div>'}
 function onboardingAction(p){if(!p)return false;closeModal();
- if(['role','waitWorker','build','construction'].includes(p.kind))returnToTownForQuest();
+ if(['role','waitWorker','build','construction','clearObstacle'].includes(p.kind))returnToTownForQuest();
  switch(p.kind){
  case 'role':if(touchGame())window.openWorkerProfession(p.worker.id,activeQuest()?.id==='profession');else window.focusWorker(p.worker.id);break;
  case 'waitWorker':if(touchGame())window.peekWorker(p.worker.id);else window.focusWorker(p.worker.id);break;
+ case 'clearObstacle':{
+  if(expandMode)toggleExpansion(false);resetTools();stopFollowing();selected=null;window.gameHUD?.hidePanels();
+  const n=p.node;target=[n.x,ground(n.x,n.z)+(n.type==='wood'?1:.35),n.z];distance=9;el=.9;renderUI();if(!onboardingActive())toast((touchGame()?'Tap':'Click')+' the '+STARTER_OBSTACLES[n.type][0]+' in the centre, then choose '+STARTER_OBSTACLES[n.type][1]+'.');break;
+ }
  case 'people':window.goalAction('people');break;
  case 'build':if(expandMode)toggleExpansion(false);resetTools();window.changeTab(specs[p.type].cat);if(touchGame()&&!techLocked(p.type)&&!buildLimit(p.type)&&can(specs[p.type].cost)){window.choose(p.type);break}if(window.gameHUD)window.gameHUD.open('build');else $('buildDock').classList.add('mobile-open');renderUI();break;
  case 'construction':stopFollowing();resetTools();target=[p.building.x,ground(p.building.x,p.building.z),p.building.z];distance=14;selectBuilding(p.building.id);break;
@@ -1327,7 +1364,7 @@ function tutorialRectOverlaps(a,b,pad=6){return a.left<b.right+pad&&a.right>b.le
 function tutorialFrame(t){
  if(t-tutorialFrameAt<55)return;tutorialFrameAt=t;
  let m=$('tutorialWorldMarker');if(!m)return;
- if(tutorialMobile()||!tutorialWorldPoint||S.progression?.tutorialDismissed||$('modal').classList.contains('show')){m.hidden=true;return}
+ if(!tutorialWorldPoint||tutorialMobile()&&!m.classList.contains('starter-obstacle')||S.progression?.tutorialDismissed||$('modal').classList.contains('show')){m.hidden=true;return}
  let r=canvas.getBoundingClientRect(),p=projectionOverlay(r.width,r.height)(tutorialWorldPoint);if(!p||p[0]<18||p[0]>r.width-18||p[1]<20||p[1]>r.height-30){m.hidden=true;return}
  let s=m.querySelector('span');if(s.textContent!==tutorialWorldLabel)s.textContent=tutorialWorldLabel;
  m.style.left=(r.left+p[0])+'px';m.style.top=(r.top+p[1])+'px';m.hidden=false;
@@ -1372,6 +1409,7 @@ function tutorialGuide(){
  let el=$('tutorialHint');if(!el)return;let p=S.progression;if(!p||!onboardingActive()){el.hidden=true;$('dialog').querySelector('.guide-modal-tip')?.remove();tutorialClear();return}
  let q=activeQuest(),plan=onboardingPlan(q),targetEl=null,tip='',world=null,worldLabel='',height=1;let sel=$('selection'),right=$('right').classList.contains('show'),left=$('left').classList.contains('show'),build=$('buildDock'),nav=s=>document.querySelector('#mobileNav [data-mobile-tab="'+s+'"]'),find=s=>Array.from(document.querySelectorAll(s)).find(tutorialVisible);
  tutorialWorldPoint=null;
+ $('tutorialWorldMarker')?.classList.toggle('starter-obstacle',plan?.kind==='clearObstacle');
  if($('modal').classList.contains('show')){el.hidden=true;tutorialModalGuide(q);return}
  if(!q){el.hidden=true;tutorialClear();return}
 
@@ -1385,6 +1423,10 @@ function tutorialGuide(){
  }
  else if(plan.kind==='waitWorker'){world=plan.worker;worldLabel=plan.worker.name+' · '+plan.worker.role;height=2;if(speed===0)tip='Press Play to resume the simulation. '+tip}
  else if(plan.kind==='construction'||plan.kind==='arrival'){world=plan.building;worldLabel=plan.kind==='arrival'?'Vacant cottage':'Construction in progress';height=2}
+ else if(plan.kind==='clearObstacle'){
+  if(right&&selected?.kind==='resource'&&selected.id===plan.node.id)targetEl=sel.querySelector('[onclick^="harvestOrder("]');
+  else{world=plan.node;worldLabel=STARTER_OBSTACLES[plan.node.type][0];height=plan.node.type==='wood'?1.45:.63}
+ }
  else if(plan.kind==='build'){
   if(mode===plan.type){targetEl=touchPlacement()?$('touchBuildConfirm'):$('placementControls');tip=touchPlacement()?'Tap ground to position the preview, then tap Build here.':'Tap or click clear, dry land when the placement preview is green. Rotate if needed.';if(hover){world=hover;worldLabel='Place building';height=.3}}
   else if(build.classList.contains('mobile-open')){let tile=build.querySelector('[onclick="choose(\''+plan.type+'\')"]');targetEl=tutorialVisible(tile)?tile:Array.from($('tabs').querySelectorAll('button')).find(b=>b.textContent.trim()===specs[plan.type].cat);tip=tile&&tutorialVisible(tile)?'Select the highlighted blueprint.':'Open '+specs[plan.type].cat+' and select '+specs[plan.type].name+'.'}
@@ -1395,7 +1437,7 @@ function tutorialGuide(){
  else if(plan.kind==='people')targetEl=nav('people');
  else if(plan.kind==='storage'){targetEl=find('.storage-hud')||find('#moreResources');}
 
- if(world&&!tutorialMobile()&&!tutorialVisible(targetEl))tutorialPoint(world,worldLabel,height);
+ if(world&&(!tutorialMobile()||plan.kind==='clearObstacle')&&!tutorialVisible(targetEl))tutorialPoint(world,worldLabel,height);
  if(tutorialMobile()&&!right&&!left&&!build.classList.contains('mobile-open')&&!mode&&!expandMode){let action=find('#questGuide .quest-go,#questGuide .quest-summary');if(tutorialVisible(action))targetEl=action;}
  if(!tutorialVisible(targetEl)&&!['waitWorker','construction','arrival'].includes(plan.kind))targetEl=find('#questGuide .quest-go,#questGuide .quest-summary');
  tutorialMark(targetEl||null);
@@ -1601,14 +1643,72 @@ function renderSelection(force=false){
  inspectorLastMarkup=html;inspectorLastKey=key;
 }
 window.clearPatrol=()=>{S.patrol=[];renderUI()};
-const cats=['Village','Production','Defence','Roads','Redstone','Kingdom','Realms'];function renderTabs(){if(tab!=='Village'&&!Object.entries(specs).some(([k,t])=>t.cat===tab&&!t.hidden&&!techLocked(k)))tab='Village';updateMarkup($('tabs'),cats.filter(c=>c==='Village'||Object.entries(specs).some(([k,t])=>t.cat===c&&!t.hidden&&!techLocked(k))).map(c=>`<button class="tiny ${c===tab?'active':''}" onclick="changeTab('${c}')">${c}</button>`).join(''))};window.changeTab=c=>{$('buildDock').classList.remove('folded');$('foldBuild').textContent='−';tab=c;removePathMode=false;clearLine();mode=null;renderTabs();renderTiles(true)};window.inspectBlueprintRequirements=type=>{let t=specs[type];if(!t)return;let cost=t.cost,missing=Object.entries(cost).filter(([k,n])=>(S.r[k]||0)<n),why=techLocked(type)||buildLimit(type)||(missing.length?'Gather the missing materials first.':'Ready to build.');modal('<div class="eyebrow">Construction blueprint</div><h1>'+escapeText(type==='house'?LIFE_STYLES[life().style]?.[0]||t.name:t.name)+'</h1><p>'+escapeText(t.desc)+'</p><h3>Materials</h3><div class="goal-requirements">'+Object.entries(cost).map(([k,n])=>'<div class="goal-req '+((S.r[k]||0)>=n?'good':'')+'"><span>'+(icons[k]||'')+' '+escapeText(k)+'</span><b>'+Math.floor(S.r[k]||0)+' / '+n+'</b></div>').join('')+'</div><p>'+escapeText(why)+'</p>'+(!missing.length&&!techLocked(type)&&!buildLimit(type)?'<button class="gold" onclick="closeModal();choose(\''+type+'\')">Place building</button>':'')+(onboardingActive()&&onboardingPlan(activeQuest())?'<button class="gold" onclick="questQuickAction()">Follow current quest</button>':'')+'<button onclick="closeModal();gameHUD.open(\'build\')">Back to build</button>')};
+const cats=['Village','Production','Defence','Roads','Redstone','Kingdom','Realms'];
+function buildCategories(){return cats.filter(c=>c==='Village'||Object.entries(specs).some(([k,t])=>t.cat===c&&!t.hidden&&!techLocked(k)))}
+function renderTabs(){
+ const categories=buildCategories(),tabs=$('tabs');
+ if(!categories.includes(tab))tab='Village';
+ tabs.hidden=categories.length<2;
+ tabs.closest('.buildHead')?.classList.toggle('build-single-category',tabs.hidden);
+ updateMarkup(tabs,tabs.hidden?'':categories.map(c=>'<button class="tiny '+(c===tab?'active':'')+'" aria-pressed="'+(c===tab)+'" onclick="changeTab('+"'"+c+"'"+')">'+c+'</button>').join(''))
+}
+const blueprintArt={
+ house:'<path fill="#7a6244" d="M7 15 16 8l9 7v11H7z"/><path fill="#e0be88" d="M8 16h16v9H8z"/><path fill="#a2543b" d="M3 15 14 4h4l11 11v3h-4L16 9l-9 9H3z"/><path fill="#cf7851" d="m5 15 11-9 11 9h-3l-8-7-8 7z"/><path fill="#66422f" d="M14 19h5v7h-5z"/><path fill="#c3d9b2" d="M9 18h4v4H9z"/><path fill="#756544" d="M6 26h20v2H6z"/>',
+ styles:'<path fill="#5c6f59" d="M9 3h17v22H9z"/><path fill="#ccae7b" d="M6 7h17v23H6z"/><path fill="#e9d3a2" d="M8 8h14v20H8z"/><path fill="none" stroke="#83543d" stroke-width="1.7" d="m10 18 5-5 5 5m-8-1v5h6v-5m-8 8h10"/><path fill="#9e774e" d="M6 8h2v20H6z"/>',
+ town:'<path fill="#85774d" d="M4 23h24v5H4z"/><path fill="#d0b17b" d="M7 20h18v4H7z"/><path fill="#ccae78" d="M8 13h3v8H8zm7 0h3v8h-3zm7 0h3v8h-3z"/><path fill="#6e865f" d="m16 4 13 7v3H3v-3z"/><path fill="#b3bf8c" d="m16 6 10 5H6z"/>'
+};
+function buildTileArt(type,icon){
+ const art=blueprintArt[type];
+ return '<span class="emoji build-plan-art" aria-hidden="true">'+(art?'<svg viewBox="0 0 32 32" focusable="false">'+art+'</svg>':icon)+'</span>'
+}
+function buildTileCost(cost){
+ return Object.entries(cost).map(([resource,amount])=>'<span class="plan-cost-item'+((S.r[resource]||0)<amount?' plan-cost-short':'')+'" title="'+escapeText(((S.r[resource]||0)<amount?'Not enough ':'')+resource)+'"><span aria-hidden="true">'+(icons[resource]||resource)+'</span> <span>'+amount+'</span></span>').join('')
+}
+function syncBuildCatalogue(size){
+ const dock=$('buildDock'),tools=$('buildSearch'),input=$('blueprintSearch'),compact=buildCategories().length===1&&size<=4;
+ const density=compact?'compact':'catalogue',columns=String(size<1?1:size===3?3:Math.min(2,size));
+ if(dock.dataset.buildDensity!==density)dock.dataset.buildDensity=density;
+ if(dock.dataset.buildColumns!==columns)dock.dataset.buildColumns=columns;
+ const wantSearch=size>=7;
+ if(tools.hidden===wantSearch){
+  const wasFocused=document.activeElement===input;
+  if(!wantSearch&&input.value){input.value='';input.dispatchEvent(new Event('input'))}
+  tools.hidden=!wantSearch;
+  if(!wantSearch&&wasFocused)dock.querySelector('.build-drawer-header button')?.focus()
+ }
+}
+window.changeTab=c=>{$('buildDock').classList.remove('folded');$('foldBuild').textContent='−';tab=c;removePathMode=false;clearLine();mode=null;renderTabs();renderTiles(true)};window.inspectBlueprintRequirements=type=>{let t=specs[type];if(!t)return;let cost=t.cost,missing=Object.entries(cost).filter(([k,n])=>(S.r[k]||0)<n),why=techLocked(type)||buildLimit(type)||(missing.length?'Gather the missing materials first.':'Ready to build.');modal('<div class="eyebrow">Construction blueprint</div><h1>'+escapeText(type==='house'?LIFE_STYLES[life().style]?.[0]||t.name:t.name)+'</h1><p>'+escapeText(t.desc)+'</p><h3>Materials</h3><div class="goal-requirements">'+Object.entries(cost).map(([k,n])=>'<div class="goal-req '+((S.r[k]||0)>=n?'good':'')+'"><span>'+(icons[k]||'')+' '+escapeText(k)+'</span><b>'+Math.floor(S.r[k]||0)+' / '+n+'</b></div>').join('')+'</div><p>'+escapeText(why)+'</p>'+(!missing.length&&!techLocked(type)&&!buildLimit(type)?'<button class="gold" onclick="closeModal();choose(\''+type+'\')">Place building</button>':'')+(onboardingActive()&&onboardingPlan(activeQuest())?'<button class="gold" onclick="questQuickAction()">Follow current quest</button>':'')+'<button onclick="closeModal();gameHUD.open(\'build\')">Back to build</button>')};
 function refreshBuildGuidance(){
  const el=$('phoneBuildGuidance');if(!el)return;
  const q=activeQuest(),first=touchGame()&&(q?.id==='profession'||q?.id==='resources');
  el.hidden=!first;
  if(first)updateMarkup(el,'<div><b>Build your first cottage</b><br>Unlock it by assigning a villager and receiving the first delivery.</div><button class="gold" onclick="questQuickAction()">'+(q.id==='profession'?'Choose a profession':'Find your gatherer')+'</button>')
 }
-function renderTiles(force=false){updatePlacementControls();if($('buildDock').classList.contains('mobile-open'))refreshBuildGuidance();let key=tab+'|'+mode+'|'+removePathMode+'|'+chapterIndex()+'|'+buildings().length+'|'+Object.keys(specs).filter(t=>can(specs[t].cost)&&!techLocked(t)).join(',')+'|'+has('hall')+'|'+has('forge')+'|'+S.workers.length+'|'+R()+'|'+civicName()+'|'+kingdomState().rank;if(!force&&key===renderTiles.key)return;renderTiles.key=key;$('tiles').innerHTML=Object.entries(specs).filter(([k,t])=>t.cat===tab&&!t.hidden&&!techLocked(k)&&!(R()==='Overworld'&&k==='hall')).map(([k,t])=>`<button class="tile ${mode===k?'active':''}" title="${techLocked(k)||buildLimit(k)||t.desc}" ${techLocked(k)||buildLimit(k)||!can(t.cost)||t.cat==='Realms'&&!has('hall')?'data-unavailable="true" aria-label="'+escapeText(t.name)+' · view requirements"':''} onclick="${techLocked(k)||buildLimit(k)||!can(t.cost)||t.cat==='Realms'&&!has('hall')?'inspectBlueprintRequirements':'choose'}('${k}')"><span class="emoji">${t.icon}</span><b>${k==='house'?LIFE_STYLES[life().style]?.[0]||t.name:t.name}</b><small>${techLocked(k)?'🔒 '+techLocked(k):buildLimit(k)?'Limit reached':costText(t.cost)}</small></button>`) .join('')+(tab==='Village'&&R()==='Overworld'?'<button class="tile" onclick="selectTownCore()"><span class="emoji">🏛️</span><b>'+civicName()+'</b><small>Upgrade &amp; govern</small></button>':'')+(tab==='Roads'?`<button class="tile ${removePathMode?'active':''}" onclick="togglePathRemoval()"><span class="emoji">✕</span><b>Remove paths</b><small>Click or drag</small></button>`:'')+(tab==='Defence'?`<button class="tile ${mode==='patrol'?'active':''}" onclick="choose('patrol')"><span class="emoji">↝</span><b>Patrol route</b><small>Click waypoints</small></button>`:'');if(tab==='Village'){let cottage=$('tiles').querySelector("[onclick=\"choose('house')\"],[onclick=\"inspectBlueprintRequirements('house')\"]");cottage?.insertAdjacentHTML('afterend','<button class="tile" onclick="openLifeBlueprints(true)"><span class="emoji" aria-hidden="true">▤</span><b>Cottage styles</b><small>Choose a design</small></button>')}$('buildHint').textContent=mode?mode==='patrol'?'Click land to add patrol waypoints':`Place ${specs[mode].name} · Esc to cancel`:'Select a blueprint to build'};window.choose=k=>{if(specs[k]&&(techLocked(k)||buildLimit(k))){toast(techLocked(k)||buildLimit(k));return}let old=mode;if(expandMode)toggleExpansion(false);resetTools();inspectTool=false;$('inspectTool').classList.remove('active');$('inspectTool').setAttribute('aria-pressed','false');mode=old===k?null:k;selected=null;if(touchPlacement()){window.gameHUD?.hidePanels();touchInitPreview()}renderTiles(true);renderSelection();window.gameHUD?.sync();if(mode&&!touchPlacement())toast(mode==='patrol'?'Click owned land to add waypoints.':`Click to place ${specs[mode].name.toLowerCase()}${canRotateBlueprint(mode)?' · R rotate 90°':''} · Esc cancel`)};
+function renderTiles(force=false){
+ updatePlacementControls();
+ if($('buildDock').classList.contains('mobile-open'))refreshBuildGuidance();
+ const plans=Object.entries(specs).filter(([k,t])=>t.cat===tab&&!t.hidden&&!techLocked(k)&&!(R()==='Overworld'&&k==='hall'));
+ const extras=(tab==='Village'&&R()==='Overworld'?1:0)+(tab==='Roads'||tab==='Defence'?1:0)+(tab==='Village'&&plans.some(([k])=>k==='house')?1:0);
+ syncBuildCatalogue(plans.length+extras);
+ const key=tab+'|'+mode+'|'+removePathMode+'|'+chapterIndex()+'|'+buildings().length+'|'+plans.map(([k,t])=>k+':'+Object.entries(t.cost).filter(([r,n])=>(S.r[r]||0)<n).map(([r])=>r).join('/')+':'+!!buildLimit(k)).join(',')+'|'+has('hall')+'|'+R()+'|'+civicName()+'|'+kingdomState().rank+'|'+life().style;
+ if(!force&&key===renderTiles.key)return;
+ renderTiles.key=key;
+ const rows=[],q="'";
+ for(const [k,t] of plans){
+  const limit=buildLimit(k),affordable=can(t.cost),unavailable=!!limit||!affordable||t.cat==='Realms'&&!has('hall');
+  const name=k==='house'?LIFE_STYLES[life().style]?.[0]||t.name:t.name;
+  const reason=limit||(!affordable?'Gather materials':t.cat==='Realms'&&!has('hall')?'Town Hall required':'');
+  const costs=buildTileCost(t.cost),costName=Object.entries(t.cost).map(([resource,amount])=>amount+' '+resource).join(', ');
+  rows.push('<button class="tile build-plan'+(mode===k?' active':'')+'" title="'+escapeText(reason||t.desc)+'"'+(unavailable?' data-unavailable="true"':'')+' aria-label="'+escapeText(name+(costName?', '+costName:'')+(reason?', '+reason+', view requirements':''))+'" onclick="'+(unavailable?'inspectBlueprintRequirements':'choose')+'('+q+k+q+')">'+buildTileArt(k,t.icon)+'<b>'+escapeText(name)+'</b><small class="blueprint-cost">'+(limit?escapeText(limit):costs||'No material cost')+'</small></button>');
+  if(k==='house'&&tab==='Village')rows.push('<button class="tile build-shortcut" onclick="openLifeBlueprints(true)">'+buildTileArt('styles','▤')+'<b>Cottage styles</b><small>Choose a design</small></button>')
+ }
+ if(tab==='Village'&&R()==='Overworld')rows.push('<button class="tile build-shortcut" onclick="selectTownCore()">'+buildTileArt('town','🏛️')+'<b>'+escapeText(civicName())+'</b><small>Upgrade &amp; govern</small></button>');
+ if(tab==='Roads')rows.push('<button class="tile build-shortcut '+(removePathMode?'active':'')+'" onclick="togglePathRemoval()">'+buildTileArt('remove','✕')+'<b>Remove paths</b><small>Click or drag</small></button>');
+ if(tab==='Defence')rows.push('<button class="tile build-shortcut '+(mode==='patrol'?'active':'')+'" onclick="choose('+q+'patrol'+q+')">'+buildTileArt('route','↝')+'<b>Patrol route</b><small>Click waypoints</small></button>');
+ $('tiles').innerHTML=rows.join('');
+ $('buildHint').textContent=mode?mode==='patrol'?'Click land to add patrol waypoints':'Place '+specs[mode].name+' · Esc to cancel':'Select a blueprint to build';
+}
+window.choose=k=>{if(specs[k]&&(techLocked(k)||buildLimit(k))){toast(techLocked(k)||buildLimit(k));return}let old=mode;if(expandMode)toggleExpansion(false);resetTools();inspectTool=false;$('inspectTool').classList.remove('active');$('inspectTool').setAttribute('aria-pressed','false');mode=old===k?null:k;selected=null;if(touchPlacement()){window.gameHUD?.hidePanels();touchInitPreview()}renderTiles(true);renderSelection();window.gameHUD?.sync();if(mode&&!touchPlacement())toast(mode==='patrol'?'Click owned land to add waypoints.':`Click to place ${specs[mode].name.toLowerCase()}${canRotateBlueprint(mode)?' · R rotate 90°':''} · Esc cancel`)};
 let mapBase=null,mapBaseKey='',mapState=null;
 function drawMap(){
  const c=$('map');if(!c||!c.getClientRects().length)return;
@@ -2289,6 +2389,67 @@ function worldObjects(){let terrain=JSON.stringify(S.terrainEdits||{});if(buildi
 // Articulated voxel characters: local-space limbs rotate about joints; heading follows movement.
 const actorUniforms={Woodcutter:'#98704b',Miner:'#647e94',Hauler:'#8b7656',Farmer:'#bea065',Fisher:'#4c8691',Builder:'#b87748',Forager:'#71954a',Herder:'#8c6c94',Smith:'#696967',Firefighter:'#b7553b',Mayor:'#354f80'};
 const actorSkins=['#edc6a1','#d6a17b','#a66e4e','#865539','#c58b64'],actorHair=['#60422c','#342a26','#b18a4f','#855038','#a69a87'];
+// Match the existing rod's grip and shoulder transforms so the line stays on its tip.
+const fisherMotion=matchMedia('(prefers-reduced-motion: reduce)');
+function fishingRodTip(x,y,z,a,shoulder){
+ const fromGripY=1.81-.61,fromGripZ=.115-.085;
+ const ry=.61+fromGripY*Math.cos(1.10)-fromGripZ*Math.sin(1.10)-1.04;
+ const rz=.085+fromGripY*Math.sin(1.10)+fromGripZ*Math.cos(1.10);
+ const yy=1.04+ry*Math.cos(shoulder)-rz*Math.sin(shoulder),zz=ry*Math.sin(shoulder)+rz*Math.cos(shoulder);
+ return [x+.35*Math.cos(a)+zz*Math.sin(a),y+yy,z-.35*Math.sin(a)+zz*Math.cos(a)];
+}
+function fishingThread(a,b,sag){
+ let previous=a,n=qualityMode==='Low'?2:4;
+ for(let j=1;j<=n;j++){
+  const t=j/n,point=[a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t-sag*4*t*(1-t),a[2]+(b[2]-a[2])*t];
+  const dx=point[0]-previous[0],dy=point[1]-previous[1],dz=point[2]-previous[2],h=Math.hypot(dx,dy,dz);
+  if(h>.001){
+   const q=v.length;
+   cube(0,-h/2,0,.028,h,.028,'#c2cec1');
+   transformGeometry(q,(point[0]+previous[0])*.5,(point[1]+previous[1])*.5,(point[2]+previous[2])*.5,Math.atan2(dx,dz),Math.atan2(Math.hypot(dx,dz),dy));
+  }
+  previous=point;
+ }
+}
+function fishingVisual(w,x,base,z,yaw,shoulder){
+ const b=assignedWorkplace(w),d=b&&shoreDirection(b.x,b.z);
+ if(!d)return;
+ yOffset=0;
+ const [dx,dz]=d,tip=fishingRodTip(x,base,z,yaw,shoulder);
+ const reel=w.fishStage==='reeling',gentle=fisherMotion.matches;
+ const p=reel?clamp(w.timer/1.05,0,1):gentle?1:clamp(w.timer/.56,0,1);
+ const ease=p*p*(3-2*p),reach=1.17;
+ const bx=b.x+dx*reach,bz=b.z+dz*reach;
+ let fx=bx,fy=-.45,fz=bz;
+ if(reel){
+  const inwards=ease*.88;fx=bx+(tip[0]-bx)*inwards;fz=bz+(tip[2]-bz)*inwards;
+  fy=-.45+(tip[1]+.34)*ease*.86+(gentle?0:Math.sin(p*Math.PI)*.4);
+ }else if(p<1){
+  fx=tip[0]+(bx-tip[0])*ease;fz=tip[2]+(bz-tip[2])*ease;
+  fy=tip[1]+(-.45-tip[1])*ease+Math.sin(p*Math.PI)*.62;
+ }else if(!gentle)fy+=Math.sin(S.elapsed*5)*.026;
+ fishingThread(tip,[fx,fy,fz],reel?.035:p<1?.10:.22);
+ cube(fx,fy-.03,fz,.085,.115,.085,'#dd7561');
+ cube(fx,fy-.047,fz,.088,.043,.088,'#eee1c1');
+ if(reel){
+  // A fish is shown only during the simulation's genuine reeling stage.
+  const start=v.length,tail=v.length;
+  cube(0,-.04,-.205,.19,.11,.125,'#6297a1');
+  transformGeometry(tail,0,0,0,0,0,0,-.14,gentle?0:.4*Math.sin(w.timer*45));
+  cube(0,-.11,-.012,.18,.17,.37,'#7faeb2','#638e9f');
+  cube(0,-.14,.027,.123,.07,.28,'#e4dac0');
+  cube(.094,-.018,.106,.012,.035,.038,'#253d44');
+  cube(-.094,-.018,.106,.012,.035,.038,'#253d44');
+  transformGeometry(start,fx,fy-.185,fz,Math.atan2(dx,dz),-.65+(gentle?0:.18*Math.sin(w.timer*24)));
+ }
+ if(!gentle&&(!reel&&p>.9&&w.timer<.75||reel&&p<.2)){
+  const splash=reel?p/.2:(w.timer-.51)/.24;
+  for(let j=0;j<4;j++){
+   const a=j*Math.PI/2+.55,r=.045+clamp(splash,0,1)*.39;
+   cube(bx+Math.cos(a)*r,-.47+Math.sin(Math.PI*clamp(splash,0,1))*.14,bz+Math.sin(a)*r,.039,.045,.039,'#abcdd1');
+  }
+ }
+}
 const poseCache=new Map();function actor(w,now,station=null,rest=0){if(w.kind!=='raid')ensureIdentity(w);let actorStart=v.length,key=(w.kind||'worker')+w.id,old=poseCache.get(key),moving=!rest&&(w.kind==='visitor'?w.moving:speed>0&&S.elapsed-(w.movedAt??-100)<.14&&!station),working=!rest&&speed>0&&!moving&&(w.phase==='work'||w.role==='Builder'&&S.elapsed-(w.workingAt??-99)<.16||w.role==='Smith'&&w.route?.length===0||w.role==='Firefighter'&&w.route?.length===0),heading=w.angle||0,attacking=S.elapsed-(w.attackAt??-99)<.5;if(attacking&&Number.isFinite(w.attackAngle))heading=w.attackAngle;if(working&&w.role!=='Builder'&&w.target)heading=Math.atan2(w.target.x-w.x,w.target.z-w.z);if(station){let e=nearest(station,S.events.filter(e=>e.realm===R()&&e.hp>0));if(e)heading=Math.atan2(e.x-station.x,e.z-station.z)}let x=rest?0:station?station.x:w.x,z=rest?0:station?station.z:w.z,entry=!rest&&w.mineEntry&&buildings().find(b=>b.id===w.mineEntry.id&&complete(b));if(entry){let p=buildingEntrance(entry,-.85),f=clamp(w.mineEntry.progress||0,0,1);x+=(p.x-x)*f;z+=(p.z-z)*f}let gy=rest?0:station?ground(x,z)+3.9:entry?foundationHeight(entry.x,entry.z,specs[entry.type].size):w.herd?herderHeight(w):['Guard','Archer'].includes(w.role)?guardGround(x,z):supportHeight(x,z,.33);let dt=old?clamp(now-old.t,0,.12):.04,a=rest?0:old?old.a+Math.atan2(Math.sin(heading-old.a),Math.cos(heading-old.a))*Math.min(1,dt*15):heading,base=w.kind==='visitor'?w.y:gy;if(!rest)poseCache.set(key,{a,y:base,t:now,x,z});let phase=(w.walkDistance||0)*6.8, swing=moving?Math.sin(phase)*.59:0, bob=moving?Math.abs(Math.cos(phase))*.035:0, work=working?(w.role==='Fisher'?(w.fishStage==='reeling'?-0.65-1.15*Math.sin(Math.PI*clamp(w.timer/1.05,0,1)):-.65):-.65-.72*Math.sin(S.elapsed*7)):0;let military=['Guard','Archer'].includes(w.role),shirt=w.kind==='trader'?'#345e91':w.kind==='raid'?(w.mobType==='zombie'?'#497d64':w.mobType==='skeleton'?'#c9c5b3':'#824b43'):military?w.equip?'#a4b5bf':'#68796b':actorUniforms[w.role]||'#b7a27d',skin=w.mobType==='zombie'?'#79965d':w.mobType==='skeleton'?'#ddd8c5':actorSkins[w.skinTone??w.id%5],hair=actorHair[w.hairColor??w.id%5];let co=Math.cos(a),si=Math.sin(a);yOffset=0;
 function part(X,Y,Z,W,H,D,C,pivot=null,rot=0){let start=v.length;cube(X,Y,Z,W,H,D,C);let cr=Math.cos(rot),sr=Math.sin(rot);for(let i=start;i<v.length;i+=9){let lx=v[i],ly=v[i+1],lz=v[i+2],nx=v[i+3],ny=v[i+4],nz=v[i+5];if(pivot){let yy=ly-pivot[0],zz=lz-pivot[1];ly=pivot[0]+yy*cr-zz*sr;lz=pivot[1]+yy*sr+zz*cr;let nY=ny*cr-nz*sr;nz=ny*sr+nz*cr;ny=nY}v[i]=x+lx*co+lz*si;v[i+1]=base+ly+bob;v[i+2]=z-lx*si+lz*co;v[i+3]=nx*co+nz*si;v[i+4]=ny;v[i+5]=-nx*si+nz*co}}
 // Leave real depth between the animated boot and trouser faces, and between the belt and torso.
@@ -2361,7 +2522,7 @@ for(let side of [-1,1]){
   if(attacking){held(.025,.62,.16,.035,.035,.43,'#c2a477');held(.025,.61,.39,.085,.07,.08,metal)}
  }else if(role==='Guard'){
   held(0,.48,.11,.065,.24,.065,wood);held(0,.72,.11,.30,.065,.095,'#aa914f');held(0,.78,.11,.13,.49,.07,metal);held(.055,.80,.11,.035,.45,.07,edge);held(0,1.27,.11,.08,.10,.06,edge);held(0,.45,.11,.11,.07,.10,'#ad9256');
- }else if(role==='Fisher'){held(0,.46,.12,.052,1.08,.052,'#99774b');held(0,1.52,.15,.038,.29,.038,'#b5a47c');held(0,.59,.17,.15,.14,.08,'#697b7d');if(working){let lift=w.fishStage==='reeling'?Math.sin(Math.PI*clamp(w.timer/1.05,0,1)):0;let fx=x+si*(2.15-lift*.8)+co*.35,fz=z+co*(2.15-lift*.8)-si*.35;let fy=-.46+lift*(base+1.1);yOffset=0;cube(fx,fy,fz,.075,.08,.075,'#d65b48');if(lift>.1){cube(fx,fy-.12,fz,.20,.12,.10,'#a4c9cc');cube(fx-.13,fy-.13,fz,.07,.15,.04,'#789ba8')}}}
+ }else if(role==='Fisher'){held(0,.46,.12,.052,1.08,.052,'#99774b');held(0,1.52,.15,.038,.29,.038,'#b5a47c');held(0,.59,.17,.15,.14,.08,'#697b7d');if(working)fishingVisual(w,x,base+bob,z,a,r)}
  else if(role==='Firefighter'){
   held(0,.40,.12,.24,.22,.24,'#778c8f');held(0,.59,.12,.29,.045,.29,'#a7b9bc');held(0,.62,.12,.22,.025,.22,'#5b9ab2');
  }else{
@@ -2378,8 +2539,52 @@ if(!rest&&w.carry){part(0,.69,.37,.48,.31,.36,'#a67946');part(0,.99,.37,.50,.055
 if(isChild(w)){for(let i=actorStart;i<v.length;i+=9){v[i]=x+(v[i]-x)*.63;v[i+1]=base+(v[i+1]-base)*.63;v[i+2]=z+(v[i+2]-z)*.63}}if(!rest&&!station&&!w.herd&&!military)raiseGeometry(actorStart)
 }
 function dragonModel(e,now){let start=v.length,t=e.age||0,flap=Math.sin(t*5.4),y=6+Math.sin(t*2)*.55;yOffset=0;cube(0,.06,0,1.18,.81,2.22,'#613735');cube(0,.10,.05,.90,.36,1.92,'#a05a45');cube(0,.63,.96,.72,.61,.75,'#75413b');let head=v.length;cube(0,.83,1.47,.73,.63,.76,'#824a41');cube(0,.82,1.97,.78,.31,.66,'#9a5847');cube(0,.63,1.98,.70,.14,.62,'#5d3432');for(let q of [-1,1]){cube(q*.37,1.13,1.58,.05,.10,.18,'#f5c65b');cube(q*.392,1.13,1.61,.012,.07,.05,'#322421');cube(q*.24,1.39,1.28,.13,.37,.15,'#d6c7a8');cube(q*.24,1.70,1.18,.09,.17,.10,'#e1d4bd');cube(q*.22,.73,2.24,.06,.12,.06,'#f0dfb8')}transformGeometry(head,0,0,0,0,-.07+Math.sin(t*2)*.07,.8,1);for(let q of [-1,1]){let wing=v.length;cube(q*1.12,.53,.27,1.17,.18,.28,'#6e3b39');cube(q*2.08,.53,.13,.95,.13,.18,'#74403a');for(let j=0;j<6;j++){let xx=q*(.72+j*.38);cube(xx,.43,-.42-j*.12,.39,.07,1.53-j*.17,j%2?'#94524a':'#a55b50');cube(xx,.51,.27-j*.06,.39,.095,.09,'#693b36');cube(xx,.49,-.97+j*.035,.075,.08,.30,'#74403a')}transformGeometry(wing,0,0,0,0,0,.54,0,q*(flap*.57+.12),q*.56);for(let j of [-1,1]){let limb=v.length;cube(q*.43,-.32,j*.66,.23,.48,.25,'#75423a');cube(q*.43,-.38,j*.66+.14,.28,.13,.30,'#65403a');for(let k=-1;k<=1;k++)cube(q*.43+k*.07,-.39,j*.66+.30,.05,.07,.10,'#d5c3a1');transformGeometry(limb,0,0,0,0,.25+Math.sin(t*2+j)*.09,.12,j*.66)}}for(let j=0;j<7;j++){let a=Math.sin(t*2-j*.48)*j*.055;cube(a,.21,-1.18-j*.35,.68-j*.085,.39-j*.042,.37,'#74423d');if(j<5)cube(a,.57-j*.036,-1.18-j*.35,.13,.19,.18,'#553335')}for(let j=0;j<5;j++)cube(0,.87,-.83+j*.37,.15,.22,.21,'#503331');transformGeometry(start,e.x,y,e.z,e.angle||0)}
+// Ephemeral daytime scenery; no saved birds or simulation work.
+const birdWindow=58,birdDuration=7.8,birdMotion=matchMedia('(prefers-reduced-motion: reduce)');
+let birdBeat=null;
+function birdStart(cycle){return cycle*birdWindow+8+hash(cycle,62,516)*27}
+function birdFlight(cycle){
+ const a=hash(cycle,8,516)*Math.PI*2,dx=Math.sin(a),dz=Math.cos(a);
+ const x=clamp(target[0]+dz*2,MIN+15,MAX-15),z=clamp(target[2]-dx*2,MIN+15,MAX-15);
+ let height=0;
+ for(let t=-10;t<=10;t+=2)for(let w of [-2,0,2])height=Math.max(height,ground(Math.round(x+dx*t+dz*w),Math.round(z+dz*t-dx*w)));
+ return {x,z,dx,dz,a,y:height+6.7,count:1+(hash(cycle,73,516)>.52?1:0)};
+}
+function birdInView(x,y,z){
+ const {eye,f,r,u,aspect,tan}=dynamicView,v=[x-eye[0],y-eye[1],z-eye[2]],depth=dot(v,f);
+ return depth>0&&depth<72&&Math.abs(dot(v,r))<depth*tan*aspect+1.2&&Math.abs(dot(v,u))<depth*tan+1.2;
+}
+function birdMesh(x,y,z,yaw,phase,i,glide){
+ yOffset=0;const start=v.length,back=i?'#587685':'#5e6060',tummy='#dcd1ba',outer=i?'#395263':'#3b484d';
+ cube(0,-.104,.035,.22,.185,.46,back);
+ cube(0,-.103,.115,.18,.056,.31,tummy);
+ cube(0,-.043,.25,.173,.143,.19,back);
+ cube(0,-.018,.363,.085,.06,.13,'#cfaf73');
+ cube(0,-.035,-.266,.13,.053,.24,outer);
+ for(let side of [-1,1]){
+  const wing=v.length;
+  cube(side*.225,0,0,.46,.051,.185,back);
+  cube(side*.522,.002,-.051,.214,.042,.124,outer);
+  transformGeometry(wing,side*.073,0,.035,0,0,0,0,side*(.09+glide*Math.sin(phase)*.60));
+ }
+ transformGeometry(start,x,y,z,yaw,0,0,0,Math.sin(phase*.25)*.045);
+}
+function drawFlyingBirds(){
+ if(R()!=='Overworld'||S.time<6||S.time>=19||qualityMode==='Low'||birdMotion.matches)return;
+ const cycle=Math.floor(S.elapsed/birdWindow),t=S.elapsed-birdStart(cycle);
+ if(t<0||t>=birdDuration)return;
+ if(birdBeat?.world!==S||birdBeat.cycle!==cycle)birdBeat={world:S,cycle,...birdFlight(cycle)};
+ const d=birdBeat;
+ for(let i=0;i<d.count;i++){
+  const p=(t-i*.7)/(birdDuration-i*.8);
+  if(p<=0||p>=1)continue;
+  const along=(p-.5)*19,across=i*1.35+Math.sin(p*Math.PI)*.52;
+  const x=d.x+d.dx*along+d.dz*across,z=d.z+d.dz*along-d.dx*across,y=d.y+Math.sin(Math.PI*p)*.7+i*.38;
+  if(birdInView(x,y,z))birdMesh(x,y,z,d.a,t*10.8+i*2,i,(.3+.7*Math.pow(Math.sin(p*Math.PI*1.6),4)));
+ }
+}
 let fishWaterCache;
-function drawJumpingFish(){if(!graphics.fish||R()!=='Overworld')return;let cycle=Math.floor(S.elapsed/5),phase=S.elapsed%5;if(phase>1.1)return;if(!fishWaterCache){fishWaterCache=[];for(let x=MIN+1;x<MAX-1;x++)for(let z=MIN+1;z<MAX-1;z++)if(wet(x,z)&&wet(x+1,z)&&wet(x,z+1))fishWaterCache.push({x,z})}let near=fishWaterCache.filter(p=>Math.hypot(p.x-target[0],p.z-target[2])<22&&!bridgeAt(p.x,p.z));if(!near.length)return;let p=near[Math.floor(hash(cycle,3,291)*near.length)],u=phase/1.1,y=-.49+Math.sin(Math.PI*u)*.75;cube(p.x+(u-.5)*.75,y,p.z,.32,.13,.15,'#b9c7b9');cube(p.x+(u-.5)*.75-.19,y-.01,p.z,.12,.20,.035,'#7e9eaa')}
+function drawJumpingFish(){drawFlyingBirds();if(!graphics.fish||R()!=='Overworld')return;let cycle=Math.floor(S.elapsed/5),phase=S.elapsed%5;if(phase>1.1)return;if(!fishWaterCache){fishWaterCache=[];for(let x=MIN+1;x<MAX-1;x++)for(let z=MIN+1;z<MAX-1;z++)if(wet(x,z)&&wet(x+1,z)&&wet(x,z+1))fishWaterCache.push({x,z})}let near=fishWaterCache.filter(p=>Math.hypot(p.x-target[0],p.z-target[2])<22&&!bridgeAt(p.x,p.z));if(!near.length)return;let p=near[Math.floor(hash(cycle,3,291)*near.length)],u=phase/1.1,y=-.49+Math.sin(Math.PI*u)*.75;cube(p.x+(u-.5)*.75,y,p.z,.32,.13,.15,'#b9c7b9');cube(p.x+(u-.5)*.75-.19,y-.01,p.z,.12,.20,.035,'#7e9eaa')}
 // Local ambience only: no dolphin is added to the world, save, or animal simulation.
 const dolphinWindow=76,dolphinDuration=2.6,dolphinWaterY=-.49;
 const dolphinMotion=matchMedia('(prefers-reduced-motion: reduce)');
@@ -2451,6 +2656,7 @@ function drawJumpingDolphin(){
  if(dolphinBeat?.world!==S||dolphinBeat.cycle!==cycle)dolphinBeat={world:S,cycle,site:dolphinSite(cycle)};
  const d=dolphinBeat.site;
  if(!d||!dynamicVisible(d.x,d.z,3))return;
+ yOffset=0;
  const p=clamp(t/1.92,0,1);
  if(p>.035&&p<.965){
   const x=d.x+(p-.5)*d.run,z=d.z+(p-.5)*d.rise;

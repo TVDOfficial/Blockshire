@@ -8,7 +8,7 @@ const fs=require('node:fs/promises');
 
 const root=path.resolve(process.env.BLOCKSHIRE_DIR||path.join(__dirname,'..'));
 const allowed=new Set(['index.html','game.js','audio.js','tree-lod.js','phone-ui.css','arrival-ui.css',
-  'save-transfer.css','save-transfer-ui.js','save-preview.js','save-code.js','simulation-clock.js','pathfinding.worker.js','favicon.svg','logo.svg']);
+  'save-transfer.css','save-transfer-ui.js','save-preview.js','save-code.js','simulation-clock.js','pathfinding.worker.js','favicon.svg','logo.svg','hud-layout.js','walk-ui.css']);
 const mime={html:'text/html',js:'text/javascript',css:'text/css',svg:'image/svg+xml'};
 let browser,server,origin;
 before(async()=>{
@@ -157,4 +157,84 @@ test('legacy desktop guided job remains in its inspector and saves the existing 
   await p.keyboard.press('Escape');
   assert.match(await p.locator(quest).innerText(),/Receive your first delivery/);
   clean();
+});
+for(const [kind,viewport,mobile,firstRole,resource] of [
+ ['desktop',{width:1280,height:800},false,'Woodcutter'],
+ ['phone portrait',{width:390,height:844},true,'Miner'],
+ ['phone landscape fallback',{width:844,height:390},true,'Woodcutter','wood'],
+])test('fresh '+kind+' orders a real obstacle removal before Cottage teaching',{timeout:120000},async t=>{
+ const {p,clean}=await fresh(t,viewport,mobile),click=l=>mobile?l.tap():l.click();
+ await click(p.locator(go));
+ await click(mobile?job(p,firstRole):p.locator('#right [data-recommended-role="'+firstRole+'"]').first());
+ if(await p.locator('#right.show').isVisible()){
+   const close=p.locator('#right button[aria-label="Close inspector"],#right button[aria-label="Close"]').first();
+   if(await close.isVisible())await click(close);else await p.keyboard.press('Escape');
+ }
+ if(resource==='wood')await p.evaluate(()=>{
+  // Fixture shortcut: leave only one reachable stone, so the lesson must
+  // preserve that source and point to a spare tree. Actual clearing is played.
+  const stones=makeNodes(R()).filter(n=>n.type==='stone'&&own(n.x,n.z)&&validNode(n));
+  for(const n of stones.slice(1))S.depleted[n.id]=S.elapsed+150;
+  navRevision++;
+ });
+ await click(p.locator('button[data-speed="1"]:visible').first());
+ await p.waitForFunction(()=>activeQuest()?.id==='clearObstacle',null,{timeout:45000});
+ const before=await p.evaluate(()=>({progress:!!S.progression.goals.clearObstacle,wood:S.r.wood,food:S.r.food}));
+ assert.equal(before.progress,false);
+ await click(p.locator(go));
+ try{await p.locator('#tutorialWorldMarker.starter-obstacle').waitFor({state:'visible',timeout:6000})}
+ catch(e){t.diagnostic(JSON.stringify(await p.evaluate(()=>{
+  const m=$('tutorialWorldMarker'),r=canvas.getBoundingClientRect(),rect=e=>Array.from(e.getBoundingClientRect().toJSON?Object.values(e.getBoundingClientRect().toJSON()):[]);
+  return {marker:rect(m),hidden:m.hidden,display:getComputedStyle(m).display,point:tutorialWorldPoint,proj:tutorialWorldPoint&&projectionOverlay(r.width,r.height)(tutorialWorldPoint),camera:target,panel:document.body.dataset.hudPanel,controls:Array.from(document.querySelectorAll('.top>.panel,#questGuide,#tutorialHint,#mobileNav,#right.show,#left.show,#buildDock.mobile-open,#buildDock.mobile-placement,#managementDock.mobile-open,.cam.mobile-open,#mapDock.phone-map-open,#worldToolBar,#councilNotice')).filter(tutorialVisible).map(e=>[e.id||e.className,rect(e)])};
+ })));throw e}
+
+ const point=await p.evaluate(()=>{
+  const obs=starterObstacle(),r=canvas.getBoundingClientRect(),project=projectionOverlay(r.width,r.height);
+  for(const h of [.35,.53,.69,1.1]){
+   const q=project([obs.x,ground(obs.x,obs.z)+h,obs.z]);if(!q)continue;
+   const x=Math.round(q[0]+r.left),y=Math.round(q[1]+r.top);
+   if(document.elementFromPoint(x,y)===canvas&&pickWorld(x,y)?.id===obs.id)return {x,y,id:obs.id,type:obs.type,order:STARTER_OBSTACLES[obs.type][1]};
+  }
+  throw Error('Marked obstacle is occluded');
+ });
+ if(resource)assert.equal(point.type,resource);
+ if(mobile)await p.touchscreen.tap(point.x,point.y);else await p.mouse.click(point.x,point.y);
+ const order=p.locator('#selection').getByRole('button',{name:point.order,exact:true});
+ await order.waitFor({state:'visible'});
+ // Normal early gatherer can briefly be busy delivering their latest cargo.
+ for(let tryNo=0;tryNo<4;tryNo++){
+   await click(order);
+   if(await p.evaluate(id=>S.workers.some(w=>w.manualOrder?.id===id)||!!S.cleared[id],point.id))break;
+   await p.waitForFunction(()=>S.workers.some(w=>!w.carry),null,{timeout:10000});
+ }
+ await p.waitForFunction(id=>S.workers.some(w=>w.manualOrder?.id===id)||!!S.cleared[id],point.id,{timeout:10000});
+ await p.waitForFunction(id=>S.progression.goals.clearObstacle&&S.cleared[id]&&activeQuest()?.id==='cottage',point.id,{timeout:35000});
+ assert.equal(await p.evaluate(()=>S.buildings.some(b=>b.type==='house')),false);
+ assert.equal(await p.evaluate(()=>S.progression.goals.cottage??false),false);
+ t.diagnostic('Actual cleared resource: '+point.type);
+ clean();
+});
+test('pre-existing cottages and an exhausted site do not hold Chapter I saves back',{timeout:40000},async t=>{
+ const fixture=require('./fixtures/camp-road-pocket.json').snapshot;
+ const day5=process.env.BLOCKSHIRE_CLEAR_DAY5_FIXTURE;
+ let p;
+ for(const [kind,seed] of [['day-one',fixture],...(day5?[['day-five',JSON.parse(await fs.readFile(day5,'utf8'))]]:[])]){
+  p=await browser.newPage({viewport:{width:1280,height:800}});const localPage=p;
+  t.after(()=>localPage.close());
+  await p.route('**/*',r=>new URL(r.request().url()).origin===origin?r.continue():r.abort());
+  await p.addInitScript(({seed,key})=>localStorage.setItem(key,JSON.stringify({...seed,offlineEligible:false,offlineAt:Date.now()})),{seed,key});
+  await p.goto(origin+'/?cpu=1&offline=1',{waitUntil:'domcontentloaded'});
+  await p.locator('#loading.hidden').waitFor({state:'attached',timeout:30000});
+  const loaded=await p.evaluate(()=>({chapter:chapterIndex(),goals:S.progression.goals,buildings:S.buildings.map(b=>[b.id,b.type,b.x,b.z])}));
+  assert.equal(loaded.goals.clearObstacle,true,kind);
+  assert.equal(loaded.goals.cottage,true,kind);
+  assert.deepEqual(loaded.buildings,seed.buildings.map(b=>[b.id,b.type,b.x,b.z]),kind);
+ }
+ const noObstacle=await p.evaluate(()=>{
+  speed=0;S.buildings=S.buildings.filter(b=>b.type!=='house');
+  S.progression={chapter:0,goals:{profession:true,resources:true}};
+  for(const n of makeNodes('Overworld'))if(own(n.x,n.z))S.cleared[n.id]=true;
+  navRevision++;return {target:starterObstacle(),active:activeQuest()?.id,cleared:S.progression.goals.clearObstacle,lock:progressLock('house')};
+ });
+ assert.deepEqual(noObstacle,{target:null,active:'cottage',cleared:true,lock:''});
 });

@@ -63,7 +63,7 @@ html.unified-hud.phone-shell{
 .phone-shell.unified-hud #questGuide .quest-minimize{min-width:44px;min-height:44px;margin:-3px 0 -3px 2px}
 .phone-shell.unified-hud #questGuide .quest-journal{min-height:44px;margin-left:auto;padding-inline:10px}
 .phone-shell.unified-hud body #tutorialHint:not([hidden]){display:none!important}
- .phone-shell.unified-hud #tutorialWorldMarker{display:none!important}
+ .phone-shell.unified-hud #tutorialWorldMarker:not(.starter-obstacle){display:none!important}
 .phone-shell .tutorial-target{outline-offset:-2px!important}
 .phone-shell.unified-hud :is(.cam.mobile-open,#managementDock.mobile-open,#buildDock.mobile-open,#left.show:not(.folded),#right.show:not(.folded),#mapDock.phone-map-open){position:fixed;top:auto;bottom:calc(var(--mobile-bottom) + var(--sheet-gap));left:var(--safe-left);right:var(--safe-right);margin:0;transform:none;width:auto;height:var(--sheet-h);max-height:var(--sheet-h);max-width:none;border-radius:16px;background:var(--shell);border:1px solid var(--shell-edge);box-shadow:0 8px 22px #06140dbb;overflow:hidden;padding:0;display:flex;flex-direction:column;z-index:5}
 .phone-shell.unified-hud :is(#right,#left,#buildDock,#mapDock,.cam,#managementDock)>:is(.drawer-header,.sideHead,.row:first-child){flex:none;display:flex;position:relative;top:auto;justify-content:space-between;min-height:54px;gap:8px;padding:4px 10px 4px 13px;border-bottom:1px solid var(--shell-edge);margin:0;background:var(--shell-light)}
