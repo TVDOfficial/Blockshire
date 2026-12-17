@@ -22,16 +22,46 @@ test('a bounded daytime flight of one or two birds uses the existing game render
     const snap=()=>JSON.stringify({...S,elapsed:0}),before=snap();
     const cycles=[0,1,2,3,4,5,6,7],one=cycles.find(i=>birdFlight(i).count===1),two=cycles.find(i=>birdFlight(i).count===2);
     const mesh=(i,t)=>{S.elapsed=birdStart(i)+t;return batches(drawFlyingBirds)};
-    const quiet=mesh(two,-.1).length,a=mesh(one,3),b=mesh(two,3),next=mesh(two,3.25),after=mesh(two,8).length;
+    const quiet=mesh(two,-.1).length,a=mesh(one,10),b=mesh(two,10),next=mesh(two,10.25),after=mesh(two,21).length;
     const same=before===snap(),different=Array.from(b).some((v,i)=>v!==next[i]);
-    qualityMode='Low';const low=mesh(two,3).length;qualityMode='HD';
-    S.time=22;const night=mesh(two,3).length;S.time=13;
-    S.realm='Nether';const nether=mesh(two,3).length;S.realm='Overworld';
-    S.elapsed=birdStart(two)+3;renderer.update('dynamic',dynamicGeometry(.5));renderer.render(.5);
+    qualityMode='Low';const low=mesh(two,10).length;qualityMode='HD';
+    S.time=22;const night=mesh(two,10).length;S.time=13;
+    S.realm='Nether';const nether=mesh(two,10).length;S.realm='Overworld';
+    S.elapsed=birdStart(two)+10;renderer.update('dynamic',dynamicGeometry(.5));renderer.render(.5);
     return {one:a.length/9,two:b.length/9,quiet,after,same,different,low,night,nether};
    });
    assert.equal(result.one,324);assert.equal(result.two,648);assert.equal(result.different,true);assert.equal(result.same,true);
    assert.deepEqual([result.quiet,result.after,result.low,result.night,result.nether],[0,0,0,0,0]);
+   const trace=await page.evaluate(()=>{
+    const cycle=Array.from({length:8},(_,i)=>i).find(i=>birdFlight(i).count===1),rows=[];
+    const draw=birdMesh;
+    let pose;
+    birdMesh=(...args)=>{pose=args;return draw(...args)};
+    try{
+     birdBeat=null;target=[0,0,1];prepareDynamicView();
+     for(let t=0;t<=21;t+=.25){
+      S.elapsed=birdStart(cycle)+t;pose=null;
+      const n=batches(drawFlyingBirds).length;
+      if(!n)continue;
+      const [x,y,z,,,,,scale]=pose;
+      rows.push({t,x,y,z,scale,owned:own(x,z),n});
+      // Follow the live render positions without rescheduling or modifying the flight.
+      target=[x,y-4,z];prepareDynamicView();
+     }
+    }finally{birdMesh=draw}
+    const first=rows.findIndex(r=>r.owned),last=rows.findIndex((r,i)=>i>first&&!r.owned);
+    if(last>=0){
+     const row=rows[last+4];target=[row.x,row.y-5,row.z];prepareDynamicView();
+     S.elapsed=birdStart(cycle)+row.t;renderer.update('dynamic',dynamicGeometry(.5));renderer.render(.5);
+    }
+    return {rows,first,last};
+   });
+   assert.ok(trace.first>=0&&trace.last>trace.first,'visible bird crosses the real starter plot into unclaimed land');
+   const {rows,first,last}=trace;
+   assert.ok(rows[last].t-rows[last-1].t<=.25,'no missing geometry frame at the territory edge');
+   assert.ok(rows.at(-1).t-rows[last].t>=4,'continues for several seconds beyond the edge');
+   assert.ok(Math.hypot(rows.at(-1).x-rows[first].x,rows.at(-1).z-rows[first].z)>24);
+   assert.ok(rows.at(-1).scale<.02,'followed bird recedes smoothly before retirement');
    if(shots){fs.mkdirSync(shots,{recursive:true});await page.screenshot({path:path.join(shots,(phone?'phone':'desktop')+'.png')})}
    await page.emulateMedia({reducedMotion:'reduce'});
    assert.equal(await page.evaluate(()=>batches(drawFlyingBirds).length),0);assert.deepEqual(errors,[]);await c.close();

@@ -3436,21 +3436,21 @@ function carriedMesh(kind,part,lod=false,q=1){
 }
 function dragonModel(e,now){let start=v.length,t=e.age||0,flap=Math.sin(t*5.4),y=6+Math.sin(t*2)*.55;yOffset=0;cube(0,.06,0,1.18,.81,2.22,'#613735');cube(0,.10,.05,.90,.36,1.92,'#a05a45');cube(0,.63,.96,.72,.61,.75,'#75413b');let head=v.length;cube(0,.83,1.47,.73,.63,.76,'#824a41');cube(0,.82,1.97,.78,.31,.66,'#9a5847');cube(0,.63,1.98,.70,.14,.62,'#5d3432');for(let q of [-1,1]){cube(q*.37,1.13,1.58,.05,.10,.18,'#f5c65b');cube(q*.392,1.13,1.61,.012,.07,.05,'#322421');cube(q*.24,1.39,1.28,.13,.37,.15,'#d6c7a8');cube(q*.24,1.70,1.18,.09,.17,.10,'#e1d4bd');cube(q*.22,.73,2.24,.06,.12,.06,'#f0dfb8')}transformGeometry(head,0,0,0,0,-.07+Math.sin(t*2)*.07,.8,1);for(let q of [-1,1]){let wing=v.length;cube(q*1.12,.53,.27,1.17,.18,.28,'#6e3b39');cube(q*2.08,.53,.13,.95,.13,.18,'#74403a');for(let j=0;j<6;j++){let xx=q*(.72+j*.38);cube(xx,.43,-.42-j*.12,.39,.07,1.53-j*.17,j%2?'#94524a':'#a55b50');cube(xx,.51,.27-j*.06,.39,.095,.09,'#693b36');cube(xx,.49,-.97+j*.035,.075,.08,.30,'#74403a')}transformGeometry(wing,0,0,0,0,0,.54,0,q*(flap*.57+.12),q*.56);for(let j of [-1,1]){let limb=v.length;cube(q*.43,-.32,j*.66,.23,.48,.25,'#75423a');cube(q*.43,-.38,j*.66+.14,.28,.13,.30,'#65403a');for(let k=-1;k<=1;k++)cube(q*.43+k*.07,-.39,j*.66+.30,.05,.07,.10,'#d5c3a1');transformGeometry(limb,0,0,0,0,.25+Math.sin(t*2+j)*.09,.12,j*.66)}}for(let j=0;j<7;j++){let a=Math.sin(t*2-j*.48)*j*.055;cube(a,.21,-1.18-j*.35,.68-j*.085,.39-j*.042,.37,'#74423d');if(j<5)cube(a,.57-j*.036,-1.18-j*.35,.13,.19,.18,'#553335')}for(let j=0;j<5;j++)cube(0,.87,-.83+j*.37,.15,.22,.21,'#503331');transformGeometry(start,e.x,y,e.z,e.angle||0)}
 // Ephemeral daytime scenery; no saved birds or simulation work.
-const birdWindow=58,birdDuration=7.8,birdMotion=matchMedia('(prefers-reduced-motion: reduce)');
+const birdWindow=58,birdDuration=20,birdRun=64,birdMotion=matchMedia('(prefers-reduced-motion: reduce)');
 let birdBeat=null;
 function birdStart(cycle){return cycle*birdWindow+8+hash(cycle,62,516)*27}
 function birdFlight(cycle){
  const a=hash(cycle,8,516)*Math.PI*2,dx=Math.sin(a),dz=Math.cos(a);
- const x=clamp(target[0]+dz*2,MIN+15,MAX-15),z=clamp(target[2]-dx*2,MIN+15,MAX-15);
+ const x=clamp(target[0]+dz*2,MIN+36,MAX-36),z=clamp(target[2]-dx*2,MIN+36,MAX-36);
  let height=0;
- for(let t=-10;t<=10;t+=2)for(let w of [-2,0,2])height=Math.max(height,ground(Math.round(x+dx*t+dz*w),Math.round(z+dz*t-dx*w)));
+ for(let t=-birdRun/2;t<=birdRun/2;t+=2)for(let w of [-2,0,2])height=Math.max(height,ground(Math.round(x+dx*t+dz*w),Math.round(z+dz*t-dx*w)));
  return {x,z,dx,dz,a,y:height+6.7,count:1+(hash(cycle,73,516)>.52?1:0)};
 }
 function birdInView(x,y,z){
  const {eye,f,r,u,aspect,tan}=dynamicView,v=[x-eye[0],y-eye[1],z-eye[2]],depth=dot(v,f);
- return depth>0&&depth<72&&Math.abs(dot(v,r))<depth*tan*aspect+1.2&&Math.abs(dot(v,u))<depth*tan+1.2;
+ return depth>0&&Math.abs(dot(v,r))<depth*tan*aspect+1.2&&Math.abs(dot(v,u))<depth*tan+1.2;
 }
-function birdMesh(x,y,z,yaw,phase,i,glide){
+function birdMesh(x,y,z,yaw,phase,i,glide,scale){
  yOffset=0;const start=v.length,back=i?'#587685':'#5e6060',tummy='#dcd1ba',outer=i?'#395263':'#3b484d';
  cube(0,-.104,.035,.22,.185,.46,back);
  cube(0,-.103,.115,.18,.056,.31,tummy);
@@ -3463,6 +3463,8 @@ function birdMesh(x,y,z,yaw,phase,i,glide){
   cube(side*.522,.002,-.051,.214,.042,.124,outer);
   transformGeometry(wing,side*.073,0,.035,0,0,0,0,side*(.09+glide*Math.sin(phase)*.60));
  }
+ // Recede through the last part of the flight even if the camera follows.
+ if(scale<1)for(let j=start;j<v.length;j+=9){v[j]*=scale;v[j+1]*=scale;v[j+2]*=scale}
  transformGeometry(start,x,y,z,yaw,0,0,0,Math.sin(phase*.25)*.045);
 }
 function drawFlyingBirds(){
@@ -3474,9 +3476,10 @@ function drawFlyingBirds(){
  for(let i=0;i<d.count;i++){
   const p=(t-i*.7)/(birdDuration-i*.8);
   if(p<=0||p>=1)continue;
-  const along=(p-.5)*19,across=i*1.35+Math.sin(p*Math.PI)*.52;
-  const x=d.x+d.dx*along+d.dz*across,z=d.z+d.dz*along-d.dx*across,y=d.y+Math.sin(Math.PI*p)*.7+i*.38;
-  if(birdInView(x,y,z))birdMesh(x,y,z,d.a,t*10.8+i*2,i,(.3+.7*Math.pow(Math.sin(p*Math.PI*1.6),4)));
+  const along=(p-.5)*birdRun,across=i*1.35+Math.sin(p*Math.PI)*.52;
+  const x=d.x+d.dx*along+d.dz*across,z=d.z+d.dz*along-d.dx*across,y=d.y+Math.sin(Math.PI*p)*.7+i*.38+4*p*p*p*p;
+  const edge=clamp(Math.min(p/.12,(1-p)/.2),0,1),scale=edge*edge*(3-2*edge);
+  if(birdInView(x,y,z))birdMesh(x,y,z,d.a,t*10.8+i*2,i,(.3+.7*Math.pow(Math.sin(p*Math.PI*1.6),4)),scale);
  }
 }
 let fishWaterCache;
