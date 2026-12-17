@@ -1221,7 +1221,7 @@ function questNavigate(action){closeModal();if(action==='town'){returnToTownForQ
 window.questNavigate=questNavigate;
 window.questGuideAction=()=>{let q=activeQuest();if(q)window.openStoryQuest(q.id);else window.openObjectives()};
 window.questQuickAction=()=>{let q=activeQuest();if(onboardingAction(onboardingPlan(q)))return;let w=firstGatherer();if(q?.id==='resources'&&w){closeModal();returnToTownForQuest();return window.focusWorker(w.id)}if(q)questNavigate(q.action);else window.openKingdom()};
-window.openStoryQuest=id=>{let q=storyQuests().find(q=>q.id===id);if(!q)return;if(q.original)return openGoal(id);let req=q.action==='rank'&&kingdomState().rank<5?rankRequirements(kingdomState().rank+1):q.action==='town'?civicRequirements(civicCore()):[];modal('<div class="eyebrow">Chapter '+(q.chapter+1)+' · Quest guide</div><h1>'+escapeText(q.title)+'</h1><div class="goal-progress '+(q.done?'good':'')+'">'+(q.done?'✓ Completed':escapeText(q.detail))+'</div><p>'+escapeText(q.hint)+'</p>'+(!q.done&&req.length?'<h3>Requirements</h3>'+req.map(r=>'<div class="goal-req '+(r.ok?'good':'')+'">'+(r.ok?'✓ ':'○ ')+escapeText(r.text)+'</div>').join(''):'')+(!q.done?'<button class="gold" onclick="questNavigate(\''+q.action+'\')">'+escapeText(q.label)+'</button>':'')+' <button onclick="openObjectives()">Quest journal</button>')};
+window.openStoryQuest=id=>{let q=storyQuests().find(q=>q.id===id);if(!q)return;if(q.original)return openGoal(id);let reward=q.id==='village'?villageBlueprintReward():'';let req=q.action==='rank'&&kingdomState().rank<5?rankRequirements(kingdomState().rank+1):q.action==='town'?civicRequirements(civicCore()):[];modal('<div class="eyebrow">Chapter '+(q.chapter+1)+' · Quest guide</div><h1>'+escapeText(q.title)+'</h1><div class="goal-progress '+(q.done?'good':'')+'">'+(q.done?'✓ Completed':escapeText(q.detail))+'</div><p>'+escapeText(q.hint)+'</p>'+reward+(!q.done&&req.length?'<h3>Requirements</h3>'+req.map(r=>'<div class="goal-req '+(r.ok?'good':'')+'">'+(r.ok?'✓ ':'○ ')+escapeText(r.text)+'</div>').join(''):'')+(!q.done?'<button class="gold" onclick="questNavigate(\''+q.action+'\')">'+escapeText(q.label)+'</button>':'')+' <button onclick="openObjectives()">Quest journal</button>')};
 
 
 
@@ -1588,7 +1588,7 @@ function refreshBuildGuidance(){
  el.hidden=!first;
  if(first)updateMarkup(el,'<div><b>Build your first cottage</b><br>Unlock it by assigning a villager and receiving the first delivery.</div><button class="gold" onclick="questQuickAction()">'+(q.id==='profession'?'Choose a profession':'Find your gatherer')+'</button>')
 }
-function renderTiles(force=false){updatePlacementControls();if($('buildDock').classList.contains('mobile-open'))refreshBuildGuidance();let key=tab+'|'+mode+'|'+removePathMode+'|'+chapterIndex()+'|'+buildings().length+'|'+Object.keys(specs).filter(t=>can(specs[t].cost)&&!techLocked(t)).join(',')+'|'+has('hall')+'|'+has('forge')+'|'+S.workers.length+'|'+R()+'|'+civicName()+'|'+kingdomState().rank;if(!force&&key===renderTiles.key)return;renderTiles.key=key;$('tiles').innerHTML=Object.entries(specs).filter(([k,t])=>t.cat===tab&&!t.hidden&&!techLocked(k)&&!(R()==='Overworld'&&k==='hall')).map(([k,t])=>`<button class="tile ${mode===k?'active':''}" title="${techLocked(k)||buildLimit(k)||t.desc}" ${techLocked(k)||buildLimit(k)||!can(t.cost)||t.cat==='Realms'&&!has('hall')?'data-unavailable="true" aria-label="'+escapeText(t.name)+' · view requirements"':''} onclick="${techLocked(k)||buildLimit(k)||!can(t.cost)||t.cat==='Realms'&&!has('hall')?'inspectBlueprintRequirements':'choose'}('${k}')"><span class="emoji">${t.icon}</span><b>${k==='house'?LIFE_STYLES[life().style]?.[0]||t.name:t.name}</b><small>${techLocked(k)?'🔒 '+techLocked(k):buildLimit(k)?'Limit reached':costText(t.cost)}</small></button>`) .join('')+(tab==='Village'&&R()==='Overworld'?'<button class="tile" onclick="selectTownCore()"><span class="emoji">🏛️</span><b>'+civicName()+'</b><small>Upgrade &amp; govern</small></button>':'')+(tab==='Roads'?`<button class="tile ${removePathMode?'active':''}" onclick="togglePathRemoval()"><span class="emoji">✕</span><b>Remove paths</b><small>Click or drag</small></button>`:'')+(tab==='Defence'?`<button class="tile ${mode==='patrol'?'active':''}" onclick="choose('patrol')"><span class="emoji">↝</span><b>Patrol route</b><small>Click waypoints</small></button>`:'');$('buildHint').textContent=mode?mode==='patrol'?'Click land to add patrol waypoints':`Place ${specs[mode].name} · Esc to cancel`:'Select a blueprint to build'};window.choose=k=>{if(specs[k]&&(techLocked(k)||buildLimit(k))){toast(techLocked(k)||buildLimit(k));return}let old=mode;if(expandMode)toggleExpansion(false);resetTools();inspectTool=false;$('inspectTool').classList.remove('active');$('inspectTool').setAttribute('aria-pressed','false');mode=old===k?null:k;selected=null;if(touchPlacement()){window.gameHUD?.hidePanels();touchInitPreview()}renderTiles(true);renderSelection();window.gameHUD?.sync();if(mode&&!touchPlacement())toast(mode==='patrol'?'Click owned land to add waypoints.':`Click to place ${specs[mode].name.toLowerCase()}${canRotateBlueprint(mode)?' · R rotate 90°':''} · Esc cancel`)};
+function renderTiles(force=false){updatePlacementControls();if($('buildDock').classList.contains('mobile-open'))refreshBuildGuidance();let key=tab+'|'+mode+'|'+removePathMode+'|'+chapterIndex()+'|'+buildings().length+'|'+Object.keys(specs).filter(t=>can(specs[t].cost)&&!techLocked(t)).join(',')+'|'+has('hall')+'|'+has('forge')+'|'+S.workers.length+'|'+R()+'|'+civicName()+'|'+kingdomState().rank;if(!force&&key===renderTiles.key)return;renderTiles.key=key;$('tiles').innerHTML=Object.entries(specs).filter(([k,t])=>t.cat===tab&&!t.hidden&&!techLocked(k)&&!(R()==='Overworld'&&k==='hall')).map(([k,t])=>`<button class="tile ${mode===k?'active':''}" title="${techLocked(k)||buildLimit(k)||t.desc}" ${techLocked(k)||buildLimit(k)||!can(t.cost)||t.cat==='Realms'&&!has('hall')?'data-unavailable="true" aria-label="'+escapeText(t.name)+' · view requirements"':''} onclick="${techLocked(k)||buildLimit(k)||!can(t.cost)||t.cat==='Realms'&&!has('hall')?'inspectBlueprintRequirements':'choose'}('${k}')"><span class="emoji">${t.icon}</span><b>${k==='house'?LIFE_STYLES[life().style]?.[0]||t.name:t.name}</b><small>${techLocked(k)?'🔒 '+techLocked(k):buildLimit(k)?'Limit reached':costText(t.cost)}</small></button>`) .join('')+(tab==='Village'&&R()==='Overworld'?'<button class="tile" onclick="selectTownCore()"><span class="emoji">🏛️</span><b>'+civicName()+'</b><small>Upgrade &amp; govern</small></button>':'')+(tab==='Roads'?`<button class="tile ${removePathMode?'active':''}" onclick="togglePathRemoval()"><span class="emoji">✕</span><b>Remove paths</b><small>Click or drag</small></button>`:'')+(tab==='Defence'?`<button class="tile ${mode==='patrol'?'active':''}" onclick="choose('patrol')"><span class="emoji">↝</span><b>Patrol route</b><small>Click waypoints</small></button>`:'');if(tab==='Village'){let cottage=$('tiles').querySelector("[onclick=\"choose('house')\"],[onclick=\"inspectBlueprintRequirements('house')\"]");cottage?.insertAdjacentHTML('afterend','<button class="tile" onclick="openLifeBlueprints(true)"><span class="emoji" aria-hidden="true">▤</span><b>Cottage styles</b><small>Choose a design</small></button>')}$('buildHint').textContent=mode?mode==='patrol'?'Click land to add patrol waypoints':`Place ${specs[mode].name} · Esc to cancel`:'Select a blueprint to build'};window.choose=k=>{if(specs[k]&&(techLocked(k)||buildLimit(k))){toast(techLocked(k)||buildLimit(k));return}let old=mode;if(expandMode)toggleExpansion(false);resetTools();inspectTool=false;$('inspectTool').classList.remove('active');$('inspectTool').setAttribute('aria-pressed','false');mode=old===k?null:k;selected=null;if(touchPlacement()){window.gameHUD?.hidePanels();touchInitPreview()}renderTiles(true);renderSelection();window.gameHUD?.sync();if(mode&&!touchPlacement())toast(mode==='patrol'?'Click owned land to add waypoints.':`Click to place ${specs[mode].name.toLowerCase()}${canRotateBlueprint(mode)?' · R rotate 90°':''} · Esc cancel`)};
 let mapBase=null,mapBaseKey='',mapState=null;
 function drawMap(){
  const c=$('map');if(!c||!c.getClientRects().length)return;
@@ -1884,7 +1884,41 @@ function detailedAt(x,z){return Math.abs(x-detailOrigin[0])<=49&&Math.abs(z-deta
 function terrainGeometry(){return batches(()=>{let r=R(),roadKeys=new Set(S.roads.filter(onrealm).map(a=>a.x+','+a.z));let palette=r==='Nether'?['#804238','#8d4c41','#754036','#a05140']:r==='End'?['#c5b77c','#b6a571','#cebf84','#bfae75']:['#799849','#7c9a4b','#7b994a','#7e9b4b','#789747'];for(let x=MIN;x<MAX;x++)for(let z=MIN;z<MAX;z++){stableSeed(x,z,11);let y=ground(x,z),w=wet(x,z),locked=!own(x,z),c=pick(palette);if(r==='Overworld'&&seasonName()==='Winter')c=pick(['#d6ded5','#e4e9e1','#c8d4ce']);else if(r==='Overworld'&&seasonName()==='Autumn')c=pick(['#a4a05b','#a99c58','#96944e']);if(locked&&!w){let a=color(c).map(v=>Math.round(v*242));c='#'+a.map(n=>n.toString(16).padStart(2,'0')).join('')}if(w){groundBlock(x,z,-.85,r==='Nether'?'#642c26':'#827e5b',r==='Nether'?'#b94c2d':'#999573');continue}groundBlock(x,z,y,r==='Overworld'?pick(dirt):r==='Nether'?'#693a35':'#99906d',c);let h=hash(x,z,41);if(!detailedAt(x,z))continue;if(r==='Overworld'&&h>.86&&Math.abs(x)+Math.abs(z)>4&&!villageTree({x,z,type:'wood'})&&!blocked(x,z)&&!roadKeys.has(x+','+z)){for(let i=0;i<3;i++){let a=hash(x,z,50+i)-.5,b=hash(x,z,60+i)-.5;cube(x+a*.65,y,z+b*.65,.035,.10+hash(x,z,70+i)*.19,.07,pick(['#688c39','#90ab4d','#a3b65e']))}}if(r==='Overworld'&&h<.045&&Math.abs(x)+Math.abs(z)>3&&!villageTree({x,z,type:'wood'})&&!blocked(x,z)&&!roadKeys.has(x+','+z)){cube(x+.15,y,z-.15,.055,.16,.055,'#659043');cube(x+.15,y+.16,z-.15,.1,.08,.1,pick(['#e9df97','#dca8bc','#eee9ca']))}}})}
 function waterGeometry(){return batches(()=>{for(let x=MIN;x<MAX;x++)for(let z=MIN;z<MAX;z++)if(wet(x,z)){let c=color(R()==='Nether'?'#e66a22':'#338eaa');for(let i of [0,1,2,0,2,3]){let p=faces[2][1][i];v.push(x+p[0]-.5,-.49,z+p[2]-.5,0,1,0,...c)}}})}
 function oldCamp(){cube(0,.01,0,2.8,.07,2.8,'#b1a080');for(let a of [-1,1]){cube(a*.88,.08,-.68,.7,.65,.7,'#926338');cube(a*.88,.68,-.68,.74,.07,.74,'#c2a16b');cube(a*.88,.18,-.29,.09,.42,.02,'#b99c6c')}cube(0,.05,.2,.7,.19,.7,'#79766a');cube(0,.23,.2,.46,.12,.46,'#784b30');for(let i=0;i<4;i++)cube((rng()-.5)*.4,.32,.2+(rng()-.5)*.25,.13,.22+rng()*.2,.13,pick(['#f6a63c','#f4ce65','#ee6d34']));lamp(-1.5,.8)}
-function chestModel(x,z,open=false){let start=v.length;cube(x,0,z,.94,.50,.67,'#79502f');cube(x,.035,z,.87,.40,.61,'#b58146');for(let i=0;i<3;i++){cube(x,.08+i*.13,z+.34,.81,.017,.018,'#69452d');cube(x-.475,.08+i*.13,z,.018,.018,.61,'#69452d');cube(x+.475,.08+i*.13,z,.018,.018,.61,'#69452d')}for(let q of [-1,1]){cube(x+q*.36,.03,z,.065,.45,.70,'#59452f');cube(x+q*.36,.04,z+.354,.065,.44,.027,'#947956')}cube(x,.18,z+.355,.14,.18,.04,'#473c2c');cube(x,.21,z+.382,.075,.10,.03,'#d7b26a');let lid=v.length;cube(x,.50,z,.99,.14,.72,'#a9733e');cube(x,.64,z,.90,.035,.64,'#cb9957');for(let q of [-1,1])cube(x+q*.36,.50,z,.07,.18,.73,'#68513b');if(open)transformGeometry(lid,0,0,0,0,-1.1,.50,z-.34)}
+function chestModel(x,z,open=false){
+ const outside='#956438',rim='#c59259',inside='#795434',floor='#9f7045';
+ // Four real walls on a planked floor. Nothing fills the cavity above the floor.
+ const thick=.078,side=.47-thick/2,end=.335-thick/2,span=.94-2*thick;
+ cube(x,0,z,.94,.086,.67,'#79502f',floor);
+ for(const q of [-1,1]){
+  cube(x+q*side,.086,z,thick,.414,.67,outside,rim);
+  cube(x,.086,z+q*end,span,.414,thick,outside,rim);
+  // Non-coplanar, thin inner liners stop below the upper edge of the box.
+  cube(x+q*(.47-thick-.004),.088,z,.008,.374,.499,inside);
+  cube(x,.088,z+q*(.335-thick-.004),.763,.374,.008,inside);
+ }
+ for(let i=0;i<4;i++)cube(x+(i-1.5)*.187,.087,z,.178,.009,.485,i%2?'#a57447':'#95673f');
+ for(let i=0;i<3;i++){
+  cube(x,.08+i*.13,z+.340,.81,.017,.018,'#69452d');
+  cube(x-.475,.08+i*.13,z,.018,.018,.61,'#69452d');
+  cube(x+.475,.08+i*.13,z,.018,.018,.61,'#69452d');
+ }
+ for(const q of [-1,1]){
+  cube(x+q*.36,.04,z+.350,.065,.44,.031,'#947956');
+  cube(x+q*.36,.040,z-.345,.065,.44,.028,'#63513a');
+  cube(x+q*.276,.444,z-.351,.104,.058,.055,'#a28151','#bd9a66');
+ }
+ cube(x,.18,z+.360,.14,.18,.04,'#473c2c');cube(x,.21,z+.388,.075,.10,.023,'#d7b26a');
+ const lid=v.length;
+ cube(x,.501,z,.99,.139,.72,'#a9733e');
+ cube(x,.641,z,.90,.034,.64,'#cb9957');
+ // On lifting the lid the inset planks and crossed braces reveal its wooden underside.
+ if(open){
+  for(let i=0;i<4;i++)cube(x+(i-1.5)*.205,.476,z,.196,.021,.590,i%2?'#94663e':'#895d39');
+  for(const q of [-1,1])cube(x+q*.291,.453,z,.071,.019,.599,'#745136');
+ }
+ for(const q of [-1,1])cube(x+q*.36,.515,z,.07,.165,.731,'#68513b');
+ if(open)transformGeometry(lid,0,0,0,0,-1.21,.505,z-.346);
+}
 /* Keep a clear aisle through the supply camp between the north storage row and the fire. */
 const STARTER_CAMP_FIRE_Z=.84;
 function campHearth(){
@@ -2075,7 +2109,7 @@ function mayorBuilder(){let p=localAdults(),free=w=>(mayorTestMode()||!w.playerP
 function mayorDispatch(w){if(w.role!=='Builder'){let old=w.role;setRole(w,'Builder',true);w.previous=old;w.autoBuild=true}}
 function mayorBridgeClear(type,p){if(specs[type].cat==='Roads'||type==='gate')return true;let half=specs[type].size/2+.5-PLACE_EPS;return !mayorBridgeApproaches().some(q=>Math.abs(q.x-p.x)<half&&Math.abs(q.z-p.z)<half)}
 let bridgeApproachCache=null;function mayorBridgeApproaches(){if(bridgeApproachCache?.state===S&&bridgeApproachCache.rev===navRevision&&bridgeApproachCache.realm===R())return bridgeApproachCache.points;let roads=mayorRoads().filter(r=>r.type==='bridge'),keys=new Set(roads.map(r=>r.x+','+r.z)),out=new Map();for(let r of roads){if(!wet(r.x,r.z))continue;for(let [dx,dz] of [[1,0],[-1,0],[0,1],[0,-1]]){let x=r.x+dx,z=r.z+dz;if(wet(x,z)||!keys.has(x+','+z))continue;for(let n=1;n<=4;n++){let q={x:r.x+dx*n,z:r.z+dz*n};if(!inside(q.x,q.z)||wet(q.x,q.z))break;out.set(q.x+','+q.z,q)}}}let points=[...out.values()];bridgeApproachCache={state:S,rev:navRevision,realm:R(),points};return points}
-function mayorQueue(type,p,w,label,tag){if(!mayorTestMode()&&(!mayorDelegationUnlocked()||['civic','hall','outpost','castle','palace','nether','end'].includes(type)||specs[type].cat==='Realms'))return false;if(!mayorBridgeClear(type,p)||!w||!mayorCanSpend(specs[type].cost,tag==='mission')||canBuild(type,p.x,p.z))return false;let roadPlan=governance().policies.paths&&specs[type].size>=3&&specs[type].cat!=='Defence'&&specs[type].cat!=='Roads'?mayorAccessPlan(type,p):[];if(roadPlan===null){governance().roadStatus='No buildable entrance road for '+specs[type].name;debugLog('mayor',governance().roadStatus,{type,x:p.x,z:p.z},'access-'+type,10);return false}let paidCost={...specs[type].cost},total={...paidCost};for(let q of roadPlan)for(let [k,v] of Object.entries(specs[q.type||'road'].cost))total[k]=(total[k]||0)+v;if(!mayorCanSpend(total,tag==='mission')){governance().roadStatus='Saving materials for '+specs[type].name+' and its access road';return false}let b={id:S.seq++,type,x:p.x,z:p.z,realm:R(),progress:0,hp:100,fire:0,level:1,rotation:p.rotation||0,mayorTag:tag,paidCost};if(label)b.label=label;if(roadPlan.length){b.accessRoad=roadPlan.map(q=>({x:q.x,z:q.z,type:q.type}));for(let q of roadPlan)S.buildings.push({id:S.seq++,type:q.type||'road',x:q.x,z:q.z,realm:R(),progress:0,hp:100,fire:0,level:1,priority:3,mayorTag:b.id});debugLog('mayor','Access road queued before building',{building:b.id,type,tiles:roadPlan.length});}pay(total);S.buildings.push(b);navRevision++;markDevelopment();objectsDirty=terrainDirty=true;mayorDispatch(w);mayorLog('Queued '+specs[type].name+(label?' for '+label:'')+'.');return true}
+function mayorQueue(type,p,w,label,tag){if(!mayorTestMode()&&(!mayorDelegationUnlocked()||['civic','hall','outpost','castle','palace','nether','end'].includes(type)||specs[type].cat==='Realms'))return false;if(!mayorBridgeClear(type,p)||!w||!mayorCanSpend(specs[type].cost,tag==='mission')||canBuild(type,p.x,p.z))return false;let roadPlan=governance().policies.paths&&specs[type].size>=3&&specs[type].cat!=='Defence'&&specs[type].cat!=='Roads'?mayorAccessPlan(type,p):[];if(roadPlan===null){governance().roadStatus='No buildable entrance road for '+specs[type].name;debugLog('mayor',governance().roadStatus,{type,x:p.x,z:p.z},'access-'+type,10);return false}let paidCost={...specs[type].cost},total={...paidCost};for(let q of roadPlan)for(let [k,v] of Object.entries(specs[q.type||'road'].cost))total[k]=(total[k]||0)+v;if(!mayorCanSpend(total,tag==='mission')){governance().roadStatus='Saving materials for '+specs[type].name+' and its access road';return false}let b={id:S.seq++,type,x:p.x,z:p.z,realm:R(),progress:0,hp:100,fire:0,level:1,rotation:p.rotation||0,mayorTag:tag,paidCost};if(type==='house')b.style=delegatedCottageStyle(b.realm);if(label)b.label=label;if(roadPlan.length){b.accessRoad=roadPlan.map(q=>({x:q.x,z:q.z,type:q.type}));for(let q of roadPlan)S.buildings.push({id:S.seq++,type:q.type||'road',x:q.x,z:q.z,realm:R(),progress:0,hp:100,fire:0,level:1,priority:3,mayorTag:b.id});debugLog('mayor','Access road queued before building',{building:b.id,type,tiles:roadPlan.length});}pay(total);S.buildings.push(b);navRevision++;markDevelopment();objectsDirty=terrainDirty=true;mayorDispatch(w);mayorLog('Queued '+specs[type].name+(label?' for '+label:'')+'.');return true}
 function mayorChangeRole(w,role){if(!w||!mayorTestMode()&&w.playerProfession&&w.role!=='Idle'||w.backupActive||w.storageSale||S.elapsed<(w.mayorRoleNext||0)||!setRole(w,role))return false;w.mayorRoleNext=S.elapsed+60;return true}
 function mayorWorkforce(people,worker){let counts=Object.fromEntries(roles.map(r=>[r,jobStaff(r).length])),n=people.length,foodN=counts.Farmer+counts.Fisher+counts.Forager+counts.Herder,foodTarget=Math.max(1,Math.ceil(n*.30)),woodTarget=Math.max(1,Math.ceil(n*.20)),mineTarget=Math.max(1,Math.ceil(n*.20)),nodes=makeNodes(R()),foodWild=nodes.some(v=>v.type==='food'&&validNode(v)),woodWild=nodes.some(v=>v.type==='wood'&&validNode(v)),choices=[];
  let add=(role,score)=>{if(role!==worker?.role&&(!worker||!jobError(worker,role))&&(!JOB_RULES[role]||counts[role]<jobCapacity(role))&&score>0)choices.push({role,score})};
@@ -2296,6 +2330,86 @@ if(isChild(w)){for(let i=actorStart;i<v.length;i+=9){v[i]=x+(v[i]-x)*.63;v[i+1]=
 function dragonModel(e,now){let start=v.length,t=e.age||0,flap=Math.sin(t*5.4),y=6+Math.sin(t*2)*.55;yOffset=0;cube(0,.06,0,1.18,.81,2.22,'#613735');cube(0,.10,.05,.90,.36,1.92,'#a05a45');cube(0,.63,.96,.72,.61,.75,'#75413b');let head=v.length;cube(0,.83,1.47,.73,.63,.76,'#824a41');cube(0,.82,1.97,.78,.31,.66,'#9a5847');cube(0,.63,1.98,.70,.14,.62,'#5d3432');for(let q of [-1,1]){cube(q*.37,1.13,1.58,.05,.10,.18,'#f5c65b');cube(q*.392,1.13,1.61,.012,.07,.05,'#322421');cube(q*.24,1.39,1.28,.13,.37,.15,'#d6c7a8');cube(q*.24,1.70,1.18,.09,.17,.10,'#e1d4bd');cube(q*.22,.73,2.24,.06,.12,.06,'#f0dfb8')}transformGeometry(head,0,0,0,0,-.07+Math.sin(t*2)*.07,.8,1);for(let q of [-1,1]){let wing=v.length;cube(q*1.12,.53,.27,1.17,.18,.28,'#6e3b39');cube(q*2.08,.53,.13,.95,.13,.18,'#74403a');for(let j=0;j<6;j++){let xx=q*(.72+j*.38);cube(xx,.43,-.42-j*.12,.39,.07,1.53-j*.17,j%2?'#94524a':'#a55b50');cube(xx,.51,.27-j*.06,.39,.095,.09,'#693b36');cube(xx,.49,-.97+j*.035,.075,.08,.30,'#74403a')}transformGeometry(wing,0,0,0,0,0,.54,0,q*(flap*.57+.12),q*.56);for(let j of [-1,1]){let limb=v.length;cube(q*.43,-.32,j*.66,.23,.48,.25,'#75423a');cube(q*.43,-.38,j*.66+.14,.28,.13,.30,'#65403a');for(let k=-1;k<=1;k++)cube(q*.43+k*.07,-.39,j*.66+.30,.05,.07,.10,'#d5c3a1');transformGeometry(limb,0,0,0,0,.25+Math.sin(t*2+j)*.09,.12,j*.66)}}for(let j=0;j<7;j++){let a=Math.sin(t*2-j*.48)*j*.055;cube(a,.21,-1.18-j*.35,.68-j*.085,.39-j*.042,.37,'#74423d');if(j<5)cube(a,.57-j*.036,-1.18-j*.35,.13,.19,.18,'#553335')}for(let j=0;j<5;j++)cube(0,.87,-.83+j*.37,.15,.22,.21,'#503331');transformGeometry(start,e.x,y,e.z,e.angle||0)}
 let fishWaterCache;
 function drawJumpingFish(){if(!graphics.fish||R()!=='Overworld')return;let cycle=Math.floor(S.elapsed/5),phase=S.elapsed%5;if(phase>1.1)return;if(!fishWaterCache){fishWaterCache=[];for(let x=MIN+1;x<MAX-1;x++)for(let z=MIN+1;z<MAX-1;z++)if(wet(x,z)&&wet(x+1,z)&&wet(x,z+1))fishWaterCache.push({x,z})}let near=fishWaterCache.filter(p=>Math.hypot(p.x-target[0],p.z-target[2])<22&&!bridgeAt(p.x,p.z));if(!near.length)return;let p=near[Math.floor(hash(cycle,3,291)*near.length)],u=phase/1.1,y=-.49+Math.sin(Math.PI*u)*.75;cube(p.x+(u-.5)*.75,y,p.z,.32,.13,.15,'#b9c7b9');cube(p.x+(u-.5)*.75-.19,y-.01,p.z,.12,.20,.035,'#7e9eaa')}
+// Local ambience only: no dolphin is added to the world, save, or animal simulation.
+const dolphinWindow=76,dolphinDuration=2.6,dolphinWaterY=-.49;
+const dolphinMotion=matchMedia('(prefers-reduced-motion: reduce)');
+let dolphinBeat=null;
+function dolphinStart(cycle){return cycle*dolphinWindow+17+hash(cycle,43,713)*31}
+function openDolphinWater(x,z,dx,dz,roads){
+ // Check the swept body/flukes and a water margin as well as the flight centre.
+ for(let along=-2;along<=2;along+=.5)for(let side of [-1.3,0,1.3]){
+  const gx=Math.round(x+along*dx-side*dz),gz=Math.round(z+along*dz+side*dx);
+  if(!inside(gx,gz)||!wet(gx,gz)||roads.has(gx+','+gz))return false;
+ }
+ return true;
+}
+function dolphinSite(cycle){
+ const {eye}=dynamicView,roads=roadLookup().roads,structures=buildings(),sites=[];
+ for(let x=Math.max(MIN+7,Math.floor((eye[0]-36)/4)*4);x<=Math.min(MAX-7,eye[0]+36);x+=4){
+  if(riverHalfWidth(x)<4.2)continue;
+  const z=river(x),dist=Math.hypot(x-eye[0],z-eye[2]);
+  if(dist<2||dist>39||!dynamicVisible(x,z,0))continue;
+  if(structures.some(b=>Math.hypot(b.x-x,b.z-z)<(specs[b.type]?.size||1)/2+4))continue;
+  const dir=hash(cycle,x,814)<.5?1:-1,run=3.7*dir,rise=river(x+run/2)-river(x-run/2),len=Math.hypot(run,rise);
+  const dx=run/len,dz=rise/len;
+  if(![-.5,-.25,0,.25,.5].every(f=>openDolphinWater(x+run*f,z+rise*f,dx,dz,roads)))continue;
+  sites.push({x,z,run,rise,yaw:Math.atan2(dx,dz)});
+ }
+ sites.sort((a,b)=>Math.hypot(a.x-target[0],a.z-target[2])-Math.hypot(b.x-target[0],b.z-target[2]));
+ return sites.length?sites[Math.floor(hash(cycle,19,727)*Math.min(3,sites.length))]:null;
+}
+function dolphinMesh(x,y,z,yaw,pitch,p){
+ const start=v.length;
+ const blue='#527e99',light='#769eb3',belly='#b9ced1',fin='#426b85';
+ cube(0,-.19,.01,.59,.43,.88,blue,light);
+ cube(0,-.23,.12,.46,.13,.76,belly);
+ cube(0,-.14,.52,.48,.35,.38,blue,light);
+ cube(0,-.095,.80,.29,.14,.30,light);
+ cube(0,-.118,.825,.25,.034,.25,belly);
+ for(let side of [-1,1]){
+  cube(side*.245,.052,.53,.017,.072,.076,'#182d3f');
+  const flipper=v.length;
+  cube(0,0,0,.38,.064,.19,fin);
+  transformGeometry(flipper,side*.342,-.095,-.09,side*.36,0,0,0,-side*.22);
+ }
+ const dorsal=v.length;
+ cube(0,0,0,.12,.34,.25,fin,light);
+ transformGeometry(dorsal,0,.19,-.12,0,.36);
+ const tail=v.length;
+ cube(0,-.105,-.56,.30,.21,.47,blue,light);
+ cube(0,-.07,-.83,.16,.13,.32,blue);
+ for(let side of [-1,1]){
+  const wing=v.length;
+  cube(0,0,0,.46,.065,.22,fin,light);
+  transformGeometry(wing,side*.176,-.055,-.992,-side*.31);
+ }
+ transformGeometry(tail,0,0,0,0,Math.sin(p*2*Math.PI)*.24,0,-.35);
+ transformGeometry(start,x,y,z,yaw,pitch);
+}
+function dolphinSplash(x,z,p){
+ if(p<0||p>1)return;
+ const spread=.12+p*.92,low=dolphinWaterY+.02;
+ for(let i=0;i<5;i++){
+  const a=i*2*Math.PI/5,s=.085*(1-p)+.025;
+  cube(x+Math.cos(a)*spread,low+Math.sin(Math.PI*p)*(.17+i*.045),z+Math.sin(a)*spread,s,s,s,i%2?'#9bc5d3':'#d6e4dc');
+ }
+}
+function drawJumpingDolphin(){
+ if(!graphics.water||!graphics.fish||dolphinMotion.matches||R()!=='Overworld')return;
+ const cycle=Math.floor(S.elapsed/dolphinWindow),when=dolphinStart(cycle),t=S.elapsed-when;
+ if(t<0||t>=dolphinDuration)return;
+ if(dolphinBeat?.world!==S||dolphinBeat.cycle!==cycle)dolphinBeat={world:S,cycle,site:dolphinSite(cycle)};
+ const d=dolphinBeat.site;
+ if(!d||!dynamicVisible(d.x,d.z,3))return;
+ const p=clamp(t/1.92,0,1);
+ if(p>.035&&p<.965){
+  const x=d.x+(p-.5)*d.run,z=d.z+(p-.5)*d.rise;
+  const y=dolphinWaterY-.33+Math.sin(Math.PI*p)*1.85;
+  dolphinMesh(x,y,z,d.yaw,-Math.atan2(1.85*Math.PI*Math.cos(Math.PI*p),Math.hypot(d.run,d.rise)),p);
+ }
+ dolphinSplash(d.x-d.run/2,d.z-d.rise/2,t/.68);
+ dolphinSplash(d.x+d.run/2,d.z+d.rise/2,(t-1.75)/.78);
+}
 function boatModel(w){let st=v.length;yOffset=0;cube(0,-.46,0,.76,.15,1.36,'#986536');for(let side of [-1,1]){cube(side*.34,-.36,0,.12,.30,1.38,'#b38449');cube(0,-.35,side*.64,.75,.25,.13,'#a77340');cube(side*.47,-.21,.1,.12,.07,.95,'#76512e')}cube(0,-.29,0,.61,.12,.32,'#bc9155');cube(0,-.17,0,.40,.43,.31,'#77929a');cube(0,.26,0,.34,.32,.32,'#d6a17b');cube(0,.57,0,.37,.09,.35,'#694b32');transformGeometry(st,w.x,0,w.z,w.angle||0)}
 function mineCartModel(b){let c=mineCart(b);if(c.state==='underground')return;let f=c.state==='ready'?1:c.state==='rising'?c.progress:1-c.progress;f=clamp(f,0,1);let x=b.x,z=b.z-.48+f*1.95,y=foundationHeight(b.x,b.z,specs[b.type].size)+.18-(1-f)*.60,start=v.length;yOffset=0;for(let a of [-1,1])for(let d of [-1,1])cube(x+a*.40,y+.02,z+d*.29,.15,.24,.23,'#444e4d');cube(x,y+.18,z,.91,.13,.79,'#6b7778');for(let a of [-1,1]){cube(x+a*.43,y+.31,z,.10,.35,.81,'#879292');cube(x,y+.31,z+a*.38,.80,.35,.10,'#879292')}let load=loadCount(mineLoad(b));if(load)for(let i=0;i<6;i++)cube(x+(i%3-1)*.23,y+.36+(i%2)*.08,z+(Math.floor(i/3)-.5)*.33,.23,.18,.29,i%3?'#9a9c88':'#92705b');let angle=(b.rotation||0)*Math.PI/2,co=Math.cos(angle),si=Math.sin(angle);for(let i=start;i<v.length;i+=9){let X=v[i]-b.x,Z=v[i+2]-b.z,nx=v[i+3],nz=v[i+5];v[i]=b.x+X*co+Z*si;v[i+2]=b.z-X*si+Z*co;v[i+3]=nx*co+nz*si;v[i+5]=-nx*si+nz*co}}
 function leashModel(w){let o=w.herd,a=o&&animalStates.get(o.animal);if(!a||!['lead','enter'].includes(o.stage))return;let yaw=w.angle||0,x=w.x+Math.cos(yaw)*.35+Math.sin(yaw)*.25,z=w.z-Math.sin(yaw)*.35+Math.cos(yaw)*.25,y=herderHeight(w)+.78,ay=(o.animalY??supportHeight(a.x,a.z,.43))+(a.kind==='chicken'?.55:.83),ax=a.x,az=a.z;let n=Math.max(2,Math.ceil(Math.hypot(ax-x,az-z)*5));for(let i=0;i<n;i++){let t=i/n,u=(i+1)/n,p=[x+(ax-x)*t,y+(ay-y)*t-.12*Math.sin(t*Math.PI),z+(az-z)*t],q=[x+(ax-x)*u,y+(ay-y)*u-.12*Math.sin(u*Math.PI),z+(az-z)*u],dx=q[0]-p[0],dy=q[1]-p[1],dz=q[2]-p[2],len=Math.hypot(dx,dy,dz),st=v.length;cube(0,0,0,.038,len,.038,'#98724b');transformGeometry(st,p[0],p[1],p[2],Math.atan2(dx,dz),Math.atan2(Math.hypot(dx,dz),dy))}}
@@ -2419,7 +2533,7 @@ function distantWorker(w){
  // This only adds hysteresis to distance. The adaptive render budget is still a hard limit.
  return far||dynamicCounts.full>=adaptiveActorBudget
 }
-function dynamicGeometry(now){prepareDynamicView();return batches(()=>{campFlame(now);drawWalkTorches(now);for(let b of buildings())if(b.id!==moveId&&b.type==='mine'&&complete(b)&&levelOf(b)>=2)mineCartModel(b);drawJumpingFish();for(let b of buildings())if(b.id!==moveId&&complete(b)&&['pen','farm','melon'].includes(b.type)){let o=workers().find(w=>w.herd?.pen===b.id&&['enter','exit'].includes(w.herd.stage))?.herd,open=o?(o.stage==='enter'?Math.min(1,o.progress*5):Math.min(1,(1-o.progress)*4)):0;gateLeaves(b,open)}if(player&&!player.firstPerson)actor(player,now);if(R()==='Overworld'&&S.incoming)actor(S.incoming,now);if(traderVisible())actor(S.trader,now);for(let w of workers()){if(w.regionalDuty&&!regionalWorld().expeditions.some(e=>e.kind==='scout'&&e.units.includes(w.id)&&e.phase!=='survey'))continue;if(w.boatTrip){boatModel(w);continue}if(w.sleepState==='indoors'||w.insideMineId||w.insideMayorHall){campRestCache.delete(w);continue}if(!w.station&&!w.herd&&!dynamicVisible(w.x,w.z)){dynamicCounts.culled++;continue}const rest=campRestPose(w,now);if(rest){const lod=rest.p>.99&&selected?.id!==w.id&&distantWorker(w);campSleeper(w,now,rest,lod);dynamicCounts[lod?'lod':'full']++;continue}let t=w.role==='Archer'&&assignedWorkplace(w);if(!t&&!w.herd&&selected?.id!==w.id&&distantWorker(w)){farWorker(w);dynamicCounts.lod++}else{actor(w,now,t&&w.station===t.id?t:null);dynamicCounts.full++}if(w.herd)leashModel(w)}animateAnimals(now);for(let e of S.events.filter(onrealm)){if(e.kind==='dragon')dragonModel(e,now);else if(e.mobType==='spider')spiderModel(e,now);else actor({...e,role:e.mobType==='skeleton'?'Archer':'Guard',equip:false,id:e.id},now)}for(let b of buildings())if(b.fire>0&&b.hp>0){yOffset=ground(b.x,b.z);for(let i=0;i<7;i++){let a=hash(i,b.id,1)*2-1,c=hash(i,b.id,2)*2-1,h=.5+Math.sin(now*9+i)*.25;cube(b.x+a*specs[b.type].size*.35,.8+hash(i,b.id,3)*2.6,b.z+c*specs[b.type].size*.35,.24,h,.23,i%2?'#ffb534':'#ed6332');cube(b.x+a*.6+Math.sin(now+i)*.3,2.8+(now*.7+i*.7)%3,b.z+c*.6,.37,.32,.38,'#89857c')}yOffset=0}for(let f of fx){let a=1-f.ttl/f.max,x=f.x+(f.tx-f.x)*a,z=f.z+(f.tz-f.z)*a,y=f.y+(f.ty-f.y)*a;cube(x,y,z,f.kind==='fire'?.6:.10,f.kind==='fire'?.5:.1,f.kind==='fire'?.6:.35,f.kind==='fire'?'#ff9033':'#e6d5a1')}if(cover){for(let b of buildings().filter(b=>complete(b)&&specs[b.type].range)){let range=defenceRange(b);for(let i=0;i<64;i++){let a=i*Math.PI/32,x=b.x+Math.cos(a)*range,z=b.z+Math.sin(a)*range;if(inside(x,z))cube(x,ground(x,z)+.05,z,.27,.045,.27,'#bce789')}}for(let p of S.patrol.filter(onrealm))cube(p.x,ground(p.x,p.z)+.09,p.z,.4,.09,.4,'#e6cc6b')}})}
+function dynamicGeometry(now){prepareDynamicView();return batches(()=>{campFlame(now);drawWalkTorches(now);for(let b of buildings())if(b.id!==moveId&&b.type==='mine'&&complete(b)&&levelOf(b)>=2)mineCartModel(b);drawJumpingFish();drawJumpingDolphin();for(let b of buildings())if(b.id!==moveId&&complete(b)&&['pen','farm','melon'].includes(b.type)){let o=workers().find(w=>w.herd?.pen===b.id&&['enter','exit'].includes(w.herd.stage))?.herd,open=o?(o.stage==='enter'?Math.min(1,o.progress*5):Math.min(1,(1-o.progress)*4)):0;gateLeaves(b,open)}if(player&&!player.firstPerson)actor(player,now);if(R()==='Overworld'&&S.incoming)actor(S.incoming,now);if(traderVisible())actor(S.trader,now);for(let w of workers()){if(w.regionalDuty&&!regionalWorld().expeditions.some(e=>e.kind==='scout'&&e.units.includes(w.id)&&e.phase!=='survey'))continue;if(w.boatTrip){boatModel(w);continue}if(w.sleepState==='indoors'||w.insideMineId||w.insideMayorHall){campRestCache.delete(w);continue}if(!w.station&&!w.herd&&!dynamicVisible(w.x,w.z)){dynamicCounts.culled++;continue}const rest=campRestPose(w,now);if(rest){const lod=rest.p>.99&&selected?.id!==w.id&&distantWorker(w);campSleeper(w,now,rest,lod);dynamicCounts[lod?'lod':'full']++;continue}let t=w.role==='Archer'&&assignedWorkplace(w);if(!t&&!w.herd&&selected?.id!==w.id&&distantWorker(w)){farWorker(w);dynamicCounts.lod++}else{actor(w,now,t&&w.station===t.id?t:null);dynamicCounts.full++}if(w.herd)leashModel(w)}animateAnimals(now);for(let e of S.events.filter(onrealm)){if(e.kind==='dragon')dragonModel(e,now);else if(e.mobType==='spider')spiderModel(e,now);else actor({...e,role:e.mobType==='skeleton'?'Archer':'Guard',equip:false,id:e.id},now)}for(let b of buildings())if(b.fire>0&&b.hp>0){yOffset=ground(b.x,b.z);for(let i=0;i<7;i++){let a=hash(i,b.id,1)*2-1,c=hash(i,b.id,2)*2-1,h=.5+Math.sin(now*9+i)*.25;cube(b.x+a*specs[b.type].size*.35,.8+hash(i,b.id,3)*2.6,b.z+c*specs[b.type].size*.35,.24,h,.23,i%2?'#ffb534':'#ed6332');cube(b.x+a*.6+Math.sin(now+i)*.3,2.8+(now*.7+i*.7)%3,b.z+c*.6,.37,.32,.38,'#89857c')}yOffset=0}for(let f of fx){let a=1-f.ttl/f.max,x=f.x+(f.tx-f.x)*a,z=f.z+(f.tz-f.z)*a,y=f.y+(f.ty-f.y)*a;cube(x,y,z,f.kind==='fire'?.6:.10,f.kind==='fire'?.5:.1,f.kind==='fire'?.6:.35,f.kind==='fire'?'#ff9033':'#e6d5a1')}if(cover){for(let b of buildings().filter(b=>complete(b)&&specs[b.type].range)){let range=defenceRange(b);for(let i=0;i<64;i++){let a=i*Math.PI/32,x=b.x+Math.cos(a)*range,z=b.z+Math.sin(a)*range;if(inside(x,z))cube(x,ground(x,z)+.05,z,.27,.045,.27,'#bce789')}}for(let p of S.patrol.filter(onrealm))cube(p.x,ground(p.x,p.z)+.09,p.z,.4,.09,.4,'#e6cc6b')}})}
 // Shared geometry is rendered by Three.js where available, with an offline WebGL2 renderer.
 const DEFAULT_CAMERA_PITCH=.86;
 let touchTiltUsed=false;
@@ -3487,7 +3601,7 @@ if(g.policies.realms){for(let [realm,type] of [['Nether','nether'],['End','end']
 if(g.policies.industry){let needs=[['farm','Farmer',S.r.food<people.length*12],['mine','Miner',S.r.stone<people.length*10||S.r.ore<20],['lumber','Woodcutter',S.r.wood<people.length*10],['sawmill','Sawyer',(S.r.planks||0)<30],['windmill','Miller',(S.r.grain||0)>10],['bakery','Baker',(S.r.flour||0)>5],['smelter','Smelter',(S.r.ore||0)>25],['weaver','Weaver',(S.r.wool||0)>8],['tailor','Tailor',(S.r.cloth||0)>8],['well','Firefighter',people.length>=8],['barracks','Guard',people.length>=6],['clinic','Medic',people.length>=12],['school','Teacher',people.length>=12],['tavern',null,people.length>=12]];for(let [type,role,needed] of needs){if(!needed)continue;if(!has(type)&&!buildings().some(b=>b.type===type&&b.hp>0)&&build(type))return true;if(role&&has(type)&&!jobStaff(role).length&&staff(role))return true}}
 if(g.policies.expansion&&!busy&&g.policies.housing&&!vacantHouses().length&&S.workers.length<populationCap()&&!mayorLayout('house')&&mayorClaimLand()){mayorLog('Claimed land for future housing');return true}return false}
 function mayorOffscreenColony(dt){if(R()!=='Overworld'||!governance().policies.realms||!electedMayor())return;let b=S.buildings.find(b=>b.realm==='Nether'&&b.mayorTag==='nether-colony'&&b.hp>0&&b.progress<1),w=S.workers.find(w=>w.realm==='Nether'&&w.role==='Builder'&&w.hp>0);if(!b||!w||nightHours())return;b.progress=Math.min(1,b.progress+dt/constructionTime('house'));if(b.progress>=1){setHome(w,b);w.role='Idle';log('Nether colony cottage completed by '+w.name);syncHousing();uiDirty=true}}
-function mayorNetherColony(g,people,available){let realm='Nether',existing=S.workers.find(w=>w.realm===realm&&!isChild(w)),homes=S.buildings.filter(b=>b.realm===realm&&b.type==='house'&&b.hp>0);if(existing&&houseFor(existing))return false;if(!existing){let w=people.find(w=>w.role==='Idle'&&available(w)&&!w.partnerId&&!w.parents.length&&!w.children.length);if(!w)return false;setRole(w,'Idle');w.realm=realm;w.homeId=null;w.x=0;w.z=1;clearWorkerRoute(w);mayorLog('Sent '+w.name+' to establish a Nether colony');return true}if(homes.length)return false;let old=S.realm;try{S.realm=realm;let p=mayorLayout('house',{x:0,z:0});if(p&&mayorCanSpend(specs.house.cost)){let paidCost={...specs.house.cost};pay(paidCost);S.buildings.push({id:S.seq++,type:'house',realm,x:p.x,z:p.z,rotation:p.rotation||0,hp:100,progress:0,level:1,fire:0,mayorTag:'nether-colony',paidCost});setRole(existing,'Builder');mayorLog('Queued Nether colony cottage');return true}}finally{S.realm=old;navRevision++;objectsDirty=true}return false}
+function mayorNetherColony(g,people,available){let realm='Nether',existing=S.workers.find(w=>w.realm===realm&&!isChild(w)),homes=S.buildings.filter(b=>b.realm===realm&&b.type==='house'&&b.hp>0);if(existing&&houseFor(existing))return false;if(!existing){let w=people.find(w=>w.role==='Idle'&&available(w)&&!w.partnerId&&!w.parents.length&&!w.children.length);if(!w)return false;setRole(w,'Idle');w.realm=realm;w.homeId=null;w.x=0;w.z=1;clearWorkerRoute(w);mayorLog('Sent '+w.name+' to establish a Nether colony');return true}if(homes.length)return false;let old=S.realm;try{S.realm=realm;let p=mayorLayout('house',{x:0,z:0});if(p&&mayorCanSpend(specs.house.cost)){let paidCost={...specs.house.cost};pay(paidCost);S.buildings.push({id:S.seq++,type:'house',realm,x:p.x,z:p.z,rotation:p.rotation||0,hp:100,progress:0,level:1,fire:0,mayorTag:'nether-colony',paidCost,style:delegatedCottageStyle(realm)});setRole(existing,'Builder');mayorLog('Queued Nether colony cottage');return true}}finally{S.realm=old;navRevision++;objectsDirty=true}return false}
 
 
 const devOptions={instant:false,unlocks:false,storage:false};
@@ -3853,12 +3967,34 @@ const LIFE_PROJECTS=[
 function life(){let l=S.living??={};l.styles??=[0];l.style??=0;l.visitors??=[];l.visits??=0;l.prices??={};l.pressure??={};l.projects??={};l.reputation??={};l.journal??=[];l.reports??=[];return l}
 function lifeLog(message){let l=life();l.journal.unshift({day:S.day,message});l.journal=l.journal.slice(0,80)}
 function lifeUnlockStyle(i){let l=life();if(!LIFE_STYLES[i]||l.styles.includes(i))return false;l.styles.push(i);lifeLog('Blueprint discovered: '+LIFE_STYLES[i][0]);return true}
+const VILLAGE_REWARD_STYLE=2;
+// Mix eligible designs in each realm, including queued cottages. The selected
+// design belongs to the new order, not the player's manual build preference.
+function delegatedCottageStyle(realm){
+ const rank=kingdomState().rank,available=life().styles.filter(i=>LIFE_STYLES[i]&&LIFE_STYLES[i][1]<=rank);
+ const counts=new Map(available.map(i=>[i,0]));
+ for(const b of S.buildings){
+  const i=b.style??0;
+  if(b.type==='house'&&b.realm===realm&&b.hp>0&&counts.has(i))counts.set(i,counts.get(i)+1);
+ }
+ return available.sort((a,b)=>counts.get(a)-counts.get(b)||a-b)[0]??0;
+}
+function villageBlueprintReward(){
+ const name=LIFE_STYLES[VILLAGE_REWARD_STYLE][0],owned=life().styles.includes(VILLAGE_REWARD_STYLE);
+ return '<h3>Blueprint reward</h3><p>'+name+' · '+(owned?'Already in your blueprint collection':kingdomState().rank>=1?'Ready to claim':'Proclaim Village rank to unlock')+'</p>'+
+ (owned?lifeButton('View cottage styles','openLifeBlueprints()'):lifeButton('Claim '+name+' blueprint','claimVillageBlueprint()',kingdomState().rank<1));
+}
+window.claimVillageBlueprint=()=>{
+ if(kingdomState().rank<1||!lifeUnlockStyle(VILLAGE_REWARD_STYLE))return;
+ saveGame(true);window.openStoryQuest('village');toast(LIFE_STYLES[VILLAGE_REWARD_STYLE][0]+' blueprint collected · Build → Village → Cottage styles');
+};
 function lifeChest(){let i=LIFE_STYLES.findIndex((s,i)=>!life().styles.includes(i)&&s[1]<=kingdomState().rank+1);return i>=0&&lifeUnlockStyle(i)?LIFE_STYLES[i][0]:''}
 function lifeCard(title,body){return '<section class="life-card"><h3>'+title+'</h3>'+body+'</section>'}
 function lifeButton(label,fn,disabled=false){return '<button '+(disabled?'disabled ':'')+'onclick="'+fn+'">'+label+'</button>'}
 function lifeBack(){return lifeButton('‹ Chronicle','openLivingKingdom()')}
-window.lifeChooseStyle=i=>{if(!life().styles.includes(i)||kingdomState().rank<LIFE_STYLES[i][1])return;life().style=i;renderTiles.key='';saveGame(true);window.openLifeBlueprints()};
-window.openLifeBlueprints=()=>{let l=life();modal('<h1>Blueprint collection</h1><p>Find building plans in treasure chests or earn them from visiting specialists. Your chosen design applies to newly built homes.</p>'+LIFE_STYLES.map((s,i)=>lifeCard(s[0],'<div class="life-swatch" style="background:'+s[2]+';border-top:12px solid '+(s[3]||'#80502f')+'"></div><p>'+(!l.styles.includes(i)?'Undiscovered':kingdomState().rank<s[1]?'Collected · requires '+RANKS[s[1]].name:l.style===i?'Selected':'Available')+'</p>'+lifeButton('Select design','lifeChooseStyle('+i+')',!l.styles.includes(i)||kingdomState().rank<s[1]||l.style===i))).join('')+lifeBack())};
+window.lifeChooseStyle=(i,fromBuild=false)=>{if(!life().styles.includes(i)||kingdomState().rank<LIFE_STYLES[i][1])return;life().style=i;saveGame(true);renderTiles(true);window.openLifeBlueprints(fromBuild)};
+window.backFromCottageStyles=()=>{closeModal();window.gameHUD?.open('build')};
+window.openLifeBlueprints=(fromBuild=false)=>{let l=life();modal('<h1>Blueprint collection</h1><p>Find plans in treasure chests, earn them from specialist commissions, or claim the Timber lodge blueprint in the Become a Village quest. Your selection affects your new cottages only. Your deputies choose from available styles for their own orders.</p>'+LIFE_STYLES.map((s,i)=>lifeCard(s[0],'<div class="life-swatch" style="background:'+s[2]+';border-top:12px solid '+(s[3]||'#80502f')+'"></div><p>'+(!l.styles.includes(i)?'Undiscovered':kingdomState().rank<s[1]?'Collected · requires '+RANKS[s[1]].name:l.style===i?'Selected':'Available')+'</p>'+lifeButton('Select design','lifeChooseStyle('+i+','+fromBuild+')',!l.styles.includes(i)||kingdomState().rank<s[1]||l.style===i))).join('')+(fromBuild?lifeButton('‹ Back to Build','backFromCottageStyles()'):lifeBack()))};
 function lifeVisit(t){if(t.lifeRegistered)return;t.lifeRegistered=true;if(kingdomState().rank<1)return;let l=life(),i=l.visits++%LIFE_VISITORS.length,v=LIFE_VISITORS[i];t.specialist=v[1];if(!l.visitors.some(x=>x.type===i&&!x.done)){l.visitors.unshift({id:S.seq++,type:i,day:S.day,done:false});l.visitors=l.visitors.filter((x,i)=>!x.done||i<30);lifeLog(v[0]+' arrived and left a commission.');toast(v[0]+' is visiting. See the Chronicle.')}}
 window.lifeCommission=id=>{let x=life().visitors.find(x=>x.id===id&&!x.done),v=x&&LIFE_VISITORS[x.type];if(!v||!can(v[2]))return;pay(v[2]);for(let [k,n] of Object.entries(v[3]))add(k,n);if(v[4]!==null)lifeUnlockStyle(v[4]);x.done=true;lifeLog(v[0]+' commission completed.');saveGame(true);window.openLifeVisitors()};
 window.openLifeVisitors=()=>modal('<h1>Travelling specialists</h1><p>Specialists arrive alongside travelling traders from Village rank. Commissions remain available after departure, with no deadline.</p>'+(life().visitors.map(x=>{let v=LIFE_VISITORS[x.type];return lifeCard(v[0],'<p>Visited day '+x.day+' · '+v[1]+'</p><p>'+costText(v[2])+' → '+costText(v[3])+(v[4]!==null?' · '+LIFE_STYLES[v[4]][0]+' blueprint':'')+'</p>'+lifeButton(x.done?'Completed':'Fulfil commission','lifeCommission('+x.id+')',x.done||!can(v[2])))}).join('')||'<p>No specialists have visited yet.</p>')+lifeBack());
