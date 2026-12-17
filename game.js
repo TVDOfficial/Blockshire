@@ -281,14 +281,75 @@ class RouteHeap{constructor(){this.a=[]}get length(){return this.a.length}push(q
 const LAND_DIRS=[[1,0],[-1,0],[0,1],[0,-1],[1,1],[-1,1],[1,-1],[-1,-1]];
 function landEdge(nav,x,z,dir,raid){let cache=raid?(nav.raidEdges??=new Int8Array(WORLD_SIZE*WORLD_SIZE*8)):(nav.landEdges??=new Int8Array(WORLD_SIZE*WORLD_SIZE*8)),k=((x-MIN)*WORLD_SIZE+z-MIN)*8+dir;if(cache[k])return cache[k]===1;let [dx,dz]=LAND_DIRS[dir],X=x+dx,Z=z+dz,ok=inside(X,Z)&&segmentClear(x,z,X,Z,raid)&&(Math.abs(ground(X,Z)-ground(x,z))<=1.05||nav.roads.get(X+','+Z)==='bridge'||nav.roads.get(x+','+z)==='bridge');cache[k]=ok?1:-1;return ok}
 let optionalRoadBudget=0;
-let routeWorker=null,routeWorkerBroken=false,routeSnapshot=null,routeSerial=0,routePending=new Map(),routeResults=new Map(),walkRequests=new WeakMap(),autoFerries=new WeakMap();
-function failRouteWorker(){debugLog('error','Pathfinding worker failed; using fallback');routeWorkerBroken=true;routeWorker?.terminate();routeWorker=null;for(let t of routePending.values()){t.done=true;t.result=null}routePending.clear();routeResults.clear()}
-function requestLandRoute(w,p){let nav=navData();if(routeSnapshot!==nav){routeSnapshot=nav;routeResults.clear();for(let t of routePending.values()){t.done=true;t.result=null}routePending.clear();if(routeWorker){routeWorker.postMessage({type:'snapshot',nav:{realm:nav.realm,roads:nav.roads,buckets:nav.buckets},edits:S.terrainEdits||{},terrainVersion:S.terrainVersion,min:MIN,max:MAX})}}
- if(!routeWorker&&!routeWorkerBroken){try{routeWorker=new Worker('pathfinding.worker.js?v=2');routeWorker.onmessage=e=>{let t=routePending.get(e.data.id);if(!t)return;routePending.delete(e.data.id);t.done=true;t.result=e.data.result;routeMetrics.maxMs=Math.max(routeMetrics.maxMs,performance.now()-t.started);if(!t.result){routeMetrics.failed++;debugLog('navigation','No land route found',t.context,'route-failed',2)}};routeWorker.onerror=failRouteWorker;routeWorker.postMessage({type:'snapshot',nav:{realm:nav.realm,roads:nav.roads,buckets:nav.buckets},edits:S.terrainEdits||{},terrainVersion:S.terrainVersion,min:MIN,max:MAX})}catch(e){failRouteWorker()}}
- let k=[w.kind==='raid'?'r':'w',Math.round(w.x*20),Math.round(w.z*20),Math.round(p.x*20),Math.round(p.z*20)].join('|'),cached=routeResults.get(k);if(cached){routeMetrics.cacheHits++;return cached}
- if(routeWorkerBroken){let d=dist2(w,p),f=Math.min(1,20/Math.max(d,.001)),q={x:w.x+(p.x-w.x)*f,z:w.z+(p.z-w.z)*f};let result=walkable(q.x,q.z,null,w.kind==='raid')&&segmentClear(w.x,w.z,q.x,q.z,w.kind==='raid')?{route:[q],final:f===1}:null;return {done:true,result}}
+let routeWorker=null,routeWorkerBroken=false,routeSnapshot=null,routeSerial=0,routePending=new Map(),routeResults=new Map(),walkRequests=new WeakMap(),autoFerries=new WeakMap(),routeFallbackTimer=0;
+function finishLandRoute(t,result){
+ if(routePending.get(t.id)!==t)return;
+ routePending.delete(t.id);t.done=true;t.result=result;delete t.fallback;
+ routeMetrics.maxMs=Math.max(routeMetrics.maxMs,performance.now()-t.started);
+ if(!result){routeMetrics.failed++;debugLog('navigation','No land route found',t.context,'route-failed',2)}
+}
+function scheduleLandFallback(){
+ if(!routeFallbackTimer&&routePending.size)routeFallbackTimer=setTimeout(stepLandFallback,16)
+}
+function* fallbackLandSearch(t){
+ const {from,to,nav}=t,dist=dist2(from,to),raid=from.kind==='raid';
+ if(dist>20){
+  const f=20/dist,p={x:from.x+(to.x-from.x)*f,z:from.z+(to.z-from.z)*f};
+  if(walkable(p.x,p.z,null,raid)&&segmentClear(from.x,from.z,p.x,p.z,raid))return {route:[p],final:false}
+ }
+ const route=yield* searchLandPath(from,to,nav);
+ return route?{route,final:true}:null
+}
+function stepLandFallback(){
+ routeFallbackTimer=0;
+ const t=routePending.values().next().value;
+ if(!t||!routeWorkerBroken)return;
+ if(t.nav.state!==S||t.nav.realm!==R()||t.nav.revision!==navRevision){
+  routePending.delete(t.id);t.done=true;t.result=null;scheduleLandFallback();return
+ }
+ // Advance only the oldest request, in short slices, while the renderer can
+ // still paint. The fallback must find detours, not test just a straight line.
+ try{
+  t.fallback??=fallbackLandSearch(t);
+  const until=performance.now()+3;
+  do{
+   const step=t.fallback.next();
+   if(step.done){finishLandRoute(t,step.value);break}
+  }while(performance.now()<until);
+ }catch(e){finishLandRoute(t,null)}
+ scheduleLandFallback()
+}
+function failRouteWorker(){
+ if(routeWorkerBroken)return;
+ debugLog('error','Pathfinding worker failed; using fallback');
+ routeWorkerBroken=true;routeWorker?.terminate();routeWorker=null;scheduleLandFallback()
+}
+function requestLandRoute(w,p){
+ const nav=navData();
+ const snapshot=()=>({type:'snapshot',nav:{realm:nav.realm,roads:nav.roads,buckets:nav.buckets},edits:S.terrainEdits||{},terrainVersion:S.terrainVersion,min:MIN,max:MAX});
+ if(routeSnapshot!==nav){
+  routeSnapshot=nav;routeResults.clear();
+  for(const t of routePending.values()){t.done=true;t.result=null}
+  routePending.clear();
+  if(routeWorker)try{routeWorker.postMessage(snapshot())}catch(e){failRouteWorker()}
+ }
+ if(!routeWorker&&!routeWorkerBroken)try{
+  routeWorker=new Worker('pathfinding.worker.js?v=2');
+  routeWorker.onmessage=e=>{const t=routePending.get(e.data.id);if(t)finishLandRoute(t,e.data.result)};
+  routeWorker.onerror=failRouteWorker;routeWorker.postMessage(snapshot())
+ }catch(e){failRouteWorker()}
+ const k=[w.kind==='raid'?'r':'w',Math.round(w.x*20),Math.round(w.z*20),Math.round(p.x*20),Math.round(p.z*20)].join('|'),cached=routeResults.get(k);
+ if(cached){routeMetrics.cacheHits++;return cached}
  if(routePending.size>=32)return null;
- let t={done:false,result:null,started:performance.now(),nav,id:++routeSerial,context:{from:{x:w.x,z:w.z},to:{x:p.x,z:p.z},actor:w.id,role:w.role||w.kind}};routePending.set(t.id,t);routeResults.set(k,t);if(routeResults.size>512){for(let [key,v] of routeResults){if(v.done){routeResults.delete(key);break}}}routeMetrics.searches++;routeWorker.postMessage({type:'route',id:t.id,w:{x:w.x,z:w.z,kind:w.kind},p:{x:p.x,z:p.z}});return t}
+ const from={x:w.x,z:w.z,kind:w.kind},to={x:p.x,z:p.z};
+ const t={done:false,result:null,started:performance.now(),nav,id:++routeSerial,from,to,context:{from:{x:w.x,z:w.z},to,actor:w.id,role:w.role||w.kind}};
+ routePending.set(t.id,t);routeResults.set(k,t);
+ if(routeResults.size>512){for(const [key,v] of routeResults){if(v.done){routeResults.delete(key);break}}}
+ routeMetrics.searches++;
+ if(routeWorkerBroken)scheduleLandFallback();
+ else try{routeWorker.postMessage({type:'route',id:t.id,w:from,p:to})}catch(e){failRouteWorker()}
+ return t
+}
  // Legacy selection probes are optimistic while the worker verifies the candidate. Actual movement never consumes a speculative route.
  function landPath(w,p){let t=requestLandRoute(w,p);if(!t||!t.done)return [{x:p.x,z:p.z}];if(!t.result)return null;return t.result.final?t.result.route:[...t.result.route,{x:p.x,z:p.z}]}
 
@@ -661,13 +722,42 @@ window.resolveCouncil=(id,index)=>{
 
 function sim(dt){if(devOptions.instant&&S.elapsed>=(sim.nextInstant||0)){sim.nextInstant=S.elapsed+.15;devFinishConstruction()}if(jobSyncState!==S||S.elapsed-jobSyncAt>=1){jobSyncState=S;jobSyncAt=S.elapsed;syncJobs()}let opened=S.elapsed-(S.chestOpenedAt??-99)<.8;S.elapsed+=dt;if(opened&&S.elapsed-(S.chestOpenedAt??-99)>=.8)objectsDirty=true;advanceClock(dt);advancedTick(dt);populationTick(dt);mayorTick();kingdomTick();councilTick();regionalTick();traderTick(dt);hostileTick();
 migrateClearing();for(let k of Object.keys(S.depleted))if(S.depleted[k]<=S.elapsed){let n=makeNodes(R()).find(n=>n.id===k);if(n&&n.type!=='animals'&&developedLand(n))permanentlyClear(n);else delete S.depleted[k];navRevision++;sceneryDirty=true}if(S.elapsed-growthVisualAt>=2){growthVisualAt=S.elapsed;let signature=makeNodes(R()).filter(n=>n.type==='wood'&&S.depleted[n.id]&&!resourceHidden(n)).map(n=>n.id+':'+growStage(n)).join('|')+'|'+buildings().filter(b=>b.type==='treefarm'&&complete(b)).map(b=>b.id+':'+farmTreeStage(b)).join('|');if(signature!==sim.growthSignature){sim.growthSignature=signature;navRevision++;objectsDirty=true}}tickAnimals(dt);tickMineCarts(dt);for(let w of workers())workerTick(w,dt);separateWorkers(dt);mayorOffscreenColony(dt);let wasAttacked=S.events.some(e=>e.realm===R()&&e.hp>0);eventTick(dt);if(R()==='Overworld'&&wasAttacked&&!activeHostiles()){let g=hostileSchedule();if(g.barracksAt!=null)g.nextMob=Math.max(g.nextMob||0,calendarNow()+.5)}for(let b of buildings()){if(b.fire>0&&b.hp>0){let well=buildings().some(w=>w.type==='well'&&complete(w)&&dist2(w,b)<=10+3*(levelOf(w)-1));b.fire=clamp(b.fire+dt*(well?-.24:.027),0,1);let old=Math.floor(b.hp/10);b.hp=Math.max(0,b.hp-dt*b.fire*(well?.25:1.5));if(Math.floor(b.hp/10)!==old)objectsDirty=true;if(b.hp===0){buildingIncident(b,b.fireOrigin==='Dragon attack'?'Dragon fire':'Fire',b.fireOrigin==='Dragon attack'?'Burned down after being set alight by a dragon.':b.fireOrigin?'Burned down after fire spread from a nearby building.':'Burned down in a fire.');b.fire=0;navRevision++;log(`${specs[b.type].name} burned down.`);objectsDirty=true}else if(Math.random()<dt*.04*b.fire){let near=buildings().find(c=>c!==b&&c.hp>0&&!c.fire&&dist2(b,c)<(specs[b.type].size+specs[c.type].size)/2+2&&!['wall','well','tower'].includes(c.type));if(near){near.fire=.4;near.fireOrigin='Spread from '+specs[b.type].name;buildingIncident(near,'Fire spread','Caught fire from a nearby '+specs[b.type].name.toLowerCase()+'.');log('Fire spread to a nearby building!')}}}}tickGrinders(dt);if(S.autoSkipNight&&sleepReadiness().ready)skipNight();if(S.elapsed-saveAt>12&&performance.now()-(sim.lastRealSave||0)>10000){saveAt=S.elapsed;sim.lastRealSave=performance.now();saveGame(true)}}
-let modalFocusOrigin=null;
+let modalFocusOrigin=null,modalReturnPanel='';
+const dialogControls='button,summary,input,select,textarea,a[href],[tabindex],[contenteditable="true"]';
+function modalControlVisible(el,root){
+ if(!el?.isConnected||el.matches(':disabled,[aria-disabled="true"]')||
+    el.closest('[hidden],[inert],[aria-hidden="true"]')||!el.getClientRects().length||
+    getComputedStyle(el).visibility!=='visible')return false;
+ // Chromium can return a rect for closed <details> contents that are not
+ // tabbable. In a closed details, only its first summary remains visible.
+ for(let p=el.parentElement;p&&p!==root;p=p.parentElement){
+  if(p.tagName==='DETAILS'&&!p.open){
+   const summary=[...p.children].find(child=>child.tagName==='SUMMARY');
+   if(!summary?.contains(el))return false
+  }
+ }
+ return true
+}
+function modalTabStops(root){return [...root.querySelectorAll(dialogControls)].filter(el=>el.tabIndex>=0&&modalControlVisible(el,root))}
+function focusWindow(root,selector=''){
+ const preferred=selector&&root.querySelector(selector);
+ if(preferred&&modalControlVisible(preferred,root)){preferred.focus({preventScroll:true});return}
+ const fallback=modalTabStops(root)[0];
+ if(fallback)fallback.focus({preventScroll:true});
+ else{root.tabIndex=-1;root.focus({preventScroll:true})}
+}
 function modal(html,{kind='',focus=''}={}){
  const layer=$('modal'),d=$('dialog');
- if(!layer.classList.contains('show'))modalFocusOrigin=focus&&document.activeElement!==document.body?document.activeElement:null;
- d.dataset.window=kind;d.dataset.focusedWindow=focus?'true':'false';
+ if(!layer.classList.contains('show')){
+  const active=document.activeElement;
+  modalFocusOrigin=active!==document.body&&!d.contains(active)?active:null;
+  const panel=document.body.dataset.hudPanel;
+  modalReturnPanel=modalFocusOrigin?.matches(':focus-visible')&&
+   ['build','people','inspector','kingdom','tools','map'].includes(panel)?panel:'';
+ }
+ d.dataset.window=kind;
  d.classList.remove('title-screen');d.innerHTML=html;d.classList.add('management-screen');
- if(d.querySelector('.title-menu')){d.classList.add('title-screen');d.setAttribute('role','dialog');d.setAttribute('aria-modal','true');d.querySelector('h1').id='gameWindowTitle';d.setAttribute('aria-labelledby','gameWindowTitle');d.scrollTop=0;window.gameHUD?.hidePanels();layer.classList.add('show');return}
+ if(d.querySelector('.title-menu')){d.classList.add('title-screen');d.setAttribute('role','dialog');d.setAttribute('aria-modal','true');d.querySelector('h1').id='gameWindowTitle';d.setAttribute('aria-labelledby','gameWindowTitle');d.scrollTop=0;window.gameHUD?.hidePanels();layer.classList.add('show');focusWindow(d,focus);return}
  const heading=d.querySelector('h1'),eyebrow=d.querySelector('.eyebrow'),header=document.createElement('header');header.className='game-window-header';
  const copy=document.createElement('div');copy.className='game-window-heading';
  if(eyebrow)copy.append(eyebrow);if(heading){heading.id='gameWindowTitle';copy.append(heading)}else{const h=document.createElement('h1');h.id='gameWindowTitle';h.textContent='Blockshire';copy.append(h)}
@@ -678,19 +768,22 @@ function modal(html,{kind='',focus=''}={}){
  d.append(header,content);if(footer)d.append(footer);
  d.setAttribute('role','dialog');d.setAttribute('aria-modal','true');d.setAttribute('aria-labelledby','gameWindowTitle');
  d.scrollTop=0;window.gameHUD?.hidePanels();layer.classList.add('show');
- if(focus)d.querySelector(focus)?.focus({preventScroll:true});
+ focusWindow(d,focus);
 }
 function closeModal(){
  const d=$('dialog'),layer=$('modal'),wasOpen=layer.classList.contains('show');
  if(d.classList.contains('title-screen')){d.classList.remove('title-screen');S.tutorialIntroduced=true;saveGame(true)}
  layer.classList.remove('show');window.gameHUD?.sync();if(lineDraw)clearLine();
  if(wasOpen){
-  const origin=modalFocusOrigin;modalFocusOrigin=null;
-  if(origin?.isConnected&&origin.getClientRects().length)origin.focus({preventScroll:true});
-  else if(d.dataset.focusedWindow==='true'){
-   const key=d.dataset.window==='intro'?'people':'tools';
+  const origin=modalFocusOrigin,panel=modalReturnPanel;modalFocusOrigin=null;modalReturnPanel='';
+  // Reopen the launch drawer only if the keyboard trigger is still there
+  // but hidden. Touch-only closes retain the normal return-to-world flow.
+  if(panel&&origin?.isConnected&&!modalControlVisible(origin,document.body))window.gameHUD?.open(panel);
+  if(modalControlVisible(origin,document.body))origin.focus({preventScroll:true});
+  else{
+   const key=panel==='inspector'?'people':panel||(d.dataset.window==='intro'?'people':'tools');
    const fallback=touchGame()?$('mobileNav')?.querySelector('[data-mobile-tab="'+key+'"]'):$('quickSettings');
-   fallback?.focus({preventScroll:true})
+   if(modalControlVisible(fallback,document.body))fallback.focus({preventScroll:true})
   }
  }
 }
@@ -698,14 +791,14 @@ $('modal').onclick=e=>{if(e.target===$('modal'))closeModal()};
 window.closeModal=closeModal;
 document.addEventListener('keydown',e=>{
  const d=$('dialog');
- if(e.key!=='Tab'||d.dataset.focusedWindow!=='true'||!$('modal').classList.contains('show'))return;
- const items=[...d.querySelectorAll('button:not([disabled]),summary,input:not([disabled]),select:not([disabled]),a[href]')].filter(n=>n.getClientRects().length>0);
- if(!items.length)return;
+ if(e.key!=='Tab'||e.altKey||e.ctrlKey||e.metaKey||!$('modal').classList.contains('show'))return;
+ const items=modalTabStops(d);
+ if(!items.length){e.preventDefault();focusWindow(d);return}
  const active=document.activeElement,first=items[0],last=items.at(-1);
  if(!items.includes(active)||(!e.shiftKey&&active===last)||(e.shiftKey&&active===first)){
   e.preventDefault();(e.shiftKey?last:first).focus()
  }
-});
+},true);
 function traderQuotes(){return [['Sell 10 wood','wood',10,'gold',15],['Sell 10 stone','stone',10,'gold',14],['Sell 8 food','food',8,'gold',18],['Sell 3 ore','ore',3,'gold',20],['Sell 1 emerald','emerald',1,'gold',20],['Sell 20 redstone','redstone',20,'gold',12],['Sell 20 arrows','arrows',20,'gold',8],['Sell 5 armour','gear',5,'gold',15],['Sell 5 quartz','quartz',5,'gold',10],['Buy 10 wood','gold',24,'wood',10],['Buy 10 stone','gold',24,'stone',10],['Buy 10 food','gold',32,'food',10],['Buy 1 armour','gold',30,'gear',1],['Buy 12 arrows','gold',12,'arrows',12],['Buy emerald','gold',25,'emerald',1]].map(a=>has('market')&&a[3]==='gold'?[...a.slice(0,4),Math.floor(a[4]*(1.1+.1*bestLevel('market')))]:a).map(lifeQuote)}
 let tradeTab='sell';window.setTradeTab=t=>{if(['sell','buy'].includes(t)){tradeTab=t;tradeUI(true)}};function tradeUI(keep=false){if(keep!==true)tradeTab='sell';let active=traderHere();modal(`<div class="eyebrow">${active?'Wandering trader · In town':'Wandering trader · '+traderLabel()}</div><h1>Trading post</h1>${active&&S.trader.specialist?'<p>'+escapeText(S.trader.specialist)+' visiting · <button onclick="openLifeVisitors()">View commission</button></p>':''}<p>${active?'Exchange your surplus resources for gold and emeralds, or buy supplies.':traderLabel()+'. Traders travel physically through the world and need a clear route into the village.'}</p>${active?`<div class="trade-tabs"><button class="${tradeTab==='sell'?'active':''}" onclick="setTradeTab('sell')">Sell</button><button class="${tradeTab==='buy'?'active':''}" onclick="setTradeTab('buy')">Buy</button></div>`+traderQuotes().filter(a=>a[0].toLowerCase().startsWith(tradeTab)).map((a,i)=>`<div class="row line"><span>${a[0]} <small class="muted">${a[2]} ${icons[a[1]]} → ${a[4]} ${icons[a[3]]}</small></span><button ${S.r[a[1]]<a[2]?'disabled':''} onclick="doTrade('${a[1]}',${a[2]},'${a[3]}',${a[4]})">${tradeTab==='sell'?'Sell':'Buy'}</button></div>`).join(''):(!S.tutorialTraderUsed&&!S.trader&&R()==='Overworld'?'<button onclick="callMerchant()">Invite first trader (once)</button>':'')}${traderVisible()?'<button onclick="focusTrader()">Locate trader</button>':''}<button onclick="closeModal()">Close</button>`)}window.doTrade=(a,n,b,m)=>{if(!traderHere()||S.r[a]<n||!traderQuotes().some(q=>q[1]===a&&q[2]===n&&q[3]===b&&q[4]===m))return;if(!storageCanExchange(a,n,b,m))return toast('Not enough storage space for this purchase.');pay({[a]:n});add(b,m);lifeTrade(a==='gold'?b:a,a==='gold',a==='gold'?m:n);log(`Traded ${n} ${a} for ${m} ${b}.`);tradeUI(true);renderUI()};window.callMerchant=()=>{if(S.tutorialTraderUsed||S.trader||R()!=='Overworld')return;if(beginVisit()){S.tutorialTraderUsed=true;closeModal();if(!speed){speed=1;document.querySelectorAll('[data-speed]').forEach(b=>b.classList.toggle('active',+b.dataset.speed===1))}focusTrader();saveGame(true)}else tradeUI();renderUI()};
 function realmUI(){modal(`<div class="eyebrow">Beyond the Overworld</div><h1>Realms</h1><p>Construct portals to reach different lands. Your workers travel with you only when you send them.</p>${['Overworld','Nether','End'].map(r=>`<div class="row line"><span><b>${r}</b><br><small class="muted">${r==='Nether'?'Lava rivers, quartz and ore':r==='End'?'Pale terrain, rare gems and ore':'Forests, rivers and settlement'}</small></span><button ${S.unlocks.includes(r)?'':'disabled'} onclick="travel('${r}')">${R()===r?'Current':S.unlocks.includes(r)?'Enter':'Locked'}</button></div>`).join('')}<button onclick="closeModal()">Close</button>`)}window.travel=r=>{if(!S.unlocks.includes(r))return;if(r!==R()){let w=localAdults().find(w=>w.role==='Idle'&&!w.clearOrder&&!w.partnerId&&!w.children.length&&!w.parents.length)||localAdults().find(w=>!w.clearOrder&&!w.partnerId&&!w.children.length&&!w.parents.length);if(w&&w.id===governance().mayorId)w=null;if(w&&(!S.workers.some(w=>w.realm===r)||r==='Overworld'&&workers().length===1)){w.realm=r;w.homeId=null;w.x=0;w.z=1;setRole(w,r==='Overworld'?'Woodcutter':'Idle')}S.realm=r;selected=null;mode=null;terrainDirty=objectsDirty=uiDirty=true;home();log(`Entered the ${r}.`)}closeModal();renderUI()};
@@ -1276,7 +1369,9 @@ function terrainGeometry(){return batches(()=>{let r=R(),roadKeys=new Set(S.road
 function waterGeometry(){return batches(()=>{for(let x=MIN;x<MAX;x++)for(let z=MIN;z<MAX;z++)if(wet(x,z)){let c=color(R()==='Nether'?'#e66a22':'#338eaa');for(let i of [0,1,2,0,2,3]){let p=faces[2][1][i];v.push(x+p[0]-.5,-.49,z+p[2]-.5,0,1,0,...c)}}})}
 function oldCamp(){cube(0,.01,0,2.8,.07,2.8,'#b1a080');for(let a of [-1,1]){cube(a*.88,.08,-.68,.7,.65,.7,'#926338');cube(a*.88,.68,-.68,.74,.07,.74,'#c2a16b');cube(a*.88,.18,-.29,.09,.42,.02,'#b99c6c')}cube(0,.05,.2,.7,.19,.7,'#79766a');cube(0,.23,.2,.46,.12,.46,'#784b30');for(let i=0;i<4;i++)cube((rng()-.5)*.4,.32,.2+(rng()-.5)*.25,.13,.22+rng()*.2,.13,pick(['#f6a63c','#f4ce65','#ee6d34']));lamp(-1.5,.8)}
 function chestModel(x,z,open=false){let start=v.length;cube(x,0,z,.94,.50,.67,'#79502f');cube(x,.035,z,.87,.40,.61,'#b58146');for(let i=0;i<3;i++){cube(x,.08+i*.13,z+.34,.81,.017,.018,'#69452d');cube(x-.475,.08+i*.13,z,.018,.018,.61,'#69452d');cube(x+.475,.08+i*.13,z,.018,.018,.61,'#69452d')}for(let q of [-1,1]){cube(x+q*.36,.03,z,.065,.45,.70,'#59452f');cube(x+q*.36,.04,z+.354,.065,.44,.027,'#947956')}cube(x,.18,z+.355,.14,.18,.04,'#473c2c');cube(x,.21,z+.382,.075,.10,.03,'#d7b26a');let lid=v.length;cube(x,.50,z,.99,.14,.72,'#a9733e');cube(x,.64,z,.90,.035,.64,'#cb9957');for(let q of [-1,1])cube(x+q*.36,.50,z,.07,.18,.73,'#68513b');if(open)transformGeometry(lid,0,0,0,0,-1.1,.50,z-.34)}
-function campLocal(hasHall){if(hasHall){cube(0,.01,0,2.95,.07,2.95,'#aaa493');chestModel(-1.35,1.35,S.elapsed-(S.chestOpenedAt??-99)<.8);lamp(1.38,1.32);return}cube(0,.01,0,2.8,.07,2.8,'#a99c81');chestModel(-.79,-.67,S.elapsed-(S.chestOpenedAt??-99)<.8);cube(.70,.07,-.7,.66,.49,.62,'#9f7547');for(let k=0;k<3;k++)cube(.70,.12+k*.14,-.38,.63,.025,.03,'#65482e');cube(0,.05,.24,.65,.16,.65,'#78766a');cube(0,.23,.24,.42,.10,.42,'#634632');for(let k=0;k<3;k++)cube((k-1)*.13,.29,.24,.12,.24-k*.025,.13,k===1?'#ffcf65':'#e69140');lamp(-1.5,.8)}
+/* Keep a clear aisle through the supply camp between the north storage row and the fire. */
+const STARTER_CAMP_FIRE_Z=.84;
+function campLocal(hasHall){if(hasHall){cube(0,.01,0,2.95,.07,2.95,'#aaa493');chestModel(-1.35,1.35,S.elapsed-(S.chestOpenedAt??-99)<.8);lamp(1.38,1.32);return}cube(0,.01,0,2.8,.07,2.8,'#a99c81');chestModel(-.79,-.67,S.elapsed-(S.chestOpenedAt??-99)<.8);cube(.70,.07,-.7,.66,.49,.62,'#9f7547');for(let k=0;k<3;k++)cube(.70,.12+k*.14,-.38,.63,.025,.03,'#65482e');cube(0,.05,STARTER_CAMP_FIRE_Z,.65,.16,.65,'#78766a');cube(0,.23,STARTER_CAMP_FIRE_Z,.42,.10,.42,'#634632');for(let k=0;k<3;k++)cube((k-1)*.13,.29,STARTER_CAMP_FIRE_Z,.12,.24-k*.025,.13,k===1?'#ffcf65':'#e69140');lamp(-1.5,.8)}
 function camp(p=townPosition(),hasHall=!!civicCore()){let start=v.length;yOffset=0;campLocal(hasHall);transformGeometry(start,p.x,townHeight(p),p.z,(p.rotation||0)*Math.PI/2);yOffset=0;if(R()==='Overworld'&&(S.townPosition||p.preview)){let top=townHeight(p);for(let c of footprintCells(p.x,p.z,4)){let g=ground(c.x,c.z),l=Math.max(c.x-.5,p.x-2),r=Math.min(c.x+.5,p.x+2),n=Math.max(c.z-.5,p.z-2),f=Math.min(c.z+.5,p.z+2);if(top>g+.005&&r>l&&f>n)cube((l+r)/2,g-.005,(n+f)/2,r-l,top-g+.01,f-n,'#777d74')}cube(p.x,top-.015,p.z,3.97,.075,3.97,'#a9a493')}}
 function farmTreeStage(b){let remaining=(b.timberReady??0)-S.elapsed;return remaining<=0?3:remaining<DAY_SECONDS*1.1?2:1}
 function constructionTape(b){let q=specs[b.type].size/2-.06,x=b.x,z=b.z;for(let a of [-1,1])for(let c of [-1,1])cube(x+a*q,.025,z+c*q,.055,.58,.055,'#655b42');let n=Math.max(4,Math.ceil(q*8)),seg=q*2/n;for(let a of [-1,1])for(let i=0;i<n;i++){let col=i%2?'#34352c':'#e9bd49',o=-q+seg*(i+.5);cube(x+o,.44,z+a*q,seg,.055,.026,col);cube(x+a*q,.44,z+o,.026,.055,seg,col)}}
@@ -1363,7 +1458,7 @@ window.openRegionalWorld=()=>{if(!explorationUnlocked())return toast('Proclaim V
 window.openKingdom=()=>{let g=kingdomState(),n=g.rank+1,m=royalMonarch(),req=n<RANKS.length?rankRequirements(n):[],steps=RANKS.map((v,i)=>'<div class="rank-step '+(i===g.rank?'current':i<g.rank?'passed':'')+'"><span>'+(i<g.rank?'✓':i===g.rank?'●':'○')+'</span><div><b>'+v.name+'</b><small>'+v.desc+'</small></div><span>'+v.cap+'</span></div>').join(''),centers=settlementCenters().map(c=>'<div class="rank-settlement"><div><b>'+escapeText(c.name)+(c.capital?' · Capital':'')+'</b><small>'+settlementResidents(c.id).length+' residents · '+settlementBuildings(c.id).filter(b=>b.type==='house').length+' homes</small></div><button onclick="focusSettlement('+c.id+')">Locate</button>'+(c.capital?'':'<button onclick="openSettlement('+c.id+')">Manage</button>')+'</div>').join('');let royal=g.rank>=4?'<h3>Royal government</h3><p><b>You · '+playerTitle()+'</b></p><p class="muted">Appoint local mayors to administer settlements. You retain control of expansion, diplomacy, wars and royal projects.</p><div class="royal-policies"><button onclick="toggleRoyalPolicy(\'supply\')">Food reserves: '+(g.royalPolicy.supply?'On':'Off')+'</button><button onclick="toggleRoyalPolicy(\'defence\')">Idle guard recruitment: '+(g.royalPolicy.defence?'On':'Off')+'</button></div>':'';modal('<div class="eyebrow">Kingdom progression</div><h1>'+RANKS[g.rank].name+' of Blockshire</h1><p><b>Your title: '+playerTitle()+'</b></p><p>'+S.workers.length+' / '+populationCap()+' people · '+S.owned.Overworld.length+' / '+PLOT_COUNT+' plots</p><div class="rank-track">'+steps+'</div>'+(n<RANKS.length?'<h3>Next: '+RANKS[n].name+'</h3>'+req.map(r=>'<p class="'+(r.ok?'good':'muted')+'">'+(r.ok?'✓ ':'○ ')+r.text+'</p>').join('')+'<button class="gold" '+(!req.every(r=>r.ok)?'disabled':'')+' onclick="proclaimRank()">Proclaim '+RANKS[n].name+'</button>':'<p class="good">Maximum realm rank achieved.</p>')+(explorationUnlocked()?'<button class="gold" onclick="openRegionalWorld()">World map · Exploration</button>':'')+'<button class="gold" onclick="openLivingKingdom()">Kingdom chronicle</button><h3>Settlements</h3>'+centers+(g.rank>=3?'<button onclick="kingdomBlueprint(\'outpost\')">Found settlement</button> <button onclick="kingdomBlueprint(\'castle\')">Royal castle</button>':'<p class="muted">Additional settlements unlock at City rank.</p>')+(g.rank>=4?'<button onclick="kingdomBlueprint(\'palace\')">Royal palace</button>':'')+royal+'<p class="muted">Ranks are permanent. Early population capacity comes from Town Hall upgrades; Kingdom and Empire raise it to 150 and 300. Settlements share resources.</p><button onclick="closeModal()">Close</button>')};
 
 function campChest(){return civicCore()?townLocal(-1.35,1.35):townLocal(-.79,-.67)}
-function campObstacles(){let p=campChest(),flip=(townPosition().rotation||0)%2;return civicCore()?[{...p,rx:flip?.36:.48,rz:flip?.48:.36},{...townLocal(1.38,1.32),rx:.18,rz:.18}]:[{...p,rx:flip?.36:.48,rz:flip?.48:.36},{...townLocal(.70,-.7),rx:.33,rz:.33},{...townLocal(0,.24),rx:.31,rz:.31},{...townLocal(-1.5,.8),rx:.18,rz:.18}]}
+function campObstacles(){let p=campChest(),flip=(townPosition().rotation||0)%2;return civicCore()?[{...p,rx:flip?.36:.48,rz:flip?.48:.36},{...townLocal(1.38,1.32),rx:.18,rz:.18}]:[{...p,rx:flip?.36:.48,rz:flip?.48:.36},{...townLocal(.70,-.7),rx:.33,rz:.33},{...townLocal(0,STARTER_CAMP_FIRE_Z),rx:.31,rz:.31},{...townLocal(-1.5,.8),rx:.18,rz:.18}]}
 function civicName(b=civicCore()){return !b?'Town Square':b.hp<=0?'Ruined Town Hall':b.progress<1?'Town Hall under construction':['','Town Hall','Grand Town Hall','Civic Palace'][levelOf(b)]}
 const MAYOR_TEST_MODE=new URLSearchParams(location.search).has('dev');
 function mayorTestMode(){return MAYOR_TEST_MODE}
@@ -1579,7 +1674,7 @@ function home(){stopFollowing();let p=townPosition();az=.58;el=DEFAULT_CAMERA_PI
 function eyePosition(){if(player?.firstPerson)return [player.x,player.y+1.48,player.z];return [target[0]+Math.sin(az)*Math.cos(el)*distance,target[1]+Math.sin(el)*distance,target[2]+Math.cos(az)*Math.cos(el)*distance]}
 // Shared local lighting: lanterns, campfire and warm door/window light.
 const MAX_LAMPS=24;
-function activeLights(){let list=lampsOn()&&moveId!=='town'?(civicCore()?[{...townLocal(1.38,1.32),y:townHeight()+2.12,power:.58}]:[{...townLocal(-1.5,.8),y:townHeight()+2.12,power:.58},{...townLocal(0,.2),y:townHeight()+.65,power:.40}]):[];for(let b of buildings()){if(b.id===moveId||moveId==='town'&&b.type==='civic'||!complete(b))continue;let gy=ground(b.x,b.z);if(b.type==='redlamp'&&isPowered(b))list.push({x:b.x,y:gy+2,z:b.z,power:.9});else if(b.type==='lamp'&&lampsOn())list.push({x:b.x,y:gy+2.12,z:b.z,power:.64+.15*(levelOf(b)-1)});else if(lampsOn()&&['house','hall','civic','market','forge','barracks','storage','lumber'].includes(b.type))list.push({x:b.x,y:gy+1.5,z:b.z+specs[b.type].size/2+.3,power:.24});if(b.fire>0)list.push({x:b.x,y:gy+2,z:b.z,power:1.1*b.fire})}return list.sort((a,b)=>Math.hypot(a.x-target[0],a.z-target[2])-Math.hypot(b.x-target[0],b.z-target[2])).slice(0,MAX_LAMPS)}
+function activeLights(){let list=lampsOn()&&moveId!=='town'?(civicCore()?[{...townLocal(1.38,1.32),y:townHeight()+2.12,power:.58}]:[{...townLocal(-1.5,.8),y:townHeight()+2.12,power:.58},{...townLocal(0,STARTER_CAMP_FIRE_Z),y:townHeight()+.65,power:.40}]):[];for(let b of buildings()){if(b.id===moveId||moveId==='town'&&b.type==='civic'||!complete(b))continue;let gy=ground(b.x,b.z);if(b.type==='redlamp'&&isPowered(b))list.push({x:b.x,y:gy+2,z:b.z,power:.9});else if(b.type==='lamp'&&lampsOn())list.push({x:b.x,y:gy+2.12,z:b.z,power:.64+.15*(levelOf(b)-1)});else if(lampsOn()&&['house','hall','civic','market','forge','barracks','storage','lumber'].includes(b.type))list.push({x:b.x,y:gy+1.5,z:b.z+specs[b.type].size/2+.3,power:.24});if(b.fire>0)list.push({x:b.x,y:gy+2,z:b.z,power:1.1*b.fire})}return list.sort((a,b)=>Math.hypot(a.x-target[0],a.z-target[2])-Math.hypot(b.x-target[0],b.z-target[2])).slice(0,MAX_LAMPS)}
 function lightArray(){let a=new Float32Array(MAX_LAMPS*4);activeLights().forEach((l,i)=>a.set([l.x,l.y,l.z,l.power],i*4));return a}
 // Nearby lanterns illuminate the actual material instead of painting an amber
 // overlay. Both renderers leave the ambient/daylight curve unchanged.
