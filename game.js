@@ -817,7 +817,7 @@ function onboardingCard(p){if(!p)return '';let cost=p.cost?'<div class="onboard-
 function onboardingAction(p){if(!p)return false;closeModal();switch(p.kind){
  case 'role':case 'waitWorker':window.focusWorker(p.worker.id);break;
  case 'people':window.goalAction('people');break;
- case 'build':window.goalAction(p.type);break;
+ case 'build':if(expandMode)toggleExpansion(false);resetTools();window.changeTab(specs[p.type].cat);if(window.gameHUD)window.gameHUD.open('build');else $('buildDock').classList.add('mobile-open');renderUI();break;
  case 'construction':stopFollowing();resetTools();target=[p.building.x,ground(p.building.x,p.building.z),p.building.z];distance=14;selectBuilding(p.building.id);break;
  case 'arrival':window.openFamilies();break;
  case 'expand':window.goalAction('expand');break;
@@ -842,7 +842,7 @@ function tutorialModalGuide(q){let d=$('dialog'),h=d.querySelector('#gameWindowT
  else if(h==='World map'){key='scout';targetEl=find('[onclick^="regionalScout("]')||find('#scoutCandidate');tip='Choose an available villager, then select a compass direction to dispatch a scout. The map fills in only when scouts return.'}
  else if(d.querySelector('#mayorCandidate')){key='deputy';targetEl=find('#mayorCandidate');tip='Choose a villager and press Appoint. Your deputy handles routine work, while you retain major decisions.'}
  else if(h==='Village households'&&q?.id==='settler'){key='households';tip='A free cottage attracts a new settler. Build another cottage if all homes are occupied.'}
- else if(h==='Trading post'){key='trade';targetEl=find('.trade-tabs button:not(.active)')||find('[onclick^="doTrade("]');tip='Switch between Sell and Buy, then select a trade. Check the resources and gold before accepting.'}
+ else if(h==='Trading post'){key='trade';let step=onboardingPlan(q);if(q?.id==='territory'&&step?.quote){let a=step.quote;targetEl=tradeTab==='sell'?find('[onclick="doTrade(\''+a[1]+'\','+a[2]+',\''+a[3]+'\','+a[4]+')"]'):find('.trade-tabs button:not(.active)');tip='Sell '+a[2]+' '+a[1]+' for '+a[4]+' gold. Use the Sell tab.'}else if(!traderHere()){targetEl=find('[onclick="callMerchant()"]');tip=targetEl?'Invite the first trader. Close this window and let the game run while they travel.':'Close this window to resume simulation and let the trader arrive or cottages earn their daily income.'}else{targetEl=find('[onclick^="doTrade("]');tip='Choose a sale or purchase. Keep enough food for your villagers.'}}
  else if(h==='Kingdom chronicle'){key='chronicle';targetEl=find('.menu-row');tip='Review your settlement history, visitors, blueprints, reputation and long-term projects here.'}
  else if(h==='Blueprint collection'){key='blueprint';targetEl=find('[onclick^="lifeChooseStyle("]');tip='Collect blueprints from chests or specialists, then select a design for future houses.'}
  else if(h==='Great projects'){key='projects';targetEl=find('[onclick^="lifeFund("]');tip='Fund stages whenever you have spare resources. Projects never expire.'}
@@ -854,7 +854,7 @@ function tutorialModalGuide(q){let d=$('dialog'),h=d.querySelector('#gameWindowT
  else if(h==='Offline progress'){key='offline';tip='Enable limited work while away. You can return whenever you want without raids or hunger being simulated in your absence.'}
  else if(h==='Saved worlds'){key='saves';tip='Export a backup before making major changes. Import or recover a previous save here.'}
  else if(h==='Resources'){key='inventory';tip='Resources are shared across settlements. Construct storage when space runs low.'}
- let old=d.querySelector('.guide-modal-tip');let seen=S.progression.guideSeen??={};if(!key||seen[key]){old?.remove();tutorialMark(null);return}
+ let old=d.querySelector('.guide-modal-tip');let seen=S.progression.guideSeen??={};if(!key||seen[key]&&!(key==='trade'&&q?.id==='territory')){old?.remove();tutorialMark(null);return}
  if(!old||old.dataset.guide!==key){old?.remove();old=document.createElement('div');old.className='guide-modal-tip';old.dataset.guide=key;let p=document.createElement('p');p.textContent=tip;let button=document.createElement('button');button.textContent='Got it';button.onclick=()=>{seen[key]=true;old.remove();tutorialMark(null);saveGame(true)};old.append(p,button);d.querySelector('.game-window-header')?.after(old)}else if(old.querySelector('p').textContent!==tip)old.querySelector('p').textContent=tip;
  tutorialMark(targetEl)
 }
@@ -887,7 +887,7 @@ function tutorialGuide(){
  if(world)tutorialPoint(world,worldLabel,height);
  if(!tutorialVisible(targetEl)&&!['waitWorker','construction','arrival'].includes(plan.kind))targetEl=find('#questGuide .quest-go,#questGuide .quest-summary');
  tutorialMark(targetEl||null);
- el.hidden=false;let msg=el.querySelector('span');if(msg.textContent!==tip)msg.textContent=tip;
+ el.hidden=!questCollapsed&&document.body.dataset.hudPanel==='none';let msg=el.querySelector('span');if(msg.textContent!==tip)msg.textContent=tip;
 }
 window.dismissTutorial=()=>{S.progression.tutorialDismissed=true;$('tutorialHint').hidden=true;$('dialog').querySelector('.guide-modal-tip')?.remove();tutorialClear();saveGame(true)};
 window.restartTutorial=()=>{S.progression.tutorialDismissed=false;S.progression.guideSeen={};questCollapsed=false;saveGame(true);renderQuestGuide();tutorialGuide()};
@@ -906,9 +906,9 @@ function renderGoals(){questRefreshAt=performance.now();renderQuestGuide();tutor
  let html=rows.map(row).join('')+(past.length?'<details class="quest-history"><summary>Completed quests · '+past.length+'</summary>'+past.map(row).join('')+'</details>':'')+'<p class="muted">Population limit '+limits.population+' · Territory limit '+limits.plots+'</p>';
  let el=$('goals');el.parentElement.querySelector('h3').textContent='CHAPTER '+limits.name.toUpperCase();if(renderGoals.last!==html){el.innerHTML=html;renderGoals.last=html}
 }
-function openGoal(id){let g=chapterGoals.find(g=>g.id===id);if(!g)return;let done=!!S.progression.goals[g.id]||g.done(),cost=done?{}:g.cost?.()||{},requirements=done?[]:g.requirements?.()||[];
+function openGoal(id){let g=chapterGoals.find(g=>g.id===id);if(!g)return;let step=activeQuest()?.id===id?onboardingPlan(activeQuest()):null;let done=!!S.progression.goals[g.id]||g.done(),cost=done?{}:g.cost?.()||{},requirements=done?[]:g.requirements?.()||[];
  let rows=Object.entries(cost).map(([k,n])=>'<div class="goal-req '+((S.r[k]||0)>=n?'good':'')+'"><span>'+ (icons[k]||'')+' '+k+'</span><b>'+Math.floor(S.r[k]||0)+' / '+n+'</b></div>').join('')+requirements.map(r=>'<div class="goal-req '+(r.ok?'good':'')+'">'+(r.ok?'✓ ':'○ ')+r.text+'</div>').join('');
- modal('<div class="eyebrow">Chapter I · A new home</div><h1>'+g.title+'</h1><div class="goal-progress '+(done?'good':'')+'">'+(done?'✓ Completed':'In progress')+' · '+(done?'Recorded in journal':g.progress())+'</div><p>'+g.intro+'</p>'+(rows?'<h3>Requirements</h3><div class="goal-requirements">'+rows+'</div>':'')+'<h3>How to complete it</h3><ol class="goal-steps">'+g.steps.map(x=>'<li>'+x+'</li>').join('')+'</ol><p class="goal-tip"><b>Tip:</b> '+g.tip+'</p><div class="goal-actions">'+(done?[]:g.actions).map(([label,action],i)=>'<button '+(i===0?'class="gold" ':'')+'onclick="goalAction(\''+action+'\')">'+label+'</button>').join('')+'<button onclick="closeModal()">Close guide</button></div>')}
+ modal('<div class="eyebrow">Chapter I · A new home</div><h1>'+g.title+'</h1><div class="goal-progress '+(done?'good':'')+'">'+(done?'✓ Completed':'In progress')+' · '+(done?'Recorded in journal':g.progress())+'</div><p>'+g.intro+'</p>'+(rows?'<h3>Requirements</h3><div class="goal-requirements">'+rows+'</div>':'')+(!done&&step?onboardingCard(step)+'<button class="gold" onclick="questQuickAction()">'+escapeText(step.label)+'</button>':'')+'<h3>How to complete it</h3><ol class="goal-steps">'+g.steps.map(x=>'<li>'+x+'</li>').join('')+'</ol><p class="goal-tip"><b>Tip:</b> '+g.tip+'</p><div class="goal-actions">'+(done?[]:g.actions).map(([label,action],i)=>'<button '+(i===0?'class="gold" ':'')+'onclick="goalAction(\''+action+'\')">'+label+'</button>').join('')+'<button onclick="closeModal()">Close guide</button></div>')}
 window.openGoal=openGoal;
 window.goalAction=action=>{closeModal();if(expandMode)toggleExpansion(false);resetTools();if(action==='people'||action==='recruit'){$('left').classList.remove('folded');if(window.gameHUD)window.gameHUD.open('people');else{$('right').classList.remove('show');$('left').classList.add('show')}workforceFilter='All';renderUI();if(action==='people'){let w=workers().find(w=>!isChild(w)&&w.role==='Idle')||workers().find(w=>!isChild(w));if(w)window.inspectWorker(w.id)}else window.openFamilies();return}if(action==='expand'){toggleExpansion(true);return}if(action==='trade'){tradeUI();return}if(action==='defence'){window.changeTab('Defence');if(window.gameHUD)window.gameHUD.open('build');else $('buildDock').classList.add('mobile-open');return}if(specs[action]){window.changeTab(specs[action].cat);if(can(specs[action].cost)&&!techLocked(action)&&!buildLimit(action))window.choose(action);else{if(window.gameHUD)window.gameHUD.open('build');else $('buildDock').classList.add('mobile-open');toast('Review blueprint requirements: '+costText(specs[action].cost))}renderUI()}};
 function escapeText(s){return String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]))}
