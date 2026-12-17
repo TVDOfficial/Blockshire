@@ -859,7 +859,7 @@ window.resetAudioPreferences=()=>{
 };
 function worldSound(name,p=null,strength=1){if(!window.BlockshireAudio||document.hidden)return;let d=p?Math.hypot(p.x-target[0],p.z-target[2]):0,range=Math.max(10,distance*.9);if(p&&d>range)return;let dx=p?p.x-target[0]:0,dz=p?p.z-target[2]:0,pan=p?clamp((dx*Math.cos(az)-dz*Math.sin(az))/range,-1,1):0;window.BlockshireAudio.sound(name,strength*(p?Math.max(.08,1-d/range):1),pan)}
 let audioUpdateAt=-Infinity;function updateWorldAudio(now){if(!window.BlockshireAudio||now-audioUpdateAt<450)return;audioUpdateAt=now;let water=0;if(R()==='Overworld'){let d=Math.abs(target[2]-river(target[0]));water=Math.max(0,1-d/12)*Math.min(1,24/distance)}window.BlockshireAudio.updateScene({night:nightHours(),realm:R(),danger:S.events.some(e=>e.realm===R()&&e.hp>0),water,paused:speed===0||$('modal').classList.contains('show')});if(speed===0||$('modal').classList.contains('show'))return;let nearby=workers().filter(w=>!w.sleepState&&dist2(w,{x:target[0],z:target[2]})<Math.max(10,distance*.7));let walking=nearby.find(w=>S.elapsed-(w.movedAt??-100)<.16);if(walking)worldSound('step',walking,.28);let working=nearby.find(w=>w.phase==='work'&&S.elapsed-(w.movedAt??-100)>.16);if(working)worldSound(working.role==='Woodcutter'?'chop':working.role==='Miner'?'mine':working.role==='Fisher'?'fish':'step',working,.5)}
-function helpUI(){modal('<div class="eyebrow">Field guide</div><h1>Controls</h1><h3>Explore</h3><p>Drag to orbit · right-drag to pan · scroll to zoom. On touchscreens, drag with one finger to pan. Double-tap and keep the second finger down, then drag up to zoom in or down to zoom out. You can also pinch to zoom and twist to turn. Slide two fingers together to tilt up or down and turn left or right, even diagonally. Reset tilt restores the normal angle. Change one-finger drag in Menu.</p><h3>Build</h3><p>Open Build and select a blueprint. On a phone, tap the terrain to position the preview, then tap Build here. Use Find if the preview leaves the screen. On a computer, click a green placement tile to build.</p><h3>Manage</h3><p>Select a villager or building to inspect it. Follow the current quest for your next step.</p><button onclick="gameMenu()">‹ Settings</button> <button class="gold" onclick="closeModal()">Back to game</button> <button onclick="restartTutorial();closeModal()">Restart guided tips</button>')}
+function helpUI(){modal('<div class="eyebrow">Field guide</div><h1>Controls</h1><h3>Explore</h3><p>Drag to orbit · right-drag to pan · scroll to zoom. On touchscreens, drag with one finger to pan. Double-tap and keep the second finger down, then drag up to zoom in or down to zoom out. You can also pinch to zoom and twist to turn. Slide two fingers together to tilt up or down and turn left or right, even diagonally. If it zooms instead, lift both fingers and start again. Reset tilt restores the normal angle. Change one-finger drag in Menu.</p><h3>Build</h3><p>Open Build and select a blueprint. On a phone, tap the terrain to position the preview, then tap Build here. Use Find if the preview leaves the screen. On a computer, click a green placement tile to build.</p><h3>Manage</h3><p>Select a villager or building to inspect it. Follow the current quest for your next step.</p><button onclick="gameMenu()">‹ Settings</button> <button class="gold" onclick="closeModal()">Back to game</button> <button onclick="restartTutorial();closeModal()">Restart guided tips</button>')}
 function titleScreen(){let existing=S.tutorialIntroduced||S.day>1||S.elapsed>1||S.buildings.some(b=>b.type==='house');modal('<div class="title-menu"><img src="logo.svg" alt=""><div class="title-kicker">KINGDOMS &amp; CONQUEST</div><h1>Blockshire</h1><div class="title-rule"></div><div class="title-actions"><button class="gold" onclick="enterKingdom()">'+(existing?'Continue':'Start playing')+'</button>'+(existing?'<button onclick="resetGame()">New game</button>':'')+'</div></div>');$('dialog').classList.add('title-screen')}
 window.enterKingdom=()=>{S.tutorialIntroduced=true;saveGame(true);closeModal();renderUI()};
 function menuRow(icon,title,desc,action){return '<button class="menu-row" onclick="'+action+'"><span class="menu-symbol" aria-hidden="true">'+icon+'</span><span class="menu-label"><b>'+title+'</b><small>'+desc+'</small></span><span class="menu-chevron" aria-hidden="true">›</span></button>'}
@@ -1999,7 +1999,7 @@ window.resetTouchTilt=()=>{
 };
 function startTouchCameraGesture(){
  const p=touchPair();
- if(p)touchCameraGesture={start:p,last:p,kind:null,waitUntil:0,canOrbit:touchGame()&&!expandMode&&p.d>=24}
+ if(p)touchCameraGesture={start:p,last:p,kind:null,anchor:null,canOrbit:touchGame()&&!expandMode&&p.d>=24}
 }
 function stopTouchCameraGesture(commit=false){
  if(touchCameraFrame){cancelAnimationFrame(touchCameraFrame);touchCameraFrame=0}
@@ -2016,22 +2016,31 @@ function advanceTouchCamera(final){
  if(!g.kind){
   const start=g.start,dx=to.x-start.x,dy=to.y-start.y;
   const ax=to.a.x-start.a.x,ay=to.a.y-start.a.y,bx=to.b.x-start.b.x,by=to.b.y-start.b.y;
-  const major=Math.max(Math.hypot(ax,ay),Math.hypot(bx,by)),minor=Math.min(Math.hypot(ax,ay),Math.hypot(bx,by));
+  const aTravel=Math.hypot(ax,ay),bTravel=Math.hypot(bx,by);
+  const major=Math.max(aTravel,bTravel),minor=Math.min(aTravel,bTravel),dot=ax*bx+ay*by;
   const drift=Math.hypot(dx,dy),spread=Math.hypot(ax-bx,ay-by)*.5;
-  const pinch=Math.abs(to.d-start.d)>=Math.max(7,start.d*.08);
-  const twist=Math.abs(touchAngle(start.angle,to.angle))>.12&&Math.min(start.d,to.d)>=24;
-  const parallel=g.canOrbit&&drift>=8&&minor>=4&&drift>spread*1.5&&ax*bx+ay*by>0;
-  if(parallel)g.kind='orbit';
-  else{
-   if(!pinch&&!twist&&drift<9)return;
-   // Contacts can arrive one browser event apart. Wait briefly before treating
-   // a single moved finger as pinching or twisting, not as a diagonal orbit.
-   if(g.canOrbit&&minor<Math.min(5,major*.3)&&!final){
-    const now=performance.now();g.waitUntil ||= now+44;
-    if(now<g.waitUntil){queueTouchCamera();return}
-   }
-   g.kind='transform'
-  }
+  const scale=to.d-start.d,turn=touchAngle(start.angle,to.angle);
+  const pinch=Math.abs(scale)>=Math.max(7,start.d*.08);
+  const twist=Math.abs(turn)>.12&&Math.min(start.d,to.d)>=24;
+  const apart=dot<=0&&minor>=Math.max(5,Math.min(8,major*.24));
+  if(g.canOrbit&&drift>=8&&minor>=4&&drift>spread*1.5&&dot>0)g.kind='orbit';
+  else if(!g.canOrbit){
+   if(pinch||twist||drift>=9)g.kind='transform'
+  }else if(!pinch&&!twist)g.anchor=null;
+  else if(final||apart)g.kind='transform';
+  else if(minor<4){
+   // A stalled contact may be a delayed projection of the same swipe. Wall
+   // time alone is not evidence of a pinch or twist. An intentional anchored
+   // gesture can still respond before lift after several real, coherent moves.
+   const angular=twist&&(!pinch||Math.abs(turn)*start.d>Math.abs(scale));
+   const signed=angular?turn*start.d:scale,amount=Math.abs(signed);
+   const key=(aTravel>=bTravel?'a':'b')+(angular?'turn':'zoom')+Math.sign(signed);
+   const prev=g.anchor;
+   if(!prev||prev.key!==key||amount<prev.amount-4)g.anchor={key,amount,samples:1};
+   else if(amount>=prev.amount+4){prev.amount=amount;prev.samples++}
+   if(g.anchor.samples>=3&&major>=26)g.kind='transform'
+  }else g.anchor=null; // Both are moving, but not yet clearly together or apart.
+  if(!g.kind)return;
  }
  const from=g.last;g.last=to;
  if(g.kind==='orbit'){

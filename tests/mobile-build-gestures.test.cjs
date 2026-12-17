@@ -34,8 +34,8 @@ before(async()=>{
 });
 after(async()=>{await browser?.close();server?.close()});
 
-async function open(t,width,height,hasTouch=true) {
-  const context=await browser.newContext({viewport:{width,height},hasTouch,isMobile:hasTouch,deviceScaleFactor:1});
+async function open(t,width,height,hasTouch=true,options={}) {
+  const context=await browser.newContext({viewport:{width,height},hasTouch,isMobile:hasTouch,deviceScaleFactor:1,...options});
   t.after(()=>context.close());
   const page=await context.newPage(), errors=[];
   page.on('pageerror',e=>errors.push(e.message));
@@ -363,92 +363,205 @@ for(const [name,w,h] of [['portrait',390,844],['landscape',844,390]]){
 }
 
 async function cameraGestureState(p){
- return p.evaluate(()=>({
-  target:target.slice(),az,el,distance,gesture:touchCameraGesture?.kind??null,
-  count:touchPoints.size,defaultPitch:DEFAULT_CAMERA_PITCH,reset:!$('resetTilt').hidden
- }));
+ return p.evaluate(()=>({target:target.slice(),az,el,distance,reset:!$('resetTilt').hidden}));
+}
+const cameraPair=(w,h)=>[{x:Math.round(w*.34),y:Math.round(h*.46)},{x:Math.round(w*.52),y:Math.round(h*.46)}];
+async function sameParallelPath(p,cdp,pair,lead,dx,dy,jitter=0){
+ // Two native contacts often land and send their first movements separately.
+ // Hold the mismatched position across multiple frames, as on a busy device.
+ await touch(cdp,'touchStart',[pair[0]]);
+ await p.waitForTimeout(75);
+ await touch(cdp,'touchStart',pair);
+ for(const fraction of [.55,1]){
+  await touch(cdp,'touchMove',pair.map((q,i)=>i===lead?plus(q,dx*fraction,dy*fraction):plus(q,-Math.sign(dx)*jitter,-Math.sign(dy)*jitter)));
+  await p.waitForTimeout(140);
+ }
+ const waiting=await cameraGestureState(p);
+ await touch(cdp,'touchMove',pair.map(q=>plus(q,dx,dy)));
+ await touch(cdp,'touchEnd');
+ return {waiting,end:await cameraGestureState(p)}
 }
 for(const [name,w,h] of [['portrait',390,844],['landscape',844,390]]){
- test('parallel two-finger slide changes pitch only; pinch/twist and pitch-only reset in '+name,async t=>{
-  const {page:p,cdp,errors}=await open(t,w,h);
-  const pair=[{x:w*.34,y:h*.46},{x:w*.52,y:h*.46}];
-  const midp={x:(pair[0].x+pair[1].x)/2,y:pair[0].y};
+ test('slow staggered pitch remains a two-finger orbit in '+name,async t=>{
+  const {page:p,cdp,errors}=await open(t,w,h,true,name==='landscape'?{reducedMotion:'reduce'}:{});
+  const pair=cameraPair(w,h),start=await cameraGestureState(p);
   const reset=p.getByRole('button',{name:'Reset camera tilt',exact:true});
-  const start=await cameraGestureState(p);
-  assert.equal(await reset.isVisible(),false);
+  assert.ok(!await reset.isVisible());
+  if(name==='landscape')assert.ok(await p.evaluate(()=>matchMedia('(prefers-reduced-motion: reduce)').matches));
+  // A two-finger wobble of a few pixels must not move the view at all.
   await touch(cdp,'touchStart',pair);
   await touch(cdp,'touchMove',pair.map(q=>plus(q,0,3)));
-  await p.waitForTimeout(65);
-  const jitter=await cameraGestureState(p);
-  assert.equal(jitter.gesture,null,'sub-threshold motion stays undecided');
-  assert.equal(jitter.el,start.el);
-  // Simulate a pointer event arriving for the first finger slightly ahead of the second.
-  await touch(cdp,'touchMove',[plus(pair[0],1,-19),pair[1]]);
-  await touch(cdp,'touchMove',[plus(pair[0],1,-19),plus(pair[1],0,-18)]);
-  await p.waitForFunction(()=>touchCameraGesture?.kind==='tilt');
-  const tilting=await cameraGestureState(p);
-  assert.ok(tilting.el<start.el,'sliding up should lower the camera pitch');
-  assert.equal(tilting.az,start.az,'no yaw during parallel tilt');
-  assert.equal(tilting.distance,start.distance,'no zoom during parallel tilt');
-  assert.deepEqual(tilting.target,start.target,'no pan during parallel tilt');
-  await touch(cdp,'touchMove',[plus(pair[0],-10,-31),plus(pair[1],12,-31)]);
+  await touch(cdp,'touchEnd');
+  assert.deepEqual(await cameraGestureState(p),start);
+  const {waiting,end}=await sameParallelPath(p,cdp,pair,0,0,-26,4);
+  t.diagnostic(JSON.stringify({start,waiting,end}));
+  assert.ok(end.el<start.el-.1,'a staggered parallel upward swipe should lower pitch');
+  assert.deepEqual(waiting,start,'one unmatched finger should not zoom, turn or move the world');
+  assert.equal(end.az,start.az);
+  assert.equal(end.distance,start.distance);
+  assert.deepEqual(end.target,start.target);
+  await reset.waitFor({state:'visible'});
+  await reset.tap();
+  await reset.waitFor({state:'hidden'});
+  assert.deepEqual(await cameraGestureState(p),start);
+  assert.deepEqual(errors,[]);
+ });
+ test('slow staggered yaw and diagonal orbit do not pan or zoom in '+name,async t=>{
+  const {page:p,cdp,errors}=await open(t,w,h);
+  const pair=cameraPair(w,h),start=await cameraGestureState(p);
+  const horizontal=await sameParallelPath(p,cdp,pair,0,28,0,4);
+  t.diagnostic(JSON.stringify({start,horizontal}));
+  assert.ok(horizontal.end.az>start.az+.1,'a staggered horizontal swipe should turn the view');
+  assert.deepEqual(horizontal.waiting,start);
+  assert.deepEqual({...horizontal.end,az:start.az},start);
+  // Switch leading finger and move on both axes. This should not be treated as twist.
+  const diagonal=await sameParallelPath(p,cdp,pair,1,-26,23);
+  assert.ok(diagonal.end.az<horizontal.end.az-.1);
+  assert.ok(diagonal.end.el>horizontal.end.el+.09);
+  assert.deepEqual(diagonal.waiting,horizontal.end);
+  assert.equal(diagonal.end.distance,start.distance);
+  assert.deepEqual(diagonal.end.target,start.target);
+  assert.deepEqual(errors,[]);
+ });
+ test('pinch and twist stay anchored; reset only changes pitch; one finger pans in '+name,async t=>{
+  const {page:p,cdp,errors}=await open(t,w,h);
+  const pair=cameraPair(w,h),midp={x:(pair[0].x+pair[1].x)/2,y:pair[0].y};
+  const underFingers=()=>p.evaluate(pt=>panPlane(pt.x,pt.y,target[1]),midp);
+  const start=await cameraGestureState(p),reset=p.getByRole('button',{name:'Reset camera tilt',exact:true});
+  await touch(cdp,'touchStart',pair);
+  await touch(cdp,'touchMove',pair.map(q=>plus(q,0,-24)));
+  await reset.waitFor({state:'visible'});
+  // Keep orbit latched even if a continuation has asymmetric finger drift.
+  await touch(cdp,'touchMove',[plus(pair[0],-12,-38),plus(pair[1],11,-38)]);
   await touch(cdp,'touchEnd');
   const tilted=await cameraGestureState(p);
-  assert.ok(tilted.el<tilting.el);
-  assert.equal(tilted.count,0);
-  assert.equal(tilted.az,start.az,'tilt mode must stay locked despite some twist/pinch drift');
+  assert.ok(tilted.el<start.el-.16);
+  assert.equal(tilted.az,start.az);
   assert.equal(tilted.distance,start.distance);
   assert.deepEqual(tilted.target,start.target);
-  await reset.waitFor({state:'visible'});
-
-  // Start a new, clearly expanding pinch. It should zoom without modifying pitch.
+  const anchor=await underFingers();
   await touch(cdp,'touchStart',pair);
   await touch(cdp,'touchMove',[plus(pair[0],-20,0),plus(pair[1],20,0)]);
-  await touch(cdp,'touchEnd');
+  await p.waitForFunction(d=>distance<d-1,tilted.distance,{timeout:2000});
   const zoomed=await cameraGestureState(p);
-  assert.ok(zoomed.distance<tilted.distance,'pinch still zooms');
-  assert.equal(zoomed.el,tilted.el,'pinch is not tilt');
+  await touch(cdp,'touchEnd');
+  assert.equal(zoomed.el,tilted.el);
+  assert.equal(zoomed.az,tilted.az);
+  const anchored=await underFingers();
+  assert.ok(Math.hypot(anchored[0]-anchor[0],anchored[2]-anchor[2])<.0001);
 
-  // Rotate with a fixed midpoint. It should yaw without modifying pitch.
-  const a=.36,twisted=pair.map(q=>({x:midp.x+(q.x-midp.x)*Math.cos(a),y:midp.y+(q.x-midp.x)*Math.sin(a)}));
+  const angle=.38;
+  const twisted=pair.map(q=>({x:midp.x+(q.x-midp.x)*Math.cos(angle),y:midp.y+(q.x-midp.x)*Math.sin(angle)}));
   await touch(cdp,'touchStart',pair);
   await touch(cdp,'touchMove',twisted);
+  await p.waitForFunction(a=>Math.abs(az-a)>.12,zoomed.az,{timeout:2000});
   await touch(cdp,'touchEnd');
   const turned=await cameraGestureState(p);
-  assert.ok(Math.abs(turned.az-zoomed.az)>.2,'twist still rotates camera yaw');
-  assert.equal(turned.el,zoomed.el,'twist is not tilt');
+  assert.ok(Math.abs(turned.az-zoomed.az)>.2);
+  assert.ok(Math.abs(turned.distance-zoomed.distance)<.5);
+  assert.equal(turned.el,zoomed.el);
   await reset.tap();
   await reset.waitFor({state:'hidden'});
   const normal=await cameraGestureState(p);
-  assert.equal(normal.el,start.defaultPitch);
-  assert.equal(normal.az,turned.az);
-  assert.equal(normal.distance,turned.distance);
-  assert.deepEqual(normal.target,turned.target);
+  assert.deepEqual(normal,{...turned,el:start.el,reset:false});
 
-  // A horizontal two-finger slide still pans, rather than choosing tilt.
-  await touch(cdp,'touchStart',pair);
-  await touch(cdp,'touchMove',pair.map(q=>plus(q,25,0)));
+  await touch(cdp,'touchStart',[midp]);
+  await touch(cdp,'touchMove',[plus(midp,24,14)]);
   await touch(cdp,'touchEnd');
   const panned=await cameraGestureState(p);
   assert.notDeepEqual(panned.target,normal.target);
-  assert.equal(panned.el,normal.el);
-  assert.equal(panned.az,normal.az);
-  assert.equal(panned.distance,normal.distance);
-  assert.equal(await reset.isVisible(),false);
-
-  // Repeat with the opposite direction, and without ever touching a control.
+  assert.deepEqual({...panned,target:normal.target},normal);
+  assert.deepEqual(errors,[]);
+ });
+ test('deliberate one-stationary-contact pinch, cancel, and anchored twist are responsive in '+name,async t=>{
+  const {page:p,cdp,errors}=await open(t,w,h);
+  const pair=cameraPair(w,h),start=await cameraGestureState(p);
   await touch(cdp,'touchStart',pair);
-  await touch(cdp,'touchMove',pair.map(q=>plus(q,0,24)));
+  for(const shift of [15,27,39]){
+   await touch(cdp,'touchMove',[plus(pair[0],-shift,0),pair[1]]);
+   await p.waitForTimeout(110);
+  }
+  const held=await cameraGestureState(p);
+  assert.ok(held.distance<start.distance-2,'anchored pinch must work before lifting');
+  assert.equal(held.el,start.el);
+  assert.equal(held.az,start.az);
   await touch(cdp,'touchEnd');
-  const down=await cameraGestureState(p);
-  assert.ok(down.el>normal.el,'parallel downward slide tilts the camera back');
-  assert.equal(down.az,normal.az);
-  assert.equal(down.distance,normal.distance);
-  assert.deepEqual(down.target,panned.target);
-  await reset.waitFor({state:'visible'});
+  const zoomed=await cameraGestureState(p);
+  // Cancellation removes an unsettled partial motion, and any pending tap.
+  await touch(cdp,'touchStart',pair);
+  await touch(cdp,'touchMove',[plus(pair[0],0,-19),pair[1]]);
+  await touch(cdp,'touchCancel');
+  assert.deepEqual(await cameraGestureState(p),zoomed);
+  const width=pair[1].x-pair[0].x;
+  await touch(cdp,'touchStart',pair);
+  for(const angle of [.16,.31,.48]){
+   const b=plus(pair[0],width*Math.cos(angle),width*Math.sin(angle));
+   await touch(cdp,'touchMove',[pair[0],b]);
+   await p.waitForTimeout(110);
+  }
+  const turned=await cameraGestureState(p);
+  assert.ok(Math.abs(turned.az-zoomed.az)>.2,'anchored twist must work before lifting');
+  assert.equal(turned.el,zoomed.el);
+  assert.ok(Math.abs(turned.distance-zoomed.distance)<.6);
+  await touch(cdp,'touchEnd');
   assert.deepEqual(errors,[]);
  });
 }
+
+test('two fingers still pan the territory map and can leave without claiming land',async t=>{
+ const w=844,h=390,{page:p,cdp,errors}=await open(t,w,h);
+ // Model a village that has reached the farm milestone; actual controls open and close the map.
+ await p.evaluate(()=>{S.progression.goals.farm=true;renderQuestGuide();window.gameHUD.sync()});
+ const normal=await cameraGestureState(p),resources=(await state(p)).resources;
+ const owned=()=>p.evaluate(()=>structuredClone(S.owned));
+ const previouslyOwned=await owned();
+ await p.getByRole('button',{name:'Territory map',exact:true}).tap();
+ await p.getByRole('button',{name:'Claim land',exact:true}).tap();
+ const map=await cameraGestureState(p),pair=cameraPair(w,h);
+ assert.ok(map.distance>normal.distance);
+ await touch(cdp,'touchStart',pair);
+ await touch(cdp,'touchMove',pair.map(q=>plus(q,15,18)));
+ await touch(cdp,'touchEnd');
+ const panned=await cameraGestureState(p);
+ assert.notDeepEqual(panned.target,map.target);
+ assert.deepEqual({...panned,target:map.target},map);
+ await p.getByRole('button',{name:'Exit active tool',exact:true}).tap();
+ assert.deepEqual(await cameraGestureState(p),normal);
+ assert.deepEqual((await state(p)).resources,resources);
+ assert.deepEqual(await owned(),previouslyOwned);
+ assert.deepEqual(errors,[]);
+});
+
+test('staggered tilt while placing restores a temporarily moved blueprint without cost',async t=>{
+ const w=390,h=844,{page:p,cdp,errors}=await open(t,w,h);
+ await fixture(p,'house');
+ await placeReady(p);
+ await p.locator('#touchBuildFind').tap();
+ const ready=await ghostState(p),camera=await cameraGestureState(p),grab=await aimGhost(p);
+ const moved=(await dragDestinations(p,grab)).invalid;
+ assert.ok(moved);
+ const second=await p.evaluate(({moved,w})=>[65,-65,75,-75].map(dx=>({x:moved.x+dx,y:moved.y-8})).find(q=>q.x>20&&q.x<w-20&&document.elementFromPoint(q.x,q.y)===canvas),{moved,w});
+ assert.ok(second);
+ await touch(cdp,'touchStart',[grab]);
+ await touch(cdp,'touchMove',[moved]);
+ assert.notDeepEqual((await ghostState(p)).point,ready.point);
+ await touch(cdp,'touchStart',[moved,second]);
+ assert.deepEqual((await ghostState(p)).point,ready.point);
+ await touch(cdp,'touchMove',[plus(moved,0,-26),second]);
+ await p.waitForTimeout(150);
+ assert.deepEqual(await cameraGestureState(p),camera);
+ await touch(cdp,'touchMove',[plus(moved,0,-26),plus(second,0,-26)]);
+ await touch(cdp,'touchEnd');
+ const end=await cameraGestureState(p),preview=await ghostState(p);
+ assert.ok(end.el<camera.el-.1);
+ assert.equal(end.az,camera.az);
+ assert.equal(end.distance,camera.distance);
+ assert.deepEqual(end.target,camera.target);
+ assert.deepEqual(preview.point,ready.point);
+ assert.deepEqual(preview.resources,ready.resources);
+ assert.equal(preview.buildings,ready.buildings);
+ assert.deepEqual(errors,[]);
+});
 
 // Known visible, valid sites other than the current ghost. The actual
 // selection and commitment below are still genuine browser touch events.
