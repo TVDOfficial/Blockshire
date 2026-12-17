@@ -1523,7 +1523,8 @@ function phoneProfessionPicker(w,suggestion){
  (locked.length?'<details class="inspector-extra profession-more" data-inspector-section="more-roles"><summary>Locked jobs <span>'+locked.length+'</span></summary><div class="profession-role-list">'+locked.map(r=>roleChoice(w,r,false,true)).join('')+'</div></details>':'')+'</section>';
 }
 function workerInspectorMarkup(w,child,suggestion){
- let t=workerTask(w),site=assignedWorkplace(w),recommended=suggestion&&!jobError(w,suggestion.role),identity='<div class="resident-title" data-inspector-part="identity"><div><b>'+escapeText(w.name)+'</b><small>'+escapeText(w.role)+' · '+(child?'Child':'Adult')+'</small></div><span class="resident-health">'+Math.ceil(w.hp)+'% HP</span></div>';
+ const sex=w.gender==='male'?'Male':w.gender==='female'?'Female':'Unknown';
+ let t=workerTask(w),site=assignedWorkplace(w),recommended=suggestion&&!jobError(w,suggestion.role),identity='<div class="resident-title" data-inspector-part="identity"><div><b>'+escapeText(w.name)+'</b><small>'+escapeText(w.role)+' · '+(child?'Child':'Adult')+'</small><small class="resident-sex">Sex: '+sex+'</small></div><span class="resident-health">'+Math.ceil(w.hp)+'% HP</span></div>';
  let advise=recommended?'<div class="onboard-role-tip profession-advice" data-inspector-part="recommendation"><div><small>RECOMMENDED NEXT</small><b>'+escapeText(suggestion.role)+'</b><p>'+escapeText(suggestion.tip.split(/ Select | Tap below,/)[0])+'</p></div><button class="gold" data-recommended-role="'+suggestion.role+'" onclick="assign('+w.id+',\''+suggestion.role+'\')">Assign '+suggestion.role+'</button></div>':'';
  if(touchGame()&&workerSheet==='profession'&&!child){
   const current=displayedRole(w),footer='<div class="building-actions worker-footer profession-footer"><button onclick="gameHUD.open(\'people\')">Villagers</button><button onclick="inspectWorker('+w.id+')">Details</button><button class="gold" onclick="gameHUD.dismiss()">Done</button></div>';
@@ -1765,7 +1766,7 @@ function visiblePenLivestock(all=animalList()){
 }
 function scaleLivestockMesh(start,kind){
  const sheep=kind==='sheep';if(!sheep&&kind!=='cow')return;
- const sx=sheep?.80:.89,sy=sheep?.90:.89,sz=sheep?.87:.89;
+ const sx=sheep?.64:.89,sy=sheep?.90:.89,sz=sheep?.87:.89;
  for(let i=start;i<v.length;i+=9){
   v[i]*=sx;v[i+1]*=sy;v[i+2]*=sz;
   if(sheep){const nx=v[i+3]/sx,ny=v[i+4]/sy,nz=v[i+5]/sz,l=Math.hypot(nx,ny,nz);v[i+3]=nx/l;v[i+4]=ny/l;v[i+5]=nz/l;}
@@ -1775,7 +1776,7 @@ function renderedAnimalHeight(a){let b=a.pen==null?null:buildings().find(b=>b.id
 function renderedAnimalBounds(a){
  const ang=a.angle||0,c=Math.abs(Math.cos(ang)),s=Math.abs(Math.sin(ang));
  const cow=a.kind==='cow',sheep=a.kind==='sheep',chicken=a.kind==='chicken';
- const w=cow?.54:sheep?.45:chicken?.32:.40, d=cow?.91:sheep?.77:chicken?.42:.70;
+ const w=cow?.54:sheep?.365:chicken?.32:.40, d=cow?.91:sheep?.77:chicken?.42:.70;
  return [renderedAnimalHeight(a),c*w+s*d,s*w+c*d,cow?1.38:sheep?.93:chicken?.78:1.07];
 }
 function animalModel(a,now){let start=v.length;let kind=a.kind,phase=a.distance*9,walking=speed>0?(a.gait??(a.moving?1:0)):0,leg=Math.sin(phase)*.34*walking,headTilt=Math.sin(S.elapsed*.8+a.homeX)*.075*(1-walking);const pen=a.pen&&buildings().find(b=>b.id===a.pen),leader=workers().find(w=>w.herd?.animal===a.id);const y=pen?foundationHeight(pen.x,pen.z,specs.pen.size)+.025:leader?.herd?.animalY??supportHeight(a.x,a.z,.43);yOffset=0;let body=kind==='sheep'?'#e3dbc8':kind==='cow'?'#65483b':kind==='pig'?'#dc9a91':'#eee9d9',face=kind==='sheep'?'#827e73':kind==='cow'?'#875d4b':kind==='pig'?'#e7a49c':'#f1e8da',foot=kind==='chicken'?'#d7a749':'#51453c';
