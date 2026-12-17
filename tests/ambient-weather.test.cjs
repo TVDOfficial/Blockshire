@@ -19,22 +19,23 @@ test('weather stays bounded and does not affect simulation on desktop or touch',
    await page.locator('#loading.hidden').waitFor({state:'attached'});await page.locator('#beginGuided').press('Enter');
    const result=await page.evaluate(()=>{
     speed=0;qualityMode='HD';target=[0,0,0];prepareDynamicView();
-    S.weather='Rain';S.time=14;
+    const pickDay=kind=>Array.from({length:84},(_,i)=>i+1).find(d=>atmosphereWindows(d)[kind]!==null);
+    S.day=pickDay('rain');S.weather='Rain';S.time=atmosphereWindows(S.day).rain+.5;
     const before=JSON.stringify(S),rain=ambientWeather().rain,crops=cropRate();
     const started=performance.now();for(let i=0;i<15;i++)drawAtmosphere(100000+i*65);
     const cost=(performance.now()-started)/15;
     const same=before===JSON.stringify(S);
-    const fogDay=Array.from({length:28},(_,i)=>i+1).find(d=>hash(d,41,841)<.40);
-    S.day=fogDay;S.time=6;const fog=ambientWeather().fog;
+    S.day=pickDay('fog');S.time=atmosphereWindows(S.day).fog+.4;const fog=ambientWeather().fog;
     const noHit=getComputedStyle(weatherCanvas).pointerEvents==='none'&&!document.elementsFromPoint(innerWidth/2,innerHeight/2).includes(weatherCanvas);
-    const day=Array.from({length:7},(_,i)=>22+i).find(d=>hash(d,29,841)<.23);
-    S.day=day;S.weather='Clear';S.time=8;const snow=ambientWeather().snow;
-    S.time=11;const frost=batches(drawSnowTraces).length/9,peak=ambientWeather().frost;
-    S.time=13;const melt=ambientWeather().frost;S.time=17;const gone=ambientWeather().frost;
-    S.time=11;qualityMode='Low';const low=batches(drawSnowTraces).length;
+    S.day=pickDay('snow');S.weather='Clear';const start=atmosphereWindows(S.day).snow;
+    S.time=start+.36;const snow=ambientWeather().snow;
+    S.time=start+.75;const frost=batches(drawSnowTraces).length/9,peak=ambientWeather().frost;
+    S.time=start+1.40;const melt=ambientWeather().frost;
+    S.time=start+2.1;const gone=ambientWeather().frost;
+    S.time=start+.75;qualityMode='Low';const low=batches(drawSnowTraces).length;
     S.realm='Nether';drawAtmosphere(103000);const nether=[ambientWeather().snow,weatherCanvas.hidden];
     S.realm='End';drawAtmosphere(103100);const end=weatherCanvas.hidden;
-    S.realm='Overworld';qualityMode='HD';S.time=8;drawAtmosphere(104000);
+    S.realm='Overworld';qualityMode='HD';S.time=start+.36;drawAtmosphere(104000);
     return {rain,crops,cost,same,noHit,fog,end,snow,frost,peak,melt,gone,low,nether};
    });
    assert.equal(result.rain,1);assert.equal(result.crops,1.25);
@@ -45,7 +46,7 @@ test('weather stays bounded and does not affect simulation on desktop or touch',
    console.log(phone?'mobile':'desktop',result);
    if(shots){fs.mkdirSync(shots,{recursive:true});await page.screenshot({path:path.join(shots,(phone?'weather-phone':'weather-desktop')+'.png')})}
    await page.emulateMedia({reducedMotion:'reduce'});
-   assert.equal(await page.evaluate(()=>{S.time=11;return batches(drawSnowTraces).length}),0);
+   assert.equal(await page.evaluate(()=>{S.time=atmosphereWindows(S.day).snow+.75;return batches(drawSnowTraces).length}),0);
    await page.emulateMedia({reducedMotion:'no-preference'});
    const old=structuredClone(require('./fixtures/camp-road-pocket.json').snapshot);
   old.offlineEligible=false;old.events=[];old.progression.tutorialDismissed=true;
@@ -59,8 +60,8 @@ test('weather stays bounded and does not affect simulation on desktop or touch',
    for(const condition of ['Rain','Fog']){
     const p=await page.evaluate(condition=>{
       closeModal();window.gameHUD.hidePanels();speed=0;qualityMode='HD';S.weather=condition==='Rain'?'Rain':'Clear';
-      if(condition==='Fog')S.day=Array.from({length:7},(_,i)=>i+1).find(d=>hash(d,41,841)<.4);
-      S.time=condition==='Rain'?14:6;
+      const kind=condition.toLowerCase();S.day=Array.from({length:84},(_,i)=>i+1).find(d=>atmosphereWindows(d)[kind]!==null);
+      S.time=atmosphereWindows(S.day)[kind]+.4;
       const b=S.buildings.find(q=>q.id===1&&q.type==='house'),y=foundationHeight(b.x,b.z,specs.house.size);
       target=[b.x,y+1,b.z];distance=18;az=.55;el=.58;
       const c=$('view').getBoundingClientRect(),q=projectionOverlay(c.width,c.height)(target);
@@ -78,6 +79,51 @@ test('weather stays bounded and does not affect simulation on desktop or touch',
     await page.locator('#selection .housing-occupancy').waitFor({state:'visible'});
     await click(page.locator('#mobileNav [data-mobile-tab="build"]'));
     await page.locator('#buildDock.mobile-open').waitFor({state:'visible'});
+   }
+   if(!phone){
+    const report=await page.evaluate(()=>{
+     const original=S,originalRandom=Math.random;
+     const out={},days=224,counts={rain:0,fog:0,snow:0,wetDay:0},max={rain:0,fog:0,snow:0,frost:0};
+     let total=0,affected=0,night=0,nonwinterSnow=0;
+     try{
+      S=JSON.parse(JSON.stringify(original));S.realm='Overworld';
+      for(const seed of [17,117,917,1917]){
+       let r=seed;
+       Math.random=()=>{r=(Math.imul(r,1664525)+1013904223)>>>0;return r/4294967296};
+       for(let d=1;d<=days;d++){
+        S.day=d;seasonDay();if(weatherType()==='Rain')counts.wetDay++;
+        const exposure={rain:0,fog:0,snow:0,frost:0};
+        for(let i=0;i<288;i++){
+         S.time=(i+.5)/12;
+         const w=ambientWeather();
+         let any=false;
+         for(const key of Object.keys(exposure))if(w[key]>0){exposure[key]++;any=true}
+         if(any){affected++;if(S.time<6||S.time>=19)night++}
+         if(w.snow>0&&seasonName()!=='Winter')nonwinterSnow++;
+         total++;
+        }
+        for(const k of Object.keys(counts))if(k!=='wetDay'&&exposure[k])counts[k]++;
+        for(const k of Object.keys(max))max[k]=Math.max(max[k],exposure[k]/12);
+       }
+      }
+      S.weather='Rain';
+      S.day=Array.from({length:224},(_,i)=>i+1).find(d=>atmosphereWindows(d).rain!==null);
+      const rain=atmosphereWindows(S.day).rain;
+      for(const speed of [1,2,4]){
+       S.time=rain;let seconds=0;
+       while(S.time<rain+1.5&&seconds<60){advanceClock(.25*speed);seconds+=.25}
+       out[speed]=seconds;
+      }
+      return {days:days*4,counts,max,clear:1-affected/total,night,nonwinterSnow,speed:out};
+     }finally{S=original;Math.random=originalRandom}
+    });
+    console.log('Weather scheduler',JSON.stringify(report));
+    assert.ok(report.clear>.97&&report.night===0&&report.nonwinterSnow===0);
+    assert.ok(report.counts.rain/report.days>.08&&report.counts.rain/report.days<.20);
+    assert.ok(report.counts.fog/report.days>.08&&report.counts.fog/report.days<.20);
+    assert.ok(report.counts.snow/report.days>.01&&report.counts.snow/report.days<.06);
+    for(const [k,cap] of Object.entries({rain:1.5,fog:.85,snow:.75,frost:1.8}))assert.ok(report.max[k]<=cap+.084,k);
+    for(const [k,seconds] of Object.entries({1:48,2:24,4:12}))assert.ok(Math.abs(report.speed[k]-seconds)<=.25);
    }
    assert.deepEqual(errors,[]);await c.close();
   }

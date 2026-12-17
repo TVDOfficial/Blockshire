@@ -4728,14 +4728,25 @@ function seasonName(){return ['Spring','Summer','Autumn','Winter'][Math.floor((S
 // Atmosphere reads the existing season and weather; it never changes the sim.
 const calmAtmosphere={rain:0,snow:0,fog:0,frost:0,cloud:0},weatherMotion=matchMedia('(prefers-reduced-motion: reduce)');
 function weatherEase(a,b,x){const t=clamp((x-a)/(b-a),0,1);return t*t*(3-2*t)}
+function atmosphereWindows(day){
+ const winter=Math.floor((day-1)/7)%4===3;
+ // Visual windows are repeatable on reload and don't touch the daily crop roll.
+ return {
+  rain:hash(day,13,841)<.52?9+5*hash(day,17,841):null,
+  fog:hash(day,41,841)<.14?6+.35*hash(day,43,841):null,
+  snow:winter&&hash(day,29,841)<.12?7+.4*hash(day,31,841):null
+ };
+}
+function weatherPulse(start,duration,edge,h){
+ return start===null?0:weatherEase(start,start+edge,h)*(1-weatherEase(start+duration-edge,start+duration,h))
+}
 function ambientWeather(){
  if(R()!=='Overworld')return calmAtmosphere;
- const day=S.day,h=S.time,w=weatherType(),winter=seasonName()==='Winter';
- const snowDay=winter&&hash(day,29,841)<.23;
- const snow=snowDay?weatherEase(5,7,h)*(1-weatherEase(9,11,h)):0;
- const frost=snowDay?weatherEase(6,10,h)*(1-weatherEase(11,16,h)):0;
- const rain=w==='Rain'?weatherEase(5,8,h)*(1-weatherEase(19,23,h))*(1-snow):0;
- const fog=hash(day,41,841)<.40?weatherEase(4,5.5,h)*(1-weatherEase(7,10,h)):0;
+ const h=S.time,w=weatherType(),{rain:wetStart,fog:mistStart,snow:snowStart}=atmosphereWindows(S.day);
+ const rain=w==='Rain'?weatherPulse(wetStart,1.5,.20,h):0;
+ const fog=weatherPulse(mistStart,.85,.15,h);
+ const snow=weatherPulse(snowStart,.75,.14,h);
+ const frost=snowStart===null?0:weatherEase(snowStart+.20,snowStart+.75,h)*(1-weatherEase(snowStart+.75,snowStart+2,h));
  return {rain,snow,fog,frost,cloud:w==='Drought'?.32:.55+.35*Math.max(rain,snow)};
 }
 let weatherCanvas,weatherCtx,weatherAt=-Infinity,weatherWorld;
