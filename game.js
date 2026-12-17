@@ -1535,6 +1535,50 @@ function touchPlacementCheck(){
  if(!err&&!can(cost))err='Not enough resources';
  return {p,cost,err}
 }
+// A phone gesture grabs only the actual ghost mesh or its marked footprint.
+function touchCanGrabPreview(){return touchPlacement()&&!lineTool()&&!lineDraw&&!expandMode&&!flattenMode}
+function rayHitsPreview({eye:[ox,oy,oz],dir:[dx,dy,dz]},vertices){
+ for(let i=0;i<vertices.length;i+=27){
+  const x=vertices[i],y=vertices[i+1],z=vertices[i+2];
+  const ax=vertices[i+9]-x,ay=vertices[i+10]-y,az=vertices[i+11]-z;
+  const bx=vertices[i+18]-x,by=vertices[i+19]-y,bz=vertices[i+20]-z;
+  const hx=dy*bz-dz*by,hy=dz*bx-dx*bz,hz=dx*by-dy*bx,det=ax*hx+ay*hy+az*hz;
+  if(Math.abs(det)<1e-7)continue;
+  const sx=ox-x,sy=oy-y,sz=oz-z,u=(sx*hx+sy*hy+sz*hz)/det;
+  if(u<0||u>1)continue;
+  const qx=sy*az-sz*ay,qy=sz*ax-sx*az,qz=sx*ay-sy*ax,w=(dx*qx+dy*qy+dz*qz)/det;
+  if(w<0||u+w>1)continue;
+  const t=(bx*qx+by*qy+bz*qz)/det;
+  if(t>=.15&&t<=360)return true
+ }
+ return false
+}
+function pickTouchGhost(e){
+ if(!touchCanGrabPreview()||!hover)return null;
+ const at=placementPoint(mode,hover),q=specs[mode].size/2,anchor=placementScreenPoint(at);
+ if(!anchor)return null;
+ const ray=screenRay(e.clientX,e.clientY),base=foundationHeight(at.x,at.z,q*2)+.055;
+ const t=(base-ray.eye[1])/ray.dir[1],x=ray.eye[0]+t*ray.dir[0],z=ray.eye[2]+t*ray.dir[2];
+ if(!(t>=.15&&t<=360&&Math.abs(x-at.x)<=q&&Math.abs(z-at.z)<=q)){
+  const vertices=placementMeshData&&placementMeshKey===placementKey(at)?placementMeshData:placementGeometry(at.x,at.z);
+  if(!rayHitsPreview(ray,vertices))return null
+ }
+ // Keep a roof grab offset from the centre of the ground footprint. It
+ // won't jump to the tile directly beneath the fingertip when the drag begins.
+ const from=rayGround(...anchor);
+ return {mode,realm:R(),moveId,hover,dx:e.clientX-anchor[0],dy:e.clientY-anchor[1],
+  biasX:from?at.x-from.rawX:0,biasZ:from?at.z-from.rawZ:0};
+}
+function matchingTouchGhost(grab){return !!grab&&mode===grab.mode&&moveId===grab.moveId&&R()===grab.realm}
+function moveTouchGhost(e,grab){
+ if(!touchCanGrabPreview()||!matchingTouchGhost(grab))return;
+ const p=rayGround(e.clientX-grab.dx,e.clientY-grab.dy);
+ if(!p)return;
+ const rawX=p.rawX+grab.biasX,rawZ=p.rawZ+grab.biasZ;
+ const next={x:Math.round(rawX),z:Math.round(rawZ),rawX,rawZ},a=placementPoint(mode,hover),b=placementPoint(mode,next);
+ if(a?.x===b.x&&a?.z===b.z)return;
+ hover=next;overlayKey='';touchBuildStatusKey='';renderTouchPlacement()
+}
 function touchPreviewAt(p){if(!touchPlacement()||!p)return false;clearLine();hover={...p};const options=$('touchBuildDock')?.querySelector('details');if(options)options.open=false;overlayKey='';touchBuildStatusKey='';renderTouchPlacement();return true}
 function placementPlayArea(){
  const r=canvas.getBoundingClientRect(),dock=$('touchBuildDock').getBoundingClientRect(),header=document.querySelector('.top .res').getBoundingClientRect();
@@ -1584,12 +1628,12 @@ function renderTouchPlacement(){
  let check=touchPlacementCheck(),name=(moveId!==null?'Move ':'')+(mode==='house'?LIFE_STYLES[life().style]?.[0]||specs[mode].name:specs[mode].name),status=$('touchBuildStatus'),confirm=$('touchBuildConfirm');
  $('touchBuildName').textContent=name;$('touchBuildIcon').textContent=specs[mode].icon||'▧';$('touchBuildCost').textContent=moveId!==null?'No material cost':costText(check.cost)||'No material cost';
  const offscreen=!!(here||lineDraw)&&!visible;
- const feedback=offscreen?'Preview is offscreen · tap Find':check.err||(check.line?check.cells.length+' tiles ready · tap Build':'Tap ground to adjust, or Build here');
+ const feedback=offscreen?'Preview is offscreen · tap Find':check.err||(check.line?check.cells.length+' tiles ready · tap Build':touchCanGrabPreview()?(drag?.ghost?'Drag to position · release to preview':'Drag preview or tap ground'):'Tap ground to adjust, or Build here');
  if(status.textContent!==feedback)status.textContent=feedback;status.classList.toggle('invalid',!!check.err||offscreen);
  confirm.disabled=interacting||!!check.err||offscreen;
  confirm.textContent=moveId!==null?'Move here':check.line?'Build '+check.cells.length:'Build here';
  $('touchBuildRotate').hidden=!canRotateBlueprint(mode);$('touchBuildLength').hidden=!sizedPath(mode);$('touchBuildLength').textContent='Length '+pathSize;$('touchBuildDraw').hidden=!lineTool();$('touchBuildDraw').textContent=touchBuildDrawing?'Drawing on':'Draw line';$('touchBuildDraw').classList.toggle('draw-active',touchBuildDrawing);$('touchBuildDraw').setAttribute('aria-pressed',String(touchBuildDrawing));$('touchBuildGrid').textContent=placementGrid?'Grid on':'Grid off';$('touchBuildSnap').textContent=tileStructure(mode)?'Tile snap':placementSnap?'Snap on':'Snap off';$('touchBuildSnap').disabled=tileStructure(mode);
- $('touchBuildHint').textContent=touchBuildDrawing?'Drag to draw. Pinch to move the camera.':'Tap ground to move preview. Drag to pan; pinch to zoom.';
+ $('touchBuildHint').textContent=touchBuildDrawing?'Drag to draw. Pinch to move the camera.':touchCanGrabPreview()?'Drag the preview to move it. Drag elsewhere to pan or pinch to zoom.':'Tap ground to move preview. Drag to pan; pinch to zoom.';
 }
 window.touchBuildConfirm=()=>{if(!touchPlacement()||drag||touchPoints.size)return;let check=touchPlacementCheck();if(check.err){toast(check.err);return}if(!placementVisible(check.p,lineDraw)){toast('Tap Find to see the preview before building.');return}if(check.line){window.buildDrawnLine();hover=null;touchInitPreview();return}let type=mode,p=check.p;if(sizedPath(type)&&pathSize>1){let cells=pathCells(p.x,p.z);for(let cell of cells)if(!build(type,cell.x,cell.z))break}else if(!build(type,p.x,p.z))return;
  if(mode&&specs[mode]){hover=null;touchInitPreview()}else{window.gameHUD?.hidePanels();selected=null;renderSelection(true);toast((specs[type]?.name||'Construction')+(type==='townmove'?' moved':' · work queued'))}saveGame(true);window.gameHUD?.sync();renderTouchPlacement()};
@@ -1625,11 +1669,17 @@ function abandonLineGesture(d){
   touchBuildStatusKey='';
  }
 }
+function abandonPlacementGesture(d){
+ abandonLineGesture(d);
+ if(matchingTouchGhost(d?.ghost)){
+  hover=d.ghost.hover;overlayKey='';touchBuildStatusKey=''
+ }
+}
 function touchDown(e){
  touchPoints.set(e.pointerId,{x:e.clientX,y:e.clientY});
  if(!touchMulti&&touchPoints.size>=2){
   touchMulti=true;
-  abandonLineGesture(drag);drag=null;
+  abandonPlacementGesture(drag);drag=null;
   if(touchPlacement())renderTouchPlacement();
   else{hover=null;if(lineDraw)clearLine()}
  }
@@ -1674,6 +1724,10 @@ canvas.onpointerdown=e=>{
  drag={x:e.clientX,y:e.clientY,startX:e.clientX,startY:e.clientY,
   pan:touching?(staged||touchCameraMode==='pan'||expandMode):(e.button!==0||e.shiftKey||staged),
   button:e.button,id:e.pointerId,moved:false,staged};
+ if(touching&&staged&&e.button===0){
+  const ghost=pickTouchGhost(e);
+  if(ghost){drag.ghost=ghost;canvas.style.cursor='grabbing';renderTouchPlacement();return}
+ }
  if(lineTool()&&e.button===0&&!e.shiftKey&&!expandMode&&!flattenMode&&(!staged||touchBuildDrawing)){
   const p=rayGround(e.clientX,e.clientY);
   if(p){
@@ -1697,8 +1751,9 @@ canvas.onpointermove=e=>{
  if(e.pointerType==='touch'&&touchMove(e))return;
  if(drag&&e.pointerId===drag.id){
   const dx=e.clientX-drag.x,dy=e.clientY-drag.y;
-  if(!drag.moved&&Math.hypot(e.clientX-drag.startX,e.clientY-drag.startY)<3)return;
+  if(!drag.moved&&Math.hypot(e.clientX-drag.startX,e.clientY-drag.startY)<(drag.ghost?5:3))return;
   drag.moved=true;
+  if(drag.ghost){moveTouchGhost(e,drag.ghost);return}
   if(drag.line){extendLine(rayGround(e.clientX,e.clientY));return}
   if(drag.pan)panCamera(drag.x,drag.y,e.clientX,e.clientY);
   else{stopFollowing();const sensitivity=e.pointerType==='touch'?.006:.005;az+=(e.pointerType==='touch'?dx:-dx)*sensitivity;el=clamp(el+dy*sensitivity,.23,1.52)}
@@ -1720,8 +1775,14 @@ function endDrag(e,click=false){
  const staged=touchPlacement();
  // Crossing a layout breakpoint mid-gesture must not commit a placement.
  if(!click||d.staged!==staged){
-  abandonLineGesture(d);
+  abandonPlacementGesture(d);
   if(staged)renderTouchPlacement();
+  return
+ }
+ if(d.ghost){
+  // Touch-up only leaves a staged preview. It is not a world tap or a build.
+  if(d.moved)moveTouchGhost(e,d.ghost);
+  renderTouchPlacement();
   return
  }
  if(d.line){
@@ -1738,7 +1799,7 @@ canvas.onpointerup=e=>endDrag(e,true);
 canvas.onpointercancel=e=>endDrag(e);
 canvas.onlostpointercapture=e=>endDrag(e);
 window.addEventListener('blur',()=>{
- abandonLineGesture(drag);drag=null;touchPoints.clear();touchMulti=false;canvas.style.cursor='grab';
+ abandonPlacementGesture(drag);drag=null;touchPoints.clear();touchMulti=false;canvas.style.cursor='grab';
  if(touchPlacement())renderTouchPlacement()
 });
 canvas.addEventListener('wheel',e=>{e.preventDefault();if(player){if(!player.firstPerson)distance=clamp(distance*Math.exp(e.deltaY*.0014),3,10);return}let before=panPlane(e.clientX,e.clientY,target[1]);let delta=e.deltaY*(e.deltaMode===1?16:e.deltaMode===2?canvas.clientHeight:1);distance=clamp(distance*Math.exp(clamp(delta,-180,180)*.0014),5,240);let after=panPlane(e.clientX,e.clientY,target[1]);if(before&&after){target[0]=clamp(target[0]+before[0]-after[0],MIN,MAX);target[2]=clamp(target[2]+before[2]-after[2],MIN,MAX)}},{passive:false});document.addEventListener('keydown',e=>{if(player){let k=e.key.toLowerCase();if(k==='v'&&!e.repeat){e.preventDefault();playerToggleView();return}if(k==='escape'){e.preventDefault();playerStop();return}if(['w','a','s','d','arrowup','arrowdown','arrowleft','arrowright','shift',' '].includes(k)){e.preventDefault();playerKeys.add(k);if(k===' '&&!e.repeat)playerJump()}return}if(e.key==='Escape'){e.preventDefault();if(window.gameHUD?.back())return;if(followedWorkerId!==null){window.stopFollowingWorker();return}if(lineDraw){window.clearDrawnLine();return}if(moveId!==null){let id=moveId;resetTools();selected=id==='town'?{kind:'town',id:'core'}:{kind:'building',id};renderUI();renderSelection(true);toast('Move cancelled');return}document.activeElement?.blur?.();closeModal();if(expandMode)toggleExpansion(false);resetTools();inspectTool=false;$('inspectTool').classList.remove('active');$('inspectTool').setAttribute('aria-pressed','false');selected=null;mode=null;overlayKey='';renderUI();renderSelection(true);return}if(['INPUT','SELECT','TEXTAREA'].includes(document.activeElement?.tagName))return;if(e.key.toLowerCase()==='r'&&canRotateBlueprint(mode)&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&!$('modal').classList.contains('show')&&!document.body?.classList.contains('hud-edit')){e.preventDefault();if(!e.repeat)window.rotateBlueprint();return}if(e.key===' '){e.preventDefault();speed=speed?0:1;document.querySelectorAll('[data-speed]').forEach(b=>b.classList.toggle('active',+b.dataset.speed===speed))}let k=e.key.toLowerCase(),s=distance*.035;if(['w','a','s','d','arrowup','arrowdown','arrowleft','arrowright'].includes(k))stopFollowing();if(k==='w'||k==='arrowup'){target[0]-=Math.sin(az)*s;target[2]-=Math.cos(az)*s}if(k==='s'||k==='arrowdown'){target[0]+=Math.sin(az)*s;target[2]+=Math.cos(az)*s}if(k==='a'||k==='arrowleft'){target[0]-=Math.cos(az)*s;target[2]+=Math.sin(az)*s}if(k==='d'||k==='arrowright'){target[0]+=Math.cos(az)*s;target[2]-=Math.sin(az)*s}target[0]=clamp(target[0],MIN,MAX);target[2]=clamp(target[2],MIN,MAX)});$('home').onclick=()=>{if(expandMode)toggleExpansion(false);home()};$('overhead').onclick=()=>{stopFollowing();target=[0,0,0];distance=220;el=1.48;az=.01};$('coverage').onclick=()=>{cover=!cover;$('coverage').classList.toggle('active',cover)};$('quality').onclick=()=>window.graphicsSettings();$('fullscreen').onclick=()=>{if(document.fullscreenElement)document.exitFullscreen();else document.documentElement.requestFullscreen?.()};window.addEventListener('beforeunload',()=>{saveGame(true)});
@@ -1800,8 +1861,16 @@ function drawPlacementOverlay(){let out=$('placementOverlay');if(!out)return;let
 if(canRotateBlueprint(mode)){let a=rotation*Math.PI/2,dx=Math.sin(a),dz=Math.cos(a),reach=q+(sizedPath(mode)?pathSize-1:0),base=p([x+dx*(reach+.18),Math.max(y,ground(Math.round(x+dx*(reach+.18)),Math.round(z+dz*(reach+.18))))+.14,z+dz*(reach+.18)]),tip=p([x+dx*(reach+1.35),Math.max(y,ground(Math.round(x+dx*(reach+1.35)),Math.round(z+dz*(reach+1.35))))+.14,z+dz*(reach+1.35)]);if(base&&tip){let vx=tip[0]-base[0],vy=tip[1]-base[1],len=Math.hypot(vx,vy);if(len>1){vx/=len;vy/=len;let L=Math.max(24,Math.min(48,len)),tx=base[0]+vx*L,ty=base[1]+vy*L,head=12,wide=9;g.save();g.lineCap='round';g.lineJoin='round';g.strokeStyle='#18251c';g.lineWidth=9;g.beginPath();g.moveTo(base[0],base[1]);g.lineTo(tx-vx*5,ty-vy*5);g.stroke();g.strokeStyle='#fff1a3';g.lineWidth=5;g.stroke();poly([[tx,ty],[tx-vx*head-vy*wide,ty-vy*head+vx*wide],[tx-vx*head+vy*wide,ty-vy*head-vx*wide]]);g.fillStyle='#fff1a3';g.fill();g.strokeStyle='#18251c';g.lineWidth=2;g.stroke();g.restore()}}}
 let status=$('placementStatus');if(status){status.textContent=err|| (moveId!==null?'Ready to move':lineTool()?'Click to place · drag to draw':'Ready to build');status.style.color=ok?'#cbe2a4':'#ff9389'}}
 function placementGeometry(x,z){let y=foundationHeight(x,z,specs[mode].size);return batches(()=>{if(mode==='townmove'){let p={x,z,rotation,preview:true},b=civicCore();camp(p,!!b);if(b){let q=townLocal(0,-.35,p);modelBuilding({...b,...q,rotation,previewTown:p})}}else if(specs[mode].cat==='Roads'&&!['sign','harbor'].includes(mode)){if(ROAD_TYPES.has(mode)){for(let cell of sizedPath(mode)?pathCells(x,z):[{x,z}])roadSurface({type:mode,...cell})}else if(isBridge(mode))bridgeSurface({x,z,type:mode});else cube(x,y+.08,z,.91,.12,.91,'#a98452')}else {let source=moveId===null?null:buildings().find(b=>b.id===moveId);let preview={...source,id:source?.id??0,type:mode,x,z,realm:R(),progress:1,hp:source?.hp??100,level:source?.level??1,rotation};modelBuilding(preview);if(['pen','farm','melon'].includes(mode))gateLeaves(preview,0)}})}
-let placementMeshKey='',placementMeshRenderer=null;
-function updatePlacementMesh(next){let active=!!(mode&&specs[mode]&&hover&&!expandMode&&!flattenMode&&!lineDraw&&!removePathMode),p=active?placementPoint(mode,hover):null,key=active?[R(),mode,p.x,p.z,rotation,pathSize,moveId,navRevision].join('|'):'off';if(key===placementMeshKey&&next===placementMeshRenderer)return;placementMeshKey=key;placementMeshRenderer=next;next.update('placement',active?placementGeometry(p.x,p.z):new Float32Array(0))}
+let placementMeshKey='',placementMeshRenderer=null,placementMeshData=null;
+function placementKey(p){return [R(),mode,p.x,p.z,rotation,pathSize,moveId,navRevision].join('|')}
+function updatePlacementMesh(next){
+ const active=!!(mode&&specs[mode]&&hover&&!expandMode&&!flattenMode&&!lineDraw&&!removePathMode);
+ const p=active?placementPoint(mode,hover):null,key=active?placementKey(p):'off';
+ if(key===placementMeshKey&&next===placementMeshRenderer)return;
+ placementMeshKey=key;placementMeshRenderer=next;
+ placementMeshData=active?placementGeometry(p.x,p.z):null;
+ next.update('placement',placementMeshData||new Float32Array(0))
+}
 
 function projectionOverlay(w,h){let eye=eyePosition(),f=norm(sub(target,eye)),r=norm(cross(f,[0,1,0])),u=cross(r,f),sc=h/(2*Math.tan(.73/2));return p=>{let v=sub(p,eye),d=dot(v,f);return d>.15?[w/2+dot(v,r)*sc/d,h/2-dot(v,u)*sc/d,d]:null}}
 // Hidden simulation uses a dedicated heartbeat when available, never a catch-up queue.
