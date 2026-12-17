@@ -600,7 +600,8 @@ for(const [name,width,height] of [['portrait',390,844],['landscape',844,390]]){
   const before=await state(p);
   await p.evaluate(()=>{
    window.__previewAtTap=null;
-   canvas.addEventListener('click',()=>{window.__previewAtTap={cell:placementPoint('house',hover),count:S.buildings.length,wood:S.r.wood,stone:S.r.stone}},{once:true});
+   // The app previews on pointer-up; a cancelled native touch need not synthesize click.
+   canvas.addEventListener('pointerup',()=>{window.__previewAtTap={cell:placementPoint('house',hover),count:S.buildings.length,wood:S.r.wood,stone:S.r.stone}},{once:true});
   });
   await touch(cdp,'touchStart',[next]);await touch(cdp,'touchEnd');
   await touch(cdp,'touchStart',[confirm]);await touch(cdp,'touchEnd');

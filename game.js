@@ -1009,7 +1009,7 @@ function onboardingCard(p){if(!p)return '';let cost=p.cost?'<div class="onboard-
 function onboardingAction(p){if(!p)return false;closeModal();
  if(['role','waitWorker','build','construction'].includes(p.kind))returnToTownForQuest();
  switch(p.kind){
- case 'role':if(touchGame())window.openWorkerProfession(p.worker.id);else window.focusWorker(p.worker.id);break;
+ case 'role':if(touchGame())window.openWorkerProfession(p.worker.id,activeQuest()?.id==='profession');else window.focusWorker(p.worker.id);break;
  case 'waitWorker':if(touchGame())window.peekWorker(p.worker.id);else window.focusWorker(p.worker.id);break;
  case 'people':window.goalAction('people');break;
  case 'build':if(expandMode)toggleExpansion(false);resetTools();window.changeTab(specs[p.type].cat);if(touchGame()&&!techLocked(p.type)&&!buildLimit(p.type)&&can(specs[p.type].cost)){window.choose(p.type);break}if(window.gameHUD)window.gameHUD.open('build');else $('buildDock').classList.add('mobile-open');renderUI();break;
@@ -1041,9 +1041,10 @@ function tutorialFrame(t){
  m.hidden=blocked
 }
 function tutorialWelcome(){
+ const firstJob=touchGame()?'Tap <b>Choose job</b> on the quest card, then pick Woodcutter.':'Open People, choose your villager and assign the Woodcutter profession.';
  modal('<div class="eyebrow">Chapter I · A new home</div><h1>Welcome to Blockshire</h1>'+
   '<p class="intro-lead">A new settlement starts with one villager. You decide how it grows.</p>'+
-  '<article class="intro-first"><span class="intro-step" aria-hidden="true">01</span><div><div class="eyebrow">Your first task</div><h2>Give your villager a job</h2><p>Open People, choose your villager and assign the Woodcutter profession. You’ll use that timber for your first cottage.</p></div></article>'+
+  '<article class="intro-first"><span class="intro-step" aria-hidden="true">01</span><div><div class="eyebrow">Your first task</div><h2>Give your villager a job</h2><p>'+firstJob+' You’ll use that timber for your first cottage.</p></div></article>'+
   '<p class="intro-guide"><b>Look for the gold hints.</b> They show you what to do next as new features unlock.</p>'+
   '<footer class="window-actions"><button type="button" onclick="skipGuidedGame()">Play without tips</button><button type="button" id="beginGuided" class="gold" onclick="startGuidedGame()">Start guided game</button></footer>',
   {kind:'intro',focus:'#beginGuided'});
@@ -1178,11 +1179,33 @@ function renderPeople(){
  }
 }
 function renderUI(){flushStorageOverflow();syncJobs();updateVillageAlerts();let store=$('hudStorage');if(store){let cap=storageCapacity(),used=storageUsed();store.textContent=Math.floor(used).toLocaleString()+' / '+cap.toLocaleString();store.parentElement.classList.toggle('storage-warning',used>=cap*.9);store.parentElement.title='Shared inventory · '+Math.round(used/cap*100)+'% used'}let resources=['wood','stone','food','ore','gold','emerald',...Object.keys(ADV_RES).filter(k=>(S.r[k]||0)>0),...(S.r.redstone>0||!techLocked('redwire')?['redstone']:[]),...(S.unlocks.length>1?['quartz','gems']:[])];updateMarkup($('resources'),resources.map(k=>`<div class="item resource-${k}"><span class="resource-icon" aria-hidden="true">${icons[k]}</span><div><small>${k[0].toUpperCase()+k.slice(1)}</small><b>${Math.floor(S.r[k]||0).toLocaleString()}</b></div></div>`).join(''));$('tier').textContent=playerTitle()+' · '+tier();let govButton=$('governanceMenu');if(govButton){govButton.querySelector('.gov-label').textContent=deputyTitle();govButton.hidden=!globalCivic()||!mayorTestMode()&&kingdomState().rank<1}$('kingdomRank').textContent='Rank: '+tier()+' · '+(kingdomState().rank===5?'Maximum rank':'Next: '+RANKS[kingdomState().rank+1].name);renderClock();$('pop').textContent=S.workers.length+' / '+populationCap()+' · '+vacantHouses().length+' vacant';let counts=roleCounts();updateMarkup($('workforce'),['All','Children',...roles.filter(r=>counts[r]>0||r==='Idle'||JOB_RULES[r]&&jobCapacity(r)>0||workforceFilter===r)].map(r=>`<button class="role-chip ${workforceFilter===r?'active':''}" onclick="filterWorkforce('${r}')">${r} <b>${r==='All'?workers().length:r==='Children'?workers().filter(isChild).length:JOB_RULES[r]?jobStaff(r).length+'/'+jobCapacity(r):counts[r]}</b></button>`).join(''));renderPeople();$('recruit').disabled=false;$('recruit').textContent='Households & arrivals';$('arrivalStatus').textContent=immigrationStatus();renderTabs();$('realmInfo').textContent=`${S.owned[R()].length} territories · ${S.r.gear} armour · ${S.r.arrows} arrows`;let active=S.events.filter(e=>e.realm===R());$('event').innerHTML=active.length?`<b class="bad">${active[0].kind==='dragon'?'Dragon attack':active[0].mobType?'Hostile creatures nearby':'Raid in progress'}</b><div class="meter"><i style="background:#de805c;width:${active.reduce((a,b)=>a+b.hp,0)/active.reduce((a,b)=>a+b.maxhp,0)*100}%"></i></div><small>${active.length} hostile creature${active.length===1?'':'s'}</small>`:`<span class="good">● Peaceful</span><div class="muted">${R()!=='Overworld'?'Overworld threats paused':progressLock('barracks')?'Protected · unlock barracks to begin encounters':S.hostileSchedule?.nextMob>calendarNow()?'Next hostile encounter in about '+Math.max(1,Math.ceil(S.hostileSchedule.nextMob-calendarNow()))+' game day(s)':'No hostile activity detected'}</div>`;$('trade').innerHTML=`<span class="${traderHere()?'good':'muted'}">${traderHere()?'● ':''}${traderLabel()}</span>${traderVisible()?`<br><button class="tiny" onclick="focusTrader()">Locate trader</button>`:''}`;$('log').innerHTML=S.log.slice(0,6).map(s=>`<div>${s}</div>`).join('');$('landcount').textContent=S.owned[R()].length+' / '+progressLimits().plots;renderSelection();renderTiles();renderGoals();drawMap();uiDirty=false;window.gameHUD?.sync();renderCouncilNotice();onboardingComplete()}
-window.assign=(id,role)=>{document.activeElement?.blur?.();let w=S.workers.find(w=>w.id===id);if(w&&!isChild(w)&&roles.includes(role)&&(w.role!==role||w.backupActive||w.clearOrder||w.autoBuild||w.manualOrder)){let err=jobError(w,role);if(err){toast(err);renderUI();return}if(w.clearOrder&&w.carry){w.clearOrder.previous=role;w.clearOrder.autoBuild=false;window.cancelVillageClear(w.id);return}if(!setRole(w,role))return;w.playerProfession=role!=='Idle';if(role==='Farmer'&&S.progression)S.progression.onboardingFarmerTaught=true;let first=!S.progression?.goals?.profession&&gatheringRoles.includes(role);chapterIndex();toast(first?'Quest complete · First profession assigned':w.name+' assigned as '+role.toLowerCase()+'.');renderUI();renderSelection(true);saveGame(true)}};window.inspectWorker=(id,section='details')=>{
- let w=workers().find(w=>w.id===id);if(!w)return;
- mode=null;selected={kind:'worker',id};workerSheet=touchGame()&&section==='profession'&&!isChild(w)?'profession':'details';revealInspector();renderUI();
+// Only the tutorial's first-job shortcut hands the player straight back to the quest.
+function guidingFirstJob(id){return touchGame()&&workerSheet==='profession'&&selected?.kind==='worker'&&selected.id===id&&selected.guideFirstJob===true&&!S.progression.tutorialDismissed&&!S.progression.goals.profession}
+window.assign=(id,role)=>{
+ document.activeElement?.blur?.();let w=S.workers.find(w=>w.id===id);
+ if(!w||isChild(w)||!roles.includes(role)||(w.role===role&&!w.backupActive&&!w.clearOrder&&!w.autoBuild&&!w.manualOrder))return;
+ let err=jobError(w,role);if(err){toast(err);renderUI();return}
+ if(w.clearOrder&&w.carry){w.clearOrder.previous=role;w.clearOrder.autoBuild=false;window.cancelVillageClear(w.id);return}
+ const first=!S.progression?.goals?.profession&&gatheringRoles.includes(role);
+ const handoff=first&&guidingFirstJob(id)&&document.body.dataset.hudPanel==='inspector';
+ if(!setRole(w,role))return;
+ w.playerProfession=role!=='Idle';if(role==='Farmer'&&S.progression)S.progression.onboardingFarmerTaught=true;
+ chapterIndex();
+ const next=handoff&&S.progression.goals.profession&&window.gameHUD;
+ if(next)next.dismiss();
+ toast(first?'Quest complete · First profession assigned':w.name+' assigned as '+role.toLowerCase()+'.');
+ renderUI();
+ if(next)document.querySelector('#questGuide .quest-go')?.focus({preventScroll:true});
+ else renderSelection(true);
+ saveGame(true);
 };
-window.openWorkerProfession=id=>window.inspectWorker(id,'profession');
+window.inspectWorker=(id,section='details',guideFirstJob=false)=>{
+ let w=workers().find(w=>w.id===id);if(!w)return;
+ mode=null;selected={kind:'worker',id};workerSheet=touchGame()&&section==='profession'&&!isChild(w)?'profession':'details';
+ if(guideFirstJob&&workerSheet==='profession')selected.guideFirstJob=true;
+ revealInspector();renderUI();
+};
+window.openWorkerProfession=(id,guideFirstJob=false)=>window.inspectWorker(id,'profession',guideFirstJob);
 window.peekWorker=id=>{
  if(!touchGame())return window.focusWorker(id);
  let w=workers().find(w=>w.id===id);if(!w)return;
@@ -1221,7 +1244,7 @@ function phoneProfessionPicker(w,suggestion){
  const current=displayedRole(w),mayor=w.id===governance().mayorId,pool=mayor?['Mayor']:roles.filter(r=>r!=='Mayor');
  const available=pool.filter(r=>r===current||!jobError(w,r)),locked=pool.filter(r=>!available.includes(r));
  const order=[...QUICK_ROLES,...roles.filter(r=>!QUICK_ROLES.includes(r))];available.sort((a,b)=>order.indexOf(a)-order.indexOf(b));
- return '<section class="profession-panel" data-inspector-part="profession"><div class="profession-heading"><b>Available jobs</b><small>Tap to assign</small></div><div id="inspectorJob" class="profession-role-list" aria-label="Choose profession">'+available.map(r=>roleChoice(w,r,r===suggestion?.role,true)).join('')+'</div>'+
+ return '<section class="profession-panel" data-inspector-part="profession"><div class="profession-heading"><b>Available jobs</b><small>'+(guidingFirstJob(w.id)?'Pick a gathering job':'Tap to assign')+'</small></div><div id="inspectorJob" class="profession-role-list" aria-label="Choose profession">'+available.map(r=>roleChoice(w,r,r===suggestion?.role,true)).join('')+'</div>'+
  (locked.length?'<details class="inspector-extra profession-more" data-inspector-section="more-roles"><summary>Locked jobs <span>'+locked.length+'</span></summary><div class="profession-role-list">'+locked.map(r=>roleChoice(w,r,false,true)).join('')+'</div></details>':'')+'</section>';
 }
 function workerInspectorMarkup(w,child,suggestion){
@@ -1267,7 +1290,7 @@ function renderSelection(force=false){
  if(!worker)workerSheet='details';
  const title=panel.querySelector('h2'),text=roleCheck&&w?w.name+' · Profession':w?w.name:'Inspector';if(title.textContent!==text)title.textContent=text;
  panel.classList.toggle('role-sheet',roleCheck);
- const key=R()+'|'+(selected?.kind||'')+'|'+(selected?.id??selected?.key??'')+'|'+(mode||'')+'|'+(touchGame()?workerSheet:'desktop'),same=key===inspectorLastKey;
+ const key=R()+'|'+(selected?.kind||'')+'|'+(selected?.id??selected?.key??'')+'|'+(mode||'')+'|'+(touchGame()?workerSheet:'desktop')+(selected?.guideFirstJob?'|guided':''),same=key===inspectorLastKey;
  if(same&&!force&&(inspectorPointerDown||document.activeElement?.matches?.('#selection select,#selection input,#selection textarea')))return;
  const output={innerHTML:''};renderSelectionContent(output);let html=output.innerHTML;
  if(html===inspectorLastMarkup&&same)return;
@@ -2120,6 +2143,12 @@ function touchEnd(e,commit){
  if(!touchPoints.size)touchMulti=false;
  return multi
 }
+// iOS can start native text interaction even when the corresponding
+// PointerEvent is cancelled and the canvas has user-select:none. Cancel only
+// touches starting on the game surface; HUD controls and editable fields
+// keep native focus, links, selection and clipboard behavior.
+function suppressNativeWorldTouch(e){if(e.target===canvas&&e.cancelable)e.preventDefault()}
+for(const type of ['touchstart','touchmove'])canvas.addEventListener(type,suppressNativeWorldTouch,{passive:false});
 canvas.oncontextmenu=e=>e.preventDefault();
 canvas.onpointerdown=e=>{
  if(player){beginPlayerLook(e);return}
