@@ -3514,6 +3514,34 @@ function minerLensColor(w,rest,x,y,z){
  // Recolour the existing lens for the shared warm-emission material. No point light or extra geometry.
  return '#f7ca7b';
 }
+const RAIN_CAPE_LIMIT=8,FOG_LENS_LIMIT=4;
+let weatherProps=null;
+function sampleWeatherProps(){
+ if(qualityMode==='Low'||qualityMode==='Auto'&&adaptiveActorBudget<=18||R()!=='Overworld'||!dynamicView)return null;
+ const weather=typeof ambientWeather==='function'?ambientWeather():{rain:weatherType()==='Rain'?1:0,fog:0};
+ return weather.rain>.12||weather.fog>.12?weather:null;
+}
+function rainCapeVisible(w,x,y,z,rest){
+ if(!weatherProps||weatherProps.rain<=.12||rest||w.sleepState||w.kind||w.hp<=0||w.mineEntry||w.insideMineId||w.insideMayorHall||w.boatTrip||w.regionalDuty||
+   ['Hauler','Forager','Archer','Mayor'].includes(w.role)||!w.target&&w.phase!=='work'&&w.phase!=='return'&&!w.clearOrder||
+   (dynamicCounts.rainCapes||0)>=RAIN_CAPE_LIMIT)return false;
+ const eye=dynamicView.eye,dx=x-eye[0],dy=y+.9-eye[1],dz=z-eye[2];
+ if(dx*dx+dy*dy+dz*dz>18*18||!dynamicVisible(x,z,0))return false;
+ dynamicCounts.rainCapes=(dynamicCounts.rainCapes||0)+1;return true;
+}
+function drawFogLanternGlass(){
+ if(!weatherProps||weatherProps.fog<=.12||!graphics.bloom)return;
+ let count=0;
+ function glass(x,y,z){
+  const eye=dynamicView.eye,dx=x-eye[0],dy=y+2-eye[1],dz=z-eye[2];
+  if(dx*dx+dy*dy+dz*dz>26*26||!dynamicVisible(x,z,0))return;
+  // Just a warm glass surface in the existing lantern; no light or shadow source.
+  yOffset=0;cube(x,y+1.982,z,.356,.25,.356,'#f0c786');count++;
+ }
+ if(moveId!=='town'){const p=civicCore()?townLocal(1.38,1.32):townLocal(-1.5,.8);glass(p.x,townHeight(),p.z)}
+ for(const b of buildings()){if(count>=FOG_LENS_LIMIT)break;if(b.type==='lamp'&&complete(b)&&b.id!==moveId)glass(b.x,foundationHeight(b.x,b.z,specs.lamp.size),b.z)}
+ dynamicCounts.fogLenses=count;
+}
 const poseCache=new Map();function actor(w,now,station=null,rest=0){if(w.kind!=='raid')ensureIdentity(w);let actorStart=v.length,key=(w.kind||'worker')+w.id,old=poseCache.get(key),moving=!rest&&(w.kind==='visitor'?w.moving:speed>0&&S.elapsed-(w.movedAt??-100)<.14&&!station),working=!rest&&speed>0&&!moving&&(w.phase==='work'||w.role==='Builder'&&S.elapsed-(w.workingAt??-99)<.16||w.role==='Smith'&&w.route?.length===0||w.role==='Firefighter'&&w.route?.length===0),heading=w.angle||0,attacking=S.elapsed-(w.attackAt??-99)<.5;if(attacking&&Number.isFinite(w.attackAngle))heading=w.attackAngle;if(working&&w.role!=='Builder'&&w.target)heading=Math.atan2(w.target.x-w.x,w.target.z-w.z);if(station){let e=nearest(station,S.events.filter(e=>e.realm===R()&&e.hp>0));if(e)heading=Math.atan2(e.x-station.x,e.z-station.z)}let x=rest?0:station?station.x:w.x,z=rest?0:station?station.z:w.z,entry=!rest&&w.mineEntry&&buildings().find(b=>b.id===w.mineEntry.id&&complete(b));if(entry){let p=buildingEntrance(entry,-.85),f=clamp(w.mineEntry.progress||0,0,1);x+=(p.x-x)*f;z+=(p.z-z)*f}let gy=rest?0:station?ground(x,z)+3.9:entry?foundationHeight(entry.x,entry.z,specs[entry.type].size):w.herd?herderHeight(w):['Guard','Archer'].includes(w.role)?guardGround(x,z):supportHeight(x,z,.33);let dt=old?clamp(now-old.t,0,.12):.04,a=rest?0:old?old.a+Math.atan2(Math.sin(heading-old.a),Math.cos(heading-old.a))*Math.min(1,dt*15):heading,base=w.kind==='visitor'?w.y:gy;if(!rest)poseCache.set(key,{a,y:base,t:now,x,z});let phase=(w.walkDistance||0)*6.8, swing=moving?Math.sin(phase)*.59:0, bob=moving?Math.abs(Math.cos(phase))*.035:0, work=working?(w.role==='Fisher'?(w.fishStage==='reeling'?-0.65-1.15*Math.sin(Math.PI*clamp(w.timer/1.05,0,1)):-.65):-.65-.72*Math.sin(S.elapsed*7)):0;let military=['Guard','Archer'].includes(w.role),shirt=w.kind==='trader'?'#345e91':w.kind==='raid'?(w.mobType==='zombie'?'#497d64':w.mobType==='skeleton'?'#c9c5b3':'#824b43'):military?w.equip?'#a4b5bf':'#68796b':actorUniforms[w.role]||'#b7a27d',skin=w.mobType==='zombie'?'#79965d':w.mobType==='skeleton'?'#ddd8c5':actorSkins[w.skinTone??w.id%5],hair=actorHair[w.hairColor??w.id%5];let co=Math.cos(a),si=Math.sin(a);yOffset=0;
 function part(X,Y,Z,W,H,D,C,pivot=null,rot=0){let start=v.length;cube(X,Y,Z,W,H,D,C);let cr=Math.cos(rot),sr=Math.sin(rot);for(let i=start;i<v.length;i+=9){let lx=v[i],ly=v[i+1],lz=v[i+2],nx=v[i+3],ny=v[i+4],nz=v[i+5];if(pivot){let yy=ly-pivot[0],zz=lz-pivot[1];ly=pivot[0]+yy*cr-zz*sr;lz=pivot[1]+yy*sr+zz*cr;let nY=ny*cr-nz*sr;nz=ny*sr+nz*cr;ny=nY}v[i]=x+lx*co+lz*si;v[i+1]=base+ly+bob;v[i+2]=z-lx*si+lz*co;v[i+3]=nx*co+nz*si;v[i+4]=ny;v[i+5]=-nx*si+nz*co}}
 // Leave real depth between the animated boot and trouser faces, and between the belt and torso.
@@ -3536,7 +3564,13 @@ if(fittedTunic){
   part(q*.155,.818,.224,.045,.222,.024,strap);
  }else part(q*.155,.69,.185,.045,.35,.025,strap);
  part(q*.195,.97,.03,.115,.12,.34,shirt);
-}part(0,.55,0,.56,.105,.38,'#5d4533');part(0,.57,.194,.11,.075,.035,'#d9b66d');part(0,1.10,0,.19,.12,.19,skin);const headStart=v.length;part(0,1.18,0,.43,.43,.40,skin);part(0,1.53,0,.46,.12,.43,military&&w.equip?'#83939d':hair);part(0,1.30,-.19,.44,.24,.06,hair);if(!military||!w.equip){if(w.gender==='female'){
+}part(0,.55,0,.56,.105,.38,'#5d4533');
+if(adultVillager&&rainCapeVisible(w,x,base+bob,z,rest)){
+ // Short waxed shoulder cape; the profession's sleeves, headwear and hand props remain visible.
+ const cape=w.id%2?'#52625a':'#687253',trim=w.id%2?'#67766a':'#808565';
+ part(0,.535,-.196,.565,.505,.072,cape);
+ part(0,.983,-.075,.586,.087,.342,trim);
+} part(0,.57,.194,.11,.075,.035,'#d9b66d');part(0,1.10,0,.19,.12,.19,skin);const headStart=v.length;part(0,1.18,0,.43,.43,.40,skin);part(0,1.53,0,.46,.12,.43,military&&w.equip?'#83939d':hair);part(0,1.30,-.19,.44,.24,.06,hair);if(!military||!w.equip){if(w.gender==='female'){
  part(0,1.14,-.205,.45,.39,.095,hair);
  if(w.hairStyle===0){
   part(0,1.47,-.255,.24,.21,.20,hair);part(0,1.26,-.30,.13,.21,.13,hair);
@@ -3895,7 +3929,7 @@ function distantWorker(w){
  // This only adds hysteresis to distance. The adaptive render budget is still a hard limit.
  return far||dynamicCounts.full>=adaptiveActorBudget
 }
-function dynamicGeometry(now){prepareDynamicView();return batches(()=>{campFlame(now);drawWalkTorches(now);for(let b of buildings())if(b.id!==moveId&&b.type==='mine'&&complete(b)&&levelOf(b)>=2)mineCartModel(b);drawJumpingFish();drawJumpingDolphin();for(let b of buildings())if(b.id!==moveId&&complete(b)&&['pen','farm','melon'].includes(b.type)){let o=workers().find(w=>w.herd?.pen===b.id&&['enter','exit'].includes(w.herd.stage))?.herd,open=o?(o.stage==='enter'?Math.min(1,o.progress*5):Math.min(1,(1-o.progress)*4)):0;gateLeaves(b,open)}if(player&&!player.firstPerson)actor(player,now);if(R()==='Overworld'&&S.incoming)actor(S.incoming,now);if(traderVisible())actor(S.trader,now);for(let w of workers()){if(w.regionalDuty&&!portalDuty(w)&&!regionalWorld().expeditions.some(e=>e.kind==='scout'&&e.units.includes(w.id)&&e.phase!=='survey'))continue;if(w.boatTrip){boatModel(w);continue}if(w.sleepState==='indoors'||w.insideMineId||w.insideMayorHall){campRestCache.delete(w);continue}if(!w.station&&!w.herd&&!dynamicVisible(w.x,w.z)){dynamicCounts.culled++;continue}const rest=campRestPose(w,now);if(rest){const lod=rest.p>.99&&selected?.id!==w.id&&distantWorker(w);campSleeper(w,now,rest,lod);dynamicCounts[lod?'lod':'full']++;continue}let t=w.role==='Archer'&&assignedWorkplace(w);if(!t&&!w.herd&&selected?.id!==w.id&&distantWorker(w)){farWorker(w);dynamicCounts.lod++}else{actor(w,now,t&&w.station===t.id?t:null);dynamicCounts.full++}if(w.herd)leashModel(w)}animateAnimals(now);for(let e of S.events.filter(onrealm)){if(e.kind==='dragon')dragonModel(e,now);else if(e.mobType==='spider')spiderModel(e,now);else actor({...e,role:e.mobType==='skeleton'?'Archer':'Guard',equip:false,id:e.id},now)}for(let b of buildings())if(b.fire>0&&b.hp>0){yOffset=ground(b.x,b.z);for(let i=0;i<7;i++){let a=hash(i,b.id,1)*2-1,c=hash(i,b.id,2)*2-1,h=.5+Math.sin(now*9+i)*.25;cube(b.x+a*specs[b.type].size*.35,.8+hash(i,b.id,3)*2.6,b.z+c*specs[b.type].size*.35,.24,h,.23,i%2?'#ffb534':'#ed6332');cube(b.x+a*.6+Math.sin(now+i)*.3,2.8+(now*.7+i*.7)%3,b.z+c*.6,.37,.32,.38,'#89857c')}yOffset=0}for(let f of fx){let a=1-f.ttl/f.max,x=f.x+(f.tx-f.x)*a,z=f.z+(f.tz-f.z)*a,y=f.y+(f.ty-f.y)*a;cube(x,y,z,f.kind==='fire'?.6:.10,f.kind==='fire'?.5:.1,f.kind==='fire'?.6:.35,f.kind==='fire'?'#ff9033':'#e6d5a1')}if(cover){for(let b of buildings().filter(b=>complete(b)&&specs[b.type].range)){let range=defenceRange(b);for(let i=0;i<64;i++){let a=i*Math.PI/32,x=b.x+Math.cos(a)*range,z=b.z+Math.sin(a)*range;if(inside(x,z))cube(x,ground(x,z)+.05,z,.27,.045,.27,'#bce789')}}for(let p of S.patrol.filter(onrealm))cube(p.x,ground(p.x,p.z)+.09,p.z,.4,.09,.4,'#e6cc6b')}})}
+function dynamicGeometry(now){prepareDynamicView();weatherProps=sampleWeatherProps();return batches(()=>{drawFogLanternGlass();drawSnowTraces();campFlame(now);drawWalkTorches(now);for(let b of buildings())if(b.id!==moveId&&b.type==='mine'&&complete(b)&&levelOf(b)>=2)mineCartModel(b);drawJumpingFish();drawJumpingDolphin();for(let b of buildings())if(b.id!==moveId&&complete(b)&&['pen','farm','melon'].includes(b.type)){let o=workers().find(w=>w.herd?.pen===b.id&&['enter','exit'].includes(w.herd.stage))?.herd,open=o?(o.stage==='enter'?Math.min(1,o.progress*5):Math.min(1,(1-o.progress)*4)):0;gateLeaves(b,open)}if(player&&!player.firstPerson)actor(player,now);if(R()==='Overworld'&&S.incoming)actor(S.incoming,now);if(traderVisible())actor(S.trader,now);for(let w of workers()){if(w.regionalDuty&&!portalDuty(w)&&!regionalWorld().expeditions.some(e=>e.kind==='scout'&&e.units.includes(w.id)&&e.phase!=='survey'))continue;if(w.boatTrip){boatModel(w);continue}if(w.sleepState==='indoors'||w.insideMineId||w.insideMayorHall){campRestCache.delete(w);continue}if(!w.station&&!w.herd&&!dynamicVisible(w.x,w.z)){dynamicCounts.culled++;continue}const rest=campRestPose(w,now);if(rest){const lod=rest.p>.99&&selected?.id!==w.id&&distantWorker(w);campSleeper(w,now,rest,lod);dynamicCounts[lod?'lod':'full']++;continue}let t=w.role==='Archer'&&assignedWorkplace(w);if(!t&&!w.herd&&selected?.id!==w.id&&distantWorker(w)){farWorker(w);dynamicCounts.lod++}else{actor(w,now,t&&w.station===t.id?t:null);dynamicCounts.full++}if(w.herd)leashModel(w)}animateAnimals(now);for(let e of S.events.filter(onrealm)){if(e.kind==='dragon')dragonModel(e,now);else if(e.mobType==='spider')spiderModel(e,now);else actor({...e,role:e.mobType==='skeleton'?'Archer':'Guard',equip:false,id:e.id},now)}for(let b of buildings())if(b.fire>0&&b.hp>0){yOffset=ground(b.x,b.z);for(let i=0;i<7;i++){let a=hash(i,b.id,1)*2-1,c=hash(i,b.id,2)*2-1,h=.5+Math.sin(now*9+i)*.25;cube(b.x+a*specs[b.type].size*.35,.8+hash(i,b.id,3)*2.6,b.z+c*specs[b.type].size*.35,.24,h,.23,i%2?'#ffb534':'#ed6332');cube(b.x+a*.6+Math.sin(now+i)*.3,2.8+(now*.7+i*.7)%3,b.z+c*.6,.37,.32,.38,'#89857c')}yOffset=0}for(let f of fx){let a=1-f.ttl/f.max,x=f.x+(f.tx-f.x)*a,z=f.z+(f.tz-f.z)*a,y=f.y+(f.ty-f.y)*a;cube(x,y,z,f.kind==='fire'?.6:.10,f.kind==='fire'?.5:.1,f.kind==='fire'?.6:.35,f.kind==='fire'?'#ff9033':'#e6d5a1')}if(cover){for(let b of buildings().filter(b=>complete(b)&&specs[b.type].range)){let range=defenceRange(b);for(let i=0;i<64;i++){let a=i*Math.PI/32,x=b.x+Math.cos(a)*range,z=b.z+Math.sin(a)*range;if(inside(x,z))cube(x,ground(x,z)+.05,z,.27,.045,.27,'#bce789')}}for(let p of S.patrol.filter(onrealm))cube(p.x,ground(p.x,p.z)+.09,p.z,.4,.09,.4,'#e6cc6b')}})}
 // Shared geometry is rendered by Three.js where available, with an offline WebGL2 renderer.
 const DEFAULT_CAMERA_PITCH=.86;
 let touchTiltUsed=false;
@@ -4644,7 +4678,7 @@ document.addEventListener('visibilitychange',visibilityChanged);document.addEven
 window.openOfflineSettings=()=>{let report=S.lastOfflineReport;modal('<div class="eyebrow">Game settings</div><h1>Offline progress</h1><p>Villagers can make limited deliveries and advance existing construction while you are away. Up to two hours of absence count at a reduced rate, with at most two gathering trips per worker, twelve deliveries and two existing building orders per visit. No raids, hunger, population changes or mayor spending occur while away.</p><button class="gold" aria-pressed="'+backgroundEnabled+'" onclick="toggleBackgroundSimulation()">Offline progress: '+(backgroundEnabled?'On':'Off')+'</button>'+(report?menuRow('↶','View last return','Deliveries and existing construction','openLifeReturn()'):'')+'<button onclick="gameMenu()">‹ Settings</button>')};
 window.openDevSettings=()=>window.openOfflineSettings();
 window.toggleBackgroundSimulation=()=>{backgroundEnabled=!backgroundEnabled;try{localStorage.setItem(KEY+'-background',backgroundEnabled?'on':'off')}catch(e){}saveGame(true);window.openOfflineSettings()};
-const frameProfile={simulation:0,geometry:0,render:0,ui:0},frameSamples=[],geometrySamples=[],geometryTotals={};let geometryCurrent=null;function measureGeometry(k,fn){let start=performance.now();try{return fn()}finally{let ms=performance.now()-start;if(geometryCurrent)geometryCurrent[k]=(geometryCurrent[k]||0)+ms;let p=geometryTotals[k]??={calls:0,totalMs:0,maxMs:0};p.calls++;p.totalMs+=ms;p.maxMs=Math.max(p.maxMs,ms)}}function frameSummary(){let result={};for(let k of Object.keys(frameProfile)){let a=frameSamples.map(p=>p[k]);result[k]={averageMs:a.length?a.reduce((n,v)=>n+v,0)/a.length:0,maxMs:a.length?Math.max(...a):0}}return result}function frame(t){if(!renderer)return;if(document.hidden){last=t;requestAnimationFrame(frame);return}try{cameraActivity(t);updateDetailOrigin();let frameStart=performance.now();let dt=Math.max(0,Math.min(.10,(t-last)/1000));optionalRoadBudget=2;last=t;let phase=performance.now();if(simulationAllowed())runSimulation(dt*speed);frameProfile.simulation=performance.now()-phase;phase=performance.now();updateFollowCamera(dt);playerTick(dt);geometryCurrent={frame:frameCount,navRevision,cameraMoving,terrainDirty,objectsDirty,sceneryDirty,speed};if(terrainDirty){terrainDirty=false;terrainData=measureGeometry('terrainGenerate',terrainGeometry);waterData=measureGeometry('waterGenerate',waterGeometry);measureGeometry('terrainUpload',()=>renderer.update('terrain',terrainData));measureGeometry('waterUpload',()=>renderer.update('water',waterData));terrainData=waterData=null}if((objectsDirty||sceneryDirty)&&!cameraMoving&&t-lastSceneryBuild>1000&&!geometryCurrent.terrainDirty){lastSceneryBuild=t;sceneryDirty=false;measureGeometry('scenery',()=>updateScenery(renderer))}else if(objectsDirty)sceneryDirty=true;if(objectsDirty){objectsDirty=false;objectData=measureGeometry('objectsGenerate',worldObjects);measureGeometry('objectsUpload',()=>renderer.update('objects',objectData));objectData=null}if(t-lastDynamic>(renderer.name==='Canvas 3D fallback'?80:cameraMoving?80:perfFPS<25?100:50)){lastDynamic=t;dynamicData=measureGeometry('dynamicGenerate',()=>dynamicGeometry(t/1000));measureGeometry('dynamicUpload',()=>renderer.update('dynamic',dynamicData))}measureGeometry('placement',()=>updatePlacementMesh(renderer));geometryCurrent.actors={...dynamicCounts};geometrySamples.push(geometryCurrent);if(geometrySamples.length>120)geometrySamples.shift();geometryCurrent=null;frameProfile.geometry=performance.now()-phase;phase=performance.now();renderer.render(t/1000);drawBloom();frameProfile.render=performance.now()-phase;phase=performance.now();updateWorldAudio(t);drawPlacementOverlay();renderTouchPlacement();tutorialFrame(t);if(t-uiAt>(cameraMoving?1200:750)){uiAt=t;renderUI()}else if(uiDirty&&t-questRefreshAt>=250){questRefreshAt=t;renderGoals();if($('right').classList.contains('show'))renderSelection()}if(toastUntil&&t>toastUntil){toastUntil=0;$('toast').hidden=true;$('toast').textContent=''}frameProfile.ui=performance.now()-phase;frameSamples.push({...frameProfile});if(frameSamples.length>60)frameSamples.shift();frameCount++;perfMS=performance.now()-frameStart;perfFrame(t);}catch(e){console.error('Frame failed',e);if(renderer?.name!=='Canvas 3D fallback'){recoverRenderer(e)}else{speed=0;showRenderNotice('World paused: '+e.message+' · save is unchanged');return}}requestAnimationFrame(frame)}
+const frameProfile={simulation:0,geometry:0,render:0,ui:0},frameSamples=[],geometrySamples=[],geometryTotals={};let geometryCurrent=null;function measureGeometry(k,fn){let start=performance.now();try{return fn()}finally{let ms=performance.now()-start;if(geometryCurrent)geometryCurrent[k]=(geometryCurrent[k]||0)+ms;let p=geometryTotals[k]??={calls:0,totalMs:0,maxMs:0};p.calls++;p.totalMs+=ms;p.maxMs=Math.max(p.maxMs,ms)}}function frameSummary(){let result={};for(let k of Object.keys(frameProfile)){let a=frameSamples.map(p=>p[k]);result[k]={averageMs:a.length?a.reduce((n,v)=>n+v,0)/a.length:0,maxMs:a.length?Math.max(...a):0}}return result}function frame(t){if(!renderer)return;if(document.hidden){last=t;requestAnimationFrame(frame);return}try{cameraActivity(t);updateDetailOrigin();let frameStart=performance.now();let dt=Math.max(0,Math.min(.10,(t-last)/1000));optionalRoadBudget=2;last=t;let phase=performance.now();if(simulationAllowed())runSimulation(dt*speed);frameProfile.simulation=performance.now()-phase;phase=performance.now();updateFollowCamera(dt);playerTick(dt);geometryCurrent={frame:frameCount,navRevision,cameraMoving,terrainDirty,objectsDirty,sceneryDirty,speed};if(terrainDirty){terrainDirty=false;terrainData=measureGeometry('terrainGenerate',terrainGeometry);waterData=measureGeometry('waterGenerate',waterGeometry);measureGeometry('terrainUpload',()=>renderer.update('terrain',terrainData));measureGeometry('waterUpload',()=>renderer.update('water',waterData));terrainData=waterData=null}if((objectsDirty||sceneryDirty)&&!cameraMoving&&t-lastSceneryBuild>1000&&!geometryCurrent.terrainDirty){lastSceneryBuild=t;sceneryDirty=false;measureGeometry('scenery',()=>updateScenery(renderer))}else if(objectsDirty)sceneryDirty=true;if(objectsDirty){objectsDirty=false;objectData=measureGeometry('objectsGenerate',worldObjects);measureGeometry('objectsUpload',()=>renderer.update('objects',objectData));objectData=null}if(t-lastDynamic>(renderer.name==='Canvas 3D fallback'?80:cameraMoving?80:perfFPS<25?100:50)){lastDynamic=t;dynamicData=measureGeometry('dynamicGenerate',()=>dynamicGeometry(t/1000));measureGeometry('dynamicUpload',()=>renderer.update('dynamic',dynamicData))}measureGeometry('placement',()=>updatePlacementMesh(renderer));geometryCurrent.actors={...dynamicCounts};geometrySamples.push(geometryCurrent);if(geometrySamples.length>120)geometrySamples.shift();geometryCurrent=null;frameProfile.geometry=performance.now()-phase;phase=performance.now();renderer.render(t/1000);drawAtmosphere(t);drawBloom();frameProfile.render=performance.now()-phase;phase=performance.now();updateWorldAudio(t);drawPlacementOverlay();renderTouchPlacement();tutorialFrame(t);if(t-uiAt>(cameraMoving?1200:750)){uiAt=t;renderUI()}else if(uiDirty&&t-questRefreshAt>=250){questRefreshAt=t;renderGoals();if($('right').classList.contains('show'))renderSelection()}if(toastUntil&&t>toastUntil){toastUntil=0;$('toast').hidden=true;$('toast').textContent=''}frameProfile.ui=performance.now()-phase;frameSamples.push({...frameProfile});if(frameSamples.length>60)frameSamples.shift();frameCount++;perfMS=performance.now()-frameStart;perfFrame(t);}catch(e){console.error('Frame failed',e);if(renderer?.name!=='Canvas 3D fallback'){recoverRenderer(e)}else{speed=0;showRenderNotice('World paused: '+e.message+' · save is unchanged');return}}requestAnimationFrame(frame)}
 let upgrading=false,noticeTimer,gpuErrors=[],gpuInfo=null;function recordGpuError(stage,e){let message=String(e?.message||e);debugLog('error',stage,{message});gpuErrors.push({stage,message});gpuErrors=gpuErrors.slice(-8);console.warn('Blockshire '+stage+':',message)}function captureGPU(gl){let ext=gl.getExtension('WEBGL_debug_renderer_info');gpuInfo={renderer:String(gl.getParameter(ext?ext.UNMASKED_RENDERER_WEBGL:gl.RENDERER)),vendor:String(gl.getParameter(ext?ext.UNMASKED_VENDOR_WEBGL:gl.VENDOR))};gpuInfo.software=/swiftshader|llvmpipe|software|lavapipe|basic render/i.test(gpuInfo.renderer);return gpuInfo}function showRenderNotice(msg){$('renderNotice').textContent=msg;$('renderNotice').classList.add('show');clearTimeout(noticeTimer);noticeTimer=setTimeout(()=>$('renderNotice').classList.remove('show'),6500)}
 function primeRenderer(next){next.update('terrain',terrainGeometry());next.update('water',waterGeometry());next.update('objects',worldObjects());updateScenery(next,true);next.update('dynamic',dynamicGeometry(performance.now()/1000));updatePlacementMesh(next);next.render(performance.now()/1000);if(next.contextLost?.())throw Error('Renderer lost its context before the first frame')}
 function switchRenderer(next){let old=renderer;renderer=next;terrainDirty=objectsDirty=true;lastDynamic=0;$('engine').textContent=next.name;if(old&&old!==next){old.dispose?.();old.surface?.remove()}if(next.surface)next.surface.style.visibility='visible';$('loading').classList.add('hidden')}
@@ -4691,6 +4725,92 @@ window.researchTechnology=k=>{let t=TECH[k],g=researchState();if(!t||g.done[k]||
 function needs(w){return w.needs??={happiness:75,energy:100,nutrition:85,social:70,xp:0}}
 function needsInspector(w){let n=needs(w),requests=(governance().requests||[]).filter(q=>q.people.includes(w.id));return (requests.length?'<div class="upgrade-box"><b>Requests to mayor</b>'+requests.map(q=>'<p>'+escapeText(q.type)+' · '+escapeText(q.status)+'</p>').join('')+'</div>':'')+'<div class="upgrade-box"><b>Wellbeing</b>'+[['Happiness',n.happiness],['Energy',n.energy],['Nutrition',n.nutrition],['Social',n.social]].map(([k,v])=>'<p>'+k+' · '+Math.round(v)+'%</p><div class="meter"><i style="width:'+clamp(v,0,100)+'%"></i></div>').join('')+'<p class="muted">Experience '+Math.floor(n.xp||0)+' · '+(w.traits??=['Hardworking','Social','Curious'][w.id%3])+'</p></div>'}
 function seasonName(){return ['Spring','Summer','Autumn','Winter'][Math.floor((S.day-1)/7)%4]}function weatherType(){return S.weather||'Clear'}function cropRate(){return seasonName()==='Winter'?.60:weatherType()==='Rain'?1.25:weatherType()==='Drought'?.75:seasonName()==='Spring'?1.15:1}function seasonDay(){let last=S.weatherSeason;S.weatherSeason=seasonName();S.weather=Math.random()<.28?'Rain':seasonName()==='Summer'&&Math.random()<.25?'Drought':'Clear';if(last!==S.weatherSeason){terrainDirty=objectsDirty=true;log(S.weatherSeason+' has begun.')}if(seasonName()==='Winter'){let fuel=Math.min(S.r.wood,Math.ceil(S.workers.length/2));S.r.wood-=fuel;if(fuel<Math.ceil(S.workers.length/2))for(let w of S.workers)needs(w).happiness=Math.max(0,needs(w).happiness-8)}}
+// Atmosphere reads the existing season and weather; it never changes the sim.
+const calmAtmosphere={rain:0,snow:0,fog:0,frost:0,cloud:0},weatherMotion=matchMedia('(prefers-reduced-motion: reduce)');
+function weatherEase(a,b,x){const t=clamp((x-a)/(b-a),0,1);return t*t*(3-2*t)}
+function ambientWeather(){
+ if(R()!=='Overworld')return calmAtmosphere;
+ const day=S.day,h=S.time,w=weatherType(),winter=seasonName()==='Winter';
+ const snowDay=winter&&hash(day,29,841)<.23;
+ const snow=snowDay?weatherEase(5,7,h)*(1-weatherEase(9,11,h)):0;
+ const frost=snowDay?weatherEase(6,10,h)*(1-weatherEase(11,16,h)):0;
+ const rain=w==='Rain'?weatherEase(5,8,h)*(1-weatherEase(19,23,h))*(1-snow):0;
+ const fog=hash(day,41,841)<.40?weatherEase(4,5.5,h)*(1-weatherEase(7,10,h)):0;
+ return {rain,snow,fog,frost,cloud:w==='Drought'?.32:.55+.35*Math.max(rain,snow)};
+}
+let weatherCanvas,weatherCtx,weatherAt=-Infinity,weatherWorld;
+function drawAtmosphere(t){
+ const place=$('placementOverlay'),a=ambientWeather(),low=qualityMode==='Low',still=weatherMotion.matches;
+ if(R()!=='Overworld'){
+  if(weatherCanvas)weatherCanvas.hidden=true;
+  return;
+ }
+ if(!weatherCanvas){
+  weatherCanvas=document.createElement('canvas');
+  weatherCanvas.setAttribute('aria-hidden','true');
+  weatherCanvas.style.cssText='position:absolute;inset:0;width:100%;height:100%;z-index:1;pointer-events:none';
+  place.before(weatherCanvas);weatherCtx=weatherCanvas.getContext('2d');
+ }
+ if(!weatherCtx)return;
+ const waking=weatherCanvas.hidden||weatherWorld!==S;
+ weatherCanvas.hidden=false;weatherWorld=S;
+ if(!waking&&t-weatherAt<(low||still?200:64))return;
+ weatherAt=t;
+ const w=canvas.clientWidth,h=canvas.clientHeight;
+ if(!w||!h)return;
+ const cw=Math.ceil(w/2),ch=Math.ceil(h/2);
+ if(weatherCanvas.width!==cw||weatherCanvas.height!==ch){weatherCanvas.width=cw;weatherCanvas.height=ch}
+ const ctx=weatherCtx;
+ ctx.setTransform(cw/w,0,0,ch/h,0,0);ctx.clearRect(0,0,w,h);
+ const daylight=worldLighting().day,drift=still?0:t/1000;
+ // Distant stepped cloud silhouettes. Stay high and keep the playfield visible.
+ for(let i=0;i<(low?2:4);i++){
+  const span=w+220,x=((hash(i,82,841)*span+drift*(2+i*.35)-az*32)%span+span)%span-110;
+  const y=h*(.055+hash(i,81,841)*.19),size=Math.min(100,w*.16)*(1+hash(i,80,841)*.55);
+  ctx.fillStyle='rgba(219,230,238,'+a.cloud*(.055+daylight*.16)+')';
+  ctx.beginPath();ctx.rect(x-size*.66,y+size*.07,size*1.30,size*.20);
+  ctx.rect(x-size*.39,y-size*.06,size*.78,size*.20);
+  ctx.rect(x-size*.15,y-size*.14,size*.43,size*.18);ctx.fill();
+ }
+ const mist=Math.max(a.fog*.14,a.rain*.05,a.snow*.04)*(.38+.62*daylight)*(low?.75:1);
+ if(mist>.003){
+  const g=ctx.createRadialGradient(w*.5,h*.54,h*.17,w*.5,h*.54,Math.max(w,h)*.67);
+  g.addColorStop(0,'rgba(176,198,205,0)');g.addColorStop(1,'rgba(176,198,205,'+mist+')');
+  ctx.fillStyle=g;ctx.fillRect(0,0,w,h);
+ }
+ if(still||low)return;
+ const mobile=w<650,n=Math.round((mobile?28:54)*a.rain),flakes=Math.round((mobile?13:24)*a.snow);
+ if(n){
+  ctx.strokeStyle='rgba(183,216,243,'+(.17+.22*daylight)+')';ctx.lineWidth=2;ctx.beginPath();
+  for(let i=0;i<n;i++){
+   const y=(hash(i,47,841)*h+drift*(330+(i%5)*15))%h,x=hash(i,48,841)*w-y*.24;
+   const xx=(x+w+Math.ceil(h/w)*w)%w;
+   ctx.moveTo(xx,y);ctx.lineTo(xx-3,y+10+i%5);
+  }
+  ctx.stroke();
+ }
+ if(flakes){
+  ctx.fillStyle='rgba(243,248,251,'+(.28+.32*daylight)+')';
+  for(let i=0;i<flakes;i++){
+   const y=(hash(i,27,841)*h+drift*(27+i%8))%h;
+   const x=hash(i,26,841)*w+Math.sin(drift*.9+i)*9;
+   ctx.fillRect(x,y,2+i%2,2+i%2);
+  }
+ }
+}
+function drawSnowTraces(){
+ const frost=ambientWeather().frost;
+ if(frost<.02||qualityMode==='Low'||weatherMotion.matches)return;
+ // Tiny separate render-only flakes on dry ground. They contract as they melt.
+ const ox=Math.floor(target[0]/12)*12,oz=Math.floor(target[2]/12)*12;
+ const road=roadLookup().roads,sites=buildings();
+ for(let bx=ox-12;bx<=ox+12;bx+=12)for(let bz=oz-12;bz<=oz+12;bz+=12){
+  const x=bx+Math.floor(hash(bx,bz,857)*10),z=bz+Math.floor(hash(bx,bz,858)*10);
+  if(!inside(x,z)||!dynamicVisible(x,z,2)||wet(x,z)||road.has(x+','+z)||sites.some(b=>Math.hypot(x-b.x,z-b.z)<(specs[b.type]?.size||1)*.75+1))continue;
+  yOffset=0;
+  for(let i=0;i<3;i++)cube(x+(i-1)*.24,ground(x,z)+.017,z+(i%2)*.22,.34*frost,.013,.29*frost,'#d3e5e6','#e9f2ef');
+ }
+}
 function advancedDay(){let pop=S.workers.length,food=S.r.food>=pop*2;for(let b of S.buildings.filter(b=>b.type==='pen'&&complete(b))){let sheep=penKinds(b).filter(k=>k==='sheep').length;if(sheep)add('wool',sheep)}for(let w of S.workers){let n=needs(w),home=houseFor(w),near=t=>S.buildings.some(b=>b.realm===w.realm&&b.type===t&&complete(b)&&dist2(b,home||w)<16);n.nutrition=clamp(n.nutrition+(food?12:-22),0,100);n.social=clamp(n.social+(w.partnerId||near('tavern')?8:-3),0,100);n.happiness=clamp(n.happiness+(home?4:-8)+(food?2:-12)+(near('tavern')?7:0)+(n.social<30?-4:0),0,100);if(food&&(S.r.bread||0)>0&&n.nutrition<100){S.r.bread--;n.nutrition=Math.min(100,n.nutrition+12)}if(near('school')&&isChild(w)&&S.workers.some(p=>p.realm===w.realm&&p.role==='Teacher'))n.xp+=2;if((S.r.clothing||0)>0&&n.happiness<80){S.r.clothing--;n.happiness=Math.min(100,n.happiness+10);w.clothedDay=S.day}if(near('clinic')&&S.workers.some(p=>p.realm===w.realm&&p.role==='Medic'))w.hp=Math.min(100,w.hp+20)}}
 let advancedAt=0,advancedState=null;function advancedTick(dt){if(advancedState!==S){advancedState=S;advancedAt=0}if(S.elapsed<advancedAt&&S.elapsed<1)advancedAt=0;if(S.elapsed<advancedAt)return;advancedAt=S.elapsed+2;for(let w of workers()){let n=needs(w);n.energy=clamp(n.energy+(['indoors','camp'].includes(w.sleepState)?5:-.25),0,100);if(w.phase==='work')n.xp=(n.xp||0)+.2}}
 function advancedWorker(w,dt){if(w.role==='Carrier'&&w.phase!=='return'&&carrierTick(w,dt))return true;let recipe=RECIPES[w.role],service=['Medic','Teacher','Carrier'].includes(w.role);if(!recipe&&!service||w.phase==='return')return false;let b=assignedWorkplace(w);if(!b){idleWander(w,dt,'Needs workplace');return true}let p=buildingEntrance(b,.7);if(!walk(w,p,dt)){w.waitReason='Walking to '+specs[b.type].name;return true}if(service){w.waitReason=w.role==='Medic'?'Treating villagers':w.role==='Teacher'?'Teaching children':'Managing warehouse';w.phase='work';return true}b.inventory??={};let n=needs(w),cap=12*levelOf(b),amount=Object.values(b.inventory).reduce((a,b)=>a+b,0);if(amount>=cap){w.carry={...b.inventory};b.inventory={};w.phase='return';w.timer=0;clearWorkerRoute(w);return true}if(!can(recipe.input)||Object.entries(recipe.input).some(([k,v])=>k==='wood'&&(S.r.wood||0)-v<8)){w.waitReason='Waiting for '+costText(recipe.input);w.phase='seek';return true}w.phase='work';w.waitReason='Producing '+Object.keys(recipe.output).join(', ');w.timer+=dt*(.65+.35*n.happiness/100)*(1+Math.min(.35,n.xp/1000));if(w.timer>=5/levelOf(b)){w.timer=0;pay(recipe.input);for(let [k,v] of Object.entries(recipe.output))b.inventory[k]=(b.inventory[k]||0)+v;let total=Object.values(b.inventory).reduce((a,b)=>a+b,0);if(total>=cap||w.role==='Scholar'||!can(recipe.input)){w.carry={...b.inventory};b.inventory={};w.phase='return';clearWorkerRoute(w)}}return true}
