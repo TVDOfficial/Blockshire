@@ -248,3 +248,52 @@ test('Walk quest blueprint hands back to the touch placer and still requires con
  assert.equal(await saveDigest(p),before,'opening a blueprint does not place or pay for it');
  noErrors(v)
 });
+
+test('mouse-clicking First person gives Space to the world, not the camera button',{timeout:45000},async t=>{
+ const v=await start(t,{width:1160,height:780,touch:false,seed:null}),p=v.page;
+ await enter(p,false);
+ await p.locator('#playerView').click();
+ await p.waitForFunction(()=>player?.firstPerson);
+ const trace=[];
+ await p.exposeFunction('walkKeyReceipt',data=>trace.push(data));
+ await p.evaluate(()=>{
+  for(const type of ['keydown','keyup','click'])document.addEventListener(type,e=>{
+   if(type==='click'&&e.target.closest('button')?.id!=='playerView'||type!=='click'&&e.code!=='Space')return;
+   window.walkKeyReceipt({type,key:e.key,target:e.target.id,trusted:e.isTrusted,prevented:e.defaultPrevented,firstPerson:!!player?.firstPerson})
+  });
+ });
+ const initial=await p.evaluate(()=>({focus:document.activeElement.id,speed}));
+ await p.keyboard.press('Space');
+ assert.equal(await p.evaluate(()=>!!player?.firstPerson),true,'Space toggled the clicked camera: '+JSON.stringify({initial,trace}));
+ await p.waitForFunction(()=>player?.jump>.02||player?.vy>.02);
+ assert.equal(await p.evaluate(()=>speed),initial.speed,'Space must not change simulation speed while walking');
+ await p.waitForFunction(()=>player?.jump===0&&player?.vy===0);
+ await p.keyboard.down('Space');
+ await p.waitForFunction(()=>player?.jump>.02||player?.vy>.02);
+ await p.waitForFunction(()=>player?.jump===0&&player?.vy===0);
+ await p.keyboard.down('Space'); // the second down is a trusted repeat, not a fresh jump.
+ assert.equal(await p.evaluate(()=>player?.vy),0);
+ await p.keyboard.up('Space');
+ assert.equal(await p.evaluate(()=>!!player?.firstPerson),true);
+ await p.keyboard.press('Escape');
+ await p.waitForFunction(()=>!player);
+ assert.ok(trace.some(e=>e.type==='keydown'&&e.trusted&&e.prevented),JSON.stringify(trace));
+ noErrors(v);
+});
+
+test('Space still activates an intentionally keyboard-focused walk control and then returns to jumping',{timeout:45000},async t=>{
+ const v=await start(t,{width:1160,height:780,touch:false,seed:null}),p=v.page;
+ await enter(p,false);
+ // Tabbing remains available; test the native Space action when control focus is intentional.
+ await p.keyboard.press('Tab');
+ await p.locator('#playerView').focus();
+ await p.keyboard.press('Space');
+ await p.waitForFunction(()=>player?.firstPerson);
+ assert.equal(await p.evaluate(()=>document.activeElement.id),'view');
+ await p.keyboard.press('Space');
+ await p.waitForFunction(()=>player?.jump>.02||player?.vy>.02);
+ assert.ok(await p.evaluate(()=>!!player.firstPerson));
+ await p.keyboard.press('Escape');
+ await p.waitForFunction(()=>!player);
+ noErrors(v);
+});

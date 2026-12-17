@@ -1738,13 +1738,53 @@ function livestockMesh(a,leg,tilt,lod=false){
   for(const f of [-1,1])for(const r of [-1,1]){let st=v.length;const z=r*.36;cube(f*.266,0,z,.151,.25,.16,'#463b35');transformGeometry(st,0,0,0,0,f*r*leg,.25,z);}
  }
 }
+// This is a view of the living herd, not a change to simulation or pen storage.
+const PEN_DISPLAY_FULL=5, PEN_DISPLAY_CAP={cow:2,sheep:1,pig:1,chicken:1};
+function visiblePenLivestock(all=animalList()){
+ const byPen=new Map(),rendered=[];
+ for(const a of all){
+  if(a.pen==null){rendered.push(a);continue;}
+  let list=byPen.get(a.pen);if(!list){list=[];byPen.set(a.pen,list)}list.push(a);
+ }
+ // Preserve actively led or inspected livestock, drawing it instead of a representative when possible.
+ const focus=selected?.kind==='animal'?selected.id:null;
+ const led=byPen.size?new Set(workers().map(w=>w.herd?.animal).filter(Boolean)):null;
+ for(const list of byPen.values()){
+  if(list.length<=PEN_DISPLAY_FULL){rendered.push(...list);continue;}
+  const counts=new Map(),keep=new Set();
+  for(const a of list)if(a.id===focus||led.has(a.id)){keep.add(a.id);counts.set(a.kind,(counts.get(a.kind)||0)+1);}
+  // Slots from animalList are ascending and stable across movement, camera changes and reloads.
+  for(const a of list){
+   if(keep.has(a.id))continue;
+   const count=counts.get(a.kind)||0;if(count>=(PEN_DISPLAY_CAP[a.kind]||1))continue;
+   keep.add(a.id);counts.set(a.kind,count+1);
+  }
+  for(const a of list)if(keep.has(a.id))rendered.push(a);
+ }
+ return rendered;
+}
+function scaleLivestockMesh(start,kind){
+ const sheep=kind==='sheep';if(!sheep&&kind!=='cow')return;
+ const sx=sheep?.80:.89,sy=sheep?.90:.89,sz=sheep?.87:.89;
+ for(let i=start;i<v.length;i+=9){
+  v[i]*=sx;v[i+1]*=sy;v[i+2]*=sz;
+  if(sheep){const nx=v[i+3]/sx,ny=v[i+4]/sy,nz=v[i+5]/sz,l=Math.hypot(nx,ny,nz);v[i+3]=nx/l;v[i+4]=ny/l;v[i+5]=nz/l;}
+ }
+}
+function renderedAnimalHeight(a){let b=a.pen==null?null:buildings().find(b=>b.id===a.pen);return b?foundationHeight(b.x,b.z,specs.pen.size)+.025:supportHeight(a.x,a.z,.43);}
+function renderedAnimalBounds(a){
+ const ang=a.angle||0,c=Math.abs(Math.cos(ang)),s=Math.abs(Math.sin(ang));
+ const cow=a.kind==='cow',sheep=a.kind==='sheep',chicken=a.kind==='chicken';
+ const w=cow?.54:sheep?.45:chicken?.32:.40, d=cow?.91:sheep?.77:chicken?.42:.70;
+ return [renderedAnimalHeight(a),c*w+s*d,s*w+c*d,cow?1.38:sheep?.93:chicken?.78:1.07];
+}
 function animalModel(a,now){let start=v.length;let kind=a.kind,phase=a.distance*9,walking=speed>0?(a.gait??(a.moving?1:0)):0,leg=Math.sin(phase)*.34*walking,headTilt=Math.sin(S.elapsed*.8+a.homeX)*.075*(1-walking);const pen=a.pen&&buildings().find(b=>b.id===a.pen),leader=workers().find(w=>w.herd?.animal===a.id);const y=pen?foundationHeight(pen.x,pen.z,specs.pen.size)+.025:leader?.herd?.animalY??supportHeight(a.x,a.z,.43);yOffset=0;let body=kind==='sheep'?'#e3dbc8':kind==='cow'?'#65483b':kind==='pig'?'#dc9a91':'#eee9d9',face=kind==='sheep'?'#827e73':kind==='cow'?'#875d4b':kind==='pig'?'#e7a49c':'#f1e8da',foot=kind==='chicken'?'#d7a749':'#51453c';
 if(kind==='chicken'){cube(0,.20,0,.38,.38,.48,body);cube(0,.44,.13,.29,.33,.29,face);cube(0,.48,.32,.20,.105,.14,'#daa139');cube(0,.36,.29,.095,.15,.05,'#b34e43');for(let q of [-1,1]){cube(q*.09,.61,.288,.065,.064,.021,'#eee9d9');cube(q*.09,.622,.302,.035,.044,.015,'#332e2a');cube(q*.18,.29,-.02,.09,.23,.29,'#d9d4c6');let l=v.length;cube(q*.085,.035,0,.045,.20,.05,foot);cube(q*.085,0,.06,.09,.05,.15,foot);transformGeometry(l,0,0,0,0,q*leg,.23,0)}cube(0,.38,-.29,.19,.22,.15,body)}else if(kind==='cow'||kind==='sheep'){livestockMesh(a,leg,headTilt);
 }else{const body='#dc9a91',face='#e7a49c',w=.57,d=.80,h=.54,lo=.31;
 cube(0,lo,0,w,h,d,body);let head=v.length;cube(0,lo+h*.52,d/2+.17,w*.72,h*.76,.43,face);cube(0,lo+h*.45,d/2+.39,w*.58,.17,.14,'#bb746e');for(let q of [-1,1]){cube(q*w*.235,lo+h*.94,d/2+.405,.088,.085,.024,'#eee9dd');cube(q*w*.235,lo+h*.951,d/2+.424,.047,.058,.018,'#312a29');cube(q*w*.40,lo+h*1.06,d/2+.12,.15,.115,.18,face);cube(q*.09,lo+h*.50,d/2+.47,.04,.04,.01,'#885650')}transformGeometry(head,0,0,0,0,headTilt,lo+h*.75,d/2);for(let q of [-1,1])for(let r of [-1,1]){let l=v.length;cube(q*w*.31,.04,r*d*.32,.13,lo+.07,.15,body);cube(q*w*.31,0,r*d*.32+.02,.15,.10,.18,foot);transformGeometry(l,0,0,0,0,q*r*leg,lo+.05,r*d*.32)}cube(0,lo+h*.65,-d/2-.05,.1,.13,.15,body)}
-transformGeometry(start,a.x,y,a.z,a.angle);raiseGeometry(start)}
+scaleLivestockMesh(start,kind);transformGeometry(start,a.x,y,a.z,a.angle);raiseGeometry(start)}
 function raiseGeometry(start){let lift=0;for(let i=start;i<v.length;i+=9){let x=v[i],z=v[i+2],g=bridgeAt(x,z)?bridgeDeckHeight(x,z):ground(Math.round(x),Math.round(z));lift=Math.max(lift,g+.015-v[i+1])}if(lift>0)for(let i=start;i<v.length;i+=9)v[i+1]+=lift}
-let dynamicView=null,dynamicCounts={};function prepareDynamicView(){let eye=eyePosition(),f=norm(sub(target,eye)),r=norm(cross(f,[0,1,0])),u=cross(r,f);dynamicView={eye,f,r,u,aspect:Math.max(.4,canvas.clientWidth/Math.max(1,canvas.clientHeight)),tan:Math.tan(.73/2)};dynamicCounts={full:0,lod:0,culled:0}}function dynamicVisible(x,z,pad=8){let {eye,f,r,u,aspect,tan}=dynamicView,v=[x-eye[0],2-eye[1],z-eye[2]],d=dot(v,f);if(d< -pad)return false;return Math.abs(dot(v,r))<=Math.max(0,d)*tan*aspect+pad&&Math.abs(dot(v,u))<=Math.max(0,d)*tan+pad}function distantActor(x,z){let {eye,f}=dynamicView;return dot([x-eye[0],2-eye[1],z-eye[2]],f)>Math.min(42,canvas.clientHeight/18)||dynamicCounts.full>=adaptiveActorBudget}function animateAnimals(now){for(let a of animalList()){if(!dynamicVisible(a.x,a.z)){dynamicCounts.culled++;continue}if(distantActor(a.x,a.z)&&!a.pen){let y=supportHeight(a.x,a.z,.43),c=a.kind==='cow'?'#79523f':a.kind==='pig'?'#dc9a91':'#deddd1';yOffset=0;if(a.kind==='cow'||a.kind==='sheep'){let st=v.length;livestockMesh(a,0,0,true);transformGeometry(st,a.x,y,a.z,a.angle)}else{cube(a.x,y,a.z,.65,.42,.48,c);cube(a.x,y+.25,a.z+.32,.30,.30,.30,c)}dynamicCounts.lod++}else{animalModel(a,now);dynamicCounts.full++}}}
+let dynamicView=null,dynamicCounts={};function prepareDynamicView(){let eye=eyePosition(),f=norm(sub(target,eye)),r=norm(cross(f,[0,1,0])),u=cross(r,f);dynamicView={eye,f,r,u,aspect:Math.max(.4,canvas.clientWidth/Math.max(1,canvas.clientHeight)),tan:Math.tan(.73/2)};dynamicCounts={full:0,lod:0,culled:0}}function dynamicVisible(x,z,pad=8){let {eye,f,r,u,aspect,tan}=dynamicView,v=[x-eye[0],2-eye[1],z-eye[2]],d=dot(v,f);if(d< -pad)return false;return Math.abs(dot(v,r))<=Math.max(0,d)*tan*aspect+pad&&Math.abs(dot(v,u))<=Math.max(0,d)*tan+pad}function distantActor(x,z){let {eye,f}=dynamicView;return dot([x-eye[0],2-eye[1],z-eye[2]],f)>Math.min(42,canvas.clientHeight/18)||dynamicCounts.full>=adaptiveActorBudget}function animateAnimals(now){for(let a of visiblePenLivestock()){if(!dynamicVisible(a.x,a.z)){dynamicCounts.culled++;continue}if(distantActor(a.x,a.z)&&!a.pen){let y=supportHeight(a.x,a.z,.43),c=a.kind==='cow'?'#79523f':a.kind==='pig'?'#dc9a91':'#deddd1';yOffset=0;if(a.kind==='cow'||a.kind==='sheep'){let st=v.length;livestockMesh(a,0,0,true);scaleLivestockMesh(st,a.kind);transformGeometry(st,a.x,y,a.z,a.angle)}else{cube(a.x,y,a.z,.65,.42,.48,c);cube(a.x,y+.25,a.z+.32,.30,.30,.30,c)}dynamicCounts.lod++}else{animalModel(a,now);dynamicCounts.full++}}}
 
 const sub=(a,b)=>a.map((x,i)=>x-b[i]),dot=(a,b)=>a.reduce((s,x,i)=>s+x*b[i],0),cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]],norm=a=>{let l=Math.hypot(...a);return a.map(x=>x/l)};
 function look(eye,at){let z=norm(sub(eye,at)),x=norm(cross([0,1,0],z)),y=cross(z,x);return [x[0],y[0],z[0],0,x[1],y[1],z[1],0,x[2],y[2],z[2],0,-dot(x,eye),-dot(y,eye),-dot(z,eye),1]}
@@ -2490,7 +2530,7 @@ let inspectTool=false;function toggleInspect(){if(expandMode)toggleExpansion(fal
 function pickWorld(cx,cy){let ray=screenRay(cx,cy),hits=[];function test(kind,id,x,z,y,rx,rz,height){let d=rayBox(ray,[x-rx,y,z-rz],[x+rx,y+height,z+rz]);if(Number.isFinite(d))hits.push({kind,id,d})}
 for(let d of discoveries().filter(d=>d.realm===R()&&!d.claimed))test('discovery',d.id,d.x,d.z,ground(d.x,d.z),.55,.55,.9);for(let e of S.events.filter(e=>onrealm(e)&&e.hp>0))test('hostile',e.id,e.x,e.z,e.kind==='dragon'?5:ground(Math.round(e.x),Math.round(e.z)),e.kind==='dragon'?2:.5,e.kind==='dragon'?2:.5,e.kind==='dragon'?3:1.9);for(let w of workers()){if(w.sleepState==='indoors'||w.insideMineId||w.insideMayorHall)continue;if(w.sleepState==='camp'){const b=campSleepBounds(w);test('worker',w.id,b.x,b.z,b.y,b.rx,b.rz,b.h);continue}let tower=w.station&&buildings().find(b=>b.id===w.station&&complete(b));let x=tower?tower.x:w.x,z=tower?tower.z:w.z,y=tower?ground(x,z)+3.9:bridgeAt(x,z)?bridgeDeckHeight(x,z):Math.max(-.35,ground(Math.round(x),Math.round(z)));test('worker',w.id,x,z,y,isChild(w)?.30:.45,isChild(w)?.28:.4,isChild(w)?1.15:1.85)}
 if(traderVisible()){let t=S.trader;test('trader',t.id,t.x,t.z,Math.max(-.35,ground(Math.round(t.x),Math.round(t.z))),.43,.38,1.85)}
-{let p=campChest();test('chest','camp',p.x,p.z,townHeight(),.51,.51,.72);if(R()==='Overworld'){let c=townPosition(),y=townHeight(),q=S.townPosition?2:1.48;test('town','core',c.x,c.z,y,q,q,.20);if(!civicCore()){for(let [x,z,rx,height] of [[0,.24,.36,.65],[.7,-.7,.36,.6],[-1.5,.8,.19,2.5]]){let p=townLocal(x,z);test('town','core',p.x,p.z,y,rx,rx,height)}}}for(let a of animalList())test('animal',a.id,a.x,a.z,supportHeight(a.x,a.z,.43),.55,.69,1.3);for(let n of makeNodes(R())){if(resourceHidden(n)||blocked(n.x,n.z)||n.type==='animals'||S.depleted[n.id]&&n.type!=='wood'||n.type==='wood'&&growStage(n)===0)continue;let tree=n.type==='wood';test('resource',n.id,n.x,n.z,ground(n.x,n.z),tree?.85:.48,tree?.85:.48,tree?3.8:.9)}}
+{let p=campChest();test('chest','camp',p.x,p.z,townHeight(),.51,.51,.72);if(R()==='Overworld'){let c=townPosition(),y=townHeight(),q=S.townPosition?2:1.48;test('town','core',c.x,c.z,y,q,q,.20);if(!civicCore()){for(let [x,z,rx,height] of [[0,.24,.36,.65],[.7,-.7,.36,.6],[-1.5,.8,.19,2.5]]){let p=townLocal(x,z);test('town','core',p.x,p.z,y,rx,rx,height)}}}for(let a of visiblePenLivestock())test('animal',a.id,a.x,a.z,...renderedAnimalBounds(a));for(let n of makeNodes(R())){if(resourceHidden(n)||blocked(n.x,n.z)||n.type==='animals'||S.depleted[n.id]&&n.type!=='wood'||n.type==='wood'&&growStage(n)===0)continue;let tree=n.type==='wood';test('resource',n.id,n.x,n.z,ground(n.x,n.z),tree?.85:.48,tree?.85:.48,tree?3.8:.9)}}
 for(let b of buildings()){let q=specs[b.type].size/2,height=b.hp<=0?.7:!complete(b)?Math.max(.65,b.progress*3):['farm','melon','pen','road','cobble','quartz','bridge','fishdock','redwire','lever'].includes(b.type)?1.0:['tower','ballista','hall'].includes(b.type)?5.5:b.type==='wall'?2.2:b.type==='lamp'?2.5:b.type==='well'?2.8:4.8;test(b.type==='civic'?'town':'building',b.type==='civic'?'core':b.id,b.x,b.z,b.type==='civic'?townHeight():foundationHeight(b.x,b.z,specs[b.type].size),q,q,['civic','castle','palace'].includes(b.type)?7.5:height+Math.max(0,levelOf(b)-1)*.7)}
 hits.sort((a,b)=>a.d-b.d);return hits[0]||null}
 
@@ -3014,7 +3054,7 @@ function selectionBounds(){
   let tower=w.station&&buildings().find(b=>b.id===w.station&&complete(b)),x=tower?tower.x:w.x,z=tower?tower.z:w.z,y=tower?foundationHeight(x,z,specs[tower.type].size)+3.9:supportHeight(x,z,.33);
   return box(x,z,y-.025,.53,.53,isChild(w)?1.25:1.95)
  }
- if(selected.kind==='animal'){let a=animalList().find(a=>a.id===selected.id);if(!a)return null;let q=a.kind==='cow'?.86:a.kind==='chicken'?.36:.66;return box(a.x,a.z,supportHeight(a.x,a.z,.43)-.025,q,q,a.kind==='cow'?1.7:a.kind==='chicken'?.88:1.4)}
+ if(selected.kind==='animal'){let a=visiblePenLivestock().find(a=>a.id===selected.id);if(!a)return null;let [y,w,d,h]=renderedAnimalBounds(a);return box(a.x,a.z,y-.025,w,d,h)}
  if(selected.kind==='resource'){let n=makeNodes(R()).find(n=>n.id===selected.id);if(!n||resourceHidden(n)||blocked(n.x,n.z)||S.depleted[n.id]&&growStage(n)===0)return null;let stage=growStage(n),tree=n.type==='wood',q=tree?(stage===1?.32:stage===2?.72:1.16):.76;return box(n.x,n.z,ground(n.x,n.z)-.025,q,q,tree?(stage===1?1.1:stage===2?2.6:4.7):1.25)}
  if(selected.kind==='town'){let b=civicCore(),p=townPosition(),q=S.townPosition?2.05:1.72;return box(p.x,p.z,townHeight(),q,q,b?(b.progress<1?.85:4.8+levelOf(b)*.66):2.5)}if(selected.kind==='chest'){let p=campChest();return box(p.x,p.z,townHeight(),.57,.57,.85)}
  if(selected.kind==='block'){let {x,z}=selected;return box(x,z,(wet(x,z)?-.49:ground(x,z))+.035,.5,.5,.10)}
@@ -3482,9 +3522,12 @@ function setWalkCapture(element,id,release=false){
  try{if(release){if(element?.hasPointerCapture?.(id))element.releasePointerCapture(id)}else element?.setPointerCapture?.(id)}
  catch(error){if(error?.name!=='InvalidStateError'&&error?.name!=='NotFoundError')throw error}
 }
+// Returning focus to the play surface keeps Space from replaying a clicked HUD button.
+function focusWalkWorld(){canvas.focus({preventScroll:true})}
 function beginPlayerLook(e){
  e.preventDefault();
  if(playerLook||document.pointerLockElement===canvas)return;
+ if(e.pointerType==='mouse')focusWalkWorld();
  playerLook={id:e.pointerId,x:e.clientX,y:e.clientY};
  if(player.firstPerson&&e.pointerType==='mouse'&&e.button===0&&canvas.requestPointerLock){
   // Pointer lock can retire the current mouse pointer immediately. Reserve
@@ -3506,11 +3549,25 @@ function endPlayerStick(id=null){
  if(pointer!==null)setWalkCapture($('playerJoystick'),pointer,true)
 }
 function playerHeight(x,z){return guardGround(x,z)}
-function playerStart(){if(player)return playerStop();let p=townLocal(0,2.6),spots=[p];for(let r=1;r<=8;r++)for(let i=0;i<16;i++)spots.push({x:p.x+Math.cos(i*Math.PI/8)*r,z:p.z+Math.sin(i*Math.PI/8)*r});let spawn=spots.find(q=>walkable(q.x,q.z));if(!spawn)return toast('No safe spawn near town square');stopFollowing();if(expandMode)toggleExpansion(false);resetTools();closeModal();window.gameHUD?.hidePanels();playerCamera={az,el,distance,target:target.slice()};player={id:-999,kind:'visitor',role:'Idle',name:'Visitor',gender:'male',hairStyle:0,hairColor:0,skinTone:1,x:spawn.x,z:spawn.z,realm:R(),angle:az+Math.PI,walkDistance:0,phase:'seek',jump:0,vy:0,y:playerHeight(spawn.x,spawn.z),moving:false};playerKeys.clear();endPlayerStick();distance=5.8;el=.42;target=[player.x,player.y+1,player.z];document.body.classList.add('player-mode');$('playerControls').hidden=false;$('playerView').textContent='First person';$('playerCrosshair').hidden=true;$('playerEnter').textContent='Exit walk';lastDynamic=0;toast(touchGame()?'Walk mode · Move with the stick, drag the world to look':'Walk mode · WASD / arrows, Space to jump, Esc to exit')}
-function playerStop(){if(!player)return;if(document.pointerLockElement===canvas)document.exitPointerLock();player=null;playerKeys.clear();endPlayerStick();endPlayerLook();document.body.classList.remove('player-mode');$('playerControls').hidden=true;$('playerEnter').textContent='Walk around';if(playerCamera){({az,el,distance,target}=playerCamera);playerCamera=null}lastDynamic=0;renderUI()}
+function playerStart(){if(player)return playerStop();const focusOrigin=document.activeElement;let p=townLocal(0,2.6),spots=[p];for(let r=1;r<=8;r++)for(let i=0;i<16;i++)spots.push({x:p.x+Math.cos(i*Math.PI/8)*r,z:p.z+Math.sin(i*Math.PI/8)*r});let spawn=spots.find(q=>walkable(q.x,q.z));if(!spawn)return toast('No safe spawn near town square');stopFollowing();if(expandMode)toggleExpansion(false);resetTools();closeModal();window.gameHUD?.hidePanels();playerCamera={az,el,distance,target:target.slice(),focusOrigin};player={id:-999,kind:'visitor',role:'Idle',name:'Visitor',gender:'male',hairStyle:0,hairColor:0,skinTone:1,x:spawn.x,z:spawn.z,realm:R(),angle:az+Math.PI,walkDistance:0,phase:'seek',jump:0,vy:0,y:playerHeight(spawn.x,spawn.z),moving:false};playerKeys.clear();endPlayerStick();distance=5.8;el=.42;target=[player.x,player.y+1,player.z];document.body.classList.add('player-mode');$('playerControls').hidden=false;$('playerView').textContent='First person';$('playerCrosshair').hidden=true;$('playerEnter').textContent='Exit walk';focusWalkWorld();lastDynamic=0;toast(touchGame()?'Walk mode · Move with the stick, drag the world to look':'Walk mode · WASD / arrows, Space to jump, Esc to exit')}
+function playerStop(){
+ if(!player)return;
+ const active=document.activeElement,restoreFocus=active===canvas||$('playerControls').contains(active),origin=playerCamera?.focusOrigin;
+ if(document.pointerLockElement===canvas)document.exitPointerLock();
+ player=null;playerKeys.clear();endPlayerStick();endPlayerLook();
+ document.body.classList.remove('player-mode');$('playerControls').hidden=true;$('playerEnter').textContent='Walk around';
+ if(playerCamera){({az,el,distance,target}=playerCamera);playerCamera=null}
+ lastDynamic=0;renderUI();
+ if(restoreFocus&&!blockingWorldInput()){
+  const fallback=touchGame()?$('playerQuick'):$('quickSettings');
+  if(modalControlVisible(origin,document.body))origin.focus({preventScroll:true});
+  else if(modalControlVisible(fallback,document.body))fallback.focus({preventScroll:true})
+ }
+}
 function playerJump(){if(player&&Math.abs(player.y-playerHeight(player.x,player.z))<.06&&player.vy<=0)player.vy=5.5}
-function playerViewTarget(){if(!player)return;let p=player;target=p.firstPerson?[p.x-Math.sin(az)*Math.cos(el),p.y+1.48-Math.sin(el),p.z-Math.cos(az)*Math.cos(el)]:[p.x,p.y+1,p.z]}function playerToggleView(){if(!player)return;endPlayerLook();player.firstPerson=!player.firstPerson;if(player.firstPerson){player.thirdDistance=distance;el=0}else{distance=player.thirdDistance||5.8;el=.42;if(document.pointerLockElement===canvas)document.exitPointerLock()}$('playerView').textContent=player.firstPerson?'Third person':'First person';$('playerCrosshair').hidden=!player.firstPerson;playerViewTarget();lastDynamic=0}function playerTick(dt){if(!player)return;if(player.realm!==R()){playerStop();return}let p=player,axis=(a,b)=>Number(playerKeys.has(a))-Number(playerKeys.has(b)),forward=axis('w','s')+axis('arrowup','arrowdown')-playerStick.y,side=axis('d','a')+axis('arrowright','arrowleft')+playerStick.x,len=Math.hypot(forward,side);if(len>1){forward/=len;side/=len}let vx=-Math.sin(az)*forward+Math.cos(az)*side,vz=-Math.cos(az)*forward-Math.sin(az)*side,step=dt*(playerKeys.has('shift')?5.6:3.6),oldX=p.x,oldZ=p.z;let attempt=(x,z)=>{if(!walkable(x,z)||!segmentClear(p.x,p.z,x,z)||playerHeight(x,z)>p.y+.52)return false;p.x=x;p.z=z;return true};if(len>.08){p.angle=Math.atan2(vx,vz);if(!attempt(p.x+vx*step,p.z+vz*step)){attempt(p.x+vx*step,p.z);attempt(p.x,p.z+vz*step)}}let moved=Math.hypot(p.x-oldX,p.z-oldZ);p.moving=moved>.0001;p.walkDistance+=moved;let floor=playerHeight(p.x,p.z);p.vy-=15*dt;p.y+=p.vy*dt;if(p.y<=floor){p.y=floor;p.vy=0}p.jump=Math.max(0,p.y-floor);playerViewTarget();}
+function playerViewTarget(){if(!player)return;let p=player;target=p.firstPerson?[p.x-Math.sin(az)*Math.cos(el),p.y+1.48-Math.sin(el),p.z-Math.cos(az)*Math.cos(el)]:[p.x,p.y+1,p.z]}function playerToggleView(){if(!player)return;endPlayerLook();player.firstPerson=!player.firstPerson;if(player.firstPerson){player.thirdDistance=distance;el=0}else{distance=player.thirdDistance||5.8;el=.42;if(document.pointerLockElement===canvas)document.exitPointerLock()}$('playerView').textContent=player.firstPerson?'Third person':'First person';$('playerCrosshair').hidden=!player.firstPerson;playerViewTarget();focusWalkWorld();lastDynamic=0}function playerTick(dt){if(!player)return;if(player.realm!==R()){playerStop();return}let p=player,axis=(a,b)=>Number(playerKeys.has(a))-Number(playerKeys.has(b)),forward=axis('w','s')+axis('arrowup','arrowdown')-playerStick.y,side=axis('d','a')+axis('arrowright','arrowleft')+playerStick.x,len=Math.hypot(forward,side);if(len>1){forward/=len;side/=len}let vx=-Math.sin(az)*forward+Math.cos(az)*side,vz=-Math.cos(az)*forward-Math.sin(az)*side,step=dt*(playerKeys.has('shift')?5.6:3.6),oldX=p.x,oldZ=p.z;let attempt=(x,z)=>{if(!walkable(x,z)||!segmentClear(p.x,p.z,x,z)||playerHeight(x,z)>p.y+.52)return false;p.x=x;p.z=z;return true};if(len>.08){p.angle=Math.atan2(vx,vz);if(!attempt(p.x+vx*step,p.z+vz*step)){attempt(p.x+vx*step,p.z);attempt(p.x,p.z+vz*step)}}let moved=Math.hypot(p.x-oldX,p.z-oldZ);p.moving=moved>.0001;p.walkDistance+=moved;let floor=playerHeight(p.x,p.z);p.vy-=15*dt;p.y+=p.vy*dt;if(p.y<=floor){p.y=floor;p.vy=0}p.jump=Math.max(0,p.y-floor);playerViewTarget();}
 function initPlayerControls(){
+ canvas.tabIndex=-1;
  const b=document.createElement('button');b.type='button';b.id='playerEnter';b.textContent='Walk around';b.onclick=playerStart;b.classList.add('tool-row');b.dataset.symbol='↟';$('home').after(b);
  const quick=document.createElement('button');quick.type='button';quick.id='playerQuick';quick.textContent='Walk';quick.onclick=playerStart;document.body.append(quick);
  const panel=document.createElement('div');panel.id='playerControls';panel.hidden=true;
