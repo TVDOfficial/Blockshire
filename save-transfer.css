@@ -1,0 +1,52 @@
+/* Only saved-world transfer dialogs; all other controls retain their styles. */
+.unified-hud #dialog[data-window="save-transfer"] {
+  --transfer-inset: max(8px, env(safe-area-inset-top, 0px), env(safe-area-inset-bottom, 0px));
+  max-block-size: min(680px, calc(var(--transfer-height, 100dvh) - 2 * var(--transfer-inset)));
+  transform: translateY(var(--transfer-shift, 0px));
+  width: min(100%, 540px);
+}
+#dialog[data-window="save-transfer"] :is(.transfer-mode,.transfer-compare) {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0,1fr));
+  margin: 12px 0;
+  gap: 8px;
+}
+#dialog[data-window="save-transfer"] button {
+  min-height: 44px;
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+#dialog[data-window="save-transfer"] .transfer-mode button {margin:0;min-width:0;text-align:left}
+#dialog[data-window="save-transfer"] [hidden] {display:none!important}
+#dialog[data-window="save-transfer"] label {
+  display:block;margin-top:12px;margin-bottom:4px;color:#e0ead7;font-weight:650;
+}
+#dialog[data-window="save-transfer"] .transfer-code {
+  display:block;resize:vertical;width:100%;min-width:0;min-height:70px;max-height:min(148px,26dvh);
+  margin:0;padding:8px 10px;color:#edf3ea;background:#141f1a;border:1px solid #9db58980;border-radius:8px;
+  font:16px/1.3 ui-monospace,monospace;overflow-wrap:anywhere;touch-action:pan-y;user-select:text;
+}
+#dialog[data-window="save-transfer"] .transfer-code:focus-visible {outline:2px solid #f3d48b;outline-offset:2px}
+#dialog[data-window="save-transfer"] .transfer-code[aria-invalid="true"] {border-color:#f0aa88}
+#dialog[data-window="save-transfer"] .transfer-status {min-height:1.4em;margin:8px 0;color:#f2e1a9;overflow-wrap:anywhere}
+#dialog[data-window="save-transfer"] .transfer-status[data-problem="true"] {color:#ffbc9c}
+#dialog[data-window="save-transfer"] .transfer-preview {
+  padding:9px 11px;border:1px solid #b5cba04d;border-radius:8px;background:#25392d;min-width:0;
+}
+#dialog[data-window="save-transfer"] .transfer-preview p {margin:4px 0 0;color:#d1e0cf}
+#dialog[data-window="save-transfer"] > .window-actions {flex-wrap:wrap;justify-content:space-between}
+#dialog[data-window="save-transfer"] > .window-actions button {flex:1 1 110px}
+.unified-hud #dialog[data-window="save-transfer"] > .window-actions .danger {
+  background:#69392e;color:#ffeddf;border-color:#c99583;
+}
+.unified-hud #dialog[data-window="save-transfer"] > .window-actions .danger:not(:disabled):hover {background:#81473a}
+@media (max-width:360px) {
+  #dialog[data-window="save-transfer"] .transfer-mode {grid-template-columns:minmax(0,1fr)}
+  #dialog[data-window="save-transfer"] .transfer-compare {gap:6px}
+  #dialog[data-window="save-transfer"] .transfer-compare .transfer-preview {padding:7px 8px}
+}
+@media (max-height:440px) {
+  .unified-hud #dialog[data-window="save-transfer"].management-screen > .game-window-header {min-height:50px;padding-block:4px}
+  #dialog[data-window="save-transfer"] > .window-actions {padding-block:4px}
+  .unified-hud #dialog[data-window="save-transfer"].management-screen > .window-scroll {padding-block:6px 10px}
+}
