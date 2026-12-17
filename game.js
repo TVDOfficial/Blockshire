@@ -761,14 +761,15 @@ window.openStoryQuest=id=>{let q=storyQuests().find(q=>q.id===id);if(!q)return;i
 
 
 /* Adaptive Chapter I onboarding, using real requirements rather than scripted clicks. */
-function onboardingActive(){return R()==='Overworld'&&chapterIndex()===0&&!S.progression.tutorialDismissed}
-function onboardingWorker(role){let p=localAdults().filter(w=>w.hp>0&&!w.regionalDuty&&!w.clearOrder&&!w.manualOrder&&!w.boatTrip&&!w.ferryOrder&&!w.autoBuild&&w.role!=='Builder'&&w.role!=='Mayor'&&!['Guard','Archer'].includes(w.role)&&!jobError(w,role));return p.find(w=>w.role===role)||p.find(w=>w.role==='Idle')||p.find(w=>!w.carry&&w.role!=='Farmer')||p[0]}
+function onboardingActive(){return R()==='Overworld'&&chapterIndex()===0&&!S.progression.tutorialDismissed&&!S.progression.onboardingGraduated}
+function onboardingWorker(role){let p=localAdults().filter(w=>w.hp>0&&!w.regionalDuty&&!w.clearOrder&&!w.manualOrder&&!w.boatTrip&&!w.ferryOrder&&!w.autoBuild&&w.role!=='Mayor'&&!['Guard','Archer'].includes(w.role)&&!jobError(w,role));return p.find(w=>w.role===role)||p.find(w=>w.role==='Idle'&&!w.carry)||p.find(w=>!w.carry&&w.role!=='Farmer'&&w.role!=='Builder')||p.find(w=>!w.carry&&w.role!=='Builder')||p.find(w=>!w.carry&&w.role==='Builder'&&!buildings().some(buildJob))||p.find(w=>w.carry&&w.role!=='Builder')}
 function onboardingPlan(q){
  if(!q||!onboardingActive())return null;
  const plan=(kind,tip,label,extra={})=>({kind,tip,label,...extra});
  const rolePlan=(role,reason,cost=null)=>{
   let w=onboardingWorker(role),name=w?.name||'a villager';
   if(!w)return plan('people','Choose an available adult to assign as '+role+'.','View villagers',{cost});
+  if(w.carry&&w.role!==role)return plan('waitWorker',name+' is carrying supplies. Let them deliver these before changing to '+role+'. '+reason,'Focus '+name,{worker:w,role,cost});
   if(w.role===role)return plan('waitWorker',name+' is already '+role.toLowerCase()+'. '+reason+' '+(nightHours()?'Wait for daylight.':workerStatus(w)+'. Let the game run.'),'Focus '+name,{worker:w,role,cost});
   return plan('role',reason+' Select '+name+', open Profession, then choose '+role+'.','Change '+name+' to '+role,{worker:w,role,cost});
  };
@@ -783,6 +784,7 @@ function onboardingPlan(q){
   let cost=specs[type].cost,missing=Object.entries(cost).filter(([k,n])=>(S.r[k]||0)<n);
   if(missing.length){let [k,n]=missing[0],role={wood:'Woodcutter',stone:'Miner',ore:'Miner',food:'Forager'}[k],need=Math.ceil(n-(S.r[k]||0)),why='Need '+need+' more '+k+'. '+reason;
    if(k==='gold')return goldPlan(cost);
+   if(role==='Forager'&&has('farm')&&localAdults().some(w=>!jobError(w,'Farmer')))role='Farmer';
    if(storageFree()<=0)return plan('storage','Storage is full. Make room before gathering more supplies.','View storage',{cost});
    if(role)return rolePlan(role,why,cost);
    return plan('requirements','Gather '+need+' more '+k+' before building.','View requirements',{cost});
@@ -825,7 +827,7 @@ function onboardingAction(p){if(!p)return false;closeModal();switch(p.kind){
  case 'storage':window.openTownStorage();break;
  default:return false;
  }return true}
-function onboardingComplete(){let p=S.progression;if(!p||p.onboardingGraduated||!p.guideWelcome||p.tutorialDismissed||chapterIndex()===0||!chapterGoals.every(q=>p.goals[q.id])||$('modal').classList.contains('show')||!$('loading').classList.contains('hidden'))return;p.onboardingGraduated=true;tutorialClear();saveGame(true);modal('<div class="eyebrow">Chapter I complete</div><h1>Your settlement is ready!</h1><p>You have learned to assign and change professions, collect supplies, build homes and farms, claim land and defend your people.</p><p>From Chapter II onward, you are in charge. The quest journal and its help button remain available whenever you need them.</p><button class="gold" onclick="closeModal()">Continue to Chapter II</button>')}
+function onboardingComplete(){let p=S.progression;if(!p||p.onboardingGraduated||p.tutorialDismissed||chapterIndex()===0||!chapterGoals.every(q=>p.goals[q.id])||$('modal').classList.contains('show')||!$('loading').classList.contains('hidden'))return;p.onboardingGraduated=true;tutorialClear();saveGame(true);modal('<div class="eyebrow">Chapter I complete</div><h1>Your settlement is ready!</h1><p>You have learned to assign and change professions, collect supplies, build homes and farms, claim land and defend your people.</p><p>From Chapter II onward, you are in charge. The quest journal and its help button remain available whenever you need them.</p><button class="gold" onclick="closeModal()">Continue to Chapter II</button>')}
 
 let tutorialHighlighted=null,tutorialWorldPoint=null,tutorialWorldLabel='',tutorialFrameAt=0;
 function tutorialVisible(el){return !!el&&el.getClientRects().length>0&&getComputedStyle(el).visibility!=='hidden'}
@@ -873,7 +875,7 @@ function tutorialGuide(){
   else if(left){targetEl=find('#people [onclick="inspectWorker('+plan.worker.id+')"]')}
   else targetEl=nav('people');
  }
- else if(plan.kind==='waitWorker'){world=plan.worker;worldLabel=plan.worker.name+' · '+plan.worker.role;height=2}
+ else if(plan.kind==='waitWorker'){world=plan.worker;worldLabel=plan.worker.name+' · '+plan.worker.role;height=2;if(speed===0)tip='Press Play to resume the simulation. '+tip}
  else if(plan.kind==='construction'||plan.kind==='arrival'){world=plan.building;worldLabel=plan.kind==='arrival'?'Vacant cottage':'Construction in progress';height=2}
  else if(plan.kind==='build'){
   if(mode===plan.type){targetEl=$('placementControls');tip='Tap or click clear, dry land when the placement preview is green. Rotate if needed.';if(hover){world=hover;worldLabel='Place building';height=.3}}
@@ -883,6 +885,7 @@ function tutorialGuide(){
  else if(plan.kind==='expand'){if(expandMode){if(right&&selected?.kind==='territory'){targetEl=sel.querySelector('[onclick^="claimTerritory("]');tip=targetEl&&!targetEl.disabled?'Press Claim territory to purchase this plot.':'Select an affordable gold-outlined neighbouring plot.'}else{targetEl=$('expandLegend');tip='Tap a gold-outlined neighbouring plot to inspect it.'}}else targetEl=nav('map')}
  else if(plan.kind==='trade'||plan.kind==='waitGold'){if(traderVisible()){world=S.trader;worldLabel='Travelling trader';height=2}targetEl=find('#questGuide .quest-go,#questGuide .quest-summary')}
  else if(plan.kind==='people')targetEl=nav('people');
+ else if(plan.kind==='storage'){targetEl=find('.storage-hud')||find('#moreResources');}
 
  if(world)tutorialPoint(world,worldLabel,height);
  if(!tutorialVisible(targetEl)&&!['waitWorker','construction','arrival'].includes(plan.kind))targetEl=find('#questGuide .quest-go,#questGuide .quest-summary');
@@ -890,7 +893,7 @@ function tutorialGuide(){
  el.hidden=!questCollapsed&&document.body.dataset.hudPanel==='none';let msg=el.querySelector('span');if(msg.textContent!==tip)msg.textContent=tip;
 }
 window.dismissTutorial=()=>{S.progression.tutorialDismissed=true;$('tutorialHint').hidden=true;$('dialog').querySelector('.guide-modal-tip')?.remove();tutorialClear();saveGame(true)};
-window.restartTutorial=()=>{S.progression.tutorialDismissed=false;S.progression.guideSeen={};questCollapsed=false;saveGame(true);renderQuestGuide();tutorialGuide()};
+window.restartTutorial=()=>{if(chapterIndex()>0){toast('Chapter I is complete. Use the quest journal for optional instructions.');return}S.progression.tutorialDismissed=false;S.progression.guideSeen={};questCollapsed=false;saveGame(true);renderQuestGuide();tutorialGuide()};
 
 let questRefreshAt=0,questCollapsed=false;try{let stored=localStorage.getItem(KEY+'-quest-compact');questCollapsed=stored===null?matchMedia('(pointer:coarse), (max-width:740px)').matches:stored==='1'}catch(_){}
 window.toggleQuestWidget=()=>{questCollapsed=!questCollapsed;try{localStorage.setItem(KEY+'-quest-compact',questCollapsed?'1':'0')}catch(_){};renderQuestGuide();tutorialGuide()};
