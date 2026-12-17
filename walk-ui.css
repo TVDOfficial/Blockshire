@@ -12,15 +12,26 @@
   top: calc(110px + env(safe-area-inset-top, 0px));
   right: max(14px, env(safe-area-inset-right, 0px));
 }
+#playerActions { z-index: 2 }
 #playerActions button {
-  min-height: 44px; padding: 9px 12px; white-space: nowrap;
-  background: #20382b; border: 1px solid #a6bd91; border-radius: 10px;
+  min-height: 44px; padding: 7px 12px; white-space: nowrap;
+  color: #e8e9dc; background: #172722e8; border: 1px solid #829179a8; border-radius: 7px;
+  box-shadow: 0 2px 5px #09130d55; font-size: .88rem
 }
+#walkKitToggle[aria-expanded=true] { color: #f4db9f; border-color: #d9b970 }
 #playerControls button:focus-visible { outline: 2px solid #f0d286; outline-offset: 2px }
 #playerCrosshair {
-  position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%);
-  font: 24px sans-serif; text-shadow: 0 1px 3px #000;
+  position: absolute; z-index: 2; left: 50%; top: 50%; width: 15px; height: 15px;
+  transform: translate(-50%, -50%); color: #f0ece0e8; filter: drop-shadow(0 0 1.5px #07150f);
+  pointer-events: none
 }
+#playerCrosshair::before,#playerCrosshair::after {
+  position: absolute; content: ''; background: linear-gradient(to right,currentColor 0 30%,transparent 30% 70%,currentColor 70%)
+}
+#playerCrosshair::before { width: 100%; height: 1px; left: 0; top: 7px }
+#playerCrosshair::after { width: 100%; height: 1px; left: 0; top: 7px; transform: rotate(90deg) }
+#playerCrosshair[data-aim=ready] { color: #fcdea0 }
+#playerCrosshair[data-aim=marked] { color: #ffcf6d; background: radial-gradient(circle,currentColor 0 1px,transparent 1.6px) }
 .playerHelp {
   position: absolute; bottom: 24px; left: 50%; transform: translateX(-50%);
   background: #14251ddd; padding: 10px 15px; border-radius: 12px; white-space: nowrap;
@@ -81,53 +92,88 @@
   }
 }
 
-/* First-person tools share the Walk HUD and leave the aiming point and both thumbs free. */
+/* First-person tools: one slotted inventory strip and a quieter separate action group. */
 #walkKitToggle[hidden],#walkKitPanel[hidden],#walkHeldTool[hidden],#walkKitUndo[hidden] { display: none !important }
+#playerControls:has(#walkKitPanel:not([hidden])) .playerHelp { display: none }
 #walkKitPanel {
-  position: absolute; left: 50%; bottom: 72px; transform: translateX(-50%);
-  width: min(430px, calc(100vw - 24px)); padding: 8px;
-  color: #eef1df; background: #15291fee; border: 1px solid #96b083;
-  border-radius: 13px; pointer-events: none; box-shadow: 0 5px 14px #0007
+  position: absolute; z-index: 2; left: 50%; bottom: max(24px, env(safe-area-inset-bottom, 0px));
+  transform: translateX(-50%); width: min(410px, calc(100vw - 24px)); pointer-events: none;
+  color: #f4efdf; font-family: system-ui
 }
-.walk-kit-row { display: flex; align-items: stretch; gap: 5px }
+.walk-kit-row { display: flex; align-items: stretch; justify-content: center; gap: 8px }
+.walk-kit-slots,.walk-kit-actions { display: flex; min-width: 0; align-items: stretch; gap: 3px; padding: 3px; border-radius: 8px }
+.walk-kit-slots {
+  background: #101e1adf; border: 1px solid #8d9d787a; box-shadow: 0 3px 12px #030a0790;
+}
+.walk-kit-actions { align-self: center; flex: 0 0 auto; gap: 4px; padding-inline: 0 }
 .walk-kit-row button {
-  display: flex; align-items: center; justify-content: center; gap: 5px;
-  flex: 1 1 0; min-width: 44px; min-height: 44px; padding: 4px 6px;
-  font: 600 .82rem system-ui; color: #edf6e2; background: #2b4738;
-  border: 1px solid #739174; border-radius: 8px
+  position: relative; display: flex; align-items: center; justify-content: center; gap: 3px;
+  flex: none; min-width: 44px; min-height: 46px; padding: 4px 7px; border-radius: 5px;
+  font: 620 .78rem/1.05 system-ui; color: #ecede2; background: #253932; border: 1px solid #a1aa782b;
 }
-.walk-kit-row button[aria-pressed=true] { color: #172c20; background: #d3e6a4; border-color: #f0f8cf }
-.walk-kit-row button:disabled { opacity: .58 }
-#walkKitUse:not(:disabled) { background: #e7c778; color: #27231a; border-color: #f4db9e }
-.walk-kit-info { display: flex; align-items: baseline; justify-content: space-between; gap: 5px; margin-top: 5px; font-size: .79rem }
-#walkKitSupply { white-space: nowrap; color: #d8e29d }
-.walk-kit-notice { position: absolute; left: 8px; right: 8px; bottom: calc(100% + 5px); padding: 5px 8px;
-  border-radius: 7px; background: #19271fee; color: #fff1bd; font-size: .78rem; text-align: center }
-.walk-kit-notice:empty { display: none }
-#walkKitPanel svg,#walkHeldTool svg { width: 19px; height: 19px; overflow: visible;
-  stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; fill: none }
-#walkKitPanel .tool-grip,#walkHeldTool .tool-grip { stroke: #b48651; stroke-width: 4.1 }
-#walkKitPanel .tool-metal,#walkHeldTool .tool-metal { fill: #c8d2c4; stroke: #273930 }
-#walkKitPanel .tool-flame,#walkHeldTool .tool-flame { fill: #ffcd62; stroke: #d37935 }
-#walkHeldTool { position: absolute; right: 8%; bottom: 13%; transform: rotate(-11deg);
-  transform-origin: 30% 85%; pointer-events: none; color: #2e382d; filter: drop-shadow(0 6px 4px #0009) }
-#walkHeldTool svg { width: clamp(58px, 9vw, 110px); height: auto }
-.phone-shell #walkKitPanel { bottom: calc(var(--walk-controls-bottom) + var(--walk-stick) + 8px) }
-.phone-shell #walkHeldTool { right: 10%; top: 36%; bottom: auto }
+.walk-kit-row [data-walk-tool] { flex-direction: column; gap: 3px; width: 66px; min-height: 50px }
+.walk-kit-row button > kbd {
+  font: 600 9px/1 system-ui; position: absolute; left: 4px; top: 4px; color: #c6c0a8a8;
+}
+.walk-kit-row button[aria-pressed=true] {
+  color: #fff0c9; background: #314335; border-color: #d6b673;
+  box-shadow: inset 0 0 0 1px #e7c37a41, inset 0 -3px 0 #b18c4f;
+}
+.walk-kit-row button[aria-pressed=true] > kbd { color: #edc581 }
+#walkKitUse,#walkKitUndo { background: #15241ff2; border-color: #899c728f; min-width: 58px; padding-inline: 10px }
+#walkKitUse { color: #f0c981; border-color: #deb56ea3; padding-inline: 13px }
+#walkKitUse:disabled,#walkKitUndo:disabled { color: #b9c0b1; opacity: .58; border-color: #63715a8a }
+#walkKitUse:not(:disabled):hover { background: #303a29; border-color: #e7c580 }
+.walk-kit-info {
+  display: flex; align-items: center; justify-content: center; gap: 7px;
+  height: 21px; margin-bottom: 5px; font-size: .75rem; white-space: nowrap;
+}
+#walkKitAim {
+  overflow: hidden; text-overflow: ellipsis; padding: 3px 7px;
+  border-radius: 4px; background: #0c1816bb; color: #f3f0e3
+}
+#walkKitSupply { flex: none; padding: 3px 6px; border-radius: 4px; background: #0c1816bb; color: #e0ca98 }
+#walkKitSupply:empty { display: none }
+.walk-kit-notice {
+  position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap
+}
+#walkKitPanel svg {
+  width: 20px; height: 20px; overflow: visible; stroke: currentColor;
+  stroke-width: 1.65; stroke-linecap: round; stroke-linejoin: round; fill: none
+}
+#walkKitPanel .tool-grip { stroke: #bd9259; stroke-width: 3.9 }
+#walkKitPanel .tool-metal { fill: #c7d2c8; stroke: #273930 }
+#walkKitPanel .tool-flame { fill: #ffce74; stroke: #c77136 }
+#walkHeldTool {
+  position: absolute; right: 0; bottom: 0; z-index: 1; pointer-events: none;
+  width: clamp(150px, 22vw, 360px); height: clamp(142px, 24dvh, 265px);
+  filter: drop-shadow(-2px 4px 4px #0c170d55)
+}
+.phone-shell #walkKitPanel {
+  width: min(350px, calc(100vw - var(--walk-left) - var(--walk-right)));
+  bottom: calc(var(--walk-controls-bottom) + var(--walk-stick) + 10px)
+}
+.phone-shell #walkHeldTool {
+  right: 0; bottom: calc(var(--walk-controls-bottom) + var(--walk-stick) + 65px);
+  width: clamp(103px, 34vw, 177px); height: clamp(101px, 26dvh, 164px)
+}
+.phone-shell .walk-kit-row [data-walk-tool] { width: 48px; min-height: 44px; padding-inline: 2px; gap: 2px; font-size: .68rem }
+.phone-shell .walk-kit-row button > kbd { display: none }
+.phone-shell .walk-kit-actions { gap: 3px }
+.phone-shell #walkKitUse,.phone-shell #walkKitUndo {
+  min-width: 44px; min-height: 44px; max-width: 73px; padding-inline: 5px; font-size: .72rem; white-space: normal
+}
+.phone-shell #walkKitPanel svg { width: 18px; height: 18px }
+.phone-shell .walk-kit-info { font-size: .69rem; margin-bottom: 3px }
 @media (max-width: 559px) {
- .phone-shell #playerActions:has(#walkKitToggle:not([hidden])) { grid-template-columns: repeat(3, minmax(0,1fr)) }
- .phone-shell #playerActions:has(#walkKitToggle:not([hidden])) button { padding-inline: 4px; font-size: .85rem }
- .phone-shell .walk-kit-row button { gap: 2px; padding-inline: 3px; font-size: .72rem }
- .phone-shell #walkKitPanel svg { width: 15px; height: 15px }
+ .phone-shell #playerActions:has(#walkKitToggle:not([hidden])) { grid-template-columns: repeat(3,minmax(0,1fr)) }
+ .phone-shell #playerActions:has(#walkKitToggle:not([hidden])) button { padding-inline: 4px; font-size: .82rem }
 }
 @media (orientation: landscape) and (max-height: 480px) {
- .phone-shell #walkKitPanel { bottom: calc(var(--walk-bottom) + 49px);
-   width: min(415px, calc(100vw - var(--walk-left) - var(--walk-right) - 2 * var(--walk-stick) - 10px)); padding: 5px }
- .phone-shell #walkHeldTool { right: calc(var(--walk-right) + 16px) }
- .phone-shell .walk-kit-info { font-size: .71rem; margin-top: 3px }
- .phone-shell .walk-kit-row button { gap: 2px; padding-inline: 3px; font-size: .72rem }
- .phone-shell #walkKitPanel svg { width: 14px; height: 14px }
+ .phone-shell #walkKitPanel {
+   bottom: calc(var(--walk-bottom) + 49px);
+   width: min(353px, calc(100vw - var(--walk-left) - var(--walk-right) - 2 * var(--walk-stick) - 10px))
+ }
+ .phone-shell #walkHeldTool { bottom: calc(var(--walk-controls-bottom) + var(--walk-stick) * .62);
+   width: clamp(136px,28vw,186px); height: clamp(100px,36dvh,149px) }
 }
-.phone-shell .walk-kit-row [data-walk-tool] { flex-direction: column; line-height: 1.05 }
-/* Field feedback must not cover the centre aiming point on a short phone. */
-.phone-shell .walk-kit-notice { left: calc(50% + 16px); right: 0; text-align: left; font-size: .72rem }

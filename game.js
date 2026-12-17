@@ -205,15 +205,16 @@ function bridgeDeckHeight(x,z){
 // Decorative rails only: share the existing deck profile and never change collision or deck height.
 function bridgeDecorations(r,p){
  if(!p||p.hi-p.lo<3)return;
- let x=r.x,z=r.z,dx=p.dx,dz=p.dz,material=r.material||r.type,stone=material!=='bridge',tiles=bridgeProfiles().tiles;
+ let x=r.x,z=r.z,dx=p.dx,dz=p.dz,material=r.material||r.type,stone=material!=='bridge';
  let along=x*dx+z*dz;
  // Rail the full crossing envelope, including dry landing cells beside a wet lane.
  if(along<Math.floor(p.lo)||along>Math.ceil(p.hi))return;
  let completed=roadLookup().roads,hasDeck=(xx,zz)=>isBridge(completed.get(xx+','+zz)?.type);
  let post=stone?(material==='quartzbridge'?'#d4cfc1':'#777e73'):'#80603d',rail=stone?(material==='quartzbridge'?'#e1dccf':'#9a9e92'):'#b39a70';
  for(let side of [-1,1]){
-  // No rail inside a multi-tile deck. Both completed and planned neighbours count.
-  if(hasDeck(x+dz*side,z+dx*side))continue;
+  // Rails protect exposed deck edges, not internal lanes or usable bank-side connections.
+  const nx=x+dz*side,nz=z+dx*side,landing=completed.get(nx+','+nz);
+  if(hasDeck(nx,nz)||landing&&ROAD_TYPES.has(landing.type)&&!wet(nx,nz)&&Math.abs(ground(nx,nz)+.045-bridgeDeckHeight(x,z))<.27)continue;
   let cx=dz*side*.43,cz=dx*side*.43;
   let point=t=>({x:x+dx*t+cx,z:z+dz*t+cz});
   let height=t=>bridgeDeckHeight(x+dx*clamp(t,-.499,.499),z+dz*clamp(t,-.499,.499));
@@ -223,9 +224,15 @@ function bridgeDecorations(r,p){
   for(let t of posts){let q=point(t),h=height(t);cube(q.x,h,q.z,stone?.12:.085,stone?.43:.51,stone?.12:.085,post);cube(q.x,h+(stone?.43:.51),q.z,.14,.045,.14,post)}
   // Continuous short rail sections; stepped vertical joins connect differing slab heights.
   for(let level of (stone?[.30]:[.22,.42])){
-   for(let i=0;i<4;i++){let t=(i-1.5)*.25,q=point(t),h=height(t)+level,th=stone?.09:.035;
-    cube(q.x,h,q.z,dx?.25:th,th,dz?.25:th,rail);
-    if(i<3){let next=height(t+.25)+level;if(Math.abs(next-h)>.001){let edge=point(t+.125);cube(edge.x,Math.min(h,next),edge.z,th,Math.abs(next-h)+th,th,rail)}}
+   // Merge contiguous flat quarter-treads into one beam; split only at grade changes.
+   const th=stone?.09:.035;let begin=0,h=height(-.375)+level;
+   for(let i=1;i<=4;i++){
+    const next=i<4?height((i-1.5)*.25)+level:Infinity;
+    if(Math.abs(next-h)<=.001)continue;
+    const width=(i-begin)*.25,q=point((i+begin)*.125-.5);
+    cube(q.x,h,q.z,dx?width:th,th,dz?width:th,rail);
+    if(i<4){let edge=point(i*.25-.5);cube(edge.x,Math.min(h,next),edge.z,th,Math.abs(next-h)+th,th,rail)}
+    begin=i;h=next;
    }
    let nx=x+dx,nz=z+dz;
    if(hasDeck(nx,nz)&&along<Math.ceil(p.hi)){let h=height(.375)+level,next=bridgeDeckHeight(nx-dx*.375,nz-dz*.375)+level;if(Math.abs(next-h)>.001){let q=point(.5),th=stone?.09:.035;cube(q.x,Math.min(h,next),q.z,th,Math.abs(next-h)+th,th,rail)}}
@@ -259,6 +266,19 @@ function bridgeArches(r,p,plan){
   }
  }
 }
+function bridgeSupport(r,p,stone,material){
+ const {x,z}=r,base=ground(x,z),h=bridgeDeckHeight(x,z),top=h-.14;
+ if(top-base<.20)return;
+ const beam=material==='quartzbridge'?'#b8b3a1':stone?'#686f67':'#745035';
+ const foot=material==='quartzbridge'?'#969789':stone?'#59635e':'#573d2b';
+ // Short crossings get real-looking beam and pile assemblies on the existing supports.
+ // Crossbeams sit below the deck and use the lane's entire width, not its walking surface.
+ const dx=p.dx,dz=p.dz,deckTop=h-.137,capBase=Math.max(base,deckTop-.115);
+ if(deckTop>capBase)cube(x,capBase,z,dx?.20:1,deckTop-capBase,dz?.20:1,beam);
+ const size=stone?.38:.18,shoe=Math.min(.15,(top-base)*.27);
+ cube(x,base,z,size+.17,shoe,size+.17,foot);
+ if(capBase>base+shoe)cube(x,base+shoe,z,size,capBase-base-shoe,size,beam);
+}
 function bridgeSurface(r){
  let x=r.x,z=r.z,p=bridgeProfile(x,z),dx=p?.dx??0,dz=p?.dz??1,material=r.material||r.type,stone=material!=='bridge',colors=material==='cobblebridge'?['#82877d','#9da096','#737b73','#a9aaa0']:material==='quartzbridge'?['#dfdbcd','#f0ede2','#c9c7bf','#e7e2d6']:['#b59669','#c4a77b','#bfa075','#ad8c60'];
  yOffset=0;stableSeed(x,z,72);
@@ -269,7 +289,7 @@ function bridgeSurface(r){
   let base=Math.min(h,prev,next)-.13;
   for(let j=0;j<(stone?2:1);j++){let cross=stone?(j-.5)*.5:0;cube(xx+dz*cross,base,zz+dx*cross,dx?.25:(stone?.5:1),h-base,dz?.25:(stone?.5:1),colors[(i+j)%colors.length])}
  }
- let arch=bridgeArchPlan(p);if(arch)bridgeArches(r,p,arch);else if(wet(x,z)&&p&&Math.round(x*dx+z*dz-p.lo)%3===0){let base=ground(x,z),h=bridgeDeckHeight(x,z);if(h-base>.2)cube(x,base,z,stone?.36:.18,h-base-.13,stone?.36:.18,stone?'#74786f':'#785334')}
+ let arch=bridgeArchPlan(p);if(arch)bridgeArches(r,p,arch);else if(wet(x,z)&&p&&Math.round(x*dx+z*dz-p.lo)%3===0)bridgeSupport(r,p,stone,material);
  bridgeDecorations(r,p);
  yOffset=0
 }
@@ -2197,10 +2217,40 @@ if(levelOf(b)>1){let l=levelOf(b),q=sz*.5-.18;
 const ROAD_TYPES=new Set(['road','cobble','quartz']);
 let roadLookupCache=null;function roadLookup(){if(roadLookupCache?.state===S&&roadLookupCache.rev===navRevision&&roadLookupCache.realm===R())return roadLookupCache;let roads=new Map(),pending=new Map();for(let r of S.roads)if(onrealm(r))roads.set(r.x+','+r.z,r);for(let b of buildings())if(b.hp>0&&ROAD_TYPES.has(b.type))pending.set(b.x+','+b.z,b);return roadLookupCache={state:S,rev:navRevision,realm:R(),roads,pending}}function roadNeighbor(x,z){let m=roadLookup(),k=x+','+z,r=m.roads.get(k);return r&&ROAD_TYPES.has(r.type)?r:m.pending.get(k)}
 function stairDirection(r){if(!ROAD_TYPES.has(r.type))return null;let y=ground(r.x,r.z),options=[];for(let [dx,dz] of [[0,1],[1,0],[0,-1],[-1,0]]){let x=r.x+dx,z=r.z+dz,rise=ground(x,z)-y;if(!inside(x,z)||!own(x,z)||wet(x,z)||rise<.24||rise>1.05||!roadNeighbor(x,z))continue;options.push({dx,dz,rise})}return options.sort((a,b)=>b.rise-a.rise)[0]||null}
+const ROAD_GROUND_ART={
+ road:['#9a7950','#a78457','#ad8b5c','#9c7e55','#b59564'],
+ cobble:['#666c61','#83877e','#919489','#797f74','#999c90'],
+ quartz:['#adab9f','#d3d0c4','#e4e0d3','#d8d6c9','#eeeade']
+};
+function roadLanding(r,y){
+ const {x,z,type}=r,col=ROAD_GROUND_ART[type],roads=roadLookup().roads;
+ const linked=(dx,dz)=>{let q=roads.get((x+dx)+','+(z+dz));return !!q&&(ROAD_TYPES.has(q.type)||isBridge(q.type));};
+ const left=linked(-1,0)?-.5:-.393,right=linked(1,0)?.5:.393,near=linked(0,-1)?-.5:-.393,far=linked(0,1)?.5:.393;
+ // Matching insets create a clear connected strip across corners/tees and preserve full-width joins.
+ const cx=x+(left+right)*.5,cz=z+(near+far)*.5,w=right-left,d=far-near;
+ cube(cx,y+.006,cz,w,.026,d,col[0]);
+ if(type==='road'){
+  // Break the former 25-square checker pattern; each tile is compacted track over broad lightly varied lanes.
+  const longZ=far-near>=right-left;
+  for(let i=0;i<3;i++){
+   const p=(i-1)/3,sw=(longZ?w:d)/3-.013,run=(longZ?d:w)-.022;
+   cube(cx+(longZ?p*w:0),y+.032,cz+(longZ?0:p*d),longZ?sw:run,.009,longZ?run:sw,col[1+Math.floor(hash(x+i,z,109)*4)]);
+  }
+ }else if(type==='quartz'){
+  for(let a of [-1,1])for(let b of [-1,1])cube(cx+a*w/4,y+.033,cz+b*d/4,w/2-.021,.011,d/2-.019,col[1+Math.floor(hash(x*5+a,z*5+b,111)*4)]);
+ }else{
+  for(let row=0;row<3;row++){
+   const flip=hash(x,z+row,113)>.5,split=flip?[.26,.32,.42]:[.42,.30,.28];let off=0;
+   for(let i=0;i<3;i++){const f=split[i];
+    cube(cx-w/2+(off+f/2)*w,y+.033,cz+(row-1)*d/3,f*w-.020,.010,d/3-.022,col[1+Math.floor(hash(x*5+i,z*5+row,114)*4)]);
+    off+=f;
+   }
+  }
+ }
+}
 function roadSurface(r){let x=r.x,z=r.z,y=ground(x,z),st=stairDirection(r),colors=r.type==='road'?['#a88754','#b39565','#ae8e58','#9d7e4e']:r.type==='cobble'?['#82877d','#9da096','#737b73','#a9aaa0']:['#dfdbcd','#f0ede2','#c9c7bf','#e7e2d6'];stableSeed(x,z,72);yOffset=0;
  if(st){let {dx,dz,rise}=st;for(let i=0;i<4;i++){let p=(i+.5)/4-.5,top=rise*(i+1)/4;cube(x+dx*p,y-.012,z+dz*p,dx?.25:1,top+.034,dz?.25:1,pick(colors));for(let j=0;j<3;j++){let u=(j-1)/3;cube(x+dx*p+dz*u,y+top+.023,z+dz*p+dx*u,dx?.245:.32,.012,dz?.245:.32,pick(colors))}}}
- else if(r.type==='road'){cube(x,y+.006,z,.99,.022,.99,'#97774b');for(let i=0;i<5;i++)for(let j=0;j<5;j++){cube(x+(i-2)*.198,y+.028,z+(j-2)*.198,.198,.009,.198,pick(colors))}}
- else {cube(x,y+.006,z,.99,.026,.99,r.type==='cobble'?'#5f665e':'#bcbab0');for(let i=0;i<3;i++)for(let j=0;j<3;j++){let shift=(hash(x*3+i,z*3+j,77)-.5)*.026;cube(x+(i-1)*.33+shift,y+.032,z+(j-1)*.33,.315,.024+(r.type==='cobble'?rng()*.015:0),.315,pick(colors))}}
+ else roadLanding(r,y);
  yOffset=0}
 function roadStepHeight(x,z){let X=Math.round(x),Z=Math.round(z),r=roadLookup().roads.get(X+','+Z);if(!r||!ROAD_TYPES.has(r.type))return null;let st=stairDirection(r);return st?ground(X,Z)+st.rise*Math.min(1,Math.max(0,Math.floor(((x-X)*st.dx+(z-Z)*st.dz+.5)*4)+1)/4)+.045:null}
 const SCENERY_KEYS=Array.from({length:16},(_,i)=>'scenery'+i),SCENE_SLOTS=['terrain','objects',...SCENERY_KEYS,'water','dynamic','placement'];
@@ -3186,7 +3236,7 @@ function drawSelectionBox(g,p,bounds){
 }
 let overlayKey='';function drawSignLabels(g,p,w,h){if(expandMode||distance>48)return;for(let b of buildings().filter(b=>b.id!==moveId&&b.type==='sign'&&complete(b))){let a=p([b.x,foundationHeight(b.x,b.z,1)+1.6,b.z]);if(!a||a[0]<0||a[0]>w||a[1]<0||a[1]>h)continue;let label=b.label||'Village';g.save();g.font='600 11px system-ui';let ww=g.measureText(label).width+12;g.fillStyle='#392b1edb';g.fillRect(a[0]-ww/2,a[1]-14,ww,18);g.fillStyle='#f4dfb2';g.textAlign='center';g.fillText(label,a[0],a[1]-1);g.restore()}}
 function drawBuildGrid(g,p,x,z){let rad=9,loX=Math.max(MIN,Math.floor(x)-rad),hiX=Math.min(MAX-1,Math.floor(x)+rad),loZ=Math.max(MIN,Math.floor(z)-rad),hiZ=Math.min(MAX-1,Math.floor(z)+rad);g.lineWidth=.8;for(let a=loX;a<=hiX;a++)for(let b=loZ;b<=hiZ;b++){let y=Math.max(-.49,ground(a,b))+.025,pts=[[-.5,-.5],[.5,-.5],[.5,.5],[-.5,.5]].map(([u,v])=>p([a+u,y,b+v]));if(pts.some(v=>!v))continue;g.beginPath();pts.forEach((v,i)=>i?g.lineTo(v[0],v[1]):g.moveTo(v[0],v[1]));g.closePath();g.strokeStyle=own(a,b)?'#d6f1c54a':'#ff968a2e';g.stroke()}}
-function drawPlacementOverlay(){let out=$('placementOverlay');if(!out)return;let w=canvas.clientWidth,h=canvas.clientHeight;if(!w||!h)return;let d=Math.min(window.devicePixelRatio||1,2);let bounds=selectionBounds();let overlaySignature=[w,h,d,az,el,distance,...target,navRevision,R(),S.owned[R()].join(';'),expandMode,flattenMode,flattenLevel,flattenBrush,flattenTarget?.x,flattenTarget?.z,mode,moveId,rotation,pathSize,lineVersion,removePathMode,placementGrid,placementSnap,hover?.x,hover?.z,mode&&specs[mode]?placementPoint(mode,hover)?.x:null,mode&&specs[mode]?placementPoint(mode,hover)?.z:null,selected?.kind,selected?.id,selected?.key,...(bounds?[...bounds.lo,...bounds.hi].map(v=>v.toFixed(3)):[]),mode?Object.values(S.r).join(','):''].join('|');if(overlaySignature===overlayKey)return;overlayKey=overlaySignature;if(out.width!==Math.round(w*d)||out.height!==Math.round(h*d)){out.width=Math.round(w*d);out.height=Math.round(h*d)}let g=out.getContext('2d');g.setTransform(d,0,0,d,0,0);g.clearRect(0,0,w,h);if(player?.kit?.open)drawWalkKitAim(g,projectionOverlay(w,h));if(placementGrid&&mode&&specs[mode]&&hover){let a=placementPoint(mode,hover);drawBuildGrid(g,projectionOverlay(w,h),a.x,a.z)}drawTerritories(g,projectionOverlay(w,h),w,h);drawSelectionBox(g,projectionOverlay(w,h),bounds);drawSignLabels(g,projectionOverlay(w,h),w,h);if(lineDraw&&lineDraw.type===mode){let p=projectionOverlay(w,h),check=lineCheck(),bad=new Set(check.invalid?.map(q=>q.x+','+q.z)||[]),fresh=new Set(check.cells.map(q=>q.x+','+q.z));for(let q of lineDraw.cells.values()){let y=ground(q.x,q.z)+.12,pts=[[-.48,-.48],[.48,-.48],[.48,.48],[-.48,.48]].map(([a,b])=>p([q.x+a,y,q.z+b]));if(pts.some(v=>!v))continue;let k=q.x+','+q.z,invalid=removePathMode?fresh.has(k):bad.has(k)||!can(check.cost);g.beginPath();pts.forEach((v,i)=>i?g.lineTo(v[0],v[1]):g.moveTo(v[0],v[1]));g.closePath();g.fillStyle=invalid?'#ff766966':fresh.has(k)?'#a8db7977':'#ffffff33';g.strokeStyle=invalid?'#ff9389':'#d1eab2';g.lineWidth=2;g.fill();g.stroke()}let status=$('placementStatus');if(status)status.textContent=removePathMode?check.cells.length+' path tiles to remove':check.cells.length+' tiles · '+costText(check.cost)+(check.err?' · '+check.err:'');return}if(removePathMode&&hover){let p=projectionOverlay(w,h),x=hover.x,z=hover.z,y=ground(x,z)+.14,pts=[[-.48,-.48],[.48,-.48],[.48,.48],[-.48,.48]].map(([a,b])=>p([x+a,y,z+b]));if(pts.every(Boolean)){g.beginPath();pts.forEach((v,i)=>i?g.lineTo(v[0],v[1]):g.moveTo(v[0],v[1]));g.closePath();g.fillStyle='#ff766966';g.strokeStyle='#ff9389';g.lineWidth=2;g.fill();g.stroke()}let status=$('placementStatus');if(status)status.textContent='Click or drag paths to remove';return}if(expandMode)return;if(flattenMode){drawFlattenPreview(g,projectionOverlay(w,h));return}if(!mode||mode==='patrol'||!hover||!specs[mode]){let status=$('placementStatus');if(status)status.textContent=mode&&specs[mode]?'Point at terrain':'';return;}let p=projectionOverlay(w,h),{x,z}=placementPoint(mode,hover),q=specs[mode].size/2,y=foundationHeight(x,z,specs[mode].size),err=sizedPath(mode)?pathError(mode,x,z):canBuild(mode,x,z,moveId===null?null:buildings().find(b=>b.id===moveId)),ok=!err,col=ok?'#d1eab2':'#ff9389',corners=[[-q,-q],[q,-q],[q,q],[-q,q]].map(([a,b])=>p([x+a,y+.055,z+b]));if(corners.some(a=>!a))return;function poly(a){g.beginPath();g.moveTo(a[0][0],a[0][1]);a.slice(1).forEach(v=>g.lineTo(v[0],v[1]));g.closePath()}poly(corners);g.fillStyle=ok?'#a8d8793d':'#f16d603d';g.fill();g.lineWidth=touchPlacement()?5:2;g.strokeStyle=touchPlacement()?'#12251de8':col;g.stroke();
+function drawPlacementOverlay(){let out=$('placementOverlay');if(!out)return;let w=canvas.clientWidth,h=canvas.clientHeight;if(!w||!h)return;let d=Math.min(window.devicePixelRatio||1,2);let bounds=selectionBounds();let overlaySignature=[w,h,d,az,el,distance,...target,navRevision,R(),S.owned[R()].join(';'),expandMode,flattenMode,flattenLevel,flattenBrush,flattenTarget?.x,flattenTarget?.z,mode,moveId,rotation,pathSize,lineVersion,removePathMode,placementGrid,placementSnap,hover?.x,hover?.z,mode&&specs[mode]?placementPoint(mode,hover)?.x:null,mode&&specs[mode]?placementPoint(mode,hover)?.z:null,selected?.kind,selected?.id,selected?.key,...(bounds?[...bounds.lo,...bounds.hi].map(v=>v.toFixed(3)):[]),mode?Object.values(S.r).join(','):''].join('|');if(overlaySignature===overlayKey)return;overlayKey=overlaySignature;if(out.width!==Math.round(w*d)||out.height!==Math.round(h*d)){out.width=Math.round(w*d);out.height=Math.round(h*d)}let g=out.getContext('2d');g.setTransform(d,0,0,d,0,0);g.clearRect(0,0,w,h);if(player?.firstPerson){if(player.kit?.open)drawWalkKitAim(g,projectionOverlay(w,h));return}if(placementGrid&&mode&&specs[mode]&&hover){let a=placementPoint(mode,hover);drawBuildGrid(g,projectionOverlay(w,h),a.x,a.z)}drawTerritories(g,projectionOverlay(w,h),w,h);drawSelectionBox(g,projectionOverlay(w,h),bounds);drawSignLabels(g,projectionOverlay(w,h),w,h);if(lineDraw&&lineDraw.type===mode){let p=projectionOverlay(w,h),check=lineCheck(),bad=new Set(check.invalid?.map(q=>q.x+','+q.z)||[]),fresh=new Set(check.cells.map(q=>q.x+','+q.z));for(let q of lineDraw.cells.values()){let y=ground(q.x,q.z)+.12,pts=[[-.48,-.48],[.48,-.48],[.48,.48],[-.48,.48]].map(([a,b])=>p([q.x+a,y,q.z+b]));if(pts.some(v=>!v))continue;let k=q.x+','+q.z,invalid=removePathMode?fresh.has(k):bad.has(k)||!can(check.cost);g.beginPath();pts.forEach((v,i)=>i?g.lineTo(v[0],v[1]):g.moveTo(v[0],v[1]));g.closePath();g.fillStyle=invalid?'#ff766966':fresh.has(k)?'#a8db7977':'#ffffff33';g.strokeStyle=invalid?'#ff9389':'#d1eab2';g.lineWidth=2;g.fill();g.stroke()}let status=$('placementStatus');if(status)status.textContent=removePathMode?check.cells.length+' path tiles to remove':check.cells.length+' tiles · '+costText(check.cost)+(check.err?' · '+check.err:'');return}if(removePathMode&&hover){let p=projectionOverlay(w,h),x=hover.x,z=hover.z,y=ground(x,z)+.14,pts=[[-.48,-.48],[.48,-.48],[.48,.48],[-.48,.48]].map(([a,b])=>p([x+a,y,z+b]));if(pts.every(Boolean)){g.beginPath();pts.forEach((v,i)=>i?g.lineTo(v[0],v[1]):g.moveTo(v[0],v[1]));g.closePath();g.fillStyle='#ff766966';g.strokeStyle='#ff9389';g.lineWidth=2;g.fill();g.stroke()}let status=$('placementStatus');if(status)status.textContent='Click or drag paths to remove';return}if(expandMode)return;if(flattenMode){drawFlattenPreview(g,projectionOverlay(w,h));return}if(!mode||mode==='patrol'||!hover||!specs[mode]){let status=$('placementStatus');if(status)status.textContent=mode&&specs[mode]?'Point at terrain':'';return;}let p=projectionOverlay(w,h),{x,z}=placementPoint(mode,hover),q=specs[mode].size/2,y=foundationHeight(x,z,specs[mode].size),err=sizedPath(mode)?pathError(mode,x,z):canBuild(mode,x,z,moveId===null?null:buildings().find(b=>b.id===moveId)),ok=!err,col=ok?'#d1eab2':'#ff9389',corners=[[-q,-q],[q,-q],[q,q],[-q,q]].map(([a,b])=>p([x+a,y+.055,z+b]));if(corners.some(a=>!a))return;function poly(a){g.beginPath();g.moveTo(a[0][0],a[0][1]);a.slice(1).forEach(v=>g.lineTo(v[0],v[1]));g.closePath()}poly(corners);g.fillStyle=ok?'#a8d8793d':'#f16d603d';g.fill();g.lineWidth=touchPlacement()?5:2;g.strokeStyle=touchPlacement()?'#12251de8':col;g.stroke();
  if(touchPlacement()){g.lineWidth=2.2;g.strokeStyle=col;g.stroke();const centre=p([x,y+.11,z]);if(centre){g.save();g.lineWidth=4;g.strokeStyle='#13261d';g.beginPath();g.arc(centre[0],centre[1],8,0,Math.PI*2);g.stroke();g.lineWidth=2;g.strokeStyle=col;g.stroke();g.fillStyle=col;g.beginPath();g.arc(centre[0],centre[1],2.1,0,Math.PI*2);g.fill();g.restore()}}
  if(sizedPath(mode)&&pathSize>1){for(let cell of pathCells(x,z).slice(1)){let Y=foundationHeight(cell.x,cell.z,1),pts=[[-.5,-.5],[.5,-.5],[.5,.5],[-.5,.5]].map(([a,b])=>p([cell.x+a,Y+.055,cell.z+b]));if(pts.every(Boolean)){poly(pts);g.fill();g.stroke()}}}
 
@@ -3772,7 +3822,23 @@ function walkKitAim(){
 }
 function walkKitSetNotice(text){
  const k=player?.kit;if(!k)return;
- k.notice=text;$('walkKitNotice').textContent=text;
+ k.notice=text;k.noticeUntil=performance.now()+1700;$('walkKitNotice').textContent=text
+}
+function walkKitCaption(k){
+ const a=k.aim;
+ const notices={'Tile marked; use Dig to confirm.':'Cut marked','Torch placed · temporary while walking.':'Trail torch lit','Torch removed.':'Torch recovered','Shallow cut complete · no resources gained.':'Earth cut','Last cut restored.':'Earth restored'};
+ if(k.notice&&performance.now()<k.noticeUntil&&!(k.pending&&a.reason))return notices[k.notice]||k.notice;
+ if(a.reason){
+  if(!a.target&&!a.object)return 'Look down at nearby ground';
+  if(a.object)return a.object.kind==='worker'?'Villager in the way':'Aim past the obstacle';
+  if(a.reason.startsWith('Aim back'))return 'Keep the marked tile in sight';
+  return a.reason
+ }
+ if(k.tool==='torch')return a.torch?'Trail torch':'Temporary trail light';
+ if(k.tool==='pick')return k.pending?'Confirm shallow cut':'Shallow cut · half a block';
+ if(a.object||a.torch)return a.text;
+ if(a.land)return wet(a.land.x,a.land.z)?'Water':own(a.land.x,a.land.z)?'Owned ground':'Unclaimed ground';
+ return 'Look at a nearby target'
 }
 function syncWalkKit(force=false){
  const k=player?.kit,button=$('walkKitToggle');if(!button)return;
@@ -3782,17 +3848,23 @@ function syncWalkKit(force=false){
  if(button.getAttribute('aria-expanded')!==expanded)button.setAttribute('aria-expanded',expanded);
  if(panel.hidden===visible)panel.hidden=!visible;
  if(held.hidden!==heldHidden)held.hidden=heldHidden;
- if(!visible){if(k&&k.markKey){k.markKey='';overlayKey=''}return}
+ if(!visible){
+  if(k&&k.markKey){k.markKey='';overlayKey=''}
+  if($('playerCrosshair').dataset.aim)$('playerCrosshair').removeAttribute('data-aim');
+  return
+ }
  const now=performance.now();
+ drawWalkViewModel(now);
  if(!force&&now-k.checkedAt<135)return;
  k.checkedAt=now;k.aim=walkKitAim();
  const newKey=[k.tool,k.aim.target?.x,k.aim.target?.z,k.aim.target?.h,!!k.aim.reason,k.pending?.key].join('|');
  if(k.markKey!==newKey){k.markKey=newKey;overlayKey=''}
- const buttonKey=[k.tool,k.aim.text,k.aim.label,!!k.aim.reason,k.undo.length,k.cuts,k.torch.size].join('|');
+ const caption=walkKitCaption(k),aim=k.aim.reason||!k.aim.object&&!k.aim.target&&!k.aim.torch?'neutral':k.pending?'marked':'ready';
+ const buttonKey=[k.tool,caption,k.aim.text,k.aim.label,aim,!!k.aim.reason,k.undo.length,k.cuts,k.torch.size].join('|');
  if(buttonKey===k.buttonKey)return;
- k.buttonKey=buttonKey;$('walkKitAim').textContent=k.aim.text;
- const use=$('walkKitUse');
- use.textContent=k.aim.label;use.disabled=!!k.aim.reason;
+ k.buttonKey=buttonKey;$('walkKitAim').textContent=caption;$('walkKitAim').title=k.aim.text;
+ $('playerCrosshair').dataset.aim=aim;
+ const use=$('walkKitUse');$('walkKitUseLabel').textContent=k.aim.label;use.disabled=!!k.aim.reason;
  $('walkKitUndo').hidden=k.tool!=='pick';$('walkKitUndo').disabled=!k.undo.length;
  $('walkKitSupply').textContent=k.tool==='torch'?k.torch.size+' / '+WALK_KIT_TORCH_LIMIT+' torches':k.tool==='pick'?k.cuts+' / '+WALK_KIT_CUT_LIMIT+' cuts':'';
  for(const b of panel.querySelectorAll('[data-walk-tool]'))b.setAttribute('aria-pressed',String(b.dataset.walkTool===k.tool))
@@ -3800,12 +3872,16 @@ function syncWalkKit(force=false){
 function toggleWalkKit(){
  if(!walkKitAvailable())return;
  const k=player.kit;k.open=!k.open;k.pending=null;
- if(k.open&&document.pointerLockElement===canvas)document.exitPointerLock();
+ if(k.open){
+  if(document.pointerLockElement===canvas)document.exitPointerLock();
+  // The welcome shortcuts are redundant once a player has deliberately opened the hotbar.
+  if($('toast').textContent.startsWith('Walk mode · '))$('toast').hidden=true
+ }
  walkKitSetNotice('');syncWalkKit(true)
 }
 function equipWalkTool(tool){
  if(!walkKitAvailable()||!player.kit.open||!Object.hasOwn(walkKitIcons,tool))return;
- const k=player.kit;k.tool=tool;k.pending=null;$('walkHeldTool').innerHTML=walkKitIcons[tool];
+ const k=player.kit;k.tool=tool;k.pending=null;k.equipAt=performance.now();walkViewDrawAt=-Infinity;
  walkKitSetNotice('');syncWalkKit(true)
 }
 function finishWalkDig(){
@@ -3825,7 +3901,7 @@ function walkKitUse(){
  if(k.tool==='torch'){
   const p=a.target,key=fieldTileKey(p.x,p.z),already=k.torch.has(key);
   if(already)k.torch.delete(key);else k.torch.set(key,{x:p.x,z:p.z,realm:R()});
-  lastDynamic=0;
+  k.strikeAt=performance.now();lastDynamic=0;if(!already)worldSound('place',p,.38);
   walkKitSetNotice(already?'Torch removed.':'Torch placed · temporary while walking.');
  }else{
   const plan=a.plan,now=performance.now();
@@ -3835,7 +3911,7 @@ function walkKitUse(){
   S.terrainEdits??={};S.terrainEdits[plan.key]=plan.to;
   k.undo.push({x:plan.p.x,z:plan.p.z,key:plan.key,height:plan.to,neighbours:plan.neighbours});k.cuts++;k.pending=null;
   finishWalkDig();walkKitSetNotice('Shallow cut complete · no resources gained.');
-  if(!matchMedia('(prefers-reduced-motion: reduce)').matches)$('walkHeldTool').animate?.([{rotate:'0deg'},{rotate:'-24deg'},{rotate:'0deg'}],{duration:245});
+  k.strikeAt=performance.now();worldSound('place',plan.p,.68);
  }
  syncWalkKit(true);return true
 }
@@ -3859,11 +3935,12 @@ function attachWalkKit(panel){
  toggle.setAttribute('aria-expanded','false');toggle.setAttribute('aria-controls','walkKitPanel');toggle.setAttribute('aria-keyshortcuts','T');
  $('playerActions').append(toggle);
  const kit=document.createElement('section');kit.id='walkKitPanel';kit.hidden=true;kit.setAttribute('aria-label','First-person tools');
- kit.innerHTML='<div class="walk-kit-row">'+[['inspect','Inspect','1'],['pick','Pickaxe','2'],['torch','Torch','3']].map(([id,label,key])=>
-  '<button type="button" data-walk-tool="'+id+'" aria-keyshortcuts="'+key+'" aria-pressed="false" title="'+label+' · '+key+'">'+walkKitIcons[id]+'<span>'+label+'</span></button>').join('')+
-  '<button type="button" id="walkKitUse" aria-keyshortcuts="E" title="Use · E">Use</button><button type="button" id="walkKitUndo" aria-keyshortcuts="U" title="Undo last cut · U" hidden>Undo</button></div>'+
-  '<div class="walk-kit-info"><span id="walkKitAim"></span><small id="walkKitSupply"></small></div><span id="walkKitNotice" class="walk-kit-notice" role="status" aria-live="polite"></span>';
- const held=document.createElement('div');held.id='walkHeldTool';held.hidden=true;held.setAttribute('aria-hidden','true');
+ kit.innerHTML='<div class="walk-kit-info"><span id="walkKitAim"></span><small id="walkKitSupply"></small></div>'+
+  '<div class="walk-kit-row"><div class="walk-kit-slots" role="group" aria-label="Equip a tool">'+[['inspect','Inspect','1'],['pick','Pickaxe','2'],['torch','Torch','3']].map(([id,label,key])=>
+  '<button type="button" data-walk-tool="'+id+'" aria-keyshortcuts="'+key+'" aria-pressed="false" title="'+label+' · '+key+'"><kbd aria-hidden="true">'+key+'</kbd>'+walkKitIcons[id]+'<span>'+label+'</span></button>').join('')+
+  '</div><div class="walk-kit-actions" role="group" aria-label="Use equipped tool"><button type="button" id="walkKitUse" aria-keyshortcuts="E" title="Use · E"><kbd aria-hidden="true">E</kbd><span id="walkKitUseLabel">Use</span></button><button type="button" id="walkKitUndo" aria-keyshortcuts="U" title="Undo last cut · U" hidden>Undo</button></div></div>'+
+  '<span id="walkKitNotice" class="walk-kit-notice" role="status" aria-live="polite"></span>';
+ const held=document.createElement('canvas');held.id='walkHeldTool';held.hidden=true;held.setAttribute('aria-hidden','true');
  panel.append(kit,held);
  const press=fn=>()=>{focusWalkWorld();fn()};
  toggle.onclick=press(toggleWalkKit);$('walkKitUse').onclick=press(walkKitUse);$('walkKitUndo').onclick=press(walkKitUndo);
@@ -3871,13 +3948,21 @@ function attachWalkKit(panel){
 }
 function drawWalkKitAim(g,project){
  const k=player?.kit;if(!walkKitAvailable()||!k?.open||k.tool==='inspect')return;
- const p=k.aim?.target;if(!p)return;
- const Y=(p.h??ground(p.x,p.z))+.065;
- const points=[[-.46,-.46],[.46,-.46],[.46,.46],[-.46,.46]].map(([x,z])=>project([p.x+x,Y,p.z+z]));
+ const p=k.aim?.target;if(!p||k.aim.reason)return;
+ const Y=(p.h??ground(p.x,p.z))+.036,margin=k.aim.torch?.21:.39;
+ const points=[[-margin,-margin],[margin,-margin],[margin,margin],[-margin,margin]].map(([x,z])=>project([p.x+x,Y,p.z+z]));
  if(points.some(q=>!q))return;
- g.save();g.beginPath();points.forEach((q,i)=>i?g.lineTo(q[0],q[1]):g.moveTo(q[0],q[1]));g.closePath();
- g.fillStyle=k.aim.reason?'#ed9e6d26':'#ffdf7a42';g.fill();g.lineWidth=4;g.strokeStyle='#17251d';g.stroke();
- g.lineWidth=2;g.strokeStyle=k.aim.reason?'#e99870':'#ffe794';g.stroke();g.restore()
+ g.save();g.beginPath();g.lineCap='round';g.lineJoin='round';
+ for(let i=0;i<4;i++){
+  const q=points[i],a=points[(i+3)%4],b=points[(i+1)%4];
+  const la=Math.hypot(a[0]-q[0],a[1]-q[1]),lb=Math.hypot(b[0]-q[0],b[1]-q[1]);
+  if(la<4||lb<4)continue;
+  const da=Math.min(.24,14/la),db=Math.min(.24,14/lb);
+  g.moveTo(q[0]+(a[0]-q[0])*da,q[1]+(a[1]-q[1])*da);
+  g.lineTo(q[0],q[1]);g.lineTo(q[0]+(b[0]-q[0])*db,q[1]+(b[1]-q[1])*db)
+ }
+ g.strokeStyle='#17211bcf';g.lineWidth=3.8;g.stroke();
+ g.strokeStyle=k.pending?'#ffdc87':'#eedfbcba';g.lineWidth=k.pending?1.8:1.45;g.stroke();g.restore()
 }
 function walkTorchVisuals(){
  const k=player?.kit;if(!k?.torch.size)return [];
@@ -3899,12 +3984,105 @@ function drawWalkTorches(now){
  }
 }
 
+// The held item is a small camera-space voxel mesh, not a menu icon pasted over the scene.
+// Paint in its own canvas so it cannot intersect world geometry, cast a floating shadow or require a second GL context.
+const walkViewBlocks={
+  hand:[
+    [.36,-.27,.11,.31,.43,.24,'#344838',.80],
+    [.27,-.18,.07,.259,.10,.228,'#657349',.80],
+    [.25,-.17,.05,.257,.055,.229,'#aa8554',.80],
+    [.15,-.10,.015,.22,.24,.19,'#684a35',.76],
+    [.032,-.016,-.019,.224,.202,.193,'#835e40',.57],
+    [-.047,.061,-.052,.111,.085,.159,'#bc8b5c',.31],
+    [.024,.005,-.111,.172,.109,.052,'#ad7e54',.44],
+    [.033,-.042,-.133,.143,.047,.035,'#c09562',.44],
+  ],
+  pick:[
+    [0,.122,.012,.076,.641,.082,'#8f653d',.06],
+    [-.014,.168,-.026,.029,.50,.014,'#bc8e59',.06],
+    [.013,-.191,.012,.105,.087,.105,'#544230',.06],
+    [-.016,.396,.022,.297,.091,.122,'#84948f',.06],
+    [-.156,.362,.02,.151,.084,.100,'#73847f',.28],
+    [-.229,.332,.015,.071,.063,.072,'#b5beb0',.52],
+    [.112,.385,.027,.124,.087,.107,'#6d7f7e',-.24],
+    [.181,.356,.021,.065,.071,.074,'#b5beb0',-.44],
+    [-.027,.365,-.042,.068,.103,.021,'#62736d',.06],
+    [-.039,.361,-.054,.024,.023,.013,'#c3aa73',.06],
+    [-.006,.280,.014,.097,.061,.103,'#4b4536',.06],
+    [-.021,.289,-.043,.042,.018,.012,'#998261',.06],
+  ],
+  torch:[
+    [-.01,.112,.012,.088,.579,.088,'#8c5e37',.10],
+    [-.031,.09,-.032,.023,.48,.017,'#bb8a54',.10],
+    [-.021,.301,.012,.117,.123,.120,'#493d32',.10],
+    [-.027,.273,.012,.122,.036,.123,'#9d774f',.10],
+    [-.033,.350,.013,.137,.045,.128,'#6b5140',.10],
+  ]
+};
+const walkViewColors=new Map();
+let walkViewDrawAt=-Infinity,walkViewCtx=null,walkReducedMotion=null;
+function drawWalkViewModel(now){
+ const surface=$('walkHeldTool'),k=player?.kit;
+ if(!surface||surface.hidden||!k||k.tool==='inspect'||now-walkViewDrawAt<42)return;
+ walkViewDrawAt=now;
+ const w=surface.clientWidth,h=surface.clientHeight,dpr=Math.min(1.75,devicePixelRatio||1);
+ if(!w||!h)return;
+ if(surface.width!==Math.round(w*dpr)||surface.height!==Math.round(h*dpr)){surface.width=Math.round(w*dpr);surface.height=Math.round(h*dpr)}
+ const ctx=walkViewCtx??=surface.getContext('2d');if(!ctx)return;
+ ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,w,h);
+ const reduced=(walkReducedMotion??=matchMedia('(prefers-reduced-motion: reduce)')).matches;
+ const moving=player.moving&&!reduced,walk=player.walkDistance*6.8;
+ const strike=reduced?0:Math.sin(Math.PI*clamp((now-(k.strikeAt??-1000))/245,0,1));
+ const entry=reduced?0:1-clamp((now-(k.equipAt??-1000))/185,0,1);
+ const sway=reduced?0:moving?Math.sin(walk)*.023:Math.sin(now*.0019)*.007;
+ const angle=.28-strike*(k.tool==='pick'?.58:.32)+sway*.7,pitch=.12+strike*.16,yaw=-.42+sway*1.1;
+ const c=Math.cos(angle),s=Math.sin(angle),cy=Math.cos(yaw),sy=Math.sin(yaw),cp=Math.cos(pitch),sp=Math.sin(pitch);
+ const moveY=(moving?Math.cos(walk*2)*.014:0)-entry*.17+(reduced?0:clamp(player.vy*.003,-.018,.018));
+ const local=(x,y,z)=>{
+  const X=x*c-y*s,Y=x*s+y*c,xx=X*cy+z*sy,zz=z*cy-X*sy;
+  return [xx,Y*cp-zz*sp,zz*cp+Y*sp]
+ };
+ const phone=touchGame(),cx=w*(phone?.63:.60),floor=h*(phone?.74:.72),focal=w*(phone?1.23:1.30);
+ const polys=[],light=worldLighting().day;
+ // Authored fire blocks remain legible even where the arm is lit only by the torch.
+ const embers=k.tool==='torch'?[
+  [-.044,.409,-.004,.122,.137,.114,'#e98038',.11,1],
+  [-.063,.482,.021,.079,.111,.071,'#ffb950',.19,1],
+  [-.051,.555,-.001,.039,.070+(!reduced?Math.sin(now*.014)*.016:0),.043,'#ffd881',.25,1],
+  [-.021,.401,-.056,.058,.078,.044,'#f4a447',.07,1],
+  [-.036,.448,-.066,.032,.069,.033,'#ffe5a6',.11,1]
+ ]:[];
+ for(const [x,y,z,W,H,D,material,roll,emit=0] of [...walkViewBlocks.hand,...walkViewBlocks[k.tool],...embers]){
+  const rc=Math.cos(roll),rs=Math.sin(roll);
+  const base=walkViewColors.get(material)||color(material).map(v=>Math.round(v*255));
+  if(!walkViewColors.has(material))walkViewColors.set(material,base);
+  for(const [normal,quad] of faces){
+   const n=local(normal[0]*rc-normal[1]*rs,normal[0]*rs+normal[1]*rc,normal[2]);
+   if(n[2]>.12)continue;
+   const q=quad.map(([a,b,d])=>{
+    const X=(a-.5)*W,Y=(b-.5)*H;
+    const v=local(x+X*rc-Y*rs,y+X*rs+Y*rc,z+(d-.5)*D),depth=v[2]+1.31;
+    return [cx+(v[0]+sway)*focal/depth,floor-(v[1]+moveY)*focal/depth,depth]
+   });
+   const area=q.reduce((sum,p,i)=>sum+p[0]*q[(i+1)%4][1]-p[1]*q[(i+1)%4][0],0);
+   if(area<.14)continue;
+   const shade=emit?.98:(.51+.49*light)*(.65+.34*Math.max(0,n[1]*.69-n[0]*.50-n[2]*.53))+(k.tool==='torch'?.12*(1-light):0);
+   polys.push({q,z:q.reduce((v,r)=>v+r[2]*.25,0),rgb:base.map(v=>Math.round(Math.min(255,v*shade)))})
+  }
+ }
+ for(const {q,rgb} of polys.sort((a,b)=>b.z-a.z)){
+  ctx.beginPath();q.forEach((p,i)=>i?ctx.lineTo(p[0],p[1]):ctx.moveTo(p[0],p[1]));ctx.closePath();
+  ctx.fillStyle='rgb('+rgb.join(',')+')';ctx.fill();
+  ctx.strokeStyle=ctx.fillStyle;ctx.lineWidth=.64;ctx.stroke()
+ }
+}
+
 function initPlayerControls(){
  canvas.tabIndex=-1;
  const b=document.createElement('button');b.type='button';b.id='playerEnter';b.textContent='Walk around';b.onclick=playerStart;b.classList.add('tool-row');b.dataset.symbol='↟';$('home').after(b);
  const quick=document.createElement('button');quick.type='button';quick.id='playerQuick';quick.textContent='Walk';quick.onclick=playerStart;document.body.append(quick);
  const panel=document.createElement('div');panel.id='playerControls';panel.hidden=true;
- panel.innerHTML='<div class="playerHelp">WASD / arrows · Space jump · Shift run · V camera · T tools · Drag to look</div><div id="playerActions" role="group" aria-label="Walk controls"><button type="button" id="playerView" aria-keyshortcuts="V">First person</button><button type="button" id="playerExit" aria-keyshortcuts="Escape">Exit walk <span aria-hidden="true">✕</span></button></div><div id="playerCrosshair" hidden aria-hidden="true">+</div><div id="playerJoystick" aria-label="Movement joystick"><div id="playerThumb"></div></div><button type="button" id="playerJump"><span aria-hidden="true">↑</span> Jump</button>';
+ panel.innerHTML='<div class="playerHelp">WASD / arrows · Space jump · Shift run · V camera · T tools · Drag to look</div><div id="playerActions" role="group" aria-label="Walk controls"><button type="button" id="playerView" aria-keyshortcuts="V">First person</button><button type="button" id="playerExit" aria-keyshortcuts="Escape">Exit walk <span aria-hidden="true">✕</span></button></div><div id="playerCrosshair" hidden aria-hidden="true"></div><div id="playerJoystick" aria-label="Movement joystick"><div id="playerThumb"></div></div><button type="button" id="playerJump"><span aria-hidden="true">↑</span> Jump</button>';
  document.body.append(panel);attachWalkKit(panel);
  $('playerExit').onclick=playerStop;$('playerView').onclick=playerToggleView;
  $('playerJump').onpointerdown=e=>{if(e.button===0){e.preventDefault();playerJump()}};

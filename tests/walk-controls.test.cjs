@@ -306,6 +306,7 @@ async function openFirstPersonKit(p,touch){
  if(touch)await p.locator('#walkKitToggle').tap();
  else await p.keyboard.press('t');
  await p.locator('#walkKitPanel').waitFor({state:'visible'});
+ assert.equal(await p.evaluate(()=>$('toast').hidden||!$('toast').textContent.startsWith('Walk mode · ')),true,'old walk instructions must not cover the hotbar');
 }
 async function aimKit(p,which){
  // Put the view on a reproducible nearby site. Mutations/activation still use trusted buttons and keys.
@@ -358,13 +359,20 @@ test('first-person kit: inspect real chest, preview/dig/undo owned soil, preserv
  assert.equal(await p.evaluate(()=>!!player?.firstPerson),true);
  await p.keyboard.press('2');
  assert.equal(await p.locator('[data-walk-tool="pick"]').getAttribute('aria-pressed'),'true');
+ await p.waitForFunction(()=>{
+  const c=$('walkHeldTool');if(!(c instanceof HTMLCanvasElement)||c.hidden||!c.width)return false;
+  const rgba=c.getContext('2d').getImageData(0,0,c.width,c.height).data;
+  let painted=0;
+  for(let i=3;i<rgba.length;i+=4)if(rgba[i]>0)painted++;
+  return painted>800&&painted<c.width*c.height*.65;
+ });
  await aimKit(p,'sky');
  assert.equal(await p.locator('#walkKitUse').isDisabled(),true);
  await p.keyboard.press('e');
  assert.equal(await p.evaluate(()=>player.kit.pending),null);
  const patch=await aimKit(p,'dig'),before=await p.evaluate(({x,z})=>ground(x,z),patch);
  await p.keyboard.press('e');
- assert.equal(await p.locator('#walkKitUse').innerText(),'Dig');
+ assert.equal(await p.locator('#walkKitUseLabel').innerText(),'Dig');
  if(process.env.BLOCKSHIRE_FIELD_KIT_EVIDENCE){
   fs.mkdirSync(process.env.BLOCKSHIRE_FIELD_KIT_EVIDENCE,{recursive:true});
   await p.evaluate(()=>{$('toast').hidden=true});
@@ -372,7 +380,8 @@ test('first-person kit: inspect real chest, preview/dig/undo owned soil, preserv
  }
  assert.equal(await p.evaluate(k=>S.terrainEdits[k],patch.key),undefined,'preview must not write terrain');
  await p.waitForTimeout(215);
- const walker=await p.evaluate(({x,z})=>{const w=workers()[0],old={x:w.x,z:w.z};Object.assign(w,{x,z});return old},patch);
+ const walker=await p.evaluate(({x,z})=>{const w=workers()[0],old={x:w.x,z:w.z};Object.assign(w,{x,z});syncWalkKit(true);return old},patch);
+ assert.match(await p.locator('#walkKitAim').innerText(),/villager|tile to clear/i,'disabled cut should explain what changed');
  await p.keyboard.press('e');
  assert.equal(await p.evaluate(k=>S.terrainEdits[k],patch.key),undefined,'a worker stepping in front of a marked cut must block confirmation');
  await p.evaluate(pos=>{Object.assign(workers()[0],pos);syncWalkKit(true)},walker);
@@ -380,6 +389,21 @@ test('first-person kit: inspect real chest, preview/dig/undo owned soil, preserv
  await p.waitForFunction(({key,to})=>S.terrainEdits[key]===to,{key:patch.key,to:before-.5});
  assert.equal(await p.evaluate(k=>JSON.parse(localStorage.getItem('blockshire-save-v2')).terrainEdits[k],patch.key),before-.5);
  assert.equal(await saveDigest(p),old,'toolkit must not grant resources or change progression');
+ // Lowering the surface can put the old ray past the cell or on the nearer raised lip.
+ // Re-aim from an adjacent valid stance before checking that this exact tile stays protected.
+ const recut=await p.evaluate(({x,z})=>{
+  const old={x:player.x,z:player.z,y:player.y,az,el},look=player.kit.aim.target;
+  for(const [dx,dz] of [[1,0],[-1,0],[0,1],[0,-1],[1,1],[-1,-1]]){
+   if(!walkable(x+dx,z+dz))continue;
+   Object.assign(player,{x:x+dx,z:z+dz,y:playerHeight(x+dx,z+dz)});
+   az=Math.atan2(dx,dz);el=Math.atan2(player.y+1.48-ground(x,z),Math.hypot(dx,dz));playerViewTarget();syncWalkKit(true);
+   const a=player.kit.aim;
+   if(a.target?.x===x&&a.target?.z===z)return {reason:a.reason,look};
+  }
+  Object.assign(player,{x:old.x,z:old.z,y:old.y});({az,el}=old);playerViewTarget();syncWalkKit(true);
+  return {reason:null,look}
+ },patch);
+ assert.match(recut.reason||'',/already worked/,'the original lowered tile is still protected: '+JSON.stringify(recut));
  assert.equal(await p.locator('#walkKitUse').isDisabled(),true,'same tile cannot be lowered again');
  await p.keyboard.press('u');
  assert.equal(await p.evaluate(k=>S.terrainEdits[k],patch.key),undefined,'undo must restore original terrain');
