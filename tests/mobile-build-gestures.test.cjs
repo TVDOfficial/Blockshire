@@ -449,3 +449,76 @@ for(const [name,w,h] of [['portrait',390,844],['landscape',844,390]]){
   assert.deepEqual(errors,[]);
  });
 }
+
+// Known visible, valid sites other than the current ghost. The actual
+// selection and commitment below are still genuine browser touch events.
+async function distinctBuildSites(p){
+ return p.evaluate(()=>{
+  const r=canvas.getBoundingClientRect(),project=projectionOverlay(r.width,r.height),sites=[],off=specs.house.size%2===0?.5:0;
+  for(let x=-10+off;x<11;x++)for(let z=-10+off;z<11;z++){
+   if(canBuild('house',x,z))continue;
+   for(const y of [.1,.22,.45]){
+    const v=project([x,foundationHeight(x,z,specs.house.size)+y,z]);if(!v)continue;
+    const px=Math.round(v[0]+r.left),py=Math.round(v[1]+r.top);
+    const q=rayGround(px,py),at=q&&placementPoint('house',q);
+    if(!at||at.x!==x||at.z!==z||!placementVisible(at)||document.elementFromPoint(px,py)!==canvas)continue;
+    if(pickTouchGhost({clientX:px,clientY:py}))continue;
+    sites.push({x:px,y:py,gx:x,gz:z});break
+   }
+  }
+  return sites.sort((a,b)=>Math.hypot(a.x-r.width*.5,a.y-r.height*.47)-Math.hypot(b.x-r.width*.5,b.y-r.height*.47))
+ });
+}
+async function switchableBlueprint(p,cdp){
+ await fixture(p,'house');await placeReady(p);
+ await p.evaluate(()=>{distance=Math.max(distance,24);overlayKey='';renderTouchPlacement()});
+ const [old]=await distinctBuildSites(p);assert.ok(old,'need a visible valid first target');
+ await touch(cdp,'touchStart',[old]);await touch(cdp,'touchEnd');
+ await p.waitForFunction(at=>hover&&placementPoint('house',hover).x===at.gx&&placementPoint('house',hover).z===at.gz&&!$('touchBuildConfirm').disabled,old);
+ const [next]=await distinctBuildSites(p);
+ assert.ok(next&&(next.gx!==old.gx||next.gz!==old.gz),'need a different visible valid target');
+ return {old,next}
+}
+for(const [name,width,height] of [['portrait',390,844],['landscape',844,390]]){
+ test('rapid explicit Build here always uses the newest tap in '+name,{timeout:45000},async t=>{
+  const {page:p,cdp,errors}=await open(t,width,height);
+  const {next}=await switchableBlueprint(p,cdp);
+  const b=await p.locator('#touchBuildConfirm').boundingBox(),confirm={x:b.x+b.width/2,y:b.y+b.height/2};
+  const before=await state(p);
+  await p.evaluate(()=>{
+   window.__previewAtTap=null;
+   canvas.addEventListener('click',()=>{window.__previewAtTap={cell:placementPoint('house',hover),count:S.buildings.length,wood:S.r.wood,stone:S.r.stone}},{once:true});
+  });
+  await touch(cdp,'touchStart',[next]);await touch(cdp,'touchEnd');
+  await touch(cdp,'touchStart',[confirm]);await touch(cdp,'touchEnd');
+  const result=await p.evaluate(()=>({tap:window.__previewAtTap,count:S.buildings.length,wood:S.r.wood,stone:S.r.stone,last:S.buildings.at(-1)}));
+  const intended={x:next.gx,z:next.gz};
+  assert.deepEqual(result.tap,{cell:intended,count:before.builds,wood:before.resources.wood,stone:before.resources.stone},'tap updates the preview without paying');
+  assert.equal(result.count,before.builds+1);
+  assert.deepEqual({x:result.last.x,z:result.last.z},intended);
+  assert.equal(result.wood,before.resources.wood-15);assert.equal(result.stone,before.resources.stone-4);
+  const persisted=await p.evaluate(()=>{
+   const save=JSON.parse(localStorage.getItem('blockshire-save-v2')),last=save.buildings.at(-1);
+   return {x:last.x,z:last.z,count:save.buildings.length,wood:save.r.wood,stone:save.r.stone}
+  });
+  assert.deepEqual(persisted,{...intended,count:result.count,wood:result.wood,stone:result.stone});
+  if(name==='portrait'){
+   await p.reload();await p.locator('#loading.hidden').waitFor({state:'attached'});
+   assert.deepEqual(await p.evaluate(()=>{const last=S.buildings.at(-1);return {x:last.x,z:last.z}}),intended);
+  }
+  assert.deepEqual(errors,[]);
+ });
+}
+test('double-tap then hold to zoom restores the previous staged footprint without paying',{timeout:45000},async t=>{
+ const {page:p,cdp,errors}=await open(t,390,844);
+ const {old,next}=await switchableBlueprint(p,cdp);
+ const before=await state(p);
+ await touch(cdp,'touchStart',[next]);await touch(cdp,'touchEnd');
+ await touch(cdp,'touchStart',[next]);
+ await touch(cdp,'touchMove',[plus(next,0,-24)]);await touch(cdp,'touchEnd');
+ const result=await p.evaluate(()=>({cell:placementPoint('house',hover),distance,count:S.buildings.length,resources:{...S.r}}));
+ assert.deepEqual(result.cell,{x:old.gx,z:old.gz});
+ assert.ok(result.distance<before.dist,'the double-tap hold still zooms');
+ assert.equal(result.count,before.builds);assert.deepEqual(result.resources,before.resources);
+ assert.deepEqual(errors,[]);
+});

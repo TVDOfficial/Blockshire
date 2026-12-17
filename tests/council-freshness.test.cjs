@@ -1,0 +1,194 @@
+'use strict';
+// Disposable loopback worlds only. Run with CHROMIUM_PATH=/path/to/chromium.
+const A=require('node:assert/strict'),{test,before,after}=require('node:test');
+const {chromium}=require('playwright'),http=require('node:http'),fs=require('node:fs/promises'),path=require('node:path');
+const root=path.resolve(process.env.BLOCKSHIRE_DIR||path.join(__dirname,'..'));
+const types={html:'text/html',js:'text/javascript',css:'text/css',svg:'image/svg+xml'};
+let server,origin,browser;
+before(async()=>{
+  server=http.createServer(async (req,res)=>{
+    const file=new URL(req.url,'http://127.0.0.1').pathname.slice(1)||'index.html';
+    if(req.method!=='GET'||file.includes('..')||!/^[a-z][a-z0-9.-]*[.](html|js|css|svg)$/i.test(file))
+      return res.statusCode=404,res.end();
+    try {
+      const code=await fs.readFile(path.join(root,file));
+      return res.writeHead(200,{'Content-Type':types[file.split('.').at(-1)],'Cache-Control':'no-store'}).end(code);
+    }catch{return res.writeHead(404).end()}
+  });
+  await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
+  origin='http://127.0.0.1:'+server.address().port;
+  browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH,headless:true,
+    args:['--no-sandbox','--disable-dev-shm-usage','--disable-gpu']});
+});
+after(async()=>{await browser?.close();if(server)await new Promise(r=>server.close(r))});
+async function boot(t,mobile=false){
+  const ctx=await browser.newContext({viewport:mobile?{width:390,height:844}:{width:1300,height:760},
+    hasTouch:mobile,isMobile:mobile,reducedMotion:'reduce',serviceWorkers:'block'});
+  t.after(()=>ctx.close());
+  await ctx.route('**/*',r=>r.request().url().startsWith(origin+'/')?r.continue():r.abort());
+  const p=await ctx.newPage(),errors=[];
+  p.setDefaultTimeout(6500);
+  p.on('pageerror',err=>errors.push(err.message));
+  await p.addInitScript(()=>{
+    localStorage.setItem('blockshire-save-v2-background','off');
+    localStorage.setItem('blockshire-save-v2-graphics','{"preset":"Low"}');
+  });
+  await p.goto(origin+'/?cpu=1&offline=1',{waitUntil:'domcontentloaded'});
+  await p.locator('#loading.hidden').waitFor({state:'attached'});
+  await p.locator('#beginGuided').press('Enter');
+  await p.locator('#modal.show').waitFor({state:'hidden'});
+  await p.evaluate(()=>{speed=0;S.autoSkipNight=false});
+  return {p,errors};
+}
+async function seed(p,food=6) {
+  return p.evaluate(food=>{
+    speed=0;S.day=2;S.time=9.3;S.elapsed=528.82;S.realm='Overworld';S.r.food=food;
+    S.events=[];S.trader=null;S.nextMerchant=S.elapsed+999;S.nextEvent=S.elapsed+999;
+    S.council={nextDay:2,serial:0,history:[],pending:null};
+    // Day-two fixture: the fresh game begins with one settler, then a second can arrive.
+    if(S.workers.length===1)S.workers.push(newWorker(nextPersonId()-1,'Overworld'));
+    const adults=localAdults().filter(w=>w.hp>0);
+    const [guard,farmer]=adults;
+    if(adults.length!==2||!guard||!farmer)throw Error('Expected two living Overworld adults.');
+    Object.assign(guard,{name:'Rowan',role:'Guard',primaryRole:'Guard'});
+    Object.assign(farmer,{name:'Luna',role:'Farmer',primaryRole:'Farmer'});
+    for(const w of [guard,farmer]){w.waitReason='';w.clearOrder=null;w.carry=null;}
+    for(const [type,x,z] of [['house',4,5],['farm',-5,5],['barracks',5,-4]]){
+      S.buildings.push({id:S.seq++,type,x,z,realm:'Overworld',hp:100,level:1,progress:1,rotation:0,fire:0});
+    }
+    renderUI();
+    return {id:guard.id,name:guard.name,adults:adults.length,food:S.r.food};
+  },food);
+}
+async function guardInspector(p,id) {
+  await p.locator('#mobileNav [data-mobile-tab=people]').press('Enter');
+  await p.waitForFunction(()=>document.body.dataset.hudPanel==='people');
+  await p.locator('.worker[data-person="'+id+'"] .people-profession').press('Enter');
+  await p.waitForFunction(()=>document.body.dataset.hudPanel==='inspector');
+}
+async function waitForCouncil(p){
+  return p.evaluate(()=>{
+    councilTick();renderUI();
+    return {pending:councilState().pending,day:S.day,food:S.r.food,
+      panel:document.body.dataset.hudPanel,open:$('modal').classList.contains('show')};
+  });
+}
+const snapshot=p=>p.evaluate(()=>{
+  const c=councilState(),d=$('modal');
+  return {food:S.r.food,open:d.classList.contains('show'),title:d.classList.contains('show')?$('gameWindowTitle')?.textContent:null,
+    choices:[...$('dialog').querySelectorAll('.council-choice b')].map(b=>b.textContent),
+    pending:c.pending&&{type:c.pending.type,shown:c.pending.shown,id:c.pending.id},history:c.history,
+    nextDay:c.nextDay,allowsSimulation:simulationAllowed(),speed,
+    panel:document.body.dataset.hudPanel,noticeHidden:$('councilNotice').hidden,focus:document.activeElement.id};
+});
+
+test('rejects an unseen Day 2 rations decision after the Guard inspector closes and food has recovered',async t=>{
+  const {p,errors}=await boot(t,true);
+  const initial=await seed(p);
+  A.deepEqual([initial.adults,initial.food],[2,6]);
+  await guardInspector(p,initial.id);
+  const queued=await waitForCouncil(p);
+  A.equal(queued.panel,'inspector');A.equal(queued.open,false);
+  A.deepEqual([queued.pending.type,queued.pending.shown,queued.pending.day],['rations',false,2]);
+  await p.evaluate(()=>{S.time=17.42;S.elapsed=788.95;S.r.food=30;});
+  await p.keyboard.press('Escape');
+  await p.waitForFunction(()=>document.body.dataset.hudPanel==='none');
+  await p.evaluate(()=>{speed=1;renderUI();});
+  const actual=await snapshot(p);
+  console.log('Guard inspector repro:',JSON.stringify(actual));
+  A.equal(actual.food,30);A.equal(actual.open,false,'first presentation must not claim shortage at 30 food for two adults');
+  A.equal(actual.pending,null);A.equal(actual.noticeHidden,true);A.deepEqual(actual.history,[]);
+  A.equal(actual.nextDay,4);A.equal(actual.speed,1);A.equal(actual.allowsSimulation,true);
+  A.deepEqual(errors,[]);
+});
+
+test('also validates on the manual launch before the first presentation, with the simulation paused',async t=>{
+  const {p,errors}=await boot(t);
+  await seed(p);const q=await waitForCouncil(p);A.equal(q.pending.shown,false);
+  // Change stock on the button event *before* its regular handler to model
+  // the case where the listener runs before the next scheduled HUD repaint.
+  await p.locator('#councilNotice').evaluate(el=>el.addEventListener('click',()=>{S.r.food=30},{capture:true,once:true}));
+  await p.locator('#councilNotice').press('Enter');
+  const actual=await snapshot(p);
+  console.log('Manual first presentation:',JSON.stringify(actual));
+  A.equal(actual.title,'Council');
+  await p.locator('#dialog').getByText('No outstanding decisions.',{exact:true}).waitFor();
+  A.equal(actual.pending,null);A.equal(actual.speed,0);A.equal(actual.food,30);
+  await p.keyboard.press('Escape');A.equal((await snapshot(p)).open,false);
+  A.equal((await snapshot(p)).allowsSimulation,false);
+  A.deepEqual(errors,[]);
+});
+
+test('a live shortage still pauses the game, restores keyboard focus, and a seen decision stays deferred',async t=>{
+  const {p,errors}=await boot(t);
+  await seed(p);const q=await waitForCouncil(p);A.equal(q.pending.type,'rations');
+  await p.locator('#councilNotice').evaluate(el=>el.addEventListener('click',()=>{speed=1},{capture:true,once:true}));
+  await p.locator('#councilNotice').press('Enter');
+  const visible=await snapshot(p);
+  A.equal(visible.title,'A shortage of provisions');
+  A.deepEqual(visible.choices,['Buy emergency supplies','Share the reserve','Ask everyone to conserve']);
+  A.equal(visible.speed,1);A.equal(visible.allowsSimulation,false);
+  A.equal(await p.evaluate(()=>{const before=S.elapsed;runSimulation(.1);return S.elapsed-before}),0);
+  A.equal(await p.evaluate(()=>document.activeElement.classList.contains('window-close')),true);
+  await p.keyboard.press('Escape');
+  let deferred=await snapshot(p);
+  A.equal(deferred.open,false);A.equal(deferred.pending.shown,true);A.equal(deferred.focus,'quickSettings','retain the existing desktop keyboard fallback');
+  A.equal(deferred.allowsSimulation,true);
+  await p.evaluate(()=>{S.r.food=30;renderUI();});
+  deferred=await snapshot(p);
+  A.equal(deferred.open,false);A.deepEqual(deferred.pending,visible.pending);
+  // A previously shown request can be opened through the Council handler again.
+  await p.evaluate(()=>window.openCouncil());
+  A.equal((await snapshot(p)).title,visible.title);
+  await p.getByRole('button',{name:/Share the reserve/}).click();
+  const resolved=await snapshot(p);
+  A.equal(resolved.food,26);A.equal(resolved.pending,null);A.equal(resolved.history.length,1);
+  A.equal(resolved.history[0].choice,'Share the reserve');A.equal(resolved.open,false);
+  A.equal(resolved.speed,1);A.equal(resolved.allowsSimulation,true);
+  A.deepEqual(errors,[]);
+});
+
+test('another council type is untouched, and checking a rations decision uses Overworld adults even away',async t=>{
+  const {p,errors}=await boot(t);
+  await seed(p,10);const q=await waitForCouncil(p);
+  A.notEqual(q.pending.type,'rations','exactly five food per adult does not enqueue rations');
+  const nonRations=await p.evaluate(()=>{S.r.food=30;renderUI();return councilState().pending});
+  A.deepEqual(nonRations,q.pending);
+  await p.locator('#councilNotice').press('Enter');
+  A.equal((await snapshot(p)).title,q.pending.title);
+  await p.keyboard.press('Escape');
+  const away=await p.evaluate(()=>{
+    S.r.food=6;S.realm='Overworld';S.council={nextDay:2,serial:0,history:[],pending:null};
+    councilTick();
+    S.realm='Nether';renderCouncilNotice();
+    return {adultsHere:localAdults().length,pending:S.council.pending};
+  });
+  A.equal(away.adultsHere,0);A.equal(away.pending.type,'rations');A.equal(away.pending.shown,false);
+  A.deepEqual(errors,[]);
+});
+
+test('retiring a saved unseen rations prompt leaves the existing world, resources and decisions untouched',async t=>{
+  const {p,errors}=await boot(t);
+  await seed(p);await waitForCouncil(p);
+  const prior=await p.evaluate(()=>{
+    speed=0;S.r.food=30;
+    S.council.history=[{type:'trade',title:'A prior choice',choice:'Decline',effect:'No cost',day:1}];
+    saveGame(true);
+    const stored=JSON.parse(localStorage.getItem(KEY));
+    return {workers:stored.workers.map(w=>w.id),food:stored.r.food,realm:stored.realm,day:stored.day,
+      history:stored.council.history,shown:stored.council.pending.shown};
+  });
+  A.equal(prior.shown,false);
+  await p.reload({waitUntil:'domcontentloaded'});
+  await p.locator('#loading.hidden').waitFor({state:'attached'});
+  const actual=await p.evaluate(()=>{
+    speed=0;renderUI();
+    const stored=JSON.parse(localStorage.getItem(KEY));
+    return {workers:S.workers.map(w=>w.id),food:S.r.food,realm:S.realm,day:S.day,
+      history:councilState().history,pending:councilState().pending,savedPending:stored.council.pending};
+  });
+  A.equal(actual.pending,null);A.equal(actual.savedPending,null);
+  A.deepEqual({workers:actual.workers,food:actual.food,realm:actual.realm,day:actual.day,history:actual.history},
+    {workers:prior.workers,food:prior.food,realm:prior.realm,day:prior.day,history:prior.history});
+  A.deepEqual(errors,[]);
+});

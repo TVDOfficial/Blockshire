@@ -1,0 +1,82 @@
+/* Walk mode is a separate input overlay. Leave the town and quests behind it
+   interactive wherever there is no actual walk control. */
+#playerQuick,
+#playerControls[hidden],
+#playerCrosshair[hidden],
+#playerJoystick,
+#playerJump { display: none }
+#playerControls { position: fixed; inset: 0; z-index: 12; pointer-events: none; color: #fff }
+#playerControls button { pointer-events: auto; touch-action: manipulation }
+#playerActions {
+  position: absolute; display: flex; gap: 8px;
+  top: calc(110px + env(safe-area-inset-top, 0px));
+  right: max(14px, env(safe-area-inset-right, 0px));
+}
+#playerActions button {
+  min-height: 44px; padding: 9px 12px; white-space: nowrap;
+  background: #20382b; border: 1px solid #a6bd91; border-radius: 10px;
+}
+#playerControls button:focus-visible { outline: 2px solid #f0d286; outline-offset: 2px }
+#playerCrosshair {
+  position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%);
+  font: 24px sans-serif; text-shadow: 0 1px 3px #000;
+}
+.playerHelp {
+  position: absolute; bottom: 24px; left: 50%; transform: translateX(-50%);
+  background: #14251ddd; padding: 10px 15px; border-radius: 12px; white-space: nowrap;
+}
+.player-mode :is(.bottom, .left, .right, .cam, #managementDock, #mobileNav, #mapDock, #playerQuick, .statusDock) {
+  display: none !important;
+}
+.phone-shell #playerQuick {
+  display: block; position: fixed; right: 12px; top: calc(105px + env(safe-area-inset-top, 0px));
+  z-index: 6; background: #20382b; padding: 10px 16px; border-radius: 12px;
+}
+.phone-shell .player-mode {
+  --walk-bottom: max(12px, env(safe-area-inset-bottom, 0px));
+  --walk-left: max(12px, env(safe-area-inset-left, 0px));
+  --walk-right: max(12px, env(safe-area-inset-right, 0px));
+  --walk-stick: clamp(88px, min(27vw, 25dvh), 124px);
+  --walk-jump: clamp(56px, 16dvh, 70px);
+  --walk-controls-bottom: var(--walk-bottom);
+  --walk-movement-top: calc(var(--walk-controls-bottom) + var(--walk-stick));
+  --walk-quest-top: calc(var(--mobile-top, 95px) + 10px);
+}
+.phone-shell .player-mode:has(#warning[style*="block"]) { --walk-quest-top: calc(var(--mobile-top, 95px) + 42px) }
+.phone-shell #playerActions {
+  top: auto; right: auto; left: 50%; bottom: var(--walk-bottom);
+  transform: translateX(-50%);
+}
+.phone-shell #playerJoystick {
+  position: absolute; display: grid; place-items: center;
+  left: var(--walk-left); bottom: var(--walk-controls-bottom);
+  width: var(--walk-stick); height: var(--walk-stick); border-radius: 50%;
+  background: #14251d99; border: 2px solid #ffffff55;
+  pointer-events: auto; touch-action: none;
+}
+.phone-shell #playerThumb {
+  width: 38%; height: 38%; border-radius: 50%;
+  background: #e6edccaa; border: 2px solid #ffffff88; pointer-events: none;
+}
+.phone-shell #playerJump {
+  position: absolute; display: grid; place-content: center;
+  right: var(--walk-right); bottom: calc(var(--walk-controls-bottom) + (var(--walk-stick) - var(--walk-jump)) / 2);
+  width: var(--walk-jump); height: var(--walk-jump); padding: 0; border-radius: 50%;
+  background: #3d583dee; font-weight: bold;
+}
+.phone-shell .playerHelp { display: none }
+/* The expanded objective remains scrollable above the movement hitboxes.
+   The compact strip and both of its actions keep their normal tap targets. */
+.phone-shell.unified-hud body.player-mode #questGuide:not(.quest-collapsed) {
+  max-height: min(370px, 48dvh, max(56px, calc(100dvh - var(--walk-quest-top) - var(--walk-movement-top) - 8px)));
+  overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y;
+}
+@media (max-width: 559px) {
+  /* Phones get a separate 44px action row below the two thumb controls. */
+  .phone-shell .player-mode { --walk-controls-bottom: calc(var(--walk-bottom) + 52px) }
+  .phone-shell #playerActions {
+    display: grid; grid-template-columns: 1fr 1fr;
+    width: min(288px, calc(100vw - var(--walk-left) - var(--walk-right)));
+    left: var(--walk-left); right: var(--walk-right); margin-inline: auto; transform: none;
+  }
+}

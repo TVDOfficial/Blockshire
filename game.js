@@ -656,6 +656,15 @@ function renderClock(){let r=sleepReadiness(),night=nightHours(),phase=night?'Ni
 let jobSyncAt=-Infinity,jobSyncState=null;
 /* The player is the decision-maker; residents and appointed officials bring requests. */
 function councilState(){let c=S.council??={nextDay:Math.max(2,S.day+1),serial:0,history:[],pending:null};c.history??=[];return c}
+function councilAdults(){return adults().filter(w=>w.realm==='Overworld'&&w.hp>0)}
+function councilNeedsRations(people=councilAdults()){return people.length>=2&&S.r.food<people.length*5}
+function councilPendingForPresentation(c){
+ const p=c.pending;
+ if(p?.type!=='rations'||p.shown||councilNeedsRations())return p;
+ // Stock recovered before anyone saw the warning. Keep the usual council cadence
+ // and do not add a decision to the history on the player's behalf.
+ c.pending=null;uiDirty=true;saveGame(true);return null
+}
 function councilOptions(type,people){
  let n=people.length,food=Math.max(4,Math.ceil(n/2)),pair=people.slice(0,2).map(w=>w.id),names=people.slice(0,2).map(w=>w.name).join(' and '),choice=(title,description,cost={},gain={},effects={},ids=null,action=null)=>({title,description,cost,gain,effects,ids,action});
  switch(type){
@@ -688,9 +697,9 @@ function councilOptions(type,people){
 function councilTick(){
  if(R()!=='Overworld'||nightHours()||S.events.some(e=>e.hp>0))return;
  let c=councilState();if(c.pending||S.day<c.nextDay||S.elapsed<(c.nextCheck||0))return;c.nextCheck=S.elapsed+12;
- let people=localAdults().filter(w=>w.hp>0);if(people.length<2||!worldBuildings('house').length)return;
+ let people=councilAdults();if(people.length<2||!worldBuildings('house').length)return;
  let last=c.history[0]?.type,options=[];
- if(S.r.food<people.length*5)options.push('rations');
+ if(councilNeedsRations(people))options.push('rations');
  if(people.some(w=>w.clearOrder?.accessNeed||/blocked|unreachable/i.test(w.waitReason||'')))options.push('access');
  if(people.filter(w=>!houseFor(w)).length>=2)options.push('housing');
  options.push('dispute','rest');if(kingdomState().rank>=1)options.push('trade');
@@ -701,16 +710,17 @@ function councilTick(){
 }
 function councilCanChoose(o){return can(o.cost)&&Object.entries(o.gain).every(([k,v])=>!storedResource(k)||storageFree()+storageUnits(o.cost)>=v)}
 function renderCouncilNotice(){
- let el=$('councilNotice'),c=councilState(),p=c.pending;if(!el)return;
+ let el=$('councilNotice');if(!el)return;
+ let c=councilState(),p=councilPendingForPresentation(c);
  el.hidden=!p;if(p&&el.textContent!=='Decision required')el.textContent='Decision required';
  let menu=$('councilMenu');if(menu){menu.hidden=S.workers.length<2&&!p&&!c.history.length;menu.textContent='Council'+(p?' · 1 decision':'')}
  // Never interrupt placement, camera manipulation, the tutorial inspector or another menu.
  if(p&&!p.shown&&!document.hidden&&speed>0&&!mode&&!expandMode&&!flattenMode&&!inspectTool&&!removePathMode&&!militaryState().placing&&!drag&&!cameraMoving&&!$('modal').classList.contains('show')&&(!document.body.dataset.hudPanel||document.body.dataset.hudPanel==='none')){
-  p.shown=true;saveGame(true);window.openCouncil()
+  window.openCouncil()
  }
 }
 function councilEffectText(o){let labels={happiness:'Morale',social:'Social',nutrition:'Nutrition',energy:'Energy'};return [Object.keys(o.cost).length?'Cost: '+costText(o.cost):'',Object.keys(o.gain).length?'Gain: '+costText(o.gain):'',...Object.entries(o.effects).map(([k,v])=>labels[k]+' '+(v>0?'+':'')+v)].filter(Boolean).join(' · ')||'No resource cost'}
-window.openCouncil=()=>{let c=councilState(),p=c.pending,source=electedMayor()?.name||'Village residents';if(p){p.shown=true;saveGame(true);modal('<div class="eyebrow">'+escapeText(source)+' · Day '+p.day+'</div><h1>'+escapeText(p.title)+'</h1><p>'+escapeText(p.body)+'</p><div class="council-choices">'+p.choices.slice(0,3).map((o,i)=>'<button class="council-choice" '+(!councilCanChoose(o)?'disabled':'')+' onclick="resolveCouncil('+p.id+','+i+')"><b>'+escapeText(o.title)+'</b><span>'+escapeText(o.description)+'</span><small>'+escapeText(councilEffectText(o))+(!councilCanChoose(o)?' · Insufficient supplies or storage':'')+'</small></button>').join('')+'</div><p class="muted">You can close this and decide later. No decision is made without you.</p>');return}
+window.openCouncil=()=>{let c=councilState(),p=councilPendingForPresentation(c),source=electedMayor()?.name||'Village residents';if(p){p.shown=true;saveGame(true);modal('<div class="eyebrow">'+escapeText(source)+' · Day '+p.day+'</div><h1>'+escapeText(p.title)+'</h1><p>'+escapeText(p.body)+'</p><div class="council-choices">'+p.choices.slice(0,3).map((o,i)=>'<button class="council-choice" '+(!councilCanChoose(o)?'disabled':'')+' onclick="resolveCouncil('+p.id+','+i+')"><b>'+escapeText(o.title)+'</b><span>'+escapeText(o.description)+'</span><small>'+escapeText(councilEffectText(o))+(!councilCanChoose(o)?' · Insufficient supplies or storage':'')+'</small></button>').join('')+'</div><p class="muted">You can close this and decide later. No decision is made without you.</p>');return}
  modal('<div class="eyebrow">Your rule · '+playerTitle()+'</div><h1>Council</h1><p>No outstanding decisions.</p><h3>Decision history</h3>'+(c.history.length?c.history.map(h=>'<div class="council-record"><small>Day '+h.day+' · '+escapeText(h.title)+'</small><b>'+escapeText(h.choice)+'</b><span>'+escapeText(h.effect)+'</span></div>').join(''):'<p class="muted">Your decisions will be recorded here.</p>'))};
 window.resolveCouncil=(id,index)=>{
  let c=councilState(),p=c.pending,o=p?.choices[index];if(!p||p.id!==id||!o||index<0||index>2||!Number.isInteger(index)||!councilCanChoose(o))return false;
@@ -923,10 +933,16 @@ function storyQuests(){
  return [...first,...later]
 }
 function activeQuest(){let c=chapterIndex(),all=storyQuests();return all.find(q=>q.chapter===c&&!q.done)||all.find(q=>q.chapter<c&&!q.done)||null}
-function questNavigate(action){closeModal();if(action==='town')return window.selectTownCore();if(action==='rank')return window.openKingdom();if(action==='mayor')return window.openGovernance();if(action==='scout')return window.openRegionalWorld();return window.goalAction(action)}
+// A quest can be read while walking, but task actions that use the town
+// camera, an inspector or placement must return to the town HUD first.
+function returnToTownForQuest(){
+ if(!player)return;
+ playerStop();toast('Back in town view for this quest')
+}
+function questNavigate(action){closeModal();if(action==='town'){returnToTownForQuest();return window.selectTownCore()}if(action==='rank')return window.openKingdom();if(action==='mayor')return window.openGovernance();if(action==='scout')return window.openRegionalWorld();return window.goalAction(action)}
 window.questNavigate=questNavigate;
 window.questGuideAction=()=>{let q=activeQuest();if(q)window.openStoryQuest(q.id);else window.openObjectives()};
-window.questQuickAction=()=>{let q=activeQuest();if(onboardingAction(onboardingPlan(q)))return;let w=firstGatherer();if(q?.id==='resources'&&w){closeModal();return window.focusWorker(w.id)}if(q)questNavigate(q.action);else window.openKingdom()};
+window.questQuickAction=()=>{let q=activeQuest();if(onboardingAction(onboardingPlan(q)))return;let w=firstGatherer();if(q?.id==='resources'&&w){closeModal();returnToTownForQuest();return window.focusWorker(w.id)}if(q)questNavigate(q.action);else window.openKingdom()};
 window.openStoryQuest=id=>{let q=storyQuests().find(q=>q.id===id);if(!q)return;if(q.original)return openGoal(id);let req=q.action==='rank'&&kingdomState().rank<5?rankRequirements(kingdomState().rank+1):q.action==='town'?civicRequirements(civicCore()):[];modal('<div class="eyebrow">Chapter '+(q.chapter+1)+' · Quest guide</div><h1>'+escapeText(q.title)+'</h1><div class="goal-progress '+(q.done?'good':'')+'">'+(q.done?'✓ Completed':escapeText(q.detail))+'</div><p>'+escapeText(q.hint)+'</p>'+(!q.done&&req.length?'<h3>Requirements</h3>'+req.map(r=>'<div class="goal-req '+(r.ok?'good':'')+'">'+(r.ok?'✓ ':'○ ')+escapeText(r.text)+'</div>').join(''):'')+(!q.done?'<button class="gold" onclick="questNavigate(\''+q.action+'\')">'+escapeText(q.label)+'</button>':'')+' <button onclick="openObjectives()">Quest journal</button>')};
 
 
@@ -987,7 +1003,9 @@ function onboardingPlan(q){
  return null
 }
 function onboardingCard(p){if(!p)return '';let cost=p.cost?'<div class="onboard-cost">'+Object.entries(p.cost).map(([k,n])=>{let have=Math.floor(S.r[k]||0);return '<span class="'+(have>=n?'ready':'missing')+'">'+(icons[k]||'')+' '+escapeText(k)+' <b>'+have+'/'+n+'</b></span>'}).join('')+'</div>':'';return '<div class="onboard-next"><small>NEXT STEP</small><p>'+escapeText(p.tip)+'</p>'+cost+'</div>'}
-function onboardingAction(p){if(!p)return false;closeModal();switch(p.kind){
+function onboardingAction(p){if(!p)return false;closeModal();
+ if(['role','waitWorker','build','construction'].includes(p.kind))returnToTownForQuest();
+ switch(p.kind){
  case 'role':if(touchGame())window.openWorkerProfession(p.worker.id);else window.focusWorker(p.worker.id);break;
  case 'waitWorker':if(touchGame())window.peekWorker(p.worker.id);else window.focusWorker(p.worker.id);break;
  case 'people':window.goalAction('people');break;
@@ -1112,7 +1130,7 @@ function openGoal(id){let g=chapterGoals.find(g=>g.id===id);if(!g)return;let ste
  let rows=Object.entries(cost).map(([k,n])=>'<div class="goal-req '+((S.r[k]||0)>=n?'good':'')+'"><span>'+ (icons[k]||'')+' '+k+'</span><b>'+Math.floor(S.r[k]||0)+' / '+n+'</b></div>').join('')+requirements.map(r=>'<div class="goal-req '+(r.ok?'good':'')+'">'+(r.ok?'✓ ':'○ ')+r.text+'</div>').join('');
  modal('<div class="eyebrow">Chapter I · A new home</div><h1>'+g.title+'</h1><div class="goal-progress '+(done?'good':'')+'">'+(done?'✓ Completed':'In progress')+' · '+(done?'Recorded in journal':g.progress())+'</div><p>'+g.intro+'</p>'+(rows?'<h3>Requirements</h3><div class="goal-requirements">'+rows+'</div>':'')+(!done&&step?onboardingCard(step)+'<button class="gold" onclick="questQuickAction()">'+escapeText(step.label)+'</button>':'')+'<h3>How to complete it</h3><ol class="goal-steps">'+g.steps.map(x=>'<li>'+x+'</li>').join('')+'</ol><p class="goal-tip"><b>Tip:</b> '+g.tip+'</p><div class="goal-actions">'+(done?[]:g.actions).map(([label,action],i)=>'<button '+(i===0?'class="gold" ':'')+'onclick="goalAction(\''+action+'\')">'+label+'</button>').join('')+'<button onclick="closeModal()">Close guide</button></div>')}
 window.openGoal=openGoal;
-window.goalAction=action=>{closeModal();if(expandMode)toggleExpansion(false);resetTools();if(action==='people'||action==='recruit'){$('left').classList.remove('folded');if(window.gameHUD)window.gameHUD.open('people');else{$('right').classList.remove('show');$('left').classList.add('show')}workforceFilter='All';renderUI();if(action==='people'){let w=workers().find(w=>!isChild(w)&&w.role==='Idle')||workers().find(w=>!isChild(w));if(w)window.inspectWorker(w.id)}else window.openFamilies();return}if(action==='expand'){toggleExpansion(true);return}if(action==='trade'){tradeUI();return}if(action==='defence'){window.changeTab('Defence');if(window.gameHUD)window.gameHUD.open('build');else $('buildDock').classList.add('mobile-open');return}if(specs[action]){window.changeTab(specs[action].cat);if(can(specs[action].cost)&&!techLocked(action)&&!buildLimit(action))window.choose(action);else{if(window.gameHUD)window.gameHUD.open('build');else $('buildDock').classList.add('mobile-open');toast('Review blueprint requirements: '+costText(specs[action].cost))}renderUI()}};
+window.goalAction=action=>{closeModal();if(['people','expand','defence'].includes(action)||Object.hasOwn(specs,action))returnToTownForQuest();if(expandMode)toggleExpansion(false);resetTools();if(action==='people'||action==='recruit'){$('left').classList.remove('folded');if(window.gameHUD)window.gameHUD.open('people');else{$('right').classList.remove('show');$('left').classList.add('show')}workforceFilter='All';renderUI();if(action==='people'){let w=workers().find(w=>!isChild(w)&&w.role==='Idle')||workers().find(w=>!isChild(w));if(w)window.inspectWorker(w.id)}else window.openFamilies();return}if(action==='expand'){toggleExpansion(true);return}if(action==='trade'){tradeUI();return}if(action==='defence'){window.changeTab('Defence');if(window.gameHUD)window.gameHUD.open('build');else $('buildDock').classList.add('mobile-open');return}if(specs[action]){window.changeTab(specs[action].cat);if(can(specs[action].cost)&&!techLocked(action)&&!buildLimit(action))window.choose(action);else{if(window.gameHUD)window.gameHUD.open('build');else $('buildDock').classList.add('mobile-open');toast('Review blueprint requirements: '+costText(specs[action].cost))}renderUI()}};
 function escapeText(s){return String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]))}
 function showGraphicsInfo(){let forced=new URLSearchParams(location.search).has('cpu'),name=renderer?.name||'Starting',hardware=gpuInfo?escapeText(gpuInfo.renderer):'Not detected';modal('<div class="eyebrow">Performance diagnostics</div><h1>Graphics engine</h1><p><b>'+escapeText(name)+'</b> · '+perfFPS+' FPS · '+qualityMode+'</p><p>GPU: '+hardware+'</p>'+(forced?'<p>CPU mode is forced by the URL. Open the normal game address to enable GPU detection.</p>':gpuInfo?.software?'<p>The browser reports a software WebGL device instead of hardware acceleration.</p>':'')+(gpuErrors.length?'<h3>GPU initialization messages</h3><pre class="gpu-errors">'+escapeText(gpuErrors.map(e=>e.stage+': '+e.message).join('\n\n'))+'</pre>':'<p>No GPU initialization errors recorded.</p>')+'<p>In Edge, open edge://gpu and check Graphics Feature Status → WebGL / WebGL2. In Chrome use chrome://gpu. Hardware acceleration must be active for those features, not just enabled in settings.</p><button class="gold" onclick="retryGraphics()">Retry GPU</button><button onclick="closeModal()">Close</button>')}
 window.showGraphicsInfo=showGraphicsInfo;window.retryGraphics=()=>{closeModal();if(new URLSearchParams(location.search).has('cpu'))return toast('Open the game without ?cpu=1.');tryGPU()};
@@ -1936,6 +1954,17 @@ function queueWorldTap(e,drag,action){
  if(e.timeStamp-drag.startedAt>MAP_TAP_AGE)return;
  finishWorldTap(true);
  const tap={x:e.clientX,y:e.clientY,at:e.timeStamp,action,context:worldTapContext()};
+ if(action&&drag.staged&&touchPlacement()&&!expandMode&&!flattenMode&&!militaryState().placing&&!$('modal').classList.contains('show')){
+  // A blueprint tap only previews a tile, so it can land immediately.
+  // Waiting for double-tap recognition left Build here on the previous tile.
+  tap.action=false;
+  const p=rayGround(tap.x,tap.y);
+  if(p){
+   const d=drag.beforeLine,previous=d?.mode===mode&&d.realm===R()?d:{hover,line:lineDraw};
+   tap.previewBefore={hover:previous.hover,line:previous.line,optionsOpen:$('touchBuildDock').querySelector('details')?.open??false};
+   touchPreviewAt(p)
+  }
+ }
  pendingWorldTap=tap;tap.timer=setTimeout(()=>{if(pendingWorldTap===tap)finishWorldTap(true)},MAP_TAP_GAP);
 }
 function takeMapZoom(e){
@@ -1944,6 +1973,12 @@ function takeMapZoom(e){
  const gap=e.timeStamp-tap.at;
  const match=gap>=0&&gap<=MAP_TAP_GAP&&Math.hypot(e.clientX-tap.x,e.clientY-tap.y)<=MAP_TAP_RADIUS&&tapContextMatches(tap);
  // A matched map gesture consumes both taps, even when the second finger never drags.
+ // Undo only the live preview for that gesture, never for a separate HUD tap.
+ if(match&&tap.previewBefore){
+  hover=tap.previewBefore.hover;lineDraw=tap.previewBefore.line;++lineVersion;
+  const options=$('touchBuildDock').querySelector('details');if(options)options.open=tap.previewBefore.optionsOpen;
+  overlayKey='';touchBuildStatusKey=''
+ }
  finishWorldTap(!match);
  return match
 }
@@ -2075,15 +2110,7 @@ function touchEnd(e,commit){
 }
 canvas.oncontextmenu=e=>e.preventDefault();
 canvas.onpointerdown=e=>{
- if(player){
-  e.preventDefault();
-  if(player.firstPerson&&e.pointerType==='mouse'&&canvas.requestPointerLock){
-   try{let req=canvas.requestPointerLock();req?.catch?.(()=>{})}catch(err){}
-  }
-  if(playerLook)return;
-  canvas.setPointerCapture(e.pointerId);
-  playerLook={id:e.pointerId,x:e.clientX,y:e.clientY};return
- }
+ if(player){beginPlayerLook(e);return}
  const touching=e.pointerType==='touch';
  let zoom=false;
  if(touching){
@@ -2121,6 +2148,7 @@ canvas.onpointerdown=e=>{
 canvas.onpointermove=e=>{
  if(player){
   if(document.pointerLockElement===canvas&&player.firstPerson){az-=e.movementX*.003;el=clamp(el+e.movementY*.003,-1.35,1.35);playerViewTarget();return}
+  if(playerLook?.id===e.pointerId&&e.pointerType==='mouse'&&!e.buttons){endPlayerLook(e.pointerId);return}
   if(playerLook?.id===e.pointerId){az-=(e.clientX-playerLook.x)*.005;el=clamp(el+(e.clientY-playerLook.y)*.005,player.firstPerson?-1.35:.22,player.firstPerson?1.35:1.2);playerViewTarget();playerLook.x=e.clientX;playerLook.y=e.clientY}
   return
  }
@@ -2145,7 +2173,7 @@ canvas.onpointermove=e=>{
  }else if(!drag&&(mode||expandMode||flattenMode)&&!touchPlacement())hover=rayGround(e.clientX,e.clientY)
 };
 function endDrag(e,click=false){
- if(player){if(playerLook?.id===e.pointerId)playerLook=null;return}
+ if(player){endPlayerLook(e.pointerId);return}
  const touching=e.pointerType==='touch';
  if(touching&&touchEnd(e,click)){
   if(canvas.hasPointerCapture(e.pointerId))canvas.releasePointerCapture(e.pointerId);
@@ -2671,15 +2699,67 @@ document.addEventListener('keydown',e=>{if(e.key==='F8'){e.preventDefault();if(!
 function initDevMenu(){let dock=$('managementDock');if(!dock||$('devMenuButton'))return;let b=document.createElement('button');b.id='devMenuButton';b.textContent='⚒ Dev';b.title='Developer menu (F8)';b.onclick=()=>openDevMenu();dock.querySelector('.management-group')?.append(b)}
 
 
-let player=null,playerKeys=new Set(),playerStick={x:0,y:0},playerCamera=null,playerLook=null;
+let player=null,playerKeys=new Set(),playerStick={x:0,y:0},playerCamera=null,playerLook=null,playerStickPointer=null;
+function setWalkCapture(element,id,release=false){
+ try{if(release){if(element?.hasPointerCapture?.(id))element.releasePointerCapture(id)}else element?.setPointerCapture?.(id)}
+ catch(error){if(error?.name!=='InvalidStateError'&&error?.name!=='NotFoundError')throw error}
+}
+function beginPlayerLook(e){
+ e.preventDefault();
+ if(playerLook||document.pointerLockElement===canvas)return;
+ playerLook={id:e.pointerId,x:e.clientX,y:e.clientY};
+ if(player.firstPerson&&e.pointerType==='mouse'&&e.button===0&&canvas.requestPointerLock){
+  // Pointer lock can retire the current mouse pointer immediately. Reserve
+  // capture for drag-only input, never request both for the same pointer.
+  // If lock is denied, drag on the canvas still uses playerLook.
+  try{canvas.requestPointerLock()?.catch?.(()=>{})}catch(_){}
+  return
+ }
+ setWalkCapture(canvas,e.pointerId)
+}
+function endPlayerLook(id=null){
+ if(!playerLook||(id!==null&&id!==playerLook.id))return;
+ const pointer=playerLook.id;playerLook=null;setWalkCapture(canvas,pointer,true)
+}
+function endPlayerStick(id=null){
+ if(id!==null&&id!==playerStickPointer)return;
+ const pointer=playerStickPointer;playerStickPointer=null;playerStick={x:0,y:0};
+ const thumb=$('playerThumb');if(thumb)thumb.style.transform='none';
+ if(pointer!==null)setWalkCapture($('playerJoystick'),pointer,true)
+}
 function playerHeight(x,z){return guardGround(x,z)}
-function playerStart(){if(player)return playerStop();let p=townLocal(0,2.6),spots=[p];for(let r=1;r<=8;r++)for(let i=0;i<16;i++)spots.push({x:p.x+Math.cos(i*Math.PI/8)*r,z:p.z+Math.sin(i*Math.PI/8)*r});let spawn=spots.find(q=>walkable(q.x,q.z));if(!spawn)return toast('No safe spawn near town square');stopFollowing();if(expandMode)toggleExpansion(false);resetTools();closeModal();playerCamera={az,el,distance,target:target.slice()};player={id:-999,kind:'visitor',role:'Idle',name:'Visitor',gender:'male',hairStyle:0,hairColor:0,skinTone:1,x:spawn.x,z:spawn.z,realm:R(),angle:az+Math.PI,walkDistance:0,phase:'seek',jump:0,vy:0,y:playerHeight(spawn.x,spawn.z),moving:false};playerKeys.clear();playerStick={x:0,y:0};distance=5.8;el=.42;target=[player.x,player.y+1,player.z];document.body.classList.add('player-mode');$('playerControls').hidden=false;$('playerView').textContent='First person';$('playerCrosshair').hidden=true;$('playerEnter').textContent='Exit walk';lastDynamic=0;toast('Explore mode · WASD / arrows, Space to jump, Esc to exit')}
-function playerStop(){if(!player)return;if(document.pointerLockElement===canvas)document.exitPointerLock();player=null;playerKeys.clear();playerStick={x:0,y:0};playerLook=null;document.body.classList.remove('player-mode');$('playerControls').hidden=true;$('playerEnter').textContent='Walk around';if(playerCamera){({az,el,distance,target}=playerCamera);playerCamera=null}lastDynamic=0;renderUI()}
+function playerStart(){if(player)return playerStop();let p=townLocal(0,2.6),spots=[p];for(let r=1;r<=8;r++)for(let i=0;i<16;i++)spots.push({x:p.x+Math.cos(i*Math.PI/8)*r,z:p.z+Math.sin(i*Math.PI/8)*r});let spawn=spots.find(q=>walkable(q.x,q.z));if(!spawn)return toast('No safe spawn near town square');stopFollowing();if(expandMode)toggleExpansion(false);resetTools();closeModal();window.gameHUD?.hidePanels();playerCamera={az,el,distance,target:target.slice()};player={id:-999,kind:'visitor',role:'Idle',name:'Visitor',gender:'male',hairStyle:0,hairColor:0,skinTone:1,x:spawn.x,z:spawn.z,realm:R(),angle:az+Math.PI,walkDistance:0,phase:'seek',jump:0,vy:0,y:playerHeight(spawn.x,spawn.z),moving:false};playerKeys.clear();endPlayerStick();distance=5.8;el=.42;target=[player.x,player.y+1,player.z];document.body.classList.add('player-mode');$('playerControls').hidden=false;$('playerView').textContent='First person';$('playerCrosshair').hidden=true;$('playerEnter').textContent='Exit walk';lastDynamic=0;toast(touchGame()?'Walk mode · Move with the stick, drag the world to look':'Walk mode · WASD / arrows, Space to jump, Esc to exit')}
+function playerStop(){if(!player)return;if(document.pointerLockElement===canvas)document.exitPointerLock();player=null;playerKeys.clear();endPlayerStick();endPlayerLook();document.body.classList.remove('player-mode');$('playerControls').hidden=true;$('playerEnter').textContent='Walk around';if(playerCamera){({az,el,distance,target}=playerCamera);playerCamera=null}lastDynamic=0;renderUI()}
 function playerJump(){if(player&&Math.abs(player.y-playerHeight(player.x,player.z))<.06&&player.vy<=0)player.vy=5.5}
-function playerViewTarget(){if(!player)return;let p=player;target=p.firstPerson?[p.x-Math.sin(az)*Math.cos(el),p.y+1.48-Math.sin(el),p.z-Math.cos(az)*Math.cos(el)]:[p.x,p.y+1,p.z]}function playerToggleView(){if(!player)return;player.firstPerson=!player.firstPerson;if(player.firstPerson){player.thirdDistance=distance;el=0}else{distance=player.thirdDistance||5.8;el=.42;if(document.pointerLockElement===canvas)document.exitPointerLock()}$('playerView').textContent=player.firstPerson?'Third person':'First person';$('playerCrosshair').hidden=!player.firstPerson;playerViewTarget();lastDynamic=0}function playerTick(dt){if(!player)return;if(player.realm!==R()){playerStop();return}let p=player,axis=(a,b)=>Number(playerKeys.has(a))-Number(playerKeys.has(b)),forward=axis('w','s')+axis('arrowup','arrowdown')-playerStick.y,side=axis('d','a')+axis('arrowright','arrowleft')+playerStick.x,len=Math.hypot(forward,side);if(len>1){forward/=len;side/=len}let vx=-Math.sin(az)*forward+Math.cos(az)*side,vz=-Math.cos(az)*forward-Math.sin(az)*side,step=dt*(playerKeys.has('shift')?5.6:3.6),oldX=p.x,oldZ=p.z;let attempt=(x,z)=>{if(!walkable(x,z)||!segmentClear(p.x,p.z,x,z)||playerHeight(x,z)>p.y+.52)return false;p.x=x;p.z=z;return true};if(len>.08){p.angle=Math.atan2(vx,vz);if(!attempt(p.x+vx*step,p.z+vz*step)){attempt(p.x+vx*step,p.z);attempt(p.x,p.z+vz*step)}}let moved=Math.hypot(p.x-oldX,p.z-oldZ);p.moving=moved>.0001;p.walkDistance+=moved;let floor=playerHeight(p.x,p.z);p.vy-=15*dt;p.y+=p.vy*dt;if(p.y<=floor){p.y=floor;p.vy=0}p.jump=Math.max(0,p.y-floor);playerViewTarget();}
-function initPlayerControls(){let b=document.createElement('button');b.id='playerEnter';b.textContent='Walk around';b.onclick=playerStart;b.classList.add('tool-row');b.dataset.symbol='↟';$('home').after(b);let quick=document.createElement('button');quick.id='playerQuick';quick.textContent='Walk';quick.onclick=playerStart;document.body.append(quick);let panel=document.createElement('div');panel.id='playerControls';panel.hidden=true;panel.innerHTML='<div class="playerHelp">WASD · Space jump · Shift run · V camera · Drag to look</div><button id="playerExit">Exit walk ✕</button><button id="playerView">First person</button><div id="playerCrosshair" hidden aria-hidden="true">+</div><div id="playerJoystick" aria-label="Movement joystick"><div id="playerThumb"></div></div><button id="playerJump">↑ Jump</button>';document.body.append(panel);$('playerExit').onclick=playerStop;$('playerView').onclick=playerToggleView;$('playerJump').onpointerdown=e=>{e.preventDefault();playerJump()};let stick=$('playerJoystick'),thumb=$('playerThumb'),pid=null;let move=e=>{let r=stick.getBoundingClientRect(),x=(e.clientX-r.left-r.width/2)/(r.width*.35),y=(e.clientY-r.top-r.height/2)/(r.height*.35),l=Math.max(1,Math.hypot(x,y));playerStick={x:x/l,y:y/l};thumb.style.transform='translate('+playerStick.x*34+'px,'+playerStick.y*34+'px)'};stick.onpointerdown=e=>{e.preventDefault();pid=e.pointerId;stick.setPointerCapture(pid);move(e)};stick.onpointermove=e=>{if(e.pointerId===pid)move(e)};let release=e=>{if(e.pointerId!==pid)return;pid=null;playerStick={x:0,y:0};thumb.style.transform='none'};stick.onpointerup=stick.onpointercancel=stick.onlostpointercapture=release;
-let style=document.createElement('style');style.textContent='#playerQuick{display:none}#playerControls[hidden]{display:none!important}#playerControls{position:fixed;inset:0;z-index:12;pointer-events:none;color:white}#playerControls button,#playerJoystick{pointer-events:auto;touch-action:none}#playerView{position:absolute;top:calc(110px + env(safe-area-inset-top,0px));right:130px;padding:12px;background:#20382b;border:1px solid #a6bd91;border-radius:12px}#playerCrosshair{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);font:24px sans-serif;color:#fff;text-shadow:0 1px 3px #000;pointer-events:none}#playerCrosshair[hidden]{display:none}#playerExit{position:absolute;top:calc(110px + env(safe-area-inset-top,0px));right:14px;padding:12px;background:#20382b;border:1px solid #a6bd91;border-radius:12px}.playerHelp{position:absolute;bottom:24px;left:50%;transform:translateX(-50%);background:#14251ddd;padding:10px 15px;border-radius:12px;white-space:nowrap}#playerJoystick,#playerJump{display:none}.player-mode .bottom,.player-mode .left,.player-mode .right,.player-mode .cam,.player-mode #managementDock,.player-mode #mobileNav,.player-mode #mapDock,.player-mode #playerQuick,.player-mode .statusDock{display:none!important}@media(pointer:coarse),(max-width:740px){#playerQuick{display:block;position:fixed;right:12px;top:calc(105px + env(safe-area-inset-top,0px));z-index:6;background:#20382b;padding:10px 16px;border-radius:12px}#playerJoystick{display:grid;place-items:center;position:absolute;bottom:calc(26px + env(safe-area-inset-bottom,0px));left:24px;width:128px;height:128px;border-radius:50%;background:#14251d88;border:2px solid #ffffff55}#playerThumb{width:48px;height:48px;border-radius:50%;background:#e6edccaa;border:2px solid #ffffff88}#playerJump{display:block;position:absolute;right:25px;bottom:calc(42px + env(safe-area-inset-bottom,0px));width:76px;height:76px;border-radius:50%;background:#3d583dee;font-weight:bold}.playerHelp{display:none}}';document.head.append(style);
-document.addEventListener('keyup',e=>playerKeys.delete(e.key.toLowerCase()));window.addEventListener('blur',()=>{playerKeys.clear();playerStick={x:0,y:0};playerLook=null});
+function playerViewTarget(){if(!player)return;let p=player;target=p.firstPerson?[p.x-Math.sin(az)*Math.cos(el),p.y+1.48-Math.sin(el),p.z-Math.cos(az)*Math.cos(el)]:[p.x,p.y+1,p.z]}function playerToggleView(){if(!player)return;endPlayerLook();player.firstPerson=!player.firstPerson;if(player.firstPerson){player.thirdDistance=distance;el=0}else{distance=player.thirdDistance||5.8;el=.42;if(document.pointerLockElement===canvas)document.exitPointerLock()}$('playerView').textContent=player.firstPerson?'Third person':'First person';$('playerCrosshair').hidden=!player.firstPerson;playerViewTarget();lastDynamic=0}function playerTick(dt){if(!player)return;if(player.realm!==R()){playerStop();return}let p=player,axis=(a,b)=>Number(playerKeys.has(a))-Number(playerKeys.has(b)),forward=axis('w','s')+axis('arrowup','arrowdown')-playerStick.y,side=axis('d','a')+axis('arrowright','arrowleft')+playerStick.x,len=Math.hypot(forward,side);if(len>1){forward/=len;side/=len}let vx=-Math.sin(az)*forward+Math.cos(az)*side,vz=-Math.cos(az)*forward-Math.sin(az)*side,step=dt*(playerKeys.has('shift')?5.6:3.6),oldX=p.x,oldZ=p.z;let attempt=(x,z)=>{if(!walkable(x,z)||!segmentClear(p.x,p.z,x,z)||playerHeight(x,z)>p.y+.52)return false;p.x=x;p.z=z;return true};if(len>.08){p.angle=Math.atan2(vx,vz);if(!attempt(p.x+vx*step,p.z+vz*step)){attempt(p.x+vx*step,p.z);attempt(p.x,p.z+vz*step)}}let moved=Math.hypot(p.x-oldX,p.z-oldZ);p.moving=moved>.0001;p.walkDistance+=moved;let floor=playerHeight(p.x,p.z);p.vy-=15*dt;p.y+=p.vy*dt;if(p.y<=floor){p.y=floor;p.vy=0}p.jump=Math.max(0,p.y-floor);playerViewTarget();}
+function initPlayerControls(){
+ const b=document.createElement('button');b.type='button';b.id='playerEnter';b.textContent='Walk around';b.onclick=playerStart;b.classList.add('tool-row');b.dataset.symbol='↟';$('home').after(b);
+ const quick=document.createElement('button');quick.type='button';quick.id='playerQuick';quick.textContent='Walk';quick.onclick=playerStart;document.body.append(quick);
+ const panel=document.createElement('div');panel.id='playerControls';panel.hidden=true;
+ panel.innerHTML='<div class="playerHelp">WASD / arrows · Space jump · Shift run · V camera · Drag to look</div><div id="playerActions" role="group" aria-label="Walk controls"><button type="button" id="playerView" aria-keyshortcuts="V">First person</button><button type="button" id="playerExit" aria-keyshortcuts="Escape">Exit walk <span aria-hidden="true">✕</span></button></div><div id="playerCrosshair" hidden aria-hidden="true">+</div><div id="playerJoystick" aria-label="Movement joystick"><div id="playerThumb"></div></div><button type="button" id="playerJump"><span aria-hidden="true">↑</span> Jump</button>';
+ document.body.append(panel);
+ $('playerExit').onclick=playerStop;$('playerView').onclick=playerToggleView;
+ $('playerJump').onpointerdown=e=>{if(e.button===0){e.preventDefault();playerJump()}};
+ $('playerJump').onclick=e=>{if(e.detail===0)playerJump()};
+ const stick=$('playerJoystick'),thumb=$('playerThumb');
+ const move=e=>{
+  const r=stick.getBoundingClientRect(),x=(e.clientX-r.left-r.width/2)/(r.width*.35),y=(e.clientY-r.top-r.height/2)/(r.height*.35),l=Math.max(1,Math.hypot(x,y)),travel=r.width*.29;
+  playerStick={x:x/l,y:y/l};thumb.style.transform='translate('+playerStick.x*travel+'px,'+playerStick.y*travel+'px)'
+ };
+ stick.onpointerdown=e=>{if(!player||playerStickPointer!==null||e.button!==0)return;e.preventDefault();playerStickPointer=e.pointerId;setWalkCapture(stick,e.pointerId);move(e)};
+ stick.onpointermove=e=>{if(e.pointerId===playerStickPointer)move(e)};
+ stick.onlostpointercapture=e=>endPlayerStick(e.pointerId);
+ // A denied lock can leave a mouse drag uncaptured. Release it even if
+ // pointer-up occurs over another HUD control instead of over the canvas.
+ const released=e=>{endPlayerLook(e.pointerId);endPlayerStick(e.pointerId)};
+ document.addEventListener('pointerup',released);
+ document.addEventListener('pointercancel',released);
+ document.addEventListener('pointerlockchange',()=>{
+  endPlayerLook();
+  if(document.pointerLockElement===canvas&&!player?.firstPerson)document.exitPointerLock()
+ });
+ document.addEventListener('keyup',e=>playerKeys.delete(e.key.toLowerCase()));
+ window.addEventListener('blur',()=>{playerKeys.clear();endPlayerStick();endPlayerLook()});
 }
 
 function loadingStage(text,percent){let status=$('loadingStatus'),bar=$('loadingProgress');if(status)status.textContent=text;if(bar)bar.style.width=percent+'%'}
