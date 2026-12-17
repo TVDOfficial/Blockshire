@@ -361,3 +361,91 @@ for(const [name,w,h] of [['portrait',390,844],['landscape',844,390]]){
   assert.deepEqual(errors,[]);
  });
 }
+
+async function cameraGestureState(p){
+ return p.evaluate(()=>({
+  target:target.slice(),az,el,distance,gesture:touchCameraGesture?.kind??null,
+  count:touchPoints.size,defaultPitch:DEFAULT_CAMERA_PITCH,reset:!$('resetTilt').hidden
+ }));
+}
+for(const [name,w,h] of [['portrait',390,844],['landscape',844,390]]){
+ test('parallel two-finger slide changes pitch only; pinch/twist and pitch-only reset in '+name,async t=>{
+  const {page:p,cdp,errors}=await open(t,w,h);
+  const pair=[{x:w*.34,y:h*.46},{x:w*.52,y:h*.46}];
+  const midp={x:(pair[0].x+pair[1].x)/2,y:pair[0].y};
+  const reset=p.getByRole('button',{name:'Reset camera tilt',exact:true});
+  const start=await cameraGestureState(p);
+  assert.equal(await reset.isVisible(),false);
+  await touch(cdp,'touchStart',pair);
+  await touch(cdp,'touchMove',pair.map(q=>plus(q,0,3)));
+  await p.waitForTimeout(65);
+  const jitter=await cameraGestureState(p);
+  assert.equal(jitter.gesture,null,'sub-threshold motion stays undecided');
+  assert.equal(jitter.el,start.el);
+  // Simulate a pointer event arriving for the first finger slightly ahead of the second.
+  await touch(cdp,'touchMove',[plus(pair[0],1,-19),pair[1]]);
+  await touch(cdp,'touchMove',[plus(pair[0],1,-19),plus(pair[1],0,-18)]);
+  await p.waitForFunction(()=>touchCameraGesture?.kind==='tilt');
+  const tilting=await cameraGestureState(p);
+  assert.ok(tilting.el<start.el,'sliding up should lower the camera pitch');
+  assert.equal(tilting.az,start.az,'no yaw during parallel tilt');
+  assert.equal(tilting.distance,start.distance,'no zoom during parallel tilt');
+  assert.deepEqual(tilting.target,start.target,'no pan during parallel tilt');
+  await touch(cdp,'touchMove',[plus(pair[0],-10,-31),plus(pair[1],12,-31)]);
+  await touch(cdp,'touchEnd');
+  const tilted=await cameraGestureState(p);
+  assert.ok(tilted.el<tilting.el);
+  assert.equal(tilted.count,0);
+  assert.equal(tilted.az,start.az,'tilt mode must stay locked despite some twist/pinch drift');
+  assert.equal(tilted.distance,start.distance);
+  assert.deepEqual(tilted.target,start.target);
+  await reset.waitFor({state:'visible'});
+
+  // Start a new, clearly expanding pinch. It should zoom without modifying pitch.
+  await touch(cdp,'touchStart',pair);
+  await touch(cdp,'touchMove',[plus(pair[0],-20,0),plus(pair[1],20,0)]);
+  await touch(cdp,'touchEnd');
+  const zoomed=await cameraGestureState(p);
+  assert.ok(zoomed.distance<tilted.distance,'pinch still zooms');
+  assert.equal(zoomed.el,tilted.el,'pinch is not tilt');
+
+  // Rotate with a fixed midpoint. It should yaw without modifying pitch.
+  const a=.36,twisted=pair.map(q=>({x:midp.x+(q.x-midp.x)*Math.cos(a),y:midp.y+(q.x-midp.x)*Math.sin(a)}));
+  await touch(cdp,'touchStart',pair);
+  await touch(cdp,'touchMove',twisted);
+  await touch(cdp,'touchEnd');
+  const turned=await cameraGestureState(p);
+  assert.ok(Math.abs(turned.az-zoomed.az)>.2,'twist still rotates camera yaw');
+  assert.equal(turned.el,zoomed.el,'twist is not tilt');
+  await reset.tap();
+  await reset.waitFor({state:'hidden'});
+  const normal=await cameraGestureState(p);
+  assert.equal(normal.el,start.defaultPitch);
+  assert.equal(normal.az,turned.az);
+  assert.equal(normal.distance,turned.distance);
+  assert.deepEqual(normal.target,turned.target);
+
+  // A horizontal two-finger slide still pans, rather than choosing tilt.
+  await touch(cdp,'touchStart',pair);
+  await touch(cdp,'touchMove',pair.map(q=>plus(q,25,0)));
+  await touch(cdp,'touchEnd');
+  const panned=await cameraGestureState(p);
+  assert.notDeepEqual(panned.target,normal.target);
+  assert.equal(panned.el,normal.el);
+  assert.equal(panned.az,normal.az);
+  assert.equal(panned.distance,normal.distance);
+  assert.equal(await reset.isVisible(),false);
+
+  // Repeat with the opposite direction, and without ever touching a control.
+  await touch(cdp,'touchStart',pair);
+  await touch(cdp,'touchMove',pair.map(q=>plus(q,0,24)));
+  await touch(cdp,'touchEnd');
+  const down=await cameraGestureState(p);
+  assert.ok(down.el>normal.el,'parallel downward slide tilts the camera back');
+  assert.equal(down.az,normal.az);
+  assert.equal(down.distance,normal.distance);
+  assert.deepEqual(down.target,panned.target);
+  await reset.waitFor({state:'visible'});
+  assert.deepEqual(errors,[]);
+ });
+}

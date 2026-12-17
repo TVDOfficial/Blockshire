@@ -221,3 +221,16 @@ html.unified-hud.phone-shell{
 }
 .phone-shell .advanced-world summary{min-height:44px;padding:12px 5px;color:var(--shell-muted);cursor:pointer}
 .phone-shell .advanced-world{border-top:1px solid var(--shell-edge);padding-top:4px}
+
+/* Pitch-only reset; do not take up a navigation tab or cover construction. */
+#resetTilt{display:none}
+.phone-shell.unified-hud #resetTilt:not([hidden]){
+ position:fixed;z-index:7;right:var(--safe-right);bottom:calc(var(--mobile-bottom) + 10px);
+ display:flex;align-items:center;gap:6px;min-height:44px;padding:0 10px;
+ border:1px solid var(--shell-edge);border-radius:10px;
+ background:var(--shell);color:var(--shell-moss);box-shadow:0 3px 10px #09190e85;
+ font-size:12px;font-weight:700;line-height:1;white-space:nowrap;touch-action:manipulation
+}
+.phone-shell #resetTilt svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.phone-shell.unified-hud body.touch-placing #resetTilt:not([hidden]){top:calc(var(--mobile-top) + 10px);bottom:auto}
+.phone-shell.unified-hud body.player-mode #resetTilt,.phone-shell.unified-hud body:has(#loading:not(.hidden)) #resetTilt{display:none!important}

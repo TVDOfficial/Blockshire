@@ -678,7 +678,7 @@ function realmUI(){modal(`<div class="eyebrow">Beyond the Overworld</div><h1>Rea
 function audioSettings(){let a=window.BlockshireAudio,c=a?.settings;if(!c)return toast('Audio is unavailable.');modal(`<div id="audioSettingsPanel"><div class="eyebrow">Game settings</div><h1>Audio</h1><div class="settings-tabs"><button class="gold" onclick="audioSettings()">Audio</button><button onclick="graphicsSettings()">Graphics</button></div><p>Original Blockshire music and environmental sounds. Changes save automatically on this device.</p><div class="audio-option"><div><b>Music</b><small>Gentle day and night soundtrack</small></div><button id="musicToggle" aria-pressed="${c.music}" onclick="toggleAudio('music')">${c.music?'On':'Off'}</button></div><label class="audio-slider" for="musicVolume"><span>Music volume</span><output id="musicValue">${c.musicVolume}%</output><input type="range" id="musicVolume" min="0" max="100" value="${c.musicVolume}" oninput="setAudioVolume('musicVolume',this.value)"></label><div class="audio-option"><div><b>Sound effects</b><small>Work, construction, wildlife, water and alerts</small></div><button id="effectsToggle" aria-pressed="${c.effects}" onclick="toggleAudio('effects')">${c.effects?'On':'Off'}</button></div><label class="audio-slider" for="effectsVolume"><span>Effects volume</span><output id="effectsValue">${c.effectsVolume}%</output><input type="range" id="effectsVolume" min="0" max="100" value="${c.effectsVolume}" oninput="setAudioVolume('effectsVolume',this.value)"></label><p class="muted">Audio starts after your first interaction and is muted when the tab is hidden. ${a.available?'':'This browser does not support Web Audio.'}</p><button onclick="BlockshireAudio.sound('preview')">Test effects</button><button onclick="BlockshireAudio.reset();audioSettings()">Reset defaults</button><button onclick="gameMenu()">‹ Settings</button><button class="gold" onclick="closeModal()">Done</button></div>`)}window.audioSettings=audioSettings;window.toggleAudio=k=>{let a=window.BlockshireAudio;if(!a||!['music','effects'].includes(k))return;a.set(k,!a.settings[k]);let b=$(k+'Toggle');b.textContent=a.settings[k]?'On':'Off';b.setAttribute('aria-pressed',String(a.settings[k]))};window.setAudioVolume=(k,v)=>{let a=window.BlockshireAudio;if(!a||!['musicVolume','effectsVolume'].includes(k))return;a.set(k,v);$(k==='musicVolume'?'musicValue':'effectsValue').textContent=a.settings[k]+'%'};
 function worldSound(name,p=null,strength=1){if(!window.BlockshireAudio||document.hidden)return;let d=p?Math.hypot(p.x-target[0],p.z-target[2]):0,range=Math.max(10,distance*.9);if(p&&d>range)return;let dx=p?p.x-target[0]:0,dz=p?p.z-target[2]:0,pan=p?clamp((dx*Math.cos(az)-dz*Math.sin(az))/range,-1,1):0;window.BlockshireAudio.sound(name,strength*(p?Math.max(.08,1-d/range):1),pan)}
 let audioUpdateAt=-Infinity;function updateWorldAudio(now){if(!window.BlockshireAudio||now-audioUpdateAt<450)return;audioUpdateAt=now;let water=0;if(R()==='Overworld'){let d=Math.abs(target[2]-river(target[0]));water=Math.max(0,1-d/12)*Math.min(1,24/distance)}window.BlockshireAudio.updateScene({night:nightHours(),realm:R(),danger:S.events.some(e=>e.realm===R()&&e.hp>0),water,paused:speed===0||$('modal').classList.contains('show')});if(speed===0||$('modal').classList.contains('show'))return;let nearby=workers().filter(w=>!w.sleepState&&dist2(w,{x:target[0],z:target[2]})<Math.max(10,distance*.7));let walking=nearby.find(w=>S.elapsed-(w.movedAt??-100)<.16);if(walking)worldSound('step',walking,.28);let working=nearby.find(w=>w.phase==='work'&&S.elapsed-(w.movedAt??-100)>.16);if(working)worldSound(working.role==='Woodcutter'?'chop':working.role==='Miner'?'mine':working.role==='Fisher'?'fish':'step',working,.5)}
-function helpUI(){modal('<div class="eyebrow">Field guide</div><h1>Controls</h1><h3>Explore</h3><p>Drag to orbit · right-drag to pan · scroll to zoom. On touchscreens, drag with one finger to pan. Pinch to zoom or twist two fingers to rotate. Switch touch camera mode in More.</p><h3>Build</h3><p>Open Build and select a blueprint. On a phone, tap the terrain to position the preview, then tap Build here. Use Find if the preview leaves the screen. On a computer, click a green placement tile to build.</p><h3>Manage</h3><p>Select a villager or building to inspect it. Follow the current quest for your next step.</p><button onclick="gameMenu()">‹ Settings</button> <button class="gold" onclick="closeModal()">Back to game</button> <button onclick="restartTutorial();closeModal()">Restart guided tips</button>')}
+function helpUI(){modal('<div class="eyebrow">Field guide</div><h1>Controls</h1><h3>Explore</h3><p>Drag to orbit · right-drag to pan · scroll to zoom. On touchscreens, drag with one finger to pan. Pinch to zoom, twist to turn, or slide two fingers up or down together to tilt. After tilting, use Reset tilt to return to the normal angle. Switch one-finger camera mode in Menu.</p><h3>Build</h3><p>Open Build and select a blueprint. On a phone, tap the terrain to position the preview, then tap Build here. Use Find if the preview leaves the screen. On a computer, click a green placement tile to build.</p><h3>Manage</h3><p>Select a villager or building to inspect it. Follow the current quest for your next step.</p><button onclick="gameMenu()">‹ Settings</button> <button class="gold" onclick="closeModal()">Back to game</button> <button onclick="restartTutorial();closeModal()">Restart guided tips</button>')}
 function titleScreen(){let existing=S.tutorialIntroduced||S.day>1||S.elapsed>1||S.buildings.some(b=>b.type==='house');modal('<div class="title-menu"><img src="logo.svg" alt=""><div class="title-kicker">KINGDOMS &amp; CONQUEST</div><h1>Blockshire</h1><div class="title-rule"></div><div class="title-actions"><button class="gold" onclick="enterKingdom()">'+(existing?'Continue':'Start playing')+'</button>'+(existing?'<button onclick="resetGame()">New game</button>':'')+'</div></div>');$('dialog').classList.add('title-screen')}
 window.enterKingdom=()=>{S.tutorialIntroduced=true;saveGame(true);closeModal();renderUI()};
 function menuRow(icon,title,desc,action){return '<button class="menu-row" onclick="'+action+'"><span class="menu-symbol" aria-hidden="true">'+icon+'</span><span class="menu-label"><b>'+title+'</b><small>'+desc+'</small></span><span class="menu-chevron" aria-hidden="true">›</span></button>'}
@@ -1461,8 +1461,10 @@ function leashModel(w){let o=w.herd,a=o&&animalStates.get(o.animal);if(!a||!['le
 function herderHeight(w){let b=w.herd&&buildings().find(b=>b.id===w.herd.pen);return b&&['enter','exit'].includes(w.herd.stage)?Math.max(supportHeight(w.x,w.z,.33),foundationHeight(b.x,b.z,specs.pen.size)):supportHeight(w.x,w.z,.33)}
 function dynamicGeometry(now){prepareDynamicView();return batches(()=>{for(let b of buildings())if(b.id!==moveId&&b.type==='mine'&&complete(b)&&levelOf(b)>=2)mineCartModel(b);drawJumpingFish();for(let b of buildings())if(b.id!==moveId&&complete(b)&&['pen','farm','melon'].includes(b.type)){let o=workers().find(w=>w.herd?.pen===b.id&&['enter','exit'].includes(w.herd.stage))?.herd,open=o?(o.stage==='enter'?Math.min(1,o.progress*5):Math.min(1,(1-o.progress)*4)):0;gateLeaves(b,open)}animateAnimals(now);if(player&&!player.firstPerson)actor(player,now);if(R()==='Overworld'&&S.incoming)actor(S.incoming,now);if(traderVisible())actor(S.trader,now);for(let w of workers()){if(w.regionalDuty&&!regionalWorld().expeditions.some(e=>e.kind==='scout'&&e.units.includes(w.id)&&e.phase!=='survey'))continue;if(w.boatTrip){boatModel(w);continue}if(w.sleepState==='indoors'||w.insideMineId||w.insideMayorHall)continue;if(!w.station&&!w.herd&&!dynamicVisible(w.x,w.z)){dynamicCounts.culled++;continue}if(w.sleepState==='camp'){let gy=supportHeight(w.x,w.z,.33);yOffset=gy;cube(w.x,.025,w.z,.65,.10,1.35,'#8b7858');cube(w.x,.13,w.z-.1,.48,.22,.76,'#6a8292');cube(w.x,.13,w.z+.42,.38,.25,.34,'#d5a27c');yOffset=0;continue}let t=w.role==='Archer'&&assignedWorkplace(w);if(!t&&!w.herd&&selected?.id!==w.id&&distantActor(w.x,w.z)){let y=['Guard','Archer'].includes(w.role)?guardGround(w.x,w.z):supportHeight(w.x,w.z,.33),c=['Guard','Archer'].includes(w.role)?'#a4b5bf':w.role==='Farmer'?'#bea065':w.role==='Miner'?'#647e94':'#b7a27d';yOffset=0;cube(w.x,y,w.z,.38,.66,.28,c);cube(w.x,y+.66,w.z,.36,.35,.34,'#d6a17b');cube(w.x,y+1.01,w.z,.39,.12,.37,c);dynamicCounts.lod++}else{actor(w,now,t&&w.station===t.id?t:null);dynamicCounts.full++}if(w.herd)leashModel(w)}for(let e of S.events.filter(onrealm)){if(e.kind==='dragon')dragonModel(e,now);else if(e.mobType==='spider')spiderModel(e,now);else actor({...e,role:e.mobType==='skeleton'?'Archer':'Guard',equip:false,id:e.id},now)}for(let b of buildings())if(b.fire>0&&b.hp>0){yOffset=ground(b.x,b.z);for(let i=0;i<7;i++){let a=hash(i,b.id,1)*2-1,c=hash(i,b.id,2)*2-1,h=.5+Math.sin(now*9+i)*.25;cube(b.x+a*specs[b.type].size*.35,.8+hash(i,b.id,3)*2.6,b.z+c*specs[b.type].size*.35,.24,h,.23,i%2?'#ffb534':'#ed6332');cube(b.x+a*.6+Math.sin(now+i)*.3,2.8+(now*.7+i*.7)%3,b.z+c*.6,.37,.32,.38,'#89857c')}yOffset=0}for(let f of fx){let a=1-f.ttl/f.max,x=f.x+(f.tx-f.x)*a,z=f.z+(f.tz-f.z)*a,y=f.y+(f.ty-f.y)*a;cube(x,y,z,f.kind==='fire'?.6:.10,f.kind==='fire'?.5:.1,f.kind==='fire'?.6:.35,f.kind==='fire'?'#ff9033':'#e6d5a1')}if(cover){for(let b of buildings().filter(b=>complete(b)&&specs[b.type].range)){let range=defenceRange(b);for(let i=0;i<64;i++){let a=i*Math.PI/32,x=b.x+Math.cos(a)*range,z=b.z+Math.sin(a)*range;if(inside(x,z))cube(x,ground(x,z)+.05,z,.27,.045,.27,'#bce789')}}for(let p of S.patrol.filter(onrealm))cube(p.x,ground(p.x,p.z)+.09,p.z,.4,.09,.4,'#e6cc6b')}})}
 // Shared geometry is rendered by Three.js where available, with an offline WebGL2 renderer.
-let az=.58,el=.86,distance=36,target=[0,0,0],drag=null,renderer=null,engine='Loading',viewport={w:1,h:1},frameCount=0,lastDynamic=0,terrainData=null,waterData=null,objectData=null,dynamicData=null;
-function home(){stopFollowing();let p=townPosition();az=.58;el=.86;distance=36;target=[p.x,townHeight(p),p.z]}
+const DEFAULT_CAMERA_PITCH=.86;
+let touchTiltUsed=false;
+let az=.58,el=DEFAULT_CAMERA_PITCH,distance=36,target=[0,0,0],drag=null,renderer=null,engine='Loading',viewport={w:1,h:1},frameCount=0,lastDynamic=0,terrainData=null,waterData=null,objectData=null,dynamicData=null;
+function home(){stopFollowing();let p=townPosition();az=.58;el=DEFAULT_CAMERA_PITCH;touchTiltUsed=false;distance=36;target=[p.x,townHeight(p),p.z]}
 function eyePosition(){if(player?.firstPerson)return [player.x,player.y+1.48,player.z];return [target[0]+Math.sin(az)*Math.cos(el)*distance,target[1]+Math.sin(el)*distance,target[2]+Math.cos(az)*Math.cos(el)*distance]}
 // Shared local lighting: lanterns, campfire and warm door/window light.
 const MAX_LAMPS=24;
@@ -1656,7 +1658,79 @@ function panPlane(cx,cy,y){let {eye,dir}=screenRay(cx,cy);if(dir[1]>-.065)return
 function panCamera(x0,y0,x1,y1){stopFollowing();let a=panPlane(x0,y0,target[1]),b=panPlane(x1,y1,target[1]);let dx=x1-x0,dy=y1-y0,s=2*distance*Math.tan(.73/2)/Math.max(1,canvas.clientHeight),sx=a&&b?a[0]-b[0]:(-Math.cos(az)*dx-Math.sin(az)*dy/Math.max(.35,Math.sin(el)))*s,sz=a&&b?a[2]-b[2]:(Math.sin(az)*dx-Math.cos(az)*dy/Math.max(.35,Math.sin(el)))*s;let max=Math.hypot(dx,dy)*s*3,mag=Math.hypot(sx,sz);if(mag>max&&mag>0){sx*=max/mag;sz*=max/mag}target[0]=clamp(target[0]+sx,MIN,MAX);target[2]=clamp(target[2]+sz,MIN,MAX)}
 window.cancelPlacement=()=>{resetTools();mode=null;selected=null;hover=null;overlayKey='';renderUI();renderSelection(true)};
 const touchPoints=new Map();let touchMulti=false,touchCameraMode='pan';try{if(localStorage.getItem(KEY+'-touch-camera-v2')==='orbit')touchCameraMode='orbit'}catch(_){};window.toggleTouchCamera=()=>{touchCameraMode=touchCameraMode==='orbit'?'pan':'orbit';try{localStorage.setItem(KEY+'-touch-camera-v2',touchCameraMode)}catch(_){};window.gameHUD?.sync();toast(touchCameraMode==='orbit'?'One finger rotates · two fingers pan and zoom':'One finger pans · two fingers rotate and zoom')};
-function touchPair(){let [a,b]=[...touchPoints.values()];return a&&b?{x:(a.x+b.x)/2,y:(a.y+b.y)/2,d:Math.max(8,Math.hypot(a.x-b.x,a.y-b.y)),angle:Math.atan2(b.y-a.y,b.x-a.x)}:null}
+let touchCameraGesture=null,touchCameraFrame=0;
+function touchPair(){
+ const [a,b]=touchPoints.values();
+ return a&&b?{a,b,x:(a.x+b.x)/2,y:(a.y+b.y)/2,d:Math.max(8,Math.hypot(a.x-b.x,a.y-b.y)),angle:Math.atan2(b.y-a.y,b.x-a.x)}:null
+}
+function touchAngle(from,to){return Math.atan2(Math.sin(to-from),Math.cos(to-from))}
+function canResetTouchTilt(){
+ return touchGame()&&!player&&!expandMode&&touchTiltUsed&&Math.abs(el-DEFAULT_CAMERA_PITCH)>.004
+}
+window.resetTouchTilt=()=>{
+ if(!canResetTouchTilt()||touchPoints.size||drag)return;
+ el=DEFAULT_CAMERA_PITCH;touchTiltUsed=false;overlayKey='';
+ window.gameHUD?.sync()
+};
+function startTouchCameraGesture(){
+ const p=touchPair();
+ if(p)touchCameraGesture={start:p,last:p,kind:null,waitUntil:0,canTilt:touchGame()&&!expandMode&&p.d>=30&&Math.abs(p.a.x-p.b.x)>=1.12*Math.abs(p.a.y-p.b.y)}
+}
+function stopTouchCameraGesture(commit=false){
+ if(touchCameraFrame){cancelAnimationFrame(touchCameraFrame);touchCameraFrame=0}
+ if(commit)advanceTouchCamera(true);
+ touchCameraGesture=null
+}
+function queueTouchCamera(){
+ if(!touchCameraFrame)touchCameraFrame=requestAnimationFrame(()=>{
+  touchCameraFrame=0;advanceTouchCamera(false)
+ })
+}
+function advanceTouchCamera(final){
+ const g=touchCameraGesture,to=touchPair();if(!g||!to||touchPoints.size!==2)return;
+ if(!g.kind){
+  const start=g.start,dx=to.x-start.x,dy=to.y-start.y;
+  const ax=to.a.x-start.a.x,ay=to.a.y-start.a.y,bx=to.b.x-start.b.x,by=to.b.y-start.b.y;
+  const scale=Math.abs(to.d-start.d),turn=Math.abs(touchAngle(start.angle,to.angle));
+  const vertical=g.canTilt&&Math.abs(dy)>=8&&Math.abs(dx)<=Math.abs(dy)*.55;
+  const pinch=scale>=Math.max(7,start.d*.08),twist=turn>.12&&Math.min(start.d,to.d)>=24;
+  if(vertical&&ay*by>0&&Math.min(Math.abs(ay),Math.abs(by))>=5&&
+     Math.abs(ay-by)<=Math.max(7,Math.abs(dy)*.42)&&!pinch&&!twist){
+   g.kind='tilt'
+  }else{
+   if(!pinch&&!twist&&Math.hypot(dx,dy)<9)return;
+   // Pointer moves are sent separately for each contact. Give the second
+   // finger one short window to catch up before locking an apparent twist.
+   const lagging=g.canTilt&&Math.abs(dy)>=4&&Math.abs(dx)<=Math.abs(dy)*.75&&
+    Math.abs(ax-bx)<Math.max(7,start.d*.10)&&(ay*by>=0||Math.min(Math.abs(ay),Math.abs(by))<3);
+   if(lagging&&!final){
+    const now=performance.now();g.waitUntil ||= now+44;
+    if(now<g.waitUntil){queueTouchCamera();return}
+   }
+   g.kind='transform'
+  }
+ }
+ const from=g.last;g.last=to;
+ if(g.kind==='tilt'){
+  const shift=to.y-from.y;if(!shift)return;
+  stopFollowing();const next=clamp(el+shift*.006,.23,1.52);
+  if(next===el)return;
+  el=next;touchTiltUsed=Math.abs(el-DEFAULT_CAMERA_PITCH)>.004;overlayKey='';
+  window.gameHUD?.sync();
+  return
+ }
+ // Original zoom, yaw and focal point preservation for non-tilt gestures.
+ if(to.x===from.x&&to.y===from.y&&to.d===from.d&&to.angle===from.angle)return;
+ stopFollowing();const anchor=panPlane(from.x,from.y,target[1]);
+ const turn=touchAngle(from.angle,to.angle);
+ if(Math.min(from.d,to.d)>24)az+=clamp(turn,-.3,.3);
+ distance=clamp(distance*clamp(from.d/to.d,.8,1.25),5,240);
+ const next=panPlane(to.x,to.y,target[1]);
+ if(anchor&&next){
+  target[0]=clamp(target[0]+anchor[0]-next[0],MIN,MAX);
+  target[2]=clamp(target[2]+anchor[2]-next[2],MIN,MAX)
+ }else panCamera(from.x,from.y,to.x,to.y)
+}
 function zoomAround(x,y,factor){let before=panPlane(x,y,target[1]);distance=clamp(distance*factor,5,240);let after=panPlane(x,y,target[1]);if(before&&after){target[0]=clamp(target[0]+before[0]-after[0],MIN,MAX);target[2]=clamp(target[2]+before[2]-after[2],MIN,MAX)}}
 function abandonLineGesture(d){
  if(!d?.line)return;
@@ -1677,31 +1751,33 @@ function abandonPlacementGesture(d){
 }
 function touchDown(e){
  touchPoints.set(e.pointerId,{x:e.clientX,y:e.clientY});
- if(!touchMulti&&touchPoints.size>=2){
-  touchMulti=true;
-  abandonPlacementGesture(drag);drag=null;
-  if(touchPlacement())renderTouchPlacement();
-  else{hover=null;if(lineDraw)clearLine()}
- }
+ if(touchPoints.size===2){
+  if(!touchMulti){
+   touchMulti=true;
+   abandonPlacementGesture(drag);drag=null;
+   if(touchPlacement())renderTouchPlacement();
+   else{hover=null;if(lineDraw)clearLine()}
+  }
+  startTouchCameraGesture()
+ }else if(touchPoints.size>2)stopTouchCameraGesture();
  return touchMulti
 }
-// Anchor two-finger camera changes to the ground beneath the gesture midpoint.
 function touchMove(e){
  if(!touchPoints.has(e.pointerId))return false;
- let before=touchPair();touchPoints.set(e.pointerId,{x:e.clientX,y:e.clientY});let after=touchPair();
+ touchPoints.set(e.pointerId,{x:e.clientX,y:e.clientY});
  if(!touchMulti)return false;
- if(before&&after){
-  stopFollowing();let anchor=panPlane(before.x,before.y,target[1]);
-  let turn=Math.atan2(Math.sin(after.angle-before.angle),Math.cos(after.angle-before.angle));
-  if(Math.min(before.d,after.d)>24)az+=clamp(turn,-.3,.3);
-  distance=clamp(distance*clamp(before.d/after.d,.8,1.25),5,240);
-  let next=panPlane(after.x,after.y,target[1]);
-  if(anchor&&next){target[0]=clamp(target[0]+anchor[0]-next[0],MIN,MAX);target[2]=clamp(target[2]+anchor[2]-next[2],MIN,MAX)}
-  else panCamera(before.x,before.y,after.x,after.y);
- }
+ if(touchCameraGesture&&touchPoints.size===2)queueTouchCamera();
  return true
 }
-function touchEnd(e){if(!touchPoints.has(e.pointerId))return false;let multi=touchMulti;touchPoints.delete(e.pointerId);if(!touchPoints.size)touchMulti=false;return multi}
+function touchEnd(e,commit){
+ if(!touchPoints.has(e.pointerId))return false;
+ const multi=touchMulti;
+ if(touchPoints.size===2)stopTouchCameraGesture(commit);
+ touchPoints.delete(e.pointerId);
+ if(touchPoints.size===2)startTouchCameraGesture();
+ if(!touchPoints.size)touchMulti=false;
+ return multi
+}
 canvas.oncontextmenu=e=>e.preventDefault();
 canvas.onpointerdown=e=>{
  if(player){
@@ -1763,7 +1839,7 @@ canvas.onpointermove=e=>{
 function endDrag(e,click=false){
  if(player){if(playerLook?.id===e.pointerId)playerLook=null;return}
  const touching=e.pointerType==='touch';
- if(touching&&touchEnd(e)){
+ if(touching&&touchEnd(e,click)){
   if(canvas.hasPointerCapture(e.pointerId))canvas.releasePointerCapture(e.pointerId);
   canvas.style.cursor='grab';
   if(touchPlacement())renderTouchPlacement();
@@ -1799,10 +1875,10 @@ canvas.onpointerup=e=>endDrag(e,true);
 canvas.onpointercancel=e=>endDrag(e);
 canvas.onlostpointercapture=e=>endDrag(e);
 window.addEventListener('blur',()=>{
- abandonPlacementGesture(drag);drag=null;touchPoints.clear();touchMulti=false;canvas.style.cursor='grab';
+ abandonPlacementGesture(drag);drag=null;stopTouchCameraGesture();touchPoints.clear();touchMulti=false;canvas.style.cursor='grab';
  if(touchPlacement())renderTouchPlacement()
 });
-canvas.addEventListener('wheel',e=>{e.preventDefault();if(player){if(!player.firstPerson)distance=clamp(distance*Math.exp(e.deltaY*.0014),3,10);return}let before=panPlane(e.clientX,e.clientY,target[1]);let delta=e.deltaY*(e.deltaMode===1?16:e.deltaMode===2?canvas.clientHeight:1);distance=clamp(distance*Math.exp(clamp(delta,-180,180)*.0014),5,240);let after=panPlane(e.clientX,e.clientY,target[1]);if(before&&after){target[0]=clamp(target[0]+before[0]-after[0],MIN,MAX);target[2]=clamp(target[2]+before[2]-after[2],MIN,MAX)}},{passive:false});document.addEventListener('keydown',e=>{if(player){let k=e.key.toLowerCase();if(k==='v'&&!e.repeat){e.preventDefault();playerToggleView();return}if(k==='escape'){e.preventDefault();playerStop();return}if(['w','a','s','d','arrowup','arrowdown','arrowleft','arrowright','shift',' '].includes(k)){e.preventDefault();playerKeys.add(k);if(k===' '&&!e.repeat)playerJump()}return}if(e.key==='Escape'){e.preventDefault();if(window.gameHUD?.back())return;if(followedWorkerId!==null){window.stopFollowingWorker();return}if(lineDraw){window.clearDrawnLine();return}if(moveId!==null){let id=moveId;resetTools();selected=id==='town'?{kind:'town',id:'core'}:{kind:'building',id};renderUI();renderSelection(true);toast('Move cancelled');return}document.activeElement?.blur?.();closeModal();if(expandMode)toggleExpansion(false);resetTools();inspectTool=false;$('inspectTool').classList.remove('active');$('inspectTool').setAttribute('aria-pressed','false');selected=null;mode=null;overlayKey='';renderUI();renderSelection(true);return}if(['INPUT','SELECT','TEXTAREA'].includes(document.activeElement?.tagName))return;if(e.key.toLowerCase()==='r'&&canRotateBlueprint(mode)&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&!$('modal').classList.contains('show')&&!document.body?.classList.contains('hud-edit')){e.preventDefault();if(!e.repeat)window.rotateBlueprint();return}if(e.key===' '){e.preventDefault();speed=speed?0:1;document.querySelectorAll('[data-speed]').forEach(b=>b.classList.toggle('active',+b.dataset.speed===speed))}let k=e.key.toLowerCase(),s=distance*.035;if(['w','a','s','d','arrowup','arrowdown','arrowleft','arrowright'].includes(k))stopFollowing();if(k==='w'||k==='arrowup'){target[0]-=Math.sin(az)*s;target[2]-=Math.cos(az)*s}if(k==='s'||k==='arrowdown'){target[0]+=Math.sin(az)*s;target[2]+=Math.cos(az)*s}if(k==='a'||k==='arrowleft'){target[0]-=Math.cos(az)*s;target[2]+=Math.sin(az)*s}if(k==='d'||k==='arrowright'){target[0]+=Math.cos(az)*s;target[2]-=Math.sin(az)*s}target[0]=clamp(target[0],MIN,MAX);target[2]=clamp(target[2],MIN,MAX)});$('home').onclick=()=>{if(expandMode)toggleExpansion(false);home()};$('overhead').onclick=()=>{stopFollowing();target=[0,0,0];distance=220;el=1.48;az=.01};$('coverage').onclick=()=>{cover=!cover;$('coverage').classList.toggle('active',cover)};$('quality').onclick=()=>window.graphicsSettings();$('fullscreen').onclick=()=>{if(document.fullscreenElement)document.exitFullscreen();else document.documentElement.requestFullscreen?.()};window.addEventListener('beforeunload',()=>{saveGame(true)});
+canvas.addEventListener('wheel',e=>{e.preventDefault();if(player){if(!player.firstPerson)distance=clamp(distance*Math.exp(e.deltaY*.0014),3,10);return}let before=panPlane(e.clientX,e.clientY,target[1]);let delta=e.deltaY*(e.deltaMode===1?16:e.deltaMode===2?canvas.clientHeight:1);distance=clamp(distance*Math.exp(clamp(delta,-180,180)*.0014),5,240);let after=panPlane(e.clientX,e.clientY,target[1]);if(before&&after){target[0]=clamp(target[0]+before[0]-after[0],MIN,MAX);target[2]=clamp(target[2]+before[2]-after[2],MIN,MAX)}},{passive:false});document.addEventListener('keydown',e=>{if(player){let k=e.key.toLowerCase();if(k==='v'&&!e.repeat){e.preventDefault();playerToggleView();return}if(k==='escape'){e.preventDefault();playerStop();return}if(['w','a','s','d','arrowup','arrowdown','arrowleft','arrowright','shift',' '].includes(k)){e.preventDefault();playerKeys.add(k);if(k===' '&&!e.repeat)playerJump()}return}if(e.key==='Escape'){e.preventDefault();if(window.gameHUD?.back())return;if(followedWorkerId!==null){window.stopFollowingWorker();return}if(lineDraw){window.clearDrawnLine();return}if(moveId!==null){let id=moveId;resetTools();selected=id==='town'?{kind:'town',id:'core'}:{kind:'building',id};renderUI();renderSelection(true);toast('Move cancelled');return}document.activeElement?.blur?.();closeModal();if(expandMode)toggleExpansion(false);resetTools();inspectTool=false;$('inspectTool').classList.remove('active');$('inspectTool').setAttribute('aria-pressed','false');selected=null;mode=null;overlayKey='';renderUI();renderSelection(true);return}if(['INPUT','SELECT','TEXTAREA'].includes(document.activeElement?.tagName))return;if(e.key.toLowerCase()==='r'&&canRotateBlueprint(mode)&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&!$('modal').classList.contains('show')&&!document.body?.classList.contains('hud-edit')){e.preventDefault();if(!e.repeat)window.rotateBlueprint();return}if(e.key===' '){e.preventDefault();speed=speed?0:1;document.querySelectorAll('[data-speed]').forEach(b=>b.classList.toggle('active',+b.dataset.speed===speed))}let k=e.key.toLowerCase(),s=distance*.035;if(['w','a','s','d','arrowup','arrowdown','arrowleft','arrowright'].includes(k))stopFollowing();if(k==='w'||k==='arrowup'){target[0]-=Math.sin(az)*s;target[2]-=Math.cos(az)*s}if(k==='s'||k==='arrowdown'){target[0]+=Math.sin(az)*s;target[2]+=Math.cos(az)*s}if(k==='a'||k==='arrowleft'){target[0]-=Math.cos(az)*s;target[2]+=Math.sin(az)*s}if(k==='d'||k==='arrowright'){target[0]+=Math.cos(az)*s;target[2]-=Math.sin(az)*s}target[0]=clamp(target[0],MIN,MAX);target[2]=clamp(target[2],MIN,MAX)});$('home').onclick=()=>{if(expandMode)toggleExpansion(false);home()};$('overhead').onclick=()=>{stopFollowing();target=[0,0,0];distance=220;el=1.48;az=.01;touchTiltUsed=false;window.gameHUD?.sync()};$('coverage').onclick=()=>{cover=!cover;$('coverage').classList.toggle('active',cover)};$('quality').onclick=()=>window.graphicsSettings();$('fullscreen').onclick=()=>{if(document.fullscreenElement)document.exitFullscreen();else document.documentElement.requestFullscreen?.()};window.addEventListener('beforeunload',()=>{saveGame(true)});
 const GRAPHICS_PRESETS={HD:{shadows:true,bloom:true,water:true,fish:true},Auto:{shadows:true,bloom:false,water:true,fish:false},Low:{shadows:false,bloom:false,water:false,fish:false}};let graphics={...GRAPHICS_PRESETS.HD};
 let qualityMode='HD',renderScale=1,cameraMotionAt=-Infinity,perfFPS=0,perfMS=0,perfSampleAt=0,perfFrames=0,lastCameraKey='',cameraMoving=false;
 try{let saved=JSON.parse(localStorage.getItem(KEY+'-graphics')||'null');if(saved&&GRAPHICS_PRESETS[saved.preset]){qualityMode=saved.preset;graphics={...GRAPHICS_PRESETS[qualityMode]};for(let k of Object.keys(graphics))if(typeof saved.options?.[k]==='boolean')graphics[k]=saved.options[k]}}catch(_){}
