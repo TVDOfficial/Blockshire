@@ -17,14 +17,14 @@ before(async()=>{
  browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH,args:['--disable-gpu','--disable-background-networking','--disable-dev-shm-usage']});
 });
 after(async()=>{await browser?.close();if(server)await new Promise(r=>server.close(r))});
-for(const [width,height,touch] of [[1280,780,false],[390,844,true],[844,390,true]])test(width+'×'+height+' Menu explains disabled night skip and updates after controls',{timeout:40000},async t=>{
+
+for(const [width,height,touch] of [[1280,780,false],[390,844,true],[568,320,true]])test(width+'×'+height+' clock controls follow night eligibility without steering time speed',{timeout:45000},async t=>{
  const ctx=await browser.newContext({viewport:{width,height},isMobile:touch,hasTouch:touch,serviceWorkers:'block',deviceScaleFactor:1});
  t.after(()=>ctx.close());
  const errors=[],external=[];await ctx.route('**/*',r=>{if(new URL(r.request().url()).origin===origin)return r.continue();external.push(r.request().url());return r.abort()});
  await ctx.addInitScript(seed=>{
    if(localStorage.getItem('blockshire-save-v2'))return;
-   Object.assign(seed,{offlineEligible:false,offlineAt:Date.now(),time:21.05,events:[],autoSkipNight:false});
-   seed.workers.forEach(w=>Object.assign(w,{sleepState:'camp',sleepFallback:true}));
+   Object.assign(seed,{offlineEligible:false,offlineAt:Date.now(),time:12,events:[],autoSkipNight:false});
    localStorage.setItem('blockshire-save-v2',JSON.stringify(seed));
    localStorage.setItem('blockshire-audio-v1','{"music":false,"effects":false}');
  },fixture);
@@ -32,25 +32,51 @@ for(const [width,height,touch] of [[1280,780,false],[390,844,true],[844,390,true
  page.setDefaultTimeout(7500);
  await page.goto(origin+'/?cpu=1&offline=1',{waitUntil:'domcontentloaded'});
  await page.locator('#loading.hidden').waitFor({state:'attached',timeout:30000});
- await page.evaluate(()=>{speed=0;closeModal();S.events.push({realm:'Overworld',hp:5,maxhp:5,id:99999,x:1,z:1,kind:'mob',mobType:'zombie'});renderUI()});
- const click=x=>touch?x.tap():x.click();await click(page.locator('#mobileNav [data-mobile-tab=tools]'));
- const status=page.locator('#menuNightStatus'),skip=page.locator('#mobileClockTools [data-proxy=skipNight]'),auto=page.locator('#mobileClockTools [data-proxy=autoNight]');
- await status.waitFor({state:'visible',timeout:1500});
- assert.equal(await skip.getAttribute('aria-describedby'),'menuNightStatus');
- assert.equal(await skip.isDisabled(),true);
- assert.equal(await status.innerText(),'Night skip blocked · hostiles active');
- await status.scrollIntoViewIfNeeded();
- assert.equal(await status.evaluate(x=>{let r=x.getBoundingClientRect(),w=innerWidth,h=innerHeight;return r.left>=0&&r.right<=w+1&&r.top>=0&&r.bottom<=h+1}),true);
- await page.evaluate(()=>{S.events=[];renderUI()});await page.waitForFunction(()=>!document.querySelector('#mobileClockTools [data-proxy=skipNight]').disabled);
- assert.equal(await status.innerText(),'1/1 asleep');
+ await page.evaluate(()=>closeModal());
+ const click=x=>touch?x.tap():x.click();
+ await click(page.getByRole('button',{name:'Pause',exact:true}));
+ const auto=page.getByRole('button',{name:'Auto-skip night',exact:true}),skip=page.locator('#skipNight'),status=page.locator('#menuNightStatus');
  assert.equal(await auto.getAttribute('aria-pressed'),'false');
- await click(auto);
- await page.waitForFunction(()=>document.querySelector('#menuAutoNight').getAttribute('aria-pressed')==='true');
  assert.equal(await skip.isVisible(),false);
- await click(auto);
+ await click(auto);assert.equal(await auto.getAttribute('aria-pressed'),'true');
+ assert.equal(await page.evaluate(()=>speed),0);
+ await page.reload({waitUntil:'domcontentloaded'});
+ await page.locator('#loading.hidden').waitFor({state:'attached',timeout:30000});
+ await page.evaluate(()=>closeModal());
+ await click(page.getByRole('button',{name:'Pause',exact:true}));
+ assert.equal(await auto.getAttribute('aria-pressed'),'true');
+ assert.equal(await page.evaluate(()=>S.workers[0].name),fixture.workers[0].name);
+ await click(auto);assert.equal(await auto.getAttribute('aria-pressed'),'false');
+ await page.evaluate(()=>{S.time=21.05;S.workers.forEach(w=>delete w.sleepState);renderUI()});
+ assert.equal(await skip.isVisible(),false,'awake villagers');
+ await page.evaluate(()=>{S.workers.forEach(w=>w.sleepState='camp');S.events.push({realm:'Overworld',hp:5,maxhp:5,id:99999,x:1,z:1,kind:'mob',mobType:'zombie'});renderUI()});
+ assert.equal(await skip.isVisible(),false,'hostile threat');
+ assert.equal(await page.locator('#sleepStatus').textContent(),'Night skip blocked · hostiles active');
+ if(touch){
+   await click(page.locator('#mobileNav [data-mobile-tab=tools]'));
+   await status.waitFor({state:'visible'});
+   assert.equal(await status.innerText(),'Night skip blocked · hostiles active');
+   assert.equal(await page.locator('#mobileClockTools [data-proxy=autoNight],#mobileClockTools [data-proxy=skipNight]').count(),0);
+   await click(page.locator('.cam .drawer-header button'));
+ }
+ await page.evaluate(()=>{S.events=[];S.buildings[0].fire=1;renderUI()});
+ assert.equal(await skip.isVisible(),false,'active fire');
+ await page.evaluate(()=>{S.buildings[0].fire=0;renderUI()});
  await skip.waitFor({state:'visible'});
+ assert.equal(await skip.getAttribute('aria-describedby'),'sleepStatus');
+ const boxes=await page.evaluate(()=>{
+   const bounds=s=>{const r=document.querySelector(s).getBoundingClientRect();return {x:r.x,y:r.y,w:r.width,h:r.height}},intersects=(a,b)=>a.x<b.x+b.w&&a.x+a.w>b.x&&a.y<b.y+b.h&&a.y+a.h>b.y;
+   const a=bounds('#autoNight'),b=bounds('#skipNight'),v=bounds('#questGuide'),r=bounds('.top>.res');
+   return {a,b,inView:[a,b].every(x=>x.x>=0&&x.y>=0&&x.x+x.w<=innerWidth&&x.y+x.h<=innerHeight),clean:![v,r].some(x=>x.w&&x.h&&(intersects(a,x)||intersects(b,x)))}
+ });
+ assert.equal(boxes.inView,true,JSON.stringify(boxes));assert.equal(boxes.clean,true,JSON.stringify(boxes));
+ if(touch)assert.ok([boxes.a,boxes.b].every(x=>x.w>=44&&x.h>=44),JSON.stringify(boxes));
+ const day=await page.evaluate(()=>S.day);
  await click(skip);
- await page.waitForFunction(()=>S.time===6&&document.getElementById('menuNightStatus').textContent==='Bedtime 21:00');
- assert.equal(await skip.isDisabled(),true);
+ await page.waitForFunction(day=>S.time===6&&S.day===day+1,day);
+ assert.equal(await skip.isVisible(),false);
+ assert.equal(await page.evaluate(()=>speed),0);
+ if(!touch)assert.equal(await auto.evaluate(b=>document.activeElement===b),true);
+ assert.equal(await page.evaluate(()=>{const s=JSON.parse(localStorage.getItem('blockshire-save-v2'));return s.time===6&&s.autoSkipNight===false}),true);
  assert.deepEqual(errors,[]);assert.deepEqual(external,[]);
 });
