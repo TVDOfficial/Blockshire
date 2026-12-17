@@ -2589,15 +2589,91 @@ function grinderLantern(x,y,z,lit=true){
   cube(x,y+.079,z,.113,.078,.194,'#ffd16b');
  }
 }
-function grinderMoss(x,z,y,half,face,offset,w,h,col){
- const n=half+.009,a=face%2?1:-1;
- if(face<2)cube(x+offset,y,z+a*n,w,h,.021,col);
- else cube(x+a*n,y,z+offset,.021,h,w,col);
+const GRINDER_ENTRY=Object.freeze({half:.567,back:.645,front:1.999,threshold:.504});
+const GRINDER_DIRECTIONS=[[0,1],[1,0],[0,-1],[-1,0]];
+function grinderEntryPoint(b,u,d){
+ const [sx,cz]=GRINDER_DIRECTIONS[(Number(b.rotation)||0)&3];
+ return {x:b.x+u*cz+d*sx,z:b.z-u*sx+d*cz};
+}
+function grinderEntryGround(b,u,d){
+ const p=grinderEntryPoint(b,u,d),x=Math.round(p.x),z=Math.round(p.z);
+ return inside(x,z)&&!wet(x,z)?ground(x,z):null;
+}
+function grinderEntryMask(b){
+ // The opening reaches the actual footprint edge; even a thin remaining strip would hide the lower steps.
+ const {half,back}=GRINDER_ENTRY,a=grinderEntryPoint(b,-half,back),c=grinderEntryPoint(b,half,specs.grinder.size/2);
+ return {l:Math.min(a.x,c.x),r:Math.max(a.x,c.x),n:Math.min(a.z,c.z),f:Math.max(a.z,c.z)};
+}
+function grinderEntrySteps(b,foundation){
+ const {half,back,front,threshold}=GRINDER_ENTRY,sides=[-half*.5,half*.5],last=foundation+threshold;
+ const groundAt=sides.map(u=>grinderEntryGround(b,u,front-.031)??foundation);
+ const legalSlope=sides.map((u,i)=>{
+  const from=grinderEntryGround(b,u,front+.058);
+  // Retain the land at the foot. A shore or tall neighbouring ledge is not assumed to be a road.
+  return from===null?groundAt[i]:Math.max(groundAt[i],Math.min(from,last-.09));
+ });
+ const first=Math.min(last-.08,Math.min(...legalSlope)+.065);
+ const count=clamp(Math.ceil((last-first)/.171)+1,3,8),length=(front-back)/count;
+ return Array.from({length:count},(_,i)=>{
+  const lo=front-(i+1)*length,hi=front-i*length,top=first+(last-first)*i/(count-1);
+  const bed=sides.map(u=>Math.min(grinderEntryGround(b,u,lo+.007)??foundation,grinderEntryGround(b,u,hi-.007)??foundation));
+  return {lo,hi,top,bed}
+ });
+}
+function grinderSlab(x,y,z,width,depth,height,paint,cut){
+ if(!cut){cube(x,y,z,width,height,depth,paint);return}
+ const {half,back}=GRINDER_ENTRY;
+ const rear=-depth/2;
+ cube(x,y,z+(rear+back)*.5,width,height,back-rear,paint);
+ for(let s of [-1,1])cube(x+s*(width/2+half)*.5,y,z+(back+depth/2)*.5,width/2-half,height,depth/2-back,paint);
+}
+function grinderStairMesh(b){
+ const {half}=GRINDER_ENTRY,sill=['#888375','#7e8072','#818476','#8e897b'],stone=['#6e7163','#78776b','#6d7468'];
+ // This only cuts the rendered stone plinth, not terrain, collision, or access to the service door.
+ for(const [i,{lo,hi,top,bed}] of grinderEntrySteps(b,yOffset).entries()){
+  for(let j=0;j<2;j++){
+   const u=(j-.5)*half, xx=b.x+u,zz=b.z+(lo+hi)*.5;
+   const h=top-bed[j];if(h<.007)continue;
+   const shade=stone[(i+j*2)%stone.length],c=sill[(i+j*3)%sill.length],lip=Math.min(.048,h*.5);
+   cube(xx,bed[j]-yOffset-.004,zz,half-.005,h+.004-lip,hi-lo,shade);
+   cube(xx,top-yOffset-lip,zz,half-.003,lip,hi-lo-.004,c,i%3===1?'#98917f':c);
+  }
+ }
+}
+const GRINDER_MASONRY=[
+ ['#74776c','#656b60','#78766a','#696f61','#7b7b6d','#656d5f','#6e7367'],
+ ['#7a7a6e','#6a7063','#807d6e','#747768','#686f64','#756f60','#777e71'],
+ ['#696d62','#606a5c','#737369','#687064','#6c7061','#777568','#60695c']
+];
+const GRINDER_WEATHER=['#626d52','#6c7553','#68715a','#748061'];
+function grinderStonePanel(b,side,half,lo,hi,y,height,rows,course,palette){
+ const [sx,cz]=GRINDER_DIRECTIONS[side],tones=GRINDER_MASONRY[palette],
+       qx=Math.round(b.x*37),qz=Math.round(b.z*37),pieces=Math.max(1,Math.ceil((hi-lo)/course));
+ for(let r=0;r<rows;r++){
+  const rise=height/rows,base=y+r*rise,lower=base+.012,upper=base+rise-.013;
+  let left=lo;
+  for(let i=0;i<pieces;i++){
+   const random=hash(qx+side*27+i*19,qz+r*37+(Math.round(y*31)),133+palette);
+   const offset=pieces>1?(r%2?.16:-.11)+(random-.5)*.18:0;
+   const right=i+1===pieces?hi:lo+(hi-lo)*(i+1+offset)/pieces;
+   const l=left+.011,h=right-.012;left=right;
+   if(h-l<.055)continue;
+   const grain=hash(qx+i*9,qz+side*63+r*23,159+Math.round(y*27)),rock=random>.80?GRINDER_WEATHER[(side+i+r)%4]:tones[Math.floor(grain*tones.length)];
+   const depth=half+.012+(random>.67?.010:.003);
+   // Add a few clipped corners among broad faces; recesses are the underlying stone, not more boxes or a new pass.
+   const chip=random<.21?Math.min(.059,(h-l)*.16):0;
+   const points=chip?[[l+chip,lower],[h,lower],[h,upper-chip*.64],[h-chip,upper],[l,upper],[l,lower+chip*.67]]:[[l,lower],[h,lower],[h,upper],[l,upper]];
+   const tint=color(rock);
+   for(let j=1;j<points.length-1;j++)for(const k of [0,j,j+1]){
+    const [u,Y]=points[k];
+    v.push(b.x+u*cz+depth*sx,Y+yOffset,b.z-u*sx+depth*cz,sx,0,cz,...tint);
+   }
+  }
+ }
 }
 function grinderModel(b,stage=BUILD_ASSEMBLY_STEPS){
- const {x,z}=b,foot='#666c62',brick='#626a60',edge='#85867a',dark='#2d372f';
+ const {x,z}=b,foot='#666c62',brick='#565e54',edge='#868478',dark='#2d372f';
  const completeTower=stage===BUILD_ASSEMBLY_STEPS;
- const moss=['#647746','#596b44','#677953','#748352'];
  if(stage<2){
   for(let s of [-1,1])for(let t of [-1,1])cube(x+s*1.64,.005,z+t*1.64,.47,.165,.47,edge);
   cube(x,.006,z,1.29,.175,1.29,foot);
@@ -2606,30 +2682,24 @@ function grinderModel(b,stage=BUILD_ASSEMBLY_STEPS){
  }
 
  // Recessed collection yard, with masonry around three sides and a real gap at the front steps.
- cube(x,0,z,3.88,.17,3.88,foot);
- cube(x,.170,z,3.34,.043,3.33,'#797d70');
+ grinderSlab(x,0,z,3.88,3.88,.17,foot,stage>=3);
+ grinderSlab(x,.170,z,3.34,3.33,.043,'#777b6c',stage>=3);
  const rim=stage<4?.25:.46;
  for(let s of [-1,1]){
   cube(x+s*1.78,.17,z,.28,rim,3.58,brick);
-  cube(x+s*1.155,.17,z+1.78,1.25,rim,.28,brick);
+  cube(x+s*1.252,.17,z+1.78,1.334,rim,.28,brick);
   if(stage>=4){
    cube(x+s*1.78,.17+rim,z,.31,.093,3.64,edge);
-   cube(x+s*1.16,.17+rim,z+1.78,1.29,.093,.31,edge);
+   cube(x+s*1.252,.17+rim,z+1.78,1.364,.093,.31,'#8e897a');
    for(let t of [-1,1])cube(x+s*1.78,.17+rim,z+t*1.78,.337,.115,.337,'#898778');
   }
  }
  cube(x,.17,z-1.78,3.29,rim,.28,brick);
  if(stage>=4)cube(x,.17+rim,z-1.78,3.28,.093,.31,edge);
- if(stage>=3){
-  for(let i=0;i<4;i++)cube(x,.17,z+1.79-i*.25,1.02,.074+i*.07,.245,i%2?'#88897c':'#929184');
-  // The centre passage leads toward the shaft door; this is decorative and not a path tile.
-  cube(x,.215,z+.70,.89,.052,1.05,'#8c9183');
- }
+ if(stage>=3)grinderStairMesh(b);
  if(stage>=4){
-  for(let f=0;f<4;f++)for(let i=0;i<2;i++){
-   const off=(f===1?1.17:.88)*(i?1:-1);
-   grinderMoss(x,z,.235+(i?.14:0),1.92,f,off,.34+i*.13,.14,moss[(f+i)%4]);
-  }
+  for(let f=1;f<4;f++)grinderStonePanel(b,f,1.92,-1.71,1.71,.185,.420,2,.63,1);
+  for(let a of [-1,1])grinderStonePanel(b,0,1.92,a<0?-1.89:.59,a<0?-.59:1.89,.185,.420,2,.55,1);
  }
  if(stage<3)return;
 
@@ -2637,15 +2707,14 @@ function grinderModel(b,stage=BUILD_ASSEMBLY_STEPS){
  cube(x,.204,z,1.68,.145,1.68,edge);
  cube(x,.348,z,1.42,.160,1.42,'#747b6e');
  const shaft=stage===3?.52:stage===4?1.11:stage===5?1.72:2.14;
- cube(x,.508,z,1.18,shaft,1.18,'#60675e');
- for(let j=0;j<4;j++){
-  const y=.865+j*.412;
-  if(y+.032>=.508+shaft)break;
-  cube(x,y,z,1.20,.033,1.20,'#757d71');
- }
+ cube(x,.508,z,1.18,shaft,1.18,'#525b50');
+ // Keep a deliberate darker mortar line, and don't paint over the service door or the shaft slots.
+ for(let f of [1,2,3])grinderStonePanel(b,f,.59,-.581,.581,.524,shaft-.035,Math.ceil(shaft/.29),.49,2);
+ for(let a of [-1,1])grinderStonePanel(b,0,.59,a<0?-.584:.371,a<0?-.371:.584,.524,Math.min(1.038,shaft-.035),Math.ceil(Math.min(1.038,shaft-.035)/.29),.4,2);
+ if(shaft>1.08)grinderStonePanel(b,0,.59,-.584,.584,1.565,shaft-1.08,Math.ceil((shaft-1.08)/.29),.48,2);
  if(stage>=4){
   cube(x,.482,z+.598,.57,.99,.058,'#30342c');
-  cube(x,.523,z+.630,.423,.755,.030,'#a28d64');
+  cube(x,.523,z+.630,.423,.755,.030,'#ad9369');
   for(let s of [-1,1])cube(x+s*.285,.49,z+.618,.096,.91,.107,edge);
   cube(x,1.395,z+.623,.71,.12,.122,'#8c8b7d');
   for(let s of [-1,1])cube(x+s*.081,.931,z+.650,.039,.176,.014,'#4e5546');
@@ -2656,7 +2725,6 @@ function grinderModel(b,stage=BUILD_ASSEMBLY_STEPS){
    cube(x+s*.601,1.28,z,.029,.52,.19,dark);
    cube(x+s*.623,1.25,z,.052,.052,.245,'#81867a');
   }
-  for(let f of [0,1,2,3])grinderMoss(x,z,stage>=6?1.68:1.30,.60,f,f%2?-.34:.28,.24,.205,moss[f]);
  }
  if(stage<6)return;
 
@@ -2664,7 +2732,8 @@ function grinderModel(b,stage=BUILD_ASSEMBLY_STEPS){
  const steps=[1.52,1.94,2.39,2.84,3.31],c=[brick,'#747c70','#697368','#747c70',brick];
  for(let i=0;i<(stage===6?3:5);i++)cube(x,2.125+i*.185,z,steps[i],.184,steps[i],c[i]);
  if(stage<7)return;
- cube(x,3.05,z,3.76,.195,3.76,'#73786d');
+ cube(x,3.05,z,3.76,.195,3.76,'#676f61');
+ if(stage>=8)for(let f=0;f<4;f++)grinderStonePanel(b,f,1.88,-1.861,1.861,3.072,.153,1,.66,1);
  if(stage<8)return;
  cube(x,3.245,z,3.27,.30,3.27,dark);
  for(let s of [-1,1]){
@@ -2675,37 +2744,27 @@ function grinderModel(b,stage=BUILD_ASSEMBLY_STEPS){
  if(stage<9)return;
  const wall=stage===9?.47:.75;
  for(let s of [-1,1]){
-  cube(x,3.548,z+s*1.733,3.68,wall,.214,'#5f695e');
-  cube(x+s*1.733,3.548,z,.214,wall,3.253,'#5f695e');
+  cube(x,3.548,z+s*1.733,3.68,wall,.214,'#505950');
+  cube(x+s*1.733,3.548,z,.214,wall,3.253,'#505950');
  }
- for(let f=0;f<4;f++){
-  // Small staggered chips stay on individual courses instead of reading as rectangular decals.
-  grinderMoss(x,z,3.620,1.84,f,-.83,.29,.141,moss[f]);
-  grinderMoss(x,z,3.732,1.84,f,-.61,.145,.117,moss[(f+1)%4]);
-  grinderMoss(x,z,3.722,1.84,f,-.99,.108,.108,moss[(f+2)%4]);
-  grinderMoss(x,z,3.585,1.84,f,.73,.31,.125,moss[(f+2)%4]);
-  grinderMoss(x,z,3.665,1.84,f,1.00,.177,.153,moss[(f+1)%4]);
-  if(stage>=10){
-   grinderMoss(x,z,4.052,1.84,f,.10,.237,.142,moss[(f+1)%4]);
-   grinderMoss(x,z,4.152,1.84,f,.28,.122,.093,moss[f]);
-  }
- }
+ for(let f=0;f<4;f++)grinderStonePanel(b,f,1.84,-1.828,1.828,3.564,wall-.029,stage>=10?3:2,.61,0);
  if(stage<10)return;
 
  const cover=stage===10?.55:stage===11?.84:1,depth=3.98*cover;
- cube(x,4.292,z-(3.98-depth)/2,3.98,.188,depth,'#777e70','#808579');
+ cube(x,4.292,z-(3.98-depth)/2,3.98,.188,depth,'#747b6d','#858577');
  if(stage>=11){
   cube(x,4.48,z-1.884,3.97,.136,.198,'#626c60');
   for(let s of [-1,1])cube(x+s*1.884,4.48,z-(3.98-depth)/2,.197,.136,depth-.08,'#687267');
  }
  if(!completeTower)return;
  cube(x,4.48,z+1.884,3.97,.136,.198,'#626c60');
+ for(let f=0;f<4;f++)grinderStonePanel(b,f,1.974,-1.88,1.88,4.312,.143,1,.685,1);
  for(let s of [-1,1])for(let t of [-1,1]){
   cube(x+s*1.798,4.615,z+t*1.798,.376,.119,.376,'#858477');
   grinderLantern(x+s*1.852,4.020,z+t*1.852);
  }
  for(let s of [-1,1])grinderLantern(x+s*1.30,2.859,z+1.25,false);
- for(let s of [-1,1])grinderLantern(x+s*1.835,.328,z+1.836);
+ for(let s of [-1,1])grinderLantern(x+s*1.871,.328,z+1.871);
  // Like the old indicator, this is fed only by the existing redstone circuit.
  cube(x+.476,.527,z+.681,.198,.219,.120,'#4c4b3f');
  cube(x+.476,.600,z+.748,.112,.085,.020,isPowered(b)?'#ffb74b':'#695b47');
@@ -2885,7 +2944,28 @@ function constructionModel(b){
  // More special-purpose footprints below use the same progress and keep their normal final state.
  structureWork(b,stage);
 }
-function modelBuilding(b){let sz=specs[b.type].size,q=sz/2,gy=foundationHeight(b.x,b.z,sz);yOffset=0;if(!isBridge(b.type)){for(let p of footprintCells(b.x,b.z,sz)){let g=ground(p.x,p.z);if(g>=gy-.01)continue;let l=Math.max(p.x-.5,b.x-q),r=Math.min(p.x+.5,b.x+q),n=Math.max(p.z-.5,b.z-q),f=Math.min(p.z+.5,b.z+q);if(r-l>PLACE_EPS&&f-n>PLACE_EPS){let height=gy-g;for(let row=0;row<Math.ceil(height/.25);row++){let y=g+row*.25,th=Math.min(.25,gy-y);cube((l+r)/2,y-.005,(n+f)/2,r-l,th+.006,f-n,row%2?'#81867c':'#777d74');}}}}let start=v.length;modelBuildingRaw(b);let turn=(b.rotation||0)*Math.PI/2;if(turn&&!(b.progress<1&&(ROAD_TYPES.has(b.type)||isBridge(b.type)))){let c=Math.cos(turn),s=Math.sin(turn);for(let i=start;i<v.length;i+=9){let x=v[i]-b.x,z=v[i+2]-b.z,nx=v[i+3],nz=v[i+5];v[i]=b.x+x*c+z*s;v[i+2]=b.z-x*s+z*c;v[i+3]=nx*c+nz*s;v[i+5]=-nx*s+nz*c}}}
+function modelStoneFooting(l,r,n,f,bottom,top){
+ if(r-l<=PLACE_EPS||f-n<=PLACE_EPS)return;
+ const height=top-bottom;
+ for(let row=0;row<Math.ceil(height/.25);row++){
+  const y=bottom+row*.25,th=Math.min(.25,top-y);
+  cube((l+r)*.5,y-.005,(n+f)*.5,r-l,th+.006,f-n,row%2?'#81867c':'#777d74');
+ }
+}
+function drawBuildingFooting(b,sz,gy){
+ if(isBridge(b.type))return;
+ const q=sz/2,cut=b.type==='grinder'&&b.hp>0&&constructionStage(b)>=3?grinderEntryMask(b):null;
+ for(const p of footprintCells(b.x,b.z,sz)){
+  const g=ground(p.x,p.z);if(g>=gy-.01)continue;
+  const l=Math.max(p.x-.5,b.x-q),r=Math.min(p.x+.5,b.x+q),n=Math.max(p.z-.5,b.z-q),f=Math.min(p.z+.5,b.z+q);
+  if(!cut||r<=cut.l||l>=cut.r||f<=cut.n||n>=cut.f){modelStoneFooting(l,r,n,f,g,gy);continue}
+  const u=Math.max(l,cut.l),w=Math.min(r,cut.r);
+  modelStoneFooting(l,u,n,f,g,gy);modelStoneFooting(w,r,n,f,g,gy);
+  modelStoneFooting(u,w,n,Math.max(n,cut.n),g,gy);
+  modelStoneFooting(u,w,Math.min(f,cut.f),f,g,gy);
+ }
+}
+function modelBuilding(b){let sz=specs[b.type].size,gy=foundationHeight(b.x,b.z,sz);yOffset=0;drawBuildingFooting(b,sz,gy);let start=v.length;modelBuildingRaw(b);let turn=(b.rotation||0)*Math.PI/2;if(turn&&!(b.progress<1&&(ROAD_TYPES.has(b.type)||isBridge(b.type)))){let c=Math.cos(turn),s=Math.sin(turn);for(let i=start;i<v.length;i+=9){let x=v[i]-b.x,z=v[i+2]-b.z,nx=v[i+3],nz=v[i+5];v[i]=b.x+x*c+z*s;v[i+2]=b.z-x*s+z*c;v[i+3]=nx*c+nz*s;v[i+5]=-nx*s+nz*c}}}
 function electrical(b){return ['redwire','lever','redlamp','grinder','ironfarm'].includes(b.type)}
 let circuitCache;
 function circuitPower(){let parts=buildings().filter(b=>electrical(b)&&complete(b)),sig=parts.map(b=>[b.id,b.x,b.z,b.type,!!b.on].join(',')).join('|');if(circuitCache?.state===S&&circuitCache.realm===R()&&circuitCache.sig===sig)return circuitCache.ids;let ids=new Set(),best=new Map(),sources=new Map(),q=parts.filter(b=>b.type==='lever'&&b.on).map(b=>[b,15,b.id]);while(q.length){let [b,n,source]=q.shift();if((best.get(b.id)??-1)>=n)continue;best.set(b.id,n);sources.set(b.id,source);ids.add(b.id);if(n<=0||!['lever','redwire'].includes(b.type))continue;for(let c of parts){if(c===b||c.type==='lever')continue;let dx=Math.abs(c.x-b.x),dz=Math.abs(c.z-b.z),e=(specs[c.type].size+specs[b.type].size)/2;if(dx<=e+.51&&dz<e-.01||dz<=e+.51&&dx<e-.01)q.push([c,n-1,source])}}circuitCache={state:S,realm:R(),sig,ids,best,sources};return ids}
@@ -3230,7 +3310,7 @@ function updateScenery(next,force=false){
  sceneryTreeLOD=nextLOD;sceneryRenderer=next;sceneryState=S;sceneryRevision=navRevision;sceneryDetail=detail;sceneryRealm=realm
 }
 
-let buildingMeshCache=new Map(),buildingMeshState=null,buildingMeshTerrain=null;function cachedBuilding(b){let safe=['house','hall','storage','lumber','forge','market','barracks','wall','tower','ballista','well'].includes(b.type)&&complete(b)&&!b.upgrade&&!b.fire;if(!safe){modelBuilding(b);return}let key=[b.type,b.x,b.z,b.rotation,levelOf(b),b.hp,b.realm,b.style].join('|'),old=buildingMeshCache.get(b.id);if(old?.key===key){for(let i=0;i<old.data.length;i++)v.push(old.data[i]);return}let start=v.length;modelBuilding(b);buildingMeshCache.set(b.id,{key,data:new Float32Array(v.slice(start))})}
+let buildingMeshCache=new Map(),buildingMeshState=null,buildingMeshTerrain=null;function cachedBuilding(b){let safe=['house','hall','storage','lumber','forge','market','barracks','wall','tower','ballista','well','grinder'].includes(b.type)&&complete(b)&&!b.upgrade&&!b.fire;if(!safe){modelBuilding(b);return}let key=[b.type,b.x,b.z,b.rotation,levelOf(b),b.hp,b.realm,b.style].join('|')+(b.type==='grinder'?(isPowered(b)?'|powered':'|unpowered'):''),old=buildingMeshCache.get(b.id);if(old?.key===key){for(let i=0;i<old.data.length;i++)v.push(old.data[i]);return}let start=v.length;modelBuilding(b);buildingMeshCache.set(b.id,{key,data:new Float32Array(v.slice(start))})}
 function worldObjects(){let terrain=JSON.stringify(S.terrainEdits||{});if(buildingMeshState!==S||buildingMeshTerrain!==terrain){buildingMeshCache.clear();buildingMeshState=S;buildingMeshTerrain=terrain}let ids=new Set(S.buildings.map(b=>b.id));for(let id of buildingMeshCache.keys())if(!ids.has(id))buildingMeshCache.delete(id);return batches(()=>{drawDiscoveries();stableSeed(0,0,105);if(moveId!=='town')camp();for(let r of S.roads.filter(onrealm)){stableSeed(r.x,r.z,72);yOffset=r.type==='bridge'?Math.max(0,ground(r.x,r.z)):ground(r.x,r.z);if(isBridge(r.type)){bridgeSurface(r);continue}roadSurface(r)}for(let b of buildings())if(b.id!==moveId&&!(moveId==='town'&&b.type==='civic'))cachedBuilding(b);if(S.merchant>S.elapsed){yOffset=ground(2,0);cube(2,0,0,1.4,.9,.85,'#91704c');cube(2,1.65,0,1.65,.15,1.05,'#6f94a3');for(let a of [-1,1])for(let b of [-1,1])cube(2+a*.6,.8,b*.35,.09,.9,.09,'#755538');yOffset=0}})}
 // Articulated voxel characters: local-space limbs rotate about joints; heading follows movement.
 const actorUniforms={Woodcutter:'#98704b',Miner:'#647e94',Hauler:'#8b7656',Farmer:'#bea065',Fisher:'#4c8691',Builder:'#b87748',Forager:'#71954a',Herder:'#8c6c94',Smith:'#696967',Firefighter:'#b7553b',Mayor:'#354f80'};
