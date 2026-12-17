@@ -1233,7 +1233,7 @@ function offlineWork(seconds){
  for(let w of crew){
   if(performance.now()-started>100)break;
   let remaining=budget;
-  if(w.carry){let cargo=w.carry;if(cargo.animals||!Object.keys(cargo).length)continue;let depot=offlineDrop(w,w,cargo);if(!depot||dist2(w,depot)>remaining||!offlineDeposit(w,depot,cargo))continue;remaining-=Math.max(2,dist2(w,depot)+2);report.deliveries++}
+  if(w.carry){let cargo=w.carry;if(cargo.animals||!Object.keys(cargo).length)continue;let depot=offlineDrop(w,w,cargo),travel=depot?dist2(w,depot):Infinity;if(!depot||travel+2>remaining||!offlineDeposit(w,depot,cargo))continue;remaining-=travel+2;report.deliveries++}
   if(w.role==='Builder'){
    let jobs=buildings().filter(b=>!reserved.has(b.id)&&!b.fire&&buildJob(b)&&(b.progress<1||b.upgrade)).sort((a,b)=>(b.id===w.buildSite?1:0)-(a.id===w.buildSite?1:0)||(b.priority||0)-(a.priority||0)||a.id-b.id);
    for(let b of jobs.slice(0,5)){let p=accessibleApproaches(w,b).slice(0,6).find(p=>offlinePath(w,p));if(!p)continue;let work=Math.max(0,remaining-dist2(w,p)-2);if(work<=0)continue;reserved.add(b.id);w.x=p.x;w.z=p.z;clearWorkerRoute(w);let duration=constructionTime(b.type)*(b.progress>=1&&b.upgrade?.to? .8:1);
@@ -1242,14 +1242,15 @@ function offlineWork(seconds){
     objectsDirty=true;uiDirty=true;break
    }continue
   }
-  if(!['Woodcutter','Forager','Farmer'].includes(w.role))continue;
-  let workplace=w.role==='Farmer'?assignedWorkplace(w):null;if(w.role==='Farmer'&&!workplace)continue;
+  if(!['Woodcutter','Forager','Farmer','Miner','Fisher'].includes(w.role))continue;
+  let workplace=['Farmer','Miner','Fisher'].includes(w.role)?assignedWorkplace(w):null;if(['Farmer','Miner','Fisher'].includes(w.role)&&!workplace)continue;
+  if(w.role==='Miner'&&levelOf(workplace)>1)continue; // Advanced mines need their live cart/hauler cycle.
   for(let i=0;i<3&&remaining>=5&&storageFree()>0;i++){
    if(performance.now()-started>100)break;
-   let candidates=workplace?[{...buildingEntrance(workplace,.7),type:'food',building:workplace.type}]:makeNodes(R()).filter(n=>n.type===(w.role==='Woodcutter'?'wood':'food')&&validNode(n)&&!workers().some(other=>other!==w&&(other.manualOrder?.id===n.id||other.clearOrder?.targetId===n.id)));
+   let spot=workplace&&(w.role==='Fisher'?fishingSpot(workplace):buildingEntrance(workplace,.7));let candidates=workplace?(spot?[{...spot,type:w.role==='Miner'?'stone':'food',building:workplace.type}]:[]):makeNodes(R()).filter(n=>n.type===(w.role==='Woodcutter'?'wood':'food')&&validNode(n)&&!workers().some(other=>other!==w&&(other.manualOrder?.id===n.id||other.clearOrder?.targetId===n.id)));
    candidates.sort((a,b)=>dist2(w,a)-dist2(w,b));
    let result=null;
-   for(let n of candidates.slice(0,6)){let cargo=n.type==='wood'?{wood:7}:{food:workplace?(workplace.type==='melon'?9:6)+Math.ceil((workplace.type==='melon'?9:6)*(levelOf(workplace)-1)*.35):6};if(storageUnits(cargo)>storageFree()||!offlinePath(w,n))continue;let depot=offlineDrop(w,n,cargo);if(!depot)continue;let cost=dist2(w,n)+dist2(n,depot)+3;if(cost>remaining)continue;result={n,cargo,depot,cost};break}
+   for(let n of candidates.slice(0,6)){let cargo=w.role==='Miner'?mineYield(workplace):w.role==='Fisher'?{food:6}:n.type==='wood'?{wood:7}:{food:workplace?(workplace.type==='melon'?9:6)+Math.ceil((workplace.type==='melon'?9:6)*(levelOf(workplace)-1)*.35):6};if(storageUnits(cargo)>storageFree()||!offlinePath(w,n))continue;let depot=offlineDrop(w,n,cargo);if(!depot)continue;let cost=dist2(w,n)+dist2(n,depot)+(w.role==='Miner'?7:w.role==='Fisher'?12:3);if(cost>remaining)continue;result={n,cargo,depot,cost};break}
    if(!result)break;
    if(!offlineDeposit(w,result.depot,result.cargo))break;
    if(!workplace)depleteNode(result.n);remaining-=result.cost;report.deliveries++
@@ -1270,6 +1271,7 @@ function settleOffline(now=Date.now()){
  return null
 }
 function beginAway(){
+ if(loadingReplacementSave)return;
  if(awaySince===null){awaySince=Date.now();awayEligible=backgroundEnabled&&speed>0&&!$('modal').classList.contains('show');backgroundMode=awayEligible?'offline':'paused';saveGame(true)}
 }
 function visibilityChanged(){let now=performance.now();if(document.hidden){beginAway()}else{backgroundFrozen=false;last=now;if(awaySince!==null){settleOffline();saveGame(true);renderUI()}uiDirty=true}}
@@ -1623,6 +1625,6 @@ let style=document.createElement('style');style.textContent='#playerQuick{displa
 document.addEventListener('keyup',e=>playerKeys.delete(e.key.toLowerCase()));window.addEventListener('blur',()=>{playerKeys.clear();playerStick={x:0,y:0};playerLook=null});
 }
 
-async function boot(){initPlayerControls();initDevMenu();$('toast').hidden=true;$('toast').textContent='';S.diagnosticLog=[];migrateMayorSigns();worldBounds();if(S.townPosition)home();for(let w of S.workers){cancelHerd(w);clearLeisure(w);delete w.idleUntil;delete w.buildLastMove;delete w.dropChoice;delete w.dropRetry}hd=qualityMode!=='Low';$('quality').textContent=graphicsLabel();syncHousing();syncJobs();governance();S.workers.forEach(w=>{ensureIdentity(w);clearWorkerRoute(w);delete w.jobFailures;delete w.jobRetryAt;delete w.waitReason;delete w.idleGoal;delete w.idleUntil;delete w.buildApproach;delete w.buildRouteRevision});if(S.trader)ensureIdentity(S.trader);migrateClearing();let offlineReport=settleOffline();saveGame(true);renderTabs();renderUI();try{if(!new URLSearchParams(location.search).has('cpu')){let surface=gpuSurface();try{renderer=makeNative(surface);primeRenderer(renderer);surface.style.visibility='visible';surface.addEventListener('webglcontextlost',e=>{e.preventDefault();if(renderer?.surface===surface)recoverRenderer(Error('WebGL context lost'))})}catch(e){recordGpuError('WebGL2 startup',e);surface.remove();renderer=null}}if(!renderer){renderer=makeSoftware();primeRenderer(renderer)}$('loading').classList.add('hidden');$('engine').textContent=renderer.name}catch(e){console.error(e);$('fatal').style.display='block';$('fatalText').textContent=e.message;return}last=performance.now();requestAnimationFrame(frame);if(document.hidden)visibilityChanged();S.tutorialIntroduced=true;setTimeout(tryGPU,100)};
+async function boot(){initPlayerControls();initDevMenu();$('toast').hidden=true;$('toast').textContent='';S.diagnosticLog=[];migrateMayorSigns();worldBounds();if(S.townPosition)home();for(let w of S.workers){cancelHerd(w);clearLeisure(w);delete w.idleUntil;delete w.buildLastMove;delete w.dropChoice;delete w.dropRetry}hd=qualityMode!=='Low';$('quality').textContent=graphicsLabel();syncHousing();syncJobs();governance();S.workers.forEach(w=>{ensureIdentity(w);clearWorkerRoute(w);delete w.jobFailures;delete w.jobRetryAt;delete w.waitReason;delete w.idleGoal;delete w.idleUntil;delete w.buildApproach;delete w.buildRouteRevision});if(S.trader)ensureIdentity(S.trader);migrateClearing();settleOffline();saveGame(true);renderTabs();renderUI();try{if(!new URLSearchParams(location.search).has('cpu')){let surface=gpuSurface();try{renderer=makeNative(surface);primeRenderer(renderer);surface.style.visibility='visible';surface.addEventListener('webglcontextlost',e=>{e.preventDefault();if(renderer?.surface===surface)recoverRenderer(Error('WebGL context lost'))})}catch(e){recordGpuError('WebGL2 startup',e);surface.remove();renderer=null}}if(!renderer){renderer=makeSoftware();primeRenderer(renderer)}$('loading').classList.add('hidden');$('engine').textContent=renderer.name}catch(e){console.error(e);$('fatal').style.display='block';$('fatalText').textContent=e.message;return}last=performance.now();requestAnimationFrame(frame);if(document.hidden)visibilityChanged();S.tutorialIntroduced=true;setTimeout(tryGPU,100)};
 // Read-only diagnostics for browser QA; no state mutation exposed.
 window.blockshireDiagnostics=()=>({engine:renderer?.name,backgroundEnabled,backgroundMode,backgroundDebt:0,backgroundSkippedSeconds,backgroundSimulatedSeconds,rank:tier(),populationCap:populationCap(),gpuInfo,gpuErrors:gpuErrors.map(e=>({...e})),quality:qualityMode,fps:perfFPS,frameWorkMs:perfMS,framePhases:frameSummary(),framePhaseLast:{...frameProfile},geometryProfile:{totals:geometryTotals,recent:geometrySamples},pathfinding:{...routeMetrics},renderStats:renderer?.stats?.(),frames:frameCount,realm:R(),day:S.day,time:S.time,lighting:worldLighting(),elapsed:S.elapsed,resources:{...S.r},storage:{used:storageUsed(),capacity:storageCapacity(),pending:{...S.storageOverflow}},workers:S.workers.map(w=>({...w})),buildings:S.buildings.map(b=>({...b})),owned:[...S.owned[R()]],events:S.events.map(e=>({...e})),depleted:{...S.depleted},trader:S.trader?{...S.trader}:null,nextMerchant:S.nextMerchant,nextEvent:S.nextEvent,mode,regional:regionalWorld()});boot();
