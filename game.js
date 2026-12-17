@@ -2418,7 +2418,7 @@ function distantWorker(w){
  // This only adds hysteresis to distance. The adaptive render budget is still a hard limit.
  return far||dynamicCounts.full>=adaptiveActorBudget
 }
-function dynamicGeometry(now){prepareDynamicView();return batches(()=>{campFlame(now);for(let b of buildings())if(b.id!==moveId&&b.type==='mine'&&complete(b)&&levelOf(b)>=2)mineCartModel(b);drawJumpingFish();for(let b of buildings())if(b.id!==moveId&&complete(b)&&['pen','farm','melon'].includes(b.type)){let o=workers().find(w=>w.herd?.pen===b.id&&['enter','exit'].includes(w.herd.stage))?.herd,open=o?(o.stage==='enter'?Math.min(1,o.progress*5):Math.min(1,(1-o.progress)*4)):0;gateLeaves(b,open)}if(player&&!player.firstPerson)actor(player,now);if(R()==='Overworld'&&S.incoming)actor(S.incoming,now);if(traderVisible())actor(S.trader,now);for(let w of workers()){if(w.regionalDuty&&!regionalWorld().expeditions.some(e=>e.kind==='scout'&&e.units.includes(w.id)&&e.phase!=='survey'))continue;if(w.boatTrip){boatModel(w);continue}if(w.sleepState==='indoors'||w.insideMineId||w.insideMayorHall){campRestCache.delete(w);continue}if(!w.station&&!w.herd&&!dynamicVisible(w.x,w.z)){dynamicCounts.culled++;continue}const rest=campRestPose(w,now);if(rest){const lod=rest.p>.99&&selected?.id!==w.id&&distantWorker(w);campSleeper(w,now,rest,lod);dynamicCounts[lod?'lod':'full']++;continue}let t=w.role==='Archer'&&assignedWorkplace(w);if(!t&&!w.herd&&selected?.id!==w.id&&distantWorker(w)){farWorker(w);dynamicCounts.lod++}else{actor(w,now,t&&w.station===t.id?t:null);dynamicCounts.full++}if(w.herd)leashModel(w)}animateAnimals(now);for(let e of S.events.filter(onrealm)){if(e.kind==='dragon')dragonModel(e,now);else if(e.mobType==='spider')spiderModel(e,now);else actor({...e,role:e.mobType==='skeleton'?'Archer':'Guard',equip:false,id:e.id},now)}for(let b of buildings())if(b.fire>0&&b.hp>0){yOffset=ground(b.x,b.z);for(let i=0;i<7;i++){let a=hash(i,b.id,1)*2-1,c=hash(i,b.id,2)*2-1,h=.5+Math.sin(now*9+i)*.25;cube(b.x+a*specs[b.type].size*.35,.8+hash(i,b.id,3)*2.6,b.z+c*specs[b.type].size*.35,.24,h,.23,i%2?'#ffb534':'#ed6332');cube(b.x+a*.6+Math.sin(now+i)*.3,2.8+(now*.7+i*.7)%3,b.z+c*.6,.37,.32,.38,'#89857c')}yOffset=0}for(let f of fx){let a=1-f.ttl/f.max,x=f.x+(f.tx-f.x)*a,z=f.z+(f.tz-f.z)*a,y=f.y+(f.ty-f.y)*a;cube(x,y,z,f.kind==='fire'?.6:.10,f.kind==='fire'?.5:.1,f.kind==='fire'?.6:.35,f.kind==='fire'?'#ff9033':'#e6d5a1')}if(cover){for(let b of buildings().filter(b=>complete(b)&&specs[b.type].range)){let range=defenceRange(b);for(let i=0;i<64;i++){let a=i*Math.PI/32,x=b.x+Math.cos(a)*range,z=b.z+Math.sin(a)*range;if(inside(x,z))cube(x,ground(x,z)+.05,z,.27,.045,.27,'#bce789')}}for(let p of S.patrol.filter(onrealm))cube(p.x,ground(p.x,p.z)+.09,p.z,.4,.09,.4,'#e6cc6b')}})}
+function dynamicGeometry(now){prepareDynamicView();return batches(()=>{campFlame(now);drawWalkTorches(now);for(let b of buildings())if(b.id!==moveId&&b.type==='mine'&&complete(b)&&levelOf(b)>=2)mineCartModel(b);drawJumpingFish();for(let b of buildings())if(b.id!==moveId&&complete(b)&&['pen','farm','melon'].includes(b.type)){let o=workers().find(w=>w.herd?.pen===b.id&&['enter','exit'].includes(w.herd.stage))?.herd,open=o?(o.stage==='enter'?Math.min(1,o.progress*5):Math.min(1,(1-o.progress)*4)):0;gateLeaves(b,open)}if(player&&!player.firstPerson)actor(player,now);if(R()==='Overworld'&&S.incoming)actor(S.incoming,now);if(traderVisible())actor(S.trader,now);for(let w of workers()){if(w.regionalDuty&&!regionalWorld().expeditions.some(e=>e.kind==='scout'&&e.units.includes(w.id)&&e.phase!=='survey'))continue;if(w.boatTrip){boatModel(w);continue}if(w.sleepState==='indoors'||w.insideMineId||w.insideMayorHall){campRestCache.delete(w);continue}if(!w.station&&!w.herd&&!dynamicVisible(w.x,w.z)){dynamicCounts.culled++;continue}const rest=campRestPose(w,now);if(rest){const lod=rest.p>.99&&selected?.id!==w.id&&distantWorker(w);campSleeper(w,now,rest,lod);dynamicCounts[lod?'lod':'full']++;continue}let t=w.role==='Archer'&&assignedWorkplace(w);if(!t&&!w.herd&&selected?.id!==w.id&&distantWorker(w)){farWorker(w);dynamicCounts.lod++}else{actor(w,now,t&&w.station===t.id?t:null);dynamicCounts.full++}if(w.herd)leashModel(w)}animateAnimals(now);for(let e of S.events.filter(onrealm)){if(e.kind==='dragon')dragonModel(e,now);else if(e.mobType==='spider')spiderModel(e,now);else actor({...e,role:e.mobType==='skeleton'?'Archer':'Guard',equip:false,id:e.id},now)}for(let b of buildings())if(b.fire>0&&b.hp>0){yOffset=ground(b.x,b.z);for(let i=0;i<7;i++){let a=hash(i,b.id,1)*2-1,c=hash(i,b.id,2)*2-1,h=.5+Math.sin(now*9+i)*.25;cube(b.x+a*specs[b.type].size*.35,.8+hash(i,b.id,3)*2.6,b.z+c*specs[b.type].size*.35,.24,h,.23,i%2?'#ffb534':'#ed6332');cube(b.x+a*.6+Math.sin(now+i)*.3,2.8+(now*.7+i*.7)%3,b.z+c*.6,.37,.32,.38,'#89857c')}yOffset=0}for(let f of fx){let a=1-f.ttl/f.max,x=f.x+(f.tx-f.x)*a,z=f.z+(f.tz-f.z)*a,y=f.y+(f.ty-f.y)*a;cube(x,y,z,f.kind==='fire'?.6:.10,f.kind==='fire'?.5:.1,f.kind==='fire'?.6:.35,f.kind==='fire'?'#ff9033':'#e6d5a1')}if(cover){for(let b of buildings().filter(b=>complete(b)&&specs[b.type].range)){let range=defenceRange(b);for(let i=0;i<64;i++){let a=i*Math.PI/32,x=b.x+Math.cos(a)*range,z=b.z+Math.sin(a)*range;if(inside(x,z))cube(x,ground(x,z)+.05,z,.27,.045,.27,'#bce789')}}for(let p of S.patrol.filter(onrealm))cube(p.x,ground(p.x,p.z)+.09,p.z,.4,.09,.4,'#e6cc6b')}})}
 // Shared geometry is rendered by Three.js where available, with an offline WebGL2 renderer.
 const DEFAULT_CAMERA_PITCH=.86;
 let touchTiltUsed=false;
@@ -2427,7 +2427,7 @@ function home(){stopFollowing();let p=townPosition();az=.58;el=DEFAULT_CAMERA_PI
 function eyePosition(){if(player?.firstPerson)return [player.x,player.y+1.48,player.z];return [target[0]+Math.sin(az)*Math.cos(el)*distance,target[1]+Math.sin(el)*distance,target[2]+Math.cos(az)*Math.cos(el)*distance]}
 // Shared local lighting: lanterns, campfire and warm door/window light.
 const MAX_LAMPS=24;
-function activeLights(){let list=lampsOn()&&moveId!=='town'?(civicCore()?[{...townLocal(1.38,1.32),y:townHeight()+2.12,power:.58}]:[{...townLocal(-1.5,.8),y:townHeight()+2.12,power:.58},{...townLocal(0,STARTER_CAMP_FIRE_Z),y:townHeight()+.65,power:.40}]):[];for(let b of buildings()){if(b.id===moveId||moveId==='town'&&b.type==='civic'||!complete(b))continue;let gy=ground(b.x,b.z);if(b.type==='redlamp'&&isPowered(b))list.push({x:b.x,y:gy+2,z:b.z,power:.9});else if(b.type==='lamp'&&lampsOn())list.push({x:b.x,y:gy+2.12,z:b.z,power:.64+.15*(levelOf(b)-1)});else if(lampsOn()&&['house','hall','civic','market','forge','barracks','storage','lumber'].includes(b.type))list.push({x:b.x,y:gy+1.5,z:b.z+specs[b.type].size/2+.3,power:.24});if(b.fire>0)list.push({x:b.x,y:gy+2,z:b.z,power:1.1*b.fire})}return list.sort((a,b)=>Math.hypot(a.x-target[0],a.z-target[2])-Math.hypot(b.x-target[0],b.z-target[2])).slice(0,MAX_LAMPS)}
+function activeLights(){let list=lampsOn()&&moveId!=='town'?(civicCore()?[{...townLocal(1.38,1.32),y:townHeight()+2.12,power:.58}]:[{...townLocal(-1.5,.8),y:townHeight()+2.12,power:.58},{...townLocal(0,STARTER_CAMP_FIRE_Z),y:townHeight()+.65,power:.40}]):[];for(let b of buildings()){if(b.id===moveId||moveId==='town'&&b.type==='civic'||!complete(b))continue;let gy=ground(b.x,b.z);if(b.type==='redlamp'&&isPowered(b))list.push({x:b.x,y:gy+2,z:b.z,power:.9});else if(b.type==='lamp'&&lampsOn())list.push({x:b.x,y:gy+2.12,z:b.z,power:.64+.15*(levelOf(b)-1)});else if(lampsOn()&&['house','hall','civic','market','forge','barracks','storage','lumber'].includes(b.type))list.push({x:b.x,y:gy+1.5,z:b.z+specs[b.type].size/2+.3,power:.24});if(b.fire>0)list.push({x:b.x,y:gy+2,z:b.z,power:1.1*b.fire})}if(player?.kit?.torch.size)for(const q of walkTorchVisuals())list.push({...q,y:ground(q.x,q.z)+.87,power:lampsOn()?.72:.33});return list.sort((a,b)=>Math.hypot(a.x-target[0],a.z-target[2])-Math.hypot(b.x-target[0],b.z-target[2])).slice(0,MAX_LAMPS)}
 function lightArray(){let a=new Float32Array(MAX_LAMPS*4);activeLights().forEach((l,i)=>a.set([l.x,l.y,l.z,l.power],i*4));return a}
 // Nearby lanterns illuminate the actual material instead of painting an amber
 // overlay. Both renderers leave the ambient/daylight curve unchanged.
@@ -2527,7 +2527,7 @@ function resetTools(){touchBuildDrawing=false;touchBuildStatusKey='';removePathM
 function toggleExpansion(force){let next=typeof force==='boolean'?force:!expandMode;if(next===expandMode)return;expandMode=next;resetTools();inspectTool=false;$('inspectTool').classList.remove('active');$('inspectTool').setAttribute('aria-pressed','false');$('expandTool').classList.toggle('active',next);$('expandTool').setAttribute('aria-pressed',String(next));$('expandLegend').classList.toggle('show',next);if(next){previousCamera={target:[...target],az,el,distance};selected=null;target=[0,0,0];az=0;el=1.52;distance=220;window.gameHUD?.hidePanels();toast('Select a gold-outlined neighbouring plot to claim it.')}else if(previousCamera){({az,el,distance}=previousCamera);target=previousCamera.target;previousCamera=null}renderUI()}window.toggleExpansion=toggleExpansion;
 function toggleFlatten(){stopFollowing();if(expandMode)toggleExpansion(false);let next=!flattenMode;resetTools();flattenMode=next;inspectTool=false;$('inspectTool').classList.remove('active');$('flattenTool').classList.toggle('active',next);$('inspectTool').setAttribute('aria-pressed','false');selected=null;window.gameHUD?.hidePanels();renderUI();if(next)toast('Pick a reference tile, select an area, then Apply.')}window.toggleFlatten=toggleFlatten;
 let inspectTool=false;function toggleInspect(){if(expandMode)toggleExpansion(false);resetTools();inspectTool=!inspectTool;mode=null;hover=null;selected=null;window.gameHUD?.hidePanels();$('inspectTool').classList.toggle('active',inspectTool);$('inspectTool').setAttribute('aria-pressed',String(inspectTool));renderUI();toast(inspectTool?'Inspect mode · click any block, resource or creature':'Inspect mode off')}window.toggleInspect=toggleInspect;
-function pickWorld(cx,cy){let ray=screenRay(cx,cy),hits=[];function test(kind,id,x,z,y,rx,rz,height){let d=rayBox(ray,[x-rx,y,z-rz],[x+rx,y+height,z+rz]);if(Number.isFinite(d))hits.push({kind,id,d})}
+function pickWorld(cx,cy,reach=Infinity){let ray=screenRay(cx,cy),hits=[];function test(kind,id,x,z,y,rx,rz,height){if(Math.abs(x-ray.eye[0])>reach+rx||Math.abs(z-ray.eye[2])>reach+rz)return;let d=rayBox(ray,[x-rx,y,z-rz],[x+rx,y+height,z+rz]);if(Number.isFinite(d)&&d<=reach)hits.push({kind,id,d})}
 for(let d of discoveries().filter(d=>d.realm===R()&&!d.claimed))test('discovery',d.id,d.x,d.z,ground(d.x,d.z),.55,.55,.9);for(let e of S.events.filter(e=>onrealm(e)&&e.hp>0))test('hostile',e.id,e.x,e.z,e.kind==='dragon'?5:ground(Math.round(e.x),Math.round(e.z)),e.kind==='dragon'?2:.5,e.kind==='dragon'?2:.5,e.kind==='dragon'?3:1.9);for(let w of workers()){if(w.sleepState==='indoors'||w.insideMineId||w.insideMayorHall)continue;if(w.sleepState==='camp'){const b=campSleepBounds(w);test('worker',w.id,b.x,b.z,b.y,b.rx,b.rz,b.h);continue}let tower=w.station&&buildings().find(b=>b.id===w.station&&complete(b));let x=tower?tower.x:w.x,z=tower?tower.z:w.z,y=tower?ground(x,z)+3.9:bridgeAt(x,z)?bridgeDeckHeight(x,z):Math.max(-.35,ground(Math.round(x),Math.round(z)));test('worker',w.id,x,z,y,isChild(w)?.30:.45,isChild(w)?.28:.4,isChild(w)?1.15:1.85)}
 if(traderVisible()){let t=S.trader;test('trader',t.id,t.x,t.z,Math.max(-.35,ground(Math.round(t.x),Math.round(t.z))),.43,.38,1.85)}
 {let p=campChest();test('chest','camp',p.x,p.z,townHeight(),.51,.51,.72);if(R()==='Overworld'){let c=townPosition(),y=townHeight(),q=S.townPosition?2:1.48;test('town','core',c.x,c.z,y,q,q,.20);if(!civicCore()){for(let [x,z,rx,height] of [[0,.24,.36,.65],[.7,-.7,.36,.6],[-1.5,.8,.19,2.5]]){let p=townLocal(x,z);test('town','core',p.x,p.z,y,rx,rx,height)}}}for(let a of visiblePenLivestock())test('animal',a.id,a.x,a.z,...renderedAnimalBounds(a));for(let n of makeNodes(R())){if(resourceHidden(n)||blocked(n.x,n.z)||n.type==='animals'||S.depleted[n.id]&&n.type!=='wood'||n.type==='wood'&&growStage(n)===0)continue;let tree=n.type==='wood';test('resource',n.id,n.x,n.z,ground(n.x,n.z),tree?.85:.48,tree?.85:.48,tree?3.8:.9)}}
@@ -3018,7 +3018,7 @@ window.addEventListener('blur',()=>{
  finishWorldTap();abandonPlacementGesture(drag);drag=null;stopTouchCameraGesture();touchPoints.clear();touchMulti=false;canvas.style.cursor='grab';
  if(touchPlacement())renderTouchPlacement()
 });
-canvas.addEventListener('wheel',e=>{e.preventDefault();if(blockingWorldInput())return;if(player){if(!player.firstPerson)distance=clamp(distance*Math.exp(e.deltaY*.0014),3,10);return}let before=panPlane(e.clientX,e.clientY,target[1]);let delta=e.deltaY*(e.deltaMode===1?16:e.deltaMode===2?canvas.clientHeight:1);distance=clamp(distance*Math.exp(clamp(delta,-180,180)*.0014),5,240);let after=panPlane(e.clientX,e.clientY,target[1]);if(before&&after){target[0]=clamp(target[0]+before[0]-after[0],MIN,MAX);target[2]=clamp(target[2]+before[2]-after[2],MIN,MAX)}},{passive:false});document.addEventListener('keydown',e=>{if($('modal').classList.contains('show')){if(e.key==='Escape'){e.preventDefault();closeModal()}return}if(e.key!=='Escape'&&(e.target?.closest?.('input,select,textarea,[contenteditable=true]')||((e.key===' '||e.key==='Enter')&&e.target?.closest?.('button,summary,a[href]'))))return;if(player){let k=e.key.toLowerCase();if(k==='v'&&!e.repeat){e.preventDefault();playerToggleView();return}if(k==='escape'){e.preventDefault();playerStop();return}if(['w','a','s','d','arrowup','arrowdown','arrowleft','arrowright','shift',' '].includes(k)){e.preventDefault();playerKeys.add(k);if(k===' '&&!e.repeat)playerJump()}return}if(e.key==='Escape'){e.preventDefault();if(window.gameHUD?.back())return;if(followedWorkerId!==null){window.stopFollowingWorker();return}if(lineDraw){window.clearDrawnLine();return}if(moveId!==null){let id=moveId;resetTools();selected=id==='town'?{kind:'town',id:'core'}:{kind:'building',id};renderUI();renderSelection(true);toast('Move cancelled');return}document.activeElement?.blur?.();closeModal();if(expandMode)toggleExpansion(false);resetTools();inspectTool=false;$('inspectTool').classList.remove('active');$('inspectTool').setAttribute('aria-pressed','false');selected=null;mode=null;overlayKey='';renderUI();renderSelection(true);return}if(['INPUT','SELECT','TEXTAREA'].includes(document.activeElement?.tagName))return;if(e.key.toLowerCase()==='r'&&canRotateBlueprint(mode)&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&!$('modal').classList.contains('show')&&!document.body?.classList.contains('hud-edit')){e.preventDefault();if(!e.repeat)window.rotateBlueprint();return}if(e.key===' '){e.preventDefault();speed=speed?0:1;document.querySelectorAll('[data-speed]').forEach(b=>b.classList.toggle('active',+b.dataset.speed===speed))}let k=e.key.toLowerCase(),s=distance*.035;if(['w','a','s','d','arrowup','arrowdown','arrowleft','arrowright'].includes(k))stopFollowing();if(k==='w'||k==='arrowup'){target[0]-=Math.sin(az)*s;target[2]-=Math.cos(az)*s}if(k==='s'||k==='arrowdown'){target[0]+=Math.sin(az)*s;target[2]+=Math.cos(az)*s}if(k==='a'||k==='arrowleft'){target[0]-=Math.cos(az)*s;target[2]+=Math.sin(az)*s}if(k==='d'||k==='arrowright'){target[0]+=Math.cos(az)*s;target[2]-=Math.sin(az)*s}target[0]=clamp(target[0],MIN,MAX);target[2]=clamp(target[2],MIN,MAX)});$('home').onclick=()=>{if(expandMode)toggleExpansion(false);home()};$('overhead').onclick=()=>{stopFollowing();target=[0,0,0];distance=220;el=1.48;az=.01;touchTiltUsed=false;window.gameHUD?.sync()};$('coverage').onclick=()=>{cover=!cover;$('coverage').classList.toggle('active',cover)};$('quality').onclick=()=>window.graphicsSettings();$('fullscreen').onclick=()=>{if(document.fullscreenElement)document.exitFullscreen();else document.documentElement.requestFullscreen?.()};window.addEventListener('beforeunload',()=>{saveGame(true)});
+canvas.addEventListener('wheel',e=>{e.preventDefault();if(blockingWorldInput())return;if(player){if(!player.firstPerson)distance=clamp(distance*Math.exp(e.deltaY*.0014),3,10);return}let before=panPlane(e.clientX,e.clientY,target[1]);let delta=e.deltaY*(e.deltaMode===1?16:e.deltaMode===2?canvas.clientHeight:1);distance=clamp(distance*Math.exp(clamp(delta,-180,180)*.0014),5,240);let after=panPlane(e.clientX,e.clientY,target[1]);if(before&&after){target[0]=clamp(target[0]+before[0]-after[0],MIN,MAX);target[2]=clamp(target[2]+before[2]-after[2],MIN,MAX)}},{passive:false});document.addEventListener('keydown',e=>{if($('modal').classList.contains('show')){if(e.key==='Escape'){e.preventDefault();closeModal()}return}if(e.key!=='Escape'&&(e.target?.closest?.('input,select,textarea,[contenteditable=true]')||((e.key===' '||e.key==='Enter')&&e.target?.closest?.('button,summary,a[href]'))))return;if(player){let k=e.key.toLowerCase();if(walkKitKey(e,k))return;if(k==='v'&&!e.repeat){e.preventDefault();playerToggleView();return}if(k==='escape'){e.preventDefault();playerStop();return}if(['w','a','s','d','arrowup','arrowdown','arrowleft','arrowright','shift',' '].includes(k)){e.preventDefault();playerKeys.add(k);if(k===' '&&!e.repeat)playerJump()}return}if(e.key==='Escape'){e.preventDefault();if(window.gameHUD?.back())return;if(followedWorkerId!==null){window.stopFollowingWorker();return}if(lineDraw){window.clearDrawnLine();return}if(moveId!==null){let id=moveId;resetTools();selected=id==='town'?{kind:'town',id:'core'}:{kind:'building',id};renderUI();renderSelection(true);toast('Move cancelled');return}document.activeElement?.blur?.();closeModal();if(expandMode)toggleExpansion(false);resetTools();inspectTool=false;$('inspectTool').classList.remove('active');$('inspectTool').setAttribute('aria-pressed','false');selected=null;mode=null;overlayKey='';renderUI();renderSelection(true);return}if(['INPUT','SELECT','TEXTAREA'].includes(document.activeElement?.tagName))return;if(e.key.toLowerCase()==='r'&&canRotateBlueprint(mode)&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&!$('modal').classList.contains('show')&&!document.body?.classList.contains('hud-edit')){e.preventDefault();if(!e.repeat)window.rotateBlueprint();return}if(e.key===' '){e.preventDefault();speed=speed?0:1;document.querySelectorAll('[data-speed]').forEach(b=>b.classList.toggle('active',+b.dataset.speed===speed))}let k=e.key.toLowerCase(),s=distance*.035;if(['w','a','s','d','arrowup','arrowdown','arrowleft','arrowright'].includes(k))stopFollowing();if(k==='w'||k==='arrowup'){target[0]-=Math.sin(az)*s;target[2]-=Math.cos(az)*s}if(k==='s'||k==='arrowdown'){target[0]+=Math.sin(az)*s;target[2]+=Math.cos(az)*s}if(k==='a'||k==='arrowleft'){target[0]-=Math.cos(az)*s;target[2]+=Math.sin(az)*s}if(k==='d'||k==='arrowright'){target[0]+=Math.cos(az)*s;target[2]-=Math.sin(az)*s}target[0]=clamp(target[0],MIN,MAX);target[2]=clamp(target[2],MIN,MAX)});$('home').onclick=()=>{if(expandMode)toggleExpansion(false);home()};$('overhead').onclick=()=>{stopFollowing();target=[0,0,0];distance=220;el=1.48;az=.01;touchTiltUsed=false;window.gameHUD?.sync()};$('coverage').onclick=()=>{cover=!cover;$('coverage').classList.toggle('active',cover)};$('quality').onclick=()=>window.graphicsSettings();$('fullscreen').onclick=()=>{if(document.fullscreenElement)document.exitFullscreen();else document.documentElement.requestFullscreen?.()};window.addEventListener('beforeunload',()=>{saveGame(true)});
 const GRAPHICS_PRESETS={HD:{shadows:true,bloom:true,water:true,fish:true},Auto:{shadows:true,bloom:false,water:true,fish:false},Low:{shadows:false,bloom:false,water:false,fish:false}};let graphics={...GRAPHICS_PRESETS.HD};
 let qualityMode='HD',renderScale=1,cameraMotionAt=-Infinity,perfFPS=0,perfMS=0,perfSampleAt=0,perfFrames=0,lastCameraKey='',cameraMoving=false;
 try{let saved=JSON.parse(localStorage.getItem(KEY+'-graphics')||'null');if(saved&&GRAPHICS_PRESETS[saved.preset]){qualityMode=saved.preset;graphics={...GRAPHICS_PRESETS[qualityMode]};for(let k of Object.keys(graphics))if(typeof saved.options?.[k]==='boolean')graphics[k]=saved.options[k]}}catch(_){}
@@ -3071,7 +3071,7 @@ function drawSelectionBox(g,p,bounds){
 }
 let overlayKey='';function drawSignLabels(g,p,w,h){if(expandMode||distance>48)return;for(let b of buildings().filter(b=>b.id!==moveId&&b.type==='sign'&&complete(b))){let a=p([b.x,foundationHeight(b.x,b.z,1)+1.6,b.z]);if(!a||a[0]<0||a[0]>w||a[1]<0||a[1]>h)continue;let label=b.label||'Village';g.save();g.font='600 11px system-ui';let ww=g.measureText(label).width+12;g.fillStyle='#392b1edb';g.fillRect(a[0]-ww/2,a[1]-14,ww,18);g.fillStyle='#f4dfb2';g.textAlign='center';g.fillText(label,a[0],a[1]-1);g.restore()}}
 function drawBuildGrid(g,p,x,z){let rad=9,loX=Math.max(MIN,Math.floor(x)-rad),hiX=Math.min(MAX-1,Math.floor(x)+rad),loZ=Math.max(MIN,Math.floor(z)-rad),hiZ=Math.min(MAX-1,Math.floor(z)+rad);g.lineWidth=.8;for(let a=loX;a<=hiX;a++)for(let b=loZ;b<=hiZ;b++){let y=Math.max(-.49,ground(a,b))+.025,pts=[[-.5,-.5],[.5,-.5],[.5,.5],[-.5,.5]].map(([u,v])=>p([a+u,y,b+v]));if(pts.some(v=>!v))continue;g.beginPath();pts.forEach((v,i)=>i?g.lineTo(v[0],v[1]):g.moveTo(v[0],v[1]));g.closePath();g.strokeStyle=own(a,b)?'#d6f1c54a':'#ff968a2e';g.stroke()}}
-function drawPlacementOverlay(){let out=$('placementOverlay');if(!out)return;let w=canvas.clientWidth,h=canvas.clientHeight;if(!w||!h)return;let d=Math.min(window.devicePixelRatio||1,2);let bounds=selectionBounds();let overlaySignature=[w,h,d,az,el,distance,...target,navRevision,R(),S.owned[R()].join(';'),expandMode,flattenMode,flattenLevel,flattenBrush,flattenTarget?.x,flattenTarget?.z,mode,moveId,rotation,pathSize,lineVersion,removePathMode,placementGrid,placementSnap,hover?.x,hover?.z,mode&&specs[mode]?placementPoint(mode,hover)?.x:null,mode&&specs[mode]?placementPoint(mode,hover)?.z:null,selected?.kind,selected?.id,selected?.key,...(bounds?[...bounds.lo,...bounds.hi].map(v=>v.toFixed(3)):[]),mode?Object.values(S.r).join(','):''].join('|');if(overlaySignature===overlayKey)return;overlayKey=overlaySignature;if(out.width!==Math.round(w*d)||out.height!==Math.round(h*d)){out.width=Math.round(w*d);out.height=Math.round(h*d)}let g=out.getContext('2d');g.setTransform(d,0,0,d,0,0);g.clearRect(0,0,w,h);if(placementGrid&&mode&&specs[mode]&&hover){let a=placementPoint(mode,hover);drawBuildGrid(g,projectionOverlay(w,h),a.x,a.z)}drawTerritories(g,projectionOverlay(w,h),w,h);drawSelectionBox(g,projectionOverlay(w,h),bounds);drawSignLabels(g,projectionOverlay(w,h),w,h);if(lineDraw&&lineDraw.type===mode){let p=projectionOverlay(w,h),check=lineCheck(),bad=new Set(check.invalid?.map(q=>q.x+','+q.z)||[]),fresh=new Set(check.cells.map(q=>q.x+','+q.z));for(let q of lineDraw.cells.values()){let y=ground(q.x,q.z)+.12,pts=[[-.48,-.48],[.48,-.48],[.48,.48],[-.48,.48]].map(([a,b])=>p([q.x+a,y,q.z+b]));if(pts.some(v=>!v))continue;let k=q.x+','+q.z,invalid=removePathMode?fresh.has(k):bad.has(k)||!can(check.cost);g.beginPath();pts.forEach((v,i)=>i?g.lineTo(v[0],v[1]):g.moveTo(v[0],v[1]));g.closePath();g.fillStyle=invalid?'#ff766966':fresh.has(k)?'#a8db7977':'#ffffff33';g.strokeStyle=invalid?'#ff9389':'#d1eab2';g.lineWidth=2;g.fill();g.stroke()}let status=$('placementStatus');if(status)status.textContent=removePathMode?check.cells.length+' path tiles to remove':check.cells.length+' tiles · '+costText(check.cost)+(check.err?' · '+check.err:'');return}if(removePathMode&&hover){let p=projectionOverlay(w,h),x=hover.x,z=hover.z,y=ground(x,z)+.14,pts=[[-.48,-.48],[.48,-.48],[.48,.48],[-.48,.48]].map(([a,b])=>p([x+a,y,z+b]));if(pts.every(Boolean)){g.beginPath();pts.forEach((v,i)=>i?g.lineTo(v[0],v[1]):g.moveTo(v[0],v[1]));g.closePath();g.fillStyle='#ff766966';g.strokeStyle='#ff9389';g.lineWidth=2;g.fill();g.stroke()}let status=$('placementStatus');if(status)status.textContent='Click or drag paths to remove';return}if(expandMode)return;if(flattenMode){drawFlattenPreview(g,projectionOverlay(w,h));return}if(!mode||mode==='patrol'||!hover||!specs[mode]){let status=$('placementStatus');if(status)status.textContent=mode&&specs[mode]?'Point at terrain':'';return;}let p=projectionOverlay(w,h),{x,z}=placementPoint(mode,hover),q=specs[mode].size/2,y=foundationHeight(x,z,specs[mode].size),err=sizedPath(mode)?pathError(mode,x,z):canBuild(mode,x,z,moveId===null?null:buildings().find(b=>b.id===moveId)),ok=!err,col=ok?'#d1eab2':'#ff9389',corners=[[-q,-q],[q,-q],[q,q],[-q,q]].map(([a,b])=>p([x+a,y+.055,z+b]));if(corners.some(a=>!a))return;function poly(a){g.beginPath();g.moveTo(a[0][0],a[0][1]);a.slice(1).forEach(v=>g.lineTo(v[0],v[1]));g.closePath()}poly(corners);g.fillStyle=ok?'#a8d8793d':'#f16d603d';g.fill();g.lineWidth=touchPlacement()?5:2;g.strokeStyle=touchPlacement()?'#12251de8':col;g.stroke();
+function drawPlacementOverlay(){let out=$('placementOverlay');if(!out)return;let w=canvas.clientWidth,h=canvas.clientHeight;if(!w||!h)return;let d=Math.min(window.devicePixelRatio||1,2);let bounds=selectionBounds();let overlaySignature=[w,h,d,az,el,distance,...target,navRevision,R(),S.owned[R()].join(';'),expandMode,flattenMode,flattenLevel,flattenBrush,flattenTarget?.x,flattenTarget?.z,mode,moveId,rotation,pathSize,lineVersion,removePathMode,placementGrid,placementSnap,hover?.x,hover?.z,mode&&specs[mode]?placementPoint(mode,hover)?.x:null,mode&&specs[mode]?placementPoint(mode,hover)?.z:null,selected?.kind,selected?.id,selected?.key,...(bounds?[...bounds.lo,...bounds.hi].map(v=>v.toFixed(3)):[]),mode?Object.values(S.r).join(','):''].join('|');if(overlaySignature===overlayKey)return;overlayKey=overlaySignature;if(out.width!==Math.round(w*d)||out.height!==Math.round(h*d)){out.width=Math.round(w*d);out.height=Math.round(h*d)}let g=out.getContext('2d');g.setTransform(d,0,0,d,0,0);g.clearRect(0,0,w,h);if(player?.kit?.open)drawWalkKitAim(g,projectionOverlay(w,h));if(placementGrid&&mode&&specs[mode]&&hover){let a=placementPoint(mode,hover);drawBuildGrid(g,projectionOverlay(w,h),a.x,a.z)}drawTerritories(g,projectionOverlay(w,h),w,h);drawSelectionBox(g,projectionOverlay(w,h),bounds);drawSignLabels(g,projectionOverlay(w,h),w,h);if(lineDraw&&lineDraw.type===mode){let p=projectionOverlay(w,h),check=lineCheck(),bad=new Set(check.invalid?.map(q=>q.x+','+q.z)||[]),fresh=new Set(check.cells.map(q=>q.x+','+q.z));for(let q of lineDraw.cells.values()){let y=ground(q.x,q.z)+.12,pts=[[-.48,-.48],[.48,-.48],[.48,.48],[-.48,.48]].map(([a,b])=>p([q.x+a,y,q.z+b]));if(pts.some(v=>!v))continue;let k=q.x+','+q.z,invalid=removePathMode?fresh.has(k):bad.has(k)||!can(check.cost);g.beginPath();pts.forEach((v,i)=>i?g.lineTo(v[0],v[1]):g.moveTo(v[0],v[1]));g.closePath();g.fillStyle=invalid?'#ff766966':fresh.has(k)?'#a8db7977':'#ffffff33';g.strokeStyle=invalid?'#ff9389':'#d1eab2';g.lineWidth=2;g.fill();g.stroke()}let status=$('placementStatus');if(status)status.textContent=removePathMode?check.cells.length+' path tiles to remove':check.cells.length+' tiles · '+costText(check.cost)+(check.err?' · '+check.err:'');return}if(removePathMode&&hover){let p=projectionOverlay(w,h),x=hover.x,z=hover.z,y=ground(x,z)+.14,pts=[[-.48,-.48],[.48,-.48],[.48,.48],[-.48,.48]].map(([a,b])=>p([x+a,y,z+b]));if(pts.every(Boolean)){g.beginPath();pts.forEach((v,i)=>i?g.lineTo(v[0],v[1]):g.moveTo(v[0],v[1]));g.closePath();g.fillStyle='#ff766966';g.strokeStyle='#ff9389';g.lineWidth=2;g.fill();g.stroke()}let status=$('placementStatus');if(status)status.textContent='Click or drag paths to remove';return}if(expandMode)return;if(flattenMode){drawFlattenPreview(g,projectionOverlay(w,h));return}if(!mode||mode==='patrol'||!hover||!specs[mode]){let status=$('placementStatus');if(status)status.textContent=mode&&specs[mode]?'Point at terrain':'';return;}let p=projectionOverlay(w,h),{x,z}=placementPoint(mode,hover),q=specs[mode].size/2,y=foundationHeight(x,z,specs[mode].size),err=sizedPath(mode)?pathError(mode,x,z):canBuild(mode,x,z,moveId===null?null:buildings().find(b=>b.id===moveId)),ok=!err,col=ok?'#d1eab2':'#ff9389',corners=[[-q,-q],[q,-q],[q,q],[-q,q]].map(([a,b])=>p([x+a,y+.055,z+b]));if(corners.some(a=>!a))return;function poly(a){g.beginPath();g.moveTo(a[0][0],a[0][1]);a.slice(1).forEach(v=>g.lineTo(v[0],v[1]));g.closePath()}poly(corners);g.fillStyle=ok?'#a8d8793d':'#f16d603d';g.fill();g.lineWidth=touchPlacement()?5:2;g.strokeStyle=touchPlacement()?'#12251de8':col;g.stroke();
  if(touchPlacement()){g.lineWidth=2.2;g.strokeStyle=col;g.stroke();const centre=p([x,y+.11,z]);if(centre){g.save();g.lineWidth=4;g.strokeStyle='#13261d';g.beginPath();g.arc(centre[0],centre[1],8,0,Math.PI*2);g.stroke();g.lineWidth=2;g.strokeStyle=col;g.stroke();g.fillStyle=col;g.beginPath();g.arc(centre[0],centre[1],2.1,0,Math.PI*2);g.fill();g.restore()}}
  if(sizedPath(mode)&&pathSize>1){for(let cell of pathCells(x,z).slice(1)){let Y=foundationHeight(cell.x,cell.z,1),pts=[[-.5,-.5],[.5,-.5],[.5,.5],[-.5,.5]].map(([a,b])=>p([cell.x+a,Y+.055,cell.z+b]));if(pts.every(Boolean)){poly(pts);g.fill();g.stroke()}}}
 
@@ -3549,12 +3549,12 @@ function endPlayerStick(id=null){
  if(pointer!==null)setWalkCapture($('playerJoystick'),pointer,true)
 }
 function playerHeight(x,z){return guardGround(x,z)}
-function playerStart(){if(player)return playerStop();const focusOrigin=document.activeElement;let p=townLocal(0,2.6),spots=[p];for(let r=1;r<=8;r++)for(let i=0;i<16;i++)spots.push({x:p.x+Math.cos(i*Math.PI/8)*r,z:p.z+Math.sin(i*Math.PI/8)*r});let spawn=spots.find(q=>walkable(q.x,q.z));if(!spawn)return toast('No safe spawn near town square');stopFollowing();if(expandMode)toggleExpansion(false);resetTools();closeModal();window.gameHUD?.hidePanels();playerCamera={az,el,distance,target:target.slice(),focusOrigin};player={id:-999,kind:'visitor',role:'Idle',name:'Visitor',gender:'male',hairStyle:0,hairColor:0,skinTone:1,x:spawn.x,z:spawn.z,realm:R(),angle:az+Math.PI,walkDistance:0,phase:'seek',jump:0,vy:0,y:playerHeight(spawn.x,spawn.z),moving:false};playerKeys.clear();endPlayerStick();distance=5.8;el=.42;target=[player.x,player.y+1,player.z];document.body.classList.add('player-mode');$('playerControls').hidden=false;$('playerView').textContent='First person';$('playerCrosshair').hidden=true;$('playerEnter').textContent='Exit walk';focusWalkWorld();lastDynamic=0;toast(touchGame()?'Walk mode · Move with the stick, drag the world to look':'Walk mode · WASD / arrows, Space to jump, Esc to exit')}
+function playerStart(){if(player)return playerStop();const focusOrigin=document.activeElement;let p=townLocal(0,2.6),spots=[p];for(let r=1;r<=8;r++)for(let i=0;i<16;i++)spots.push({x:p.x+Math.cos(i*Math.PI/8)*r,z:p.z+Math.sin(i*Math.PI/8)*r});let spawn=spots.find(q=>walkable(q.x,q.z));if(!spawn)return toast('No safe spawn near town square');stopFollowing();if(expandMode)toggleExpansion(false);resetTools();closeModal();window.gameHUD?.hidePanels();playerCamera={az,el,distance,target:target.slice(),focusOrigin};player={id:-999,kind:'visitor',role:'Idle',name:'Visitor',gender:'male',hairStyle:0,hairColor:0,skinTone:1,x:spawn.x,z:spawn.z,realm:R(),angle:az+Math.PI,walkDistance:0,phase:'seek',jump:0,vy:0,y:playerHeight(spawn.x,spawn.z),moving:false,kit:newWalkKit()};playerKeys.clear();endPlayerStick();distance=5.8;el=.42;target=[player.x,player.y+1,player.z];document.body.classList.add('player-mode');$('playerControls').hidden=false;$('playerView').textContent='First person';$('playerCrosshair').hidden=true;$('playerEnter').textContent='Exit walk';syncWalkKit(true);focusWalkWorld();lastDynamic=0;toast(touchGame()?'Walk mode · Move with the stick, drag the world to look':'Walk mode · WASD / arrows, Space to jump, Esc to exit')}
 function playerStop(){
  if(!player)return;
  const active=document.activeElement,restoreFocus=active===canvas||$('playerControls').contains(active),origin=playerCamera?.focusOrigin;
  if(document.pointerLockElement===canvas)document.exitPointerLock();
- player=null;playerKeys.clear();endPlayerStick();endPlayerLook();
+ player=null;playerKeys.clear();endPlayerStick();endPlayerLook();syncWalkKit(true);overlayKey='';
  document.body.classList.remove('player-mode');$('playerControls').hidden=true;$('playerEnter').textContent='Walk around';
  if(playerCamera){({az,el,distance,target}=playerCamera);playerCamera=null}
  lastDynamic=0;renderUI();
@@ -3565,14 +3565,232 @@ function playerStop(){
  }
 }
 function playerJump(){if(player&&Math.abs(player.y-playerHeight(player.x,player.z))<.06&&player.vy<=0)player.vy=5.5}
-function playerViewTarget(){if(!player)return;let p=player;target=p.firstPerson?[p.x-Math.sin(az)*Math.cos(el),p.y+1.48-Math.sin(el),p.z-Math.cos(az)*Math.cos(el)]:[p.x,p.y+1,p.z]}function playerToggleView(){if(!player)return;endPlayerLook();player.firstPerson=!player.firstPerson;if(player.firstPerson){player.thirdDistance=distance;el=0}else{distance=player.thirdDistance||5.8;el=.42;if(document.pointerLockElement===canvas)document.exitPointerLock()}$('playerView').textContent=player.firstPerson?'Third person':'First person';$('playerCrosshair').hidden=!player.firstPerson;playerViewTarget();focusWalkWorld();lastDynamic=0}function playerTick(dt){if(!player)return;if(player.realm!==R()){playerStop();return}let p=player,axis=(a,b)=>Number(playerKeys.has(a))-Number(playerKeys.has(b)),forward=axis('w','s')+axis('arrowup','arrowdown')-playerStick.y,side=axis('d','a')+axis('arrowright','arrowleft')+playerStick.x,len=Math.hypot(forward,side);if(len>1){forward/=len;side/=len}let vx=-Math.sin(az)*forward+Math.cos(az)*side,vz=-Math.cos(az)*forward-Math.sin(az)*side,step=dt*(playerKeys.has('shift')?5.6:3.6),oldX=p.x,oldZ=p.z;let attempt=(x,z)=>{if(!walkable(x,z)||!segmentClear(p.x,p.z,x,z)||playerHeight(x,z)>p.y+.52)return false;p.x=x;p.z=z;return true};if(len>.08){p.angle=Math.atan2(vx,vz);if(!attempt(p.x+vx*step,p.z+vz*step)){attempt(p.x+vx*step,p.z);attempt(p.x,p.z+vz*step)}}let moved=Math.hypot(p.x-oldX,p.z-oldZ);p.moving=moved>.0001;p.walkDistance+=moved;let floor=playerHeight(p.x,p.z);p.vy-=15*dt;p.y+=p.vy*dt;if(p.y<=floor){p.y=floor;p.vy=0}p.jump=Math.max(0,p.y-floor);playerViewTarget();}
+function playerViewTarget(){if(!player)return;let p=player;target=p.firstPerson?[p.x-Math.sin(az)*Math.cos(el),p.y+1.48-Math.sin(el),p.z-Math.cos(az)*Math.cos(el)]:[p.x,p.y+1,p.z]}function playerToggleView(){if(!player)return;endPlayerLook();player.firstPerson=!player.firstPerson;if(player.firstPerson){player.thirdDistance=distance;el=0}else{player.kit.open=false;player.kit.pending=null;distance=player.thirdDistance||5.8;el=.42;if(document.pointerLockElement===canvas)document.exitPointerLock()}$('playerView').textContent=player.firstPerson?'Third person':'First person';$('playerCrosshair').hidden=!player.firstPerson;playerViewTarget();syncWalkKit(true);focusWalkWorld();lastDynamic=0}function playerTick(dt){if(!player)return;if(player.realm!==R()){playerStop();return}let p=player,axis=(a,b)=>Number(playerKeys.has(a))-Number(playerKeys.has(b)),forward=axis('w','s')+axis('arrowup','arrowdown')-playerStick.y,side=axis('d','a')+axis('arrowright','arrowleft')+playerStick.x,len=Math.hypot(forward,side);if(len>1){forward/=len;side/=len}let vx=-Math.sin(az)*forward+Math.cos(az)*side,vz=-Math.cos(az)*forward-Math.sin(az)*side,step=dt*(playerKeys.has('shift')?5.6:3.6),oldX=p.x,oldZ=p.z;let attempt=(x,z)=>{if(!walkable(x,z)||!segmentClear(p.x,p.z,x,z)||playerHeight(x,z)>p.y+.52)return false;p.x=x;p.z=z;return true};if(len>.08){p.angle=Math.atan2(vx,vz);if(!attempt(p.x+vx*step,p.z+vz*step)){attempt(p.x+vx*step,p.z);attempt(p.x,p.z+vz*step)}}let moved=Math.hypot(p.x-oldX,p.z-oldZ);p.moving=moved>.0001;p.walkDistance+=moved;let floor=playerHeight(p.x,p.z);p.vy-=15*dt;p.y+=p.vy*dt;if(p.y<=floor){p.y=floor;p.vy=0}p.jump=Math.max(0,p.y-floor);playerViewTarget();syncWalkKit();}
+// First-person utility tools. Only a confirmed shallow cut changes the settlement save.
+const WALK_KIT_REACH=4.5,WALK_KIT_TORCH_LIMIT=3,WALK_KIT_CUT_LIMIT=9;
+const walkKitIcons={
+ inspect:'<svg aria-hidden="true" viewBox="0 0 28 28"><path d="M3 14c3-5 6-7.5 11-7.5s8 2.5 11 7.5c-3 5-6 7.5-11 7.5S6 19 3 14Z"/><circle cx="14" cy="14" r="3.1"/></svg>',
+ pick:'<svg aria-hidden="true" viewBox="0 0 28 28"><path class="tool-grip" d="M6 24L19 9"/><path d="M8 5c8-2 14 1 16 9l-4-3-3-4-9-2z" class="tool-metal"/><path d="M7 22l2 2M9 20l2 2"/></svg>',
+ torch:'<svg aria-hidden="true" viewBox="0 0 28 28"><path class="tool-grip" d="M9 26l7-14"/><path class="tool-flame" d="M15 15c-4-1-4-5-1-7 0 2 2 2 2 0 2-1 2-4 2-5 5 3 7 10 2 12z"/></svg>',
+};
+function newWalkKit(){return {open:false,tool:'inspect',torch:new Map(),undo:[],cuts:0,pending:null,aim:null,checkedAt:-Infinity,markKey:'',buttonKey:'',torchRevision:null}}
+function fieldTileKey(x,z){return R()+':'+x+','+z}
+function walkKitAvailable(){return !!(player?.kit&&player.firstPerson)&&!blockingWorldInput()}
+function walkKitRay(){
+ const rect=canvas.getBoundingClientRect(),cx=rect.left+rect.width/2,cy=rect.top+rect.height/2,ray=screenRay(cx,cy),{eye,dir}=ray;
+ let land=null;
+ for(let d=.1;d<=WALK_KIT_REACH;d+=.10){
+  const x=Math.round(eye[0]+d*dir[0]),z=Math.round(eye[2]+d*dir[2]);
+  if(!inside(x,z))break;
+  const h=bridgeAt(x,z)?bridgeDeckHeight(x,z):wet(x,z)?-.49:(roadStepHeight(x,z)??ground(x,z));
+  if(eye[1]+d*dir[1]<=h+.045){land={x,z,d,h};break}
+ }
+ const object=pickWorld(cx,cy,Math.min(WALK_KIT_REACH,land?land.d+.065:Infinity));
+ let torch=null;
+ for(const p of player.kit.torch.values()){
+  const y=ground(p.x,p.z),d=rayBox(ray,[p.x-.17,y,p.z-.17],[p.x+.17,y+1.03,p.z+.17]);
+  if(d<=Math.min(WALK_KIT_REACH,object?.d??Infinity,land?.d??Infinity,torch?.d??Infinity))torch={...p,d,h:y}
+ }
+ return {land,object,torch}
+}
+function walkTileProtection(p){
+ if(!p||dist2(p,player)>WALK_KIT_REACH)return 'Aim at land within 4½ blocks.';
+ const {x,z}=p;
+ if(nearFallenLandmark(x,z))return 'Leave the landmark site undisturbed.';
+ const base=flattenError(x,z,1);
+ if(base)return base;
+ if(makeNodes(R()).some(n=>n.x===x&&n.z===z&&n.type==='wood'&&!resourceHidden(n)&&growStage(n)>0))return 'Leave the tree’s regrowth space clear.';
+ if(dist2(p,player)<.72)return 'Step off the target tile first.';
+ if(workers().some(w=>!w.insideMineId&&!w.insideMayorHall&&w.sleepState!=='indoors'&&dist2(p,w)<.76)
+  ||animalList().some(a=>dist2(p,a)<.72))return 'Wait for this tile to clear.';
+ return ''
+}
+function nearFallenLandmark(x,z){
+ return discoveries().some(d=>d.realm===R()&&d.landmark&&Math.abs(d.x-x)<1.1&&Math.abs(d.z-z)<1.1)
+}
+function walkDigNeighbours(x,z){
+ const heights=[];
+ for(let dx=-1;dx<=1;dx++)for(let dz=-1;dz<=1;dz++)if(dx||dz)heights.push(ground(x+dx,z+dz));
+ return heights
+}
+function walkDigPlan(p){
+ const k=player.kit,fail=reason=>({p,reason});
+ const reason=walkTileProtection(p);
+ if(reason)return fail(reason);
+ const {x,z}=p,key=fieldTileKey(x,z),from=ground(x,z),to=from-.5;
+ if(k.torch.has(key))return fail('Remove the torch before digging.');
+ if(Object.hasOwn(S.terrainEdits||{},key))return fail('This tile was already worked.');
+ if(k.cuts>=WALK_KIT_CUT_LIMIT)return fail('Nine cuts used. Undo a cut to continue.');
+ if(to<-.5)return fail('One shallow half-step is the safe limit.');
+ const neighbours=walkDigNeighbours(x,z);
+ if(neighbours.some(h=>Math.abs(h-to)>.501))return fail('That cut would leave a steep edge.');
+ return {p,key,from,to,neighbours,reason:''}
+}
+function walkInspectText(aim){
+ if(aim.torch)return 'Trail torch · temporary light';
+ const o=aim.object;
+ if(o?.kind==='chest')return 'Supply chest · open inventory';
+ if(o?.kind==='town')return civicName();
+ if(o?.kind==='worker'){const w=workers().find(q=>q.id===o.id);if(w)return w.name+' · '+workerStatus(w)}
+ if(o?.kind==='building'){const b=buildings().find(q=>q.id===o.id);if(b)return specs[b.type].name+(complete(b)?' · Level '+levelOf(b):' · Construction')}
+ if(o?.kind==='resource'){const n=makeNodes(R()).find(q=>q.id===o.id);if(n)return ({wood:'Tree',food:'Berry bush',stone:'Stone deposit',ore:'Ore deposit',redstone:'Redstone',quartz:'Quartz',gems:'Gem deposit'})[n.type]||'Natural resource'}
+ if(o?.kind==='animal'){const a=animalList().find(q=>q.id===o.id);if(a)return a.kind[0].toUpperCase()+a.kind.slice(1)+' · Livestock'}
+ if(o?.kind==='discovery'){const d=discoveries().find(q=>q.id===o.id);if(d)return d.title||d.name||'Discovery'}
+ if(o?.kind==='trader')return 'Travelling trader';
+ if(o?.kind==='hostile')return 'Hostile nearby';
+ if(!aim.land)return 'Aim at a villager, object or nearby ground.';
+ const {x,z,h}=aim.land;
+ return (wet(x,z)?'Water':own(x,z)?'Owned ground':'Unclaimed ground')+' · Tile '+x+', '+z+' · Height '+h.toFixed(2)
+}
+function walkKitAim(){
+ const k=player.kit,a=walkKitRay(),blockedText=a.object?.kind==='worker'?'A villager is in the way. Aim at clear ground.':'Move to see the ground in front of you.';
+ if(k.tool==='inspect')return {...a,text:walkInspectText(a),label:a.object?.kind==='chest'?'Open chest':'Inspect',target:a.land};
+ if(k.tool==='torch'){
+  if(a.torch)return {...a,target:a.torch,text:'Trail torch · remove it to reuse this slot.',label:'Remove',reason:''};
+  const reason=a.object?blockedText:walkTileProtection(a.land)||(k.torch.size>=WALK_KIT_TORCH_LIMIT?'Three torches are out. Remove one first.':'');
+  return {...a,target:a.land,text:reason||'Place a temporary light here. Torches go out when you exit Walk.',label:'Place',reason}
+ }
+ const plan=a.torch||a.object?{p:null,reason:a.torch?'Remove the torch before digging.':blockedText}:walkDigPlan(a.land);
+ const same=k.pending&&plan.key===k.pending.key;
+ const reason=plan.reason||(k.pending&&!same?'Aim back at the marked tile, or select Pickaxe to cancel.':'');
+ return {...a,plan,target:a.land,text:reason||(same?'Confirm the marked half-step cut.':'Preview a half-step cut · '+plan.p.x+', '+plan.p.z),label:same?'Dig':'Preview',reason}
+}
+function walkKitSetNotice(text){
+ const k=player?.kit;if(!k)return;
+ k.notice=text;$('walkKitNotice').textContent=text;
+}
+function syncWalkKit(force=false){
+ const k=player?.kit,button=$('walkKitToggle');if(!button)return;
+ const view=!!player?.firstPerson,visible=!!(view&&k?.open&&!blockingWorldInput());
+ const toggleHidden=!view,expanded=String(visible),panel=$('walkKitPanel'),held=$('walkHeldTool'),heldHidden=!visible||k.tool==='inspect';
+ if(button.hidden!==toggleHidden)button.hidden=toggleHidden;
+ if(button.getAttribute('aria-expanded')!==expanded)button.setAttribute('aria-expanded',expanded);
+ if(panel.hidden===visible)panel.hidden=!visible;
+ if(held.hidden!==heldHidden)held.hidden=heldHidden;
+ if(!visible){if(k&&k.markKey){k.markKey='';overlayKey=''}return}
+ const now=performance.now();
+ if(!force&&now-k.checkedAt<135)return;
+ k.checkedAt=now;k.aim=walkKitAim();
+ const newKey=[k.tool,k.aim.target?.x,k.aim.target?.z,k.aim.target?.h,!!k.aim.reason,k.pending?.key].join('|');
+ if(k.markKey!==newKey){k.markKey=newKey;overlayKey=''}
+ const buttonKey=[k.tool,k.aim.text,k.aim.label,!!k.aim.reason,k.undo.length,k.cuts,k.torch.size].join('|');
+ if(buttonKey===k.buttonKey)return;
+ k.buttonKey=buttonKey;$('walkKitAim').textContent=k.aim.text;
+ const use=$('walkKitUse');
+ use.textContent=k.aim.label;use.disabled=!!k.aim.reason;
+ $('walkKitUndo').hidden=k.tool!=='pick';$('walkKitUndo').disabled=!k.undo.length;
+ $('walkKitSupply').textContent=k.tool==='torch'?k.torch.size+' / '+WALK_KIT_TORCH_LIMIT+' torches':k.tool==='pick'?k.cuts+' / '+WALK_KIT_CUT_LIMIT+' cuts':'';
+ for(const b of panel.querySelectorAll('[data-walk-tool]'))b.setAttribute('aria-pressed',String(b.dataset.walkTool===k.tool))
+}
+function toggleWalkKit(){
+ if(!walkKitAvailable())return;
+ const k=player.kit;k.open=!k.open;k.pending=null;
+ if(k.open&&document.pointerLockElement===canvas)document.exitPointerLock();
+ walkKitSetNotice('');syncWalkKit(true)
+}
+function equipWalkTool(tool){
+ if(!walkKitAvailable()||!player.kit.open||!Object.hasOwn(walkKitIcons,tool))return;
+ const k=player.kit;k.tool=tool;k.pending=null;$('walkHeldTool').innerHTML=walkKitIcons[tool];
+ walkKitSetNotice('');syncWalkKit(true)
+}
+function finishWalkDig(){
+ navRevision++;terrainDirty=objectsDirty=true;mapBaseKey='';overlayKey='';
+ saveGame(true)
+}
+function walkKitUse(){
+ if(!walkKitAvailable()||!player.kit.open)return false;
+ const k=player.kit,a=walkKitAim();k.aim=a;
+ if(a.reason){walkKitSetNotice(a.reason);syncWalkKit(true);return false}
+ if(k.tool==='inspect'){
+  if(a.object?.kind==='chest'){
+   focusWalkWorld();playerKeys.clear();endPlayerStick();endPlayerLook();window.openResourceLedger()
+  }else walkKitSetNotice(walkInspectText(a));
+  return true
+ }
+ if(k.tool==='torch'){
+  const p=a.target,key=fieldTileKey(p.x,p.z),already=k.torch.has(key);
+  if(already)k.torch.delete(key);else k.torch.set(key,{x:p.x,z:p.z,realm:R()});
+  lastDynamic=0;
+  walkKitSetNotice(already?'Torch removed.':'Torch placed · temporary while walking.');
+ }else{
+  const plan=a.plan,now=performance.now();
+  if(!k.pending){k.pending={key:plan.key,at:now};walkKitSetNotice('Tile marked; use Dig to confirm.');syncWalkKit(true);return true}
+  if(now-k.pending.at<180)return false;
+  if(plan.key!==k.pending.key)return false;
+  S.terrainEdits??={};S.terrainEdits[plan.key]=plan.to;
+  k.undo.push({x:plan.p.x,z:plan.p.z,key:plan.key,height:plan.to,neighbours:plan.neighbours});k.cuts++;k.pending=null;
+  finishWalkDig();walkKitSetNotice('Shallow cut complete · no resources gained.');
+  if(!matchMedia('(prefers-reduced-motion: reduce)').matches)$('walkHeldTool').animate?.([{rotate:'0deg'},{rotate:'-24deg'},{rotate:'0deg'}],{duration:245});
+ }
+ syncWalkKit(true);return true
+}
+function walkKitUndo(){
+ if(!walkKitAvailable()||!player.kit.open||player.kit.tool!=='pick')return false;
+ const k=player.kit,cut=k.undo.at(-1);
+ if(!cut)return false;
+ const reason=walkTileProtection(cut)||(!Object.is(S.terrainEdits?.[cut.key],cut.height)||walkDigNeighbours(cut.x,cut.z).some((h,i)=>h!==cut.neighbours[i])?'The ground changed after this cut.':'');
+ if(reason){walkKitSetNotice(reason);return false}
+ delete S.terrainEdits[cut.key];k.undo.pop();k.cuts--;k.pending=null;
+ finishWalkDig();walkKitSetNotice('Last cut restored.');syncWalkKit(true);return true
+}
+function walkKitKey(e,key){
+ if(!walkKitAvailable()||e.altKey||e.ctrlKey||e.metaKey)return false;
+ const keymap={t:toggleWalkKit,'1':()=>equipWalkTool('inspect'),'2':()=>equipWalkTool('pick'),'3':()=>equipWalkTool('torch'),e:walkKitUse,u:walkKitUndo};
+ if(key!=='t'&&!player.kit.open||!Object.hasOwn(keymap,key))return false;
+ e.preventDefault();if(!e.repeat)keymap[key]();return true
+}
+function attachWalkKit(panel){
+ const toggle=document.createElement('button');toggle.type='button';toggle.id='walkKitToggle';toggle.hidden=true;toggle.textContent='Tools';
+ toggle.setAttribute('aria-expanded','false');toggle.setAttribute('aria-controls','walkKitPanel');toggle.setAttribute('aria-keyshortcuts','T');
+ $('playerActions').append(toggle);
+ const kit=document.createElement('section');kit.id='walkKitPanel';kit.hidden=true;kit.setAttribute('aria-label','First-person tools');
+ kit.innerHTML='<div class="walk-kit-row">'+[['inspect','Inspect','1'],['pick','Pickaxe','2'],['torch','Torch','3']].map(([id,label,key])=>
+  '<button type="button" data-walk-tool="'+id+'" aria-keyshortcuts="'+key+'" aria-pressed="false" title="'+label+' · '+key+'">'+walkKitIcons[id]+'<span>'+label+'</span></button>').join('')+
+  '<button type="button" id="walkKitUse" aria-keyshortcuts="E" title="Use · E">Use</button><button type="button" id="walkKitUndo" aria-keyshortcuts="U" title="Undo last cut · U" hidden>Undo</button></div>'+
+  '<div class="walk-kit-info"><span id="walkKitAim"></span><small id="walkKitSupply"></small></div><span id="walkKitNotice" class="walk-kit-notice" role="status" aria-live="polite"></span>';
+ const held=document.createElement('div');held.id='walkHeldTool';held.hidden=true;held.setAttribute('aria-hidden','true');
+ panel.append(kit,held);
+ const press=fn=>()=>{focusWalkWorld();fn()};
+ toggle.onclick=press(toggleWalkKit);$('walkKitUse').onclick=press(walkKitUse);$('walkKitUndo').onclick=press(walkKitUndo);
+ for(const button of kit.querySelectorAll('[data-walk-tool]'))button.onclick=press(()=>equipWalkTool(button.dataset.walkTool))
+}
+function drawWalkKitAim(g,project){
+ const k=player?.kit;if(!walkKitAvailable()||!k?.open||k.tool==='inspect')return;
+ const p=k.aim?.target;if(!p)return;
+ const Y=(p.h??ground(p.x,p.z))+.065;
+ const points=[[-.46,-.46],[.46,-.46],[.46,.46],[-.46,.46]].map(([x,z])=>project([p.x+x,Y,p.z+z]));
+ if(points.some(q=>!q))return;
+ g.save();g.beginPath();points.forEach((q,i)=>i?g.lineTo(q[0],q[1]):g.moveTo(q[0],q[1]));g.closePath();
+ g.fillStyle=k.aim.reason?'#ed9e6d26':'#ffdf7a42';g.fill();g.lineWidth=4;g.strokeStyle='#17251d';g.stroke();
+ g.lineWidth=2;g.strokeStyle=k.aim.reason?'#e99870':'#ffe794';g.stroke();g.restore()
+}
+function walkTorchVisuals(){
+ const k=player?.kit;if(!k?.torch.size)return [];
+ if(k.torchRevision!==navRevision){
+  k.torchRevision=navRevision;
+  for(const [key,q] of k.torch)if(q.realm!==R()||wet(q.x,q.z)||blocked(q.x,q.z)||roadLookup().roads.has(q.x+','+q.z))k.torch.delete(key)
+ }
+ return [...k.torch.values()];
+}
+function drawWalkTorches(now){
+ if(!player?.kit?.torch.size)return;
+ for(const p of walkTorchVisuals()){
+  const y=ground(p.x,p.z),h=.15+Math.sin(now*9+p.x+p.z)*.035;
+  yOffset=0;cube(p.x,y+.01,p.z,.23,.060,.23,'#72634b');
+  cube(p.x,y+.061,p.z,.082,.68,.082,'#9b6b3d');
+  cube(p.x,y+.67,p.z,.122,.105,.122,'#463a31');
+  cube(p.x,y+.77,p.z,.12,h,.115,'#eb873e','#ffcb62');
+  cube(p.x-.017,y+.79,p.z,.059,h*.66,.068,'#ffe19d');
+ }
+}
+
 function initPlayerControls(){
  canvas.tabIndex=-1;
  const b=document.createElement('button');b.type='button';b.id='playerEnter';b.textContent='Walk around';b.onclick=playerStart;b.classList.add('tool-row');b.dataset.symbol='↟';$('home').after(b);
  const quick=document.createElement('button');quick.type='button';quick.id='playerQuick';quick.textContent='Walk';quick.onclick=playerStart;document.body.append(quick);
  const panel=document.createElement('div');panel.id='playerControls';panel.hidden=true;
- panel.innerHTML='<div class="playerHelp">WASD / arrows · Space jump · Shift run · V camera · Drag to look</div><div id="playerActions" role="group" aria-label="Walk controls"><button type="button" id="playerView" aria-keyshortcuts="V">First person</button><button type="button" id="playerExit" aria-keyshortcuts="Escape">Exit walk <span aria-hidden="true">✕</span></button></div><div id="playerCrosshair" hidden aria-hidden="true">+</div><div id="playerJoystick" aria-label="Movement joystick"><div id="playerThumb"></div></div><button type="button" id="playerJump"><span aria-hidden="true">↑</span> Jump</button>';
- document.body.append(panel);
+ panel.innerHTML='<div class="playerHelp">WASD / arrows · Space jump · Shift run · V camera · T tools · Drag to look</div><div id="playerActions" role="group" aria-label="Walk controls"><button type="button" id="playerView" aria-keyshortcuts="V">First person</button><button type="button" id="playerExit" aria-keyshortcuts="Escape">Exit walk <span aria-hidden="true">✕</span></button></div><div id="playerCrosshair" hidden aria-hidden="true">+</div><div id="playerJoystick" aria-label="Movement joystick"><div id="playerThumb"></div></div><button type="button" id="playerJump"><span aria-hidden="true">↑</span> Jump</button>';
+ document.body.append(panel);attachWalkKit(panel);
  $('playerExit').onclick=playerStop;$('playerView').onclick=playerToggleView;
  $('playerJump').onpointerdown=e=>{if(e.button===0){e.preventDefault();playerJump()}};
  $('playerJump').onclick=e=>{if(e.detail===0)playerJump()};

@@ -297,3 +297,163 @@ test('Space still activates an intentionally keyboard-focused walk control and t
  await p.waitForFunction(()=>!player);
  noErrors(v);
 });
+
+async function openFirstPersonKit(p,touch){
+ await enter(p,touch);
+ assert.equal(await p.locator('#walkKitToggle').isVisible(),false);
+ await press(p,'#playerView',touch);
+ await p.waitForFunction(()=>player?.firstPerson);
+ if(touch)await p.locator('#walkKitToggle').tap();
+ else await p.keyboard.press('t');
+ await p.locator('#walkKitPanel').waitFor({state:'visible'});
+}
+async function aimKit(p,which){
+ // Put the view on a reproducible nearby site. Mutations/activation still use trusted buttons and keys.
+ return p.evaluate(kind=>{
+  const look=(x,y,z)=>{
+   const dx=x-player.x,dz=z-player.z,dy=player.y+1.48-y;
+   az=Math.atan2(-dx,-dz);el=Math.min(1.35,Math.max(-1.35,Math.atan2(dy,Math.hypot(dx,dz))));
+   playerViewTarget();syncWalkKit(true);return player.kit.aim
+  };
+  if(kind==='chest'){
+   const chest=campChest(),eye=look(chest.x,townHeight()+.58,chest.z);
+   return {...chest,kind:eye.object?.kind,occluder:eye.text}
+  }
+  if(kind==='sky'){
+   el=-.50;playerViewTarget();syncWalkKit(true);return player.kit.aim
+  }
+  const tx=Math.round(player.x),tz=Math.round(player.z),cells=[],probes=[];
+  for(let x=tx-4;x<=tx+4;x++)for(let z=tz-4;z<=tz+4;z++){
+   const d=dist2({x,z},player);
+   if(d>1.4&&d<3.6)cells.push({x,z,d});
+  }
+  for(const c of cells.sort((a,b)=>a.d-b.d)){
+   const a=look(c.x,ground(c.x,c.z),c.z);
+   probes.push({x:c.x,z:c.z,land:a.land,object:a.object,reason:a.reason});
+   if(a.target?.x===c.x&&a.target?.z===c.z&&!a.reason&&!a.object){
+    if(kind==='existing-torch'&&!a.torch||kind==='new-torch'&&a.torch)continue;
+    return {x:c.x,z:c.z,key:fieldTileKey(c.x,c.z)};
+   }
+  }
+  throw Error('No legal '+kind+' from the current fixture: '+JSON.stringify({x:player.x,z:player.z,y:player.y,tool:player.kit.tool,probes}));
+ },which);
+}
+test('first-person kit: inspect real chest, preview/dig/undo owned soil, preserve guardrails and save format',{timeout:60000},async t=>{
+ const v=await start(t,{width:1240,height:820,touch:false,seed:null}),p=v.page;
+ const old=await saveDigest(p);
+ await openFirstPersonKit(p,false);
+ assert.equal(await p.locator('[data-walk-tool="inspect"]').getAttribute('aria-pressed'),'true');
+ let chest=await aimKit(p,'chest');
+ // A worker can legitimately stand between the visitor and the supply chest.
+ for(const key of ['a','a','d','d','d']){
+  if(chest.kind==='chest')break;
+  await p.keyboard.down(key);await p.waitForTimeout(340);await p.keyboard.up(key);
+  chest=await aimKit(p,'chest');
+ }
+ assert.equal(chest.kind,'chest',JSON.stringify(chest));
+ await p.keyboard.press('e');
+ await p.getByRole('heading',{name:'Resources',exact:true}).waitFor({state:'visible'});
+ await p.keyboard.press('Escape');
+ await p.locator('#walkKitPanel').waitFor({state:'visible'});
+ assert.equal(await p.evaluate(()=>!!player?.firstPerson),true);
+ await p.keyboard.press('2');
+ assert.equal(await p.locator('[data-walk-tool="pick"]').getAttribute('aria-pressed'),'true');
+ await aimKit(p,'sky');
+ assert.equal(await p.locator('#walkKitUse').isDisabled(),true);
+ await p.keyboard.press('e');
+ assert.equal(await p.evaluate(()=>player.kit.pending),null);
+ const patch=await aimKit(p,'dig'),before=await p.evaluate(({x,z})=>ground(x,z),patch);
+ await p.keyboard.press('e');
+ assert.equal(await p.locator('#walkKitUse').innerText(),'Dig');
+ if(process.env.BLOCKSHIRE_FIELD_KIT_EVIDENCE){
+  fs.mkdirSync(process.env.BLOCKSHIRE_FIELD_KIT_EVIDENCE,{recursive:true});
+  await p.evaluate(()=>{$('toast').hidden=true});
+  await p.screenshot({path:path.join(process.env.BLOCKSHIRE_FIELD_KIT_EVIDENCE,'field-kit-desktop-pick.png')})
+ }
+ assert.equal(await p.evaluate(k=>S.terrainEdits[k],patch.key),undefined,'preview must not write terrain');
+ await p.waitForTimeout(215);
+ const walker=await p.evaluate(({x,z})=>{const w=workers()[0],old={x:w.x,z:w.z};Object.assign(w,{x,z});return old},patch);
+ await p.keyboard.press('e');
+ assert.equal(await p.evaluate(k=>S.terrainEdits[k],patch.key),undefined,'a worker stepping in front of a marked cut must block confirmation');
+ await p.evaluate(pos=>{Object.assign(workers()[0],pos);syncWalkKit(true)},walker);
+ await p.keyboard.press('e');
+ await p.waitForFunction(({key,to})=>S.terrainEdits[key]===to,{key:patch.key,to:before-.5});
+ assert.equal(await p.evaluate(k=>JSON.parse(localStorage.getItem('blockshire-save-v2')).terrainEdits[k],patch.key),before-.5);
+ assert.equal(await saveDigest(p),old,'toolkit must not grant resources or change progression');
+ assert.equal(await p.locator('#walkKitUse').isDisabled(),true,'same tile cannot be lowered again');
+ await p.keyboard.press('u');
+ assert.equal(await p.evaluate(k=>S.terrainEdits[k],patch.key),undefined,'undo must restore original terrain');
+ await p.keyboard.press('Escape');
+ await p.waitForFunction(()=>!player);
+ await p.reload({waitUntil:'domcontentloaded'});
+ await p.locator('#loading.hidden').waitFor({state:'attached',timeout:35000});
+ await p.evaluate(()=>{speed=0;closeModal()});
+ assert.equal(await saveDigest(p),old,'older-format village still round-trips');
+ assert.equal(await p.evaluate(k=>S.terrainEdits[k],patch.key),undefined);
+ noErrors(v);
+});
+
+test('temporary torch adds actual night light and does not survive exit or write resources',{timeout:45000},async t=>{
+ const v=await start(t,{width:1100,height:760,touch:false,seed:null}),p=v.page;
+ await openFirstPersonKit(p,false);
+ const old=await p.evaluate(()=>{S.time=22;return {resources:JSON.stringify(S.r),edits:JSON.stringify(S.terrainEdits),lights:activeLights().length}});
+ await p.keyboard.press('3');
+ const tile=await aimKit(p,'new-torch');
+ await p.keyboard.press('e');
+ assert.equal(await p.locator('#walkKitSupply').innerText(),'1 / 3 torches');
+ const installed=await p.evaluate(({x,z,key})=>({has:player.kit.torch.has(key),light:activeLights().find(l=>l.x===x&&l.z===z),visual:walkTorchVisuals().length,resources:JSON.stringify(S.r),edits:JSON.stringify(S.terrainEdits)}),tile);
+ assert.ok(installed.has&&installed.visual===1&&installed.light?.power>=.7,JSON.stringify(installed));
+ assert.equal(installed.resources,old.resources);assert.equal(installed.edits,old.edits);
+ await p.keyboard.press('e');
+ assert.equal(await p.locator('#walkKitSupply').innerText(),'0 / 3 torches');
+ await aimKit(p,'new-torch');await p.keyboard.press('e');
+ await p.keyboard.press('Escape');await p.waitForFunction(()=>!player);
+ assert.equal(await p.evaluate(()=>walkTorchVisuals().length),0);
+ assert.equal(await p.evaluate(()=>activeLights().length),old.lights);
+ noErrors(v);
+});
+
+for(const [name,width,height] of [['small portrait',320,568],['short landscape',568,320]]){
+ test('first-person kit '+name+': toolbar actions are tappable with clear thumbs and crosshair',{timeout:55000},async t=>{
+  const v=await start(t,{width,height,touch:true,seed:name==='small portrait'?null:fixture}),p=v.page;
+  await openFirstPersonKit(p,true);
+  await p.locator('[data-walk-tool="torch"]').tap();
+  if(name==='short landscape'){
+   // The older fixture intentionally starts in a tight camp aisle with pending roads.
+   // Move the disposable visitor to clear terrain near town; do not remove the obstructions.
+   await p.evaluate(()=>{
+    const clear=[[-5,4],[-5,5],[5,4],[-5,-4],[5,-4]].find(([x,z])=>walkable(x,z)&&!wet(x,z));
+    if(!clear)throw Error('No clear test stance');
+    [player.x,player.z]=clear;player.y=playerHeight(...clear);playerViewTarget()
+   });
+  }
+  await aimKit(p,'new-torch');
+  const layout=await p.evaluate(()=>{
+   const rect=e=>{const r=e.getBoundingClientRect();return {id:e.id||e.dataset.walkTool,l:r.left,t:r.top,r:r.right,b:r.bottom,w:r.width,h:r.height,hit:e.contains(document.elementFromPoint(r.left+r.width/2,r.top+r.height/2))}};
+   const b=[...$('walkKitPanel').querySelectorAll('button')].filter(q=>!q.hidden).map(rect),reticle=rect($('playerCrosshair'));
+   return {buttons:b,tools:rect($('walkKitToggle')),movement:[rect($('playerJoystick')),rect($('playerJump')),rect($('playerView')),rect($('playerExit'))],reticle}
+  });
+  for(const b of [...layout.buttons,layout.tools]){
+   assert.ok(b.hit&&b.w>=44&&b.h>=44&&b.l>=0&&b.t>=0&&b.r<=width+1&&b.b<=height+1,JSON.stringify(layout));
+   for(const q of [...layout.movement,layout.reticle])assert.equal(b.l<q.r-.5&&q.l<b.r-.5&&b.t<q.b-.5&&q.t<b.b-.5,false,JSON.stringify({b,q,layout}));
+  }
+  await p.getByRole('button',{name:'Place',exact:true}).tap();
+  await p.waitForFunction(()=>player.kit.torch.size===1);
+  const noticeClear=await p.evaluate(()=>{
+   const n=$('walkKitNotice').getBoundingClientRect(),a=$('playerCrosshair').getBoundingClientRect();
+   return !(n.left<a.right&&a.left<n.right&&n.top<a.bottom&&a.top<n.bottom)
+  });
+  assert.equal(noticeClear,true,'tool feedback must not cover the aim point');
+  if(process.env.BLOCKSHIRE_FIELD_KIT_EVIDENCE){
+   fs.mkdirSync(process.env.BLOCKSHIRE_FIELD_KIT_EVIDENCE,{recursive:true});
+   await p.evaluate(()=>{$('toast').hidden=true});
+   await p.screenshot({path:path.join(process.env.BLOCKSHIRE_FIELD_KIT_EVIDENCE,'field-kit-'+name.replaceAll(' ','-')+'.png')})
+  }
+  await p.locator('#playerJump').tap();await p.waitForFunction(()=>player?.jump>.01);
+  assert.equal(await p.evaluate(()=>player?.firstPerson),true);
+  await p.locator('#playerExit').tap();
+  await p.waitForFunction(()=>!player&&$('walkKitPanel').hidden);
+  assert.equal(await p.evaluate(()=>walkTorchVisuals().length),0);
+  noErrors(v);
+ });
+}

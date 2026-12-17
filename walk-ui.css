@@ -80,3 +80,54 @@
     left: var(--walk-left); right: var(--walk-right); margin-inline: auto; transform: none;
   }
 }
+
+/* First-person tools share the Walk HUD and leave the aiming point and both thumbs free. */
+#walkKitToggle[hidden],#walkKitPanel[hidden],#walkHeldTool[hidden],#walkKitUndo[hidden] { display: none !important }
+#walkKitPanel {
+  position: absolute; left: 50%; bottom: 72px; transform: translateX(-50%);
+  width: min(430px, calc(100vw - 24px)); padding: 8px;
+  color: #eef1df; background: #15291fee; border: 1px solid #96b083;
+  border-radius: 13px; pointer-events: none; box-shadow: 0 5px 14px #0007
+}
+.walk-kit-row { display: flex; align-items: stretch; gap: 5px }
+.walk-kit-row button {
+  display: flex; align-items: center; justify-content: center; gap: 5px;
+  flex: 1 1 0; min-width: 44px; min-height: 44px; padding: 4px 6px;
+  font: 600 .82rem system-ui; color: #edf6e2; background: #2b4738;
+  border: 1px solid #739174; border-radius: 8px
+}
+.walk-kit-row button[aria-pressed=true] { color: #172c20; background: #d3e6a4; border-color: #f0f8cf }
+.walk-kit-row button:disabled { opacity: .58 }
+#walkKitUse:not(:disabled) { background: #e7c778; color: #27231a; border-color: #f4db9e }
+.walk-kit-info { display: flex; align-items: baseline; justify-content: space-between; gap: 5px; margin-top: 5px; font-size: .79rem }
+#walkKitSupply { white-space: nowrap; color: #d8e29d }
+.walk-kit-notice { position: absolute; left: 8px; right: 8px; bottom: calc(100% + 5px); padding: 5px 8px;
+  border-radius: 7px; background: #19271fee; color: #fff1bd; font-size: .78rem; text-align: center }
+.walk-kit-notice:empty { display: none }
+#walkKitPanel svg,#walkHeldTool svg { width: 19px; height: 19px; overflow: visible;
+  stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; fill: none }
+#walkKitPanel .tool-grip,#walkHeldTool .tool-grip { stroke: #b48651; stroke-width: 4.1 }
+#walkKitPanel .tool-metal,#walkHeldTool .tool-metal { fill: #c8d2c4; stroke: #273930 }
+#walkKitPanel .tool-flame,#walkHeldTool .tool-flame { fill: #ffcd62; stroke: #d37935 }
+#walkHeldTool { position: absolute; right: 8%; bottom: 13%; transform: rotate(-11deg);
+  transform-origin: 30% 85%; pointer-events: none; color: #2e382d; filter: drop-shadow(0 6px 4px #0009) }
+#walkHeldTool svg { width: clamp(58px, 9vw, 110px); height: auto }
+.phone-shell #walkKitPanel { bottom: calc(var(--walk-controls-bottom) + var(--walk-stick) + 8px) }
+.phone-shell #walkHeldTool { right: 10%; top: 36%; bottom: auto }
+@media (max-width: 559px) {
+ .phone-shell #playerActions:has(#walkKitToggle:not([hidden])) { grid-template-columns: repeat(3, minmax(0,1fr)) }
+ .phone-shell #playerActions:has(#walkKitToggle:not([hidden])) button { padding-inline: 4px; font-size: .85rem }
+ .phone-shell .walk-kit-row button { gap: 2px; padding-inline: 3px; font-size: .72rem }
+ .phone-shell #walkKitPanel svg { width: 15px; height: 15px }
+}
+@media (orientation: landscape) and (max-height: 480px) {
+ .phone-shell #walkKitPanel { bottom: calc(var(--walk-bottom) + 49px);
+   width: min(415px, calc(100vw - var(--walk-left) - var(--walk-right) - 2 * var(--walk-stick) - 10px)); padding: 5px }
+ .phone-shell #walkHeldTool { right: calc(var(--walk-right) + 16px) }
+ .phone-shell .walk-kit-info { font-size: .71rem; margin-top: 3px }
+ .phone-shell .walk-kit-row button { gap: 2px; padding-inline: 3px; font-size: .72rem }
+ .phone-shell #walkKitPanel svg { width: 14px; height: 14px }
+}
+.phone-shell .walk-kit-row [data-walk-tool] { flex-direction: column; line-height: 1.05 }
+/* Field feedback must not cover the centre aiming point on a short phone. */
+.phone-shell .walk-kit-notice { left: calc(50% + 16px); right: 0; text-align: left; font-size: .72rem }

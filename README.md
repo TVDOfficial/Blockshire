@@ -27,6 +27,10 @@ Click villagers to assign professions from the inspector. The workforce panel sh
 
 Use Expand land for the plot overview and claim adjacent territories. Green outlines mark owned borders. Click a building to move it (requires reconstruction, preserves level) or rotate it in 90-degree increments. Press R to rotate a blueprint before placing. Flatten copies a selected terrain height to clear, owned 3×3 land. Traders roam during visits; new villagers and merchants have persistent randomly generated identities. Animal eyes are front-facing only.
 
+## First-person Field Kit
+
+Choose **Walk around**, switch to **First person**, then open **Tools** (desktop: **T**). Choose **Inspect**, **Pickaxe** or **Torch** (desktop: **1**, **2** or **3**) and use the on-screen action button or **E**. Inspect can open the supply chest. The pickaxe previews one shallow cut on eligible owned ground and requires confirmation; **Undo** or **U** restores the latest untouched cut while the kit is open. Digging doesn't award resources. Up to three temporary torches provide light and go out when you leave Walk mode.
+
 ## Release version
 
 The bottom of **Settings** shows the application version, separate from the save format. The version in `index.html` is the source of truth and also labels the game assets so new releases do not pick up cached copies.
