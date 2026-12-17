@@ -11,7 +11,7 @@ const http=require('node:http');
 const fs=require('node:fs/promises');
 const root=path.resolve(process.env.BLOCKSHIRE_DIR||path.join(__dirname,'..'));
 const files=new Set(['index.html','game.js','audio.js','tree-lod.js','phone-ui.css','arrival-ui.css',
-  'save-transfer.css','save-transfer-ui.js','save-code.js','simulation-clock.js','pathfinding.worker.js','logo.svg','favicon.svg']);
+  'save-transfer.css','save-transfer-ui.js','save-preview.js','save-code.js','simulation-clock.js','pathfinding.worker.js','logo.svg','favicon.svg']);
 const mime={html:'text/html',js:'text/javascript',css:'text/css',svg:'image/svg+xml'};
 const key='blockshire-save-v2';
 let browser,server,origin,fixture;

@@ -7,7 +7,7 @@ const {gzipSync}=require('node:zlib');
 const codec=require('../save-code.js');
 const origin='http://127.0.0.1:8873';
 const KEY='blockshire-save-v2',UNDO=KEY+'-transfer-backup';
-const files=new Set(['index.html','game.js','audio.js','tree-lod.js','walk-ui.css','phone-ui.css','arrival-ui.css','save-transfer.css','save-code.js','save-transfer-ui.js','simulation-clock.js','pathfinding.worker.js','favicon.svg','logo.svg']);
+const files=new Set(['index.html','game.js','audio.js','tree-lod.js','walk-ui.css','phone-ui.css','arrival-ui.css','save-transfer.css','save-code.js','save-transfer-ui.js','save-preview.js','simulation-clock.js','pathfinding.worker.js','favicon.svg','logo.svg']);
 const artifacts=process.env.BLOCKSHIRE_TRANSFER_ARTIFACTS;
 function fixture(){
   return {version:2,day:2,time:8,elapsed:60,realm:'Overworld',
@@ -87,8 +87,8 @@ async function connectedBoot(page,click){
 async function prepareBrowser(){
   const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH||undefined,headless:true,args:['--disable-gpu','--disable-background-networking','--disable-dev-shm-usage']});
   const unexpected=[],errors=[];
-  async function open(viewport,raw,{blockClipboard=false,unsupported=false}={}){
-    const ctx=await browser.newContext({viewport,isMobile:true,hasTouch:true,deviceScaleFactor:1,reducedMotion:'reduce'});
+  async function open(viewport,raw,{blockClipboard=false,unsupported=false,desktop=false}={}){
+    const ctx=await browser.newContext({viewport,isMobile:!desktop,hasTouch:!desktop,deviceScaleFactor:1,reducedMotion:'reduce'});
     await ctx.route('**/*',route=>{
       const u=new URL(route.request().url()),f=u.pathname.slice(1)||'index.html';
       if(u.origin===origin&&files.has(f))return route.fulfill({path:path.resolve(f),headers:{'Cache-Control':'no-store'}});
@@ -111,6 +111,59 @@ async function prepareBrowser(){
     return {page,ctx};
   }
   return {browser,open,errors,unexpected};
+}
+async function assertMap(page,houses,buildings){
+  const canvas=page.getByRole('img',{name:/Isometric preview of the incoming Overworld layout/});
+  await canvas.waitFor();
+  assert.match(await canvas.getAttribute('aria-label'),new RegExp(houses+' house.*'+buildings+' structure'));
+  const result=await canvas.evaluate(el=>{
+    const p=el.getContext('2d').getImageData(0,0,el.width,el.height).data;
+    let gold=0,grass=0,water=0,house=0;
+    for(let i=0;i<p.length;i+=4){
+      const [r,g,b]=[p[i],p[i+1],p[i+2]];
+      if(r===246&&g===212&&b===122)gold++;
+      if(g>100&&g>r+15&&g>b+10)grass++;
+      if(r===75&&g===130&&b===154)water++;
+      if(r===185&&g===95&&b===67)house++;
+    }
+    return {gold,grass,water,house,ratio:el.clientWidth/el.clientHeight};
+  });
+  assert.ok(result.gold>12&&result.grass>1000&&result.ratio>2.1,JSON.stringify(result));
+  if(houses)assert.ok(result.house>48&&result.water>48,JSON.stringify(result));
+}
+async function testModalInput(open){
+  const {page,ctx}=await open({width:1280,height:850},recipient,{desktop:true});
+  try{
+    const quick=page.locator('#quickSettings');
+    await quick.scrollIntoViewIfNeeded();
+    const [gearWidth,gearHeight]=await quick.locator('svg').evaluate(e=>[e.getBoundingClientRect().width,e.getBoundingClientRect().height]);
+    assert.ok(gearWidth===gearHeight&&gearWidth>=18&&gearWidth<=26,'Settings icon stays square and legible');
+    await screen(page,'desktop-new-gear');
+    const canvasPoint=await page.evaluate(()=>{
+      for(const p of [[570,540],[550,470],[640,595],[570,415]])if(document.elementFromPoint(...p)?.id==='view')return p;
+      throw Error('Desktop canvas not exposed');
+    });
+    await page.mouse.move(...canvasPoint);await page.mouse.down();
+    assert.ok(await page.evaluate(()=>drag!==null));
+    await page.evaluate(()=>window.gameMenu());
+    const before=await page.evaluate(()=>[az,el,distance,...target,selected,S.buildings.length,S.roads.length]);
+    assert.equal(await page.evaluate(()=>drag),null);
+    await page.mouse.move(canvasPoint[0]+130,canvasPoint[1]+25,{steps:3});await page.mouse.up();
+    await page.locator('.game-window-header').click({button:'right'});
+    await page.getByRole('heading',{name:'Settings',exact:true}).click();
+    assert.deepEqual(await page.evaluate(()=>[az,el,distance,...target,selected,S.buildings.length,S.roads.length]),before);
+    const defaults=await page.evaluate(()=>{
+      const event=(target)=>{const e=new MouseEvent('contextmenu',{bubbles:true,cancelable:true,button:2});document.querySelector(target).dispatchEvent(e);return e.defaultPrevented;};
+      return [event('#dialog'),event('#modal'),event('#view')];
+    });
+    assert.deepEqual(defaults,[true,true,true]);
+    await page.keyboard.press('Escape');
+    await page.mouse.move(...canvasPoint);await page.mouse.down({button:'right'});await page.mouse.move(canvasPoint[0]+90,canvasPoint[1]+35,{steps:3});await page.mouse.up({button:'right'});
+    assert.notDeepEqual(await page.evaluate(()=>[az,el,distance,...target]),before.slice(0,6));
+    await receive(page);
+    assert.equal(await page.locator('#savePasteCode').evaluate(e=>e.dispatchEvent(new MouseEvent('contextmenu',{bubbles:true,cancelable:true,button:2}))),true);
+    console.log('Desktop gear and modal input: existing drag cancelled, no covered-world action, normal right drag restored, editable native context menu preserved.');
+  }finally{await ctx.close();}
 }
 async function testRealInstall(open){
   const sender=await open({width:390,height:844},donor,{blockClipboard:true});
@@ -166,7 +219,11 @@ async function testRealInstall(open){
       await page.getByText('Day 5 · Chapter 2 · 4 villagers · 2 plots',{exact:true}).waitFor();
     }
     await checkValid();
+    await assertMap(page,4,7);
+    await page.locator('#transferMap').scrollIntoViewIfNeeded();
+    await screen(page,'incoming-village-320');
     await field.fill('BS1.edited');assert.ok(await review.isHidden());
+    assert.ok(await page.locator('#transferMap').isHidden());
     await checkValid();await review.click();
     await layout(page);
     await page.getByRole('heading',{name:'Replace your village?',exact:true}).waitFor();
@@ -242,6 +299,9 @@ async function testLegacy(open){
     const legacy={...fixture(),day:3,r:{food:8,wood:35,gold:25}};
     const f=page.getByLabel('Code to receive',{exact:true});
     await f.fill(await codec.encode(legacy));await page.getByRole('button',{name:'Check code',exact:true}).click();
+    await assertMap(page,0,0);
+    await page.locator('#transferMap').scrollIntoViewIfNeeded();
+    await screen(page,'incoming-village-740-landscape');
     await page.getByRole('button',{name:'Review replacement',exact:true}).click();
     await layout(page);
     await screen(page,'legacy-landscape-confirm');
@@ -339,10 +399,14 @@ async function testUnsupported(open){
 (async()=>{
   const {browser,open,errors,unexpected}=await prepareBrowser();
   try{
-    await testRealInstall(open);
-    await testLegacy(open);
-    await testHistorical(browser,open,errors,unexpected);
-    await testUnsupported(open);
+    if(process.env.BLOCKSHIRE_TRANSFER_TEST==='input')await testModalInput(open);
+    else{
+      await testRealInstall(open);
+      await testLegacy(open);
+      await testModalInput(open);
+      await testHistorical(browser,open,errors,unexpected);
+      await testUnsupported(open);
+    }
     assert.deepEqual(errors,[]);assert.deepEqual(unexpected,[]);
   }finally{await browser.close()}
 })().catch(e=>{console.error(e);process.exit(1)});

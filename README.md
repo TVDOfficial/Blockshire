@@ -27,6 +27,26 @@ Click villagers to assign professions from the inspector. The workforce panel sh
 
 Use Expand land for the plot overview and claim adjacent territories. Green outlines mark owned borders. Click a building to move it (requires reconstruction, preserves level) or rotate it in 90-degree increments. Press R to rotate a blueprint before placing. Flatten copies a selected terrain height to clear, owned 3×3 land. Traders roam during visits; new villagers and merchants have persistent randomly generated identities. Animal eyes are front-facing only.
 
+## Release version
+
+The bottom of **Settings** shows the application version, separate from the save format. The version in `index.html` is the source of truth and also labels the game assets so new releases do not pick up cached copies.
+
+Before **each push to main**, use a fresh copy of the remote tip and include the new version in the release commit:
+
+```bash
+git fetch origin main
+node scripts/version.cjs bump patch   # use minor for features or major for breaking releases
+node scripts/version.cjs check origin/main
+node --test tests/version-rules.test.cjs
+git add index.html
+```
+
+The first versioned release is already set to **0.1.0**; on that release run `check` without bumping again. To resync asset URLs after an HTML merge, run `node scripts/version.cjs sync`. Use plain semantic versions (for example `0.1.9` → `0.1.10`), not zero-padded fields. Preview releases use the same preflight against the currently deployed baseline; a promotion reuses the version of the tested build.
+
+Release tested Blockshire updates to `TVDOfficial/Blockshire`'s `main` branch with a non-forced push. Verify both the new commit on `main` and the version shown at the bottom of Settings on [blockshire.vercel.app](https://blockshire.vercel.app/). A successful push or a separate Preview link does not establish that the live game has updated.
+
+GitHub Actions checks pull requests and pushes targeting main against the previous revision. This reports a bad push; it does not by itself stop hosting from deploying it. Keep the local check in the release workflow, and require the CI check in branch protection or hosting deployment rules if enforced blocking is needed.
+
 ## Getting started
 
 No account, API key, server-side database or build step is required.

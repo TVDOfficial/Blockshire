@@ -69,11 +69,24 @@
       }
     };
   }
+  function renderMap(a,raw){
+    const figure=$('transferMap'),canvas=$('transferMapCanvas'),label=$('transferMapCaption'),engine=root.BlockshireSavePreview;
+    if(!figure||!engine)return;
+    try{
+      const save=JSON.parse(raw),view=engine.plan(save,a.mapOptions);
+      if(!view||!engine.paint(canvas,view,save,a.mapOptions))return;
+      const totals=plural(view.housesTotal,'house')+' · '+plural(view.buildingsTotal,'structure');
+      canvas.setAttribute('aria-label','Isometric preview of the incoming Overworld layout. '+totals+'. The gold marker is the town centre.');
+      label.textContent='Overworld · '+totals+(view.clipped?' · Central area shown':view.simplified?' · Roads simplified':'');
+      figure.hidden=false;
+    }catch{figure.hidden=true}
+  }
   function receive(a,paste=''){
     draw(a,'Paste a save code',
       '<p>Paste a Blockshire code from your other device. Checking it doesn’t change your current village.</p>'+
+      '<section id="transferPreview" class="transfer-preview" hidden><b>Incoming village</b><p id="transferIncomingSummary"></p><figure class=\"transfer-map\" id=\"transferMap\" hidden><canvas id=\"transferMapCanvas\" role=\"img\"></canvas><figcaption id=\"transferMapCaption\"></figcaption></figure></section>' +
       '<label for="savePasteCode">Code to receive</label><textarea class="transfer-code" id="savePasteCode" rows="4" dir="ltr" maxlength="'+(codec().limits.input+1)+'" autocomplete="off" autocapitalize="off" spellcheck="false" aria-describedby="transferStatus"></textarea>'+
-      status+'<section id="transferPreview" class="transfer-preview" hidden><b>Incoming village</b><p id="transferIncomingSummary"></p></section>',
+      status,
       button('transferBack','‹ Back')+button('checkSaveCode','Check code','gold')+button('reviewSaveCode','Review replacement','gold'),
       paste?'#checkSaveCode':'#savePasteCode');
     const field=$('savePasteCode'),check=$('checkSaveCode'),review=$('reviewSaveCode'),preview=$('transferPreview');
@@ -84,7 +97,7 @@
       preview.hidden=!pending;review.hidden=!pending;
     }
     function invalidate(){
-      pending=null;field.removeAttribute('aria-invalid');announce('');update();
+      pending=null;$('transferMap').hidden=true;field.removeAttribute('aria-invalid');announce('');update();
     }
     field.addEventListener('input',invalidate);
     field.addEventListener('paste',e=>{
@@ -103,7 +116,7 @@
         const decoded=await codec().decode(text,a.rules);
         if(!active(field)||field.value!==text)return;
         pending={...decoded,text};
-        $('transferIncomingSummary').textContent=summary(decoded.summary);announce('Code checked. Review the replacement before continuing.');
+        $('transferIncomingSummary').textContent=summary(decoded.summary);renderMap(a,decoded.raw);announce('Code checked. Review the replacement before continuing.');
       }catch(e){
         if(active(field)&&field.value===text){field.setAttribute('aria-invalid','true');announce(e.message,true);}
       }finally{

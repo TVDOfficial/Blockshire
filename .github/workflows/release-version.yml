@@ -1,0 +1,23 @@
+name: Blockshire release version
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  version:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Read source and comparison commit
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Confirm release version increased
+        env:
+          COMPARE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: node scripts/version.cjs check "$COMPARE_SHA"
+      - name: Run version rules tests
+        run: node --test tests/version-rules.test.cjs
