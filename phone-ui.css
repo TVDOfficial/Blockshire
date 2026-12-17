@@ -1,0 +1,223 @@
+/* Phone game shell. Deliberately separate from the desktop widgets and their saved positions. */
+html.unified-hud.phone-shell{
+ --dock-h:60px;
+ --mobile-bottom:calc(var(--dock-h) + env(safe-area-inset-bottom,0px));
+ --safe-left:max(10px,env(safe-area-inset-left,0px));
+ --safe-right:max(10px,env(safe-area-inset-right,0px));
+ --shell:#12261f;
+ --shell-light:#1c3127;
+ --shell-raised:#294235;
+ --shell-edge:#66836977;
+ --shell-gold:#f0d286;
+ --shell-text:#f5f2dc;
+ --shell-moss:#cbe1ad;
+ --shell-muted:#bed1be;
+ --sheet-gap:7px;
+ --sheet-h:min(60dvh,calc(100dvh - var(--mobile-top) - var(--mobile-bottom) - 2 * var(--sheet-gap)));
+}
+.phone-shell body{font-size:15px;color:var(--shell-text)}
+.phone-shell button{touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+.phone-shell button:focus-visible,.phone-shell select:focus-visible,.phone-shell input:focus-visible{outline:2px solid var(--shell-gold);outline-offset:2px}
+.phone-shell.unified-hud .top{top:env(safe-area-inset-top,0px);left:var(--safe-left);right:var(--safe-right);grid-template-columns:minmax(0,1fr) auto;grid-template-rows:auto auto;gap:5px;padding-top:6px}
+.phone-shell.unified-hud .top :is(.brand,.res,.time){border:1px solid var(--shell-edge);border-radius:11px;background:#11251eed;box-shadow:0 2px 10px #06170d54}
+.phone-shell.unified-hud .top>.brand{display:flex;grid-column:1;grid-row:1;min-height:46px;padding:4px 8px;gap:8px}
+.phone-shell.unified-hud .top>.brand .brand-logo{width:27px;height:27px}
+.phone-shell.unified-hud .top>.brand h1{font-size:17px!important;line-height:1}
+.phone-shell.unified-hud .top>.brand #tier{max-width:min(29vw,170px);margin:1px 0 0;font-size:10px;color:var(--shell-muted);line-height:1.1}
+.phone-shell.unified-hud .top>.time{grid-column:2;grid-row:1;min-height:46px;padding:0 3px 0 8px;gap:6px}
+.phone-shell.unified-hud .time .world-clock{min-width:0;width:76px;gap:1px}
+.phone-shell.unified-hud .time .world-clock #day{font-size:10px;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+.phone-shell.unified-hud .time .world-clock #clock{font-size:19px;letter-spacing:.02em}
+.phone-shell.unified-hud .time [data-speed]{display:grid;place-items:center;min-width:44px;min-height:44px;width:44px;height:44px;border:0;border-radius:8px;background:transparent;padding:0}
+.phone-shell.unified-hud .time [data-speed]:is(.active,:hover){background:#abcb8c28;color:#e7f4d4}
+.phone-shell.unified-hud .time [data-speed] svg{width:17px;height:17px;fill:currentColor}
+.phone-shell.unified-hud .top>.res{grid-column:1/-1;grid-row:2;min-height:41px;min-width:0;width:auto;padding:0 4px 0 6px;justify-self:stretch;gap:2px}
+.phone-shell.unified-hud #resources{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:0;overflow:hidden}
+.phone-shell.unified-hud #resources .item{min-width:0;padding:4px 4px;gap:4px;justify-content:center;overflow:hidden;align-items:center}
+.phone-shell.unified-hud #resources .item>div{min-width:0}
+.phone-shell.unified-hud #resources .item :is(b,small){display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.phone-shell.unified-hud #resources .item b{font-size:14px;line-height:1.07}
+.phone-shell.unified-hud #resources .item small{font-size:10px;line-height:1.05;color:var(--shell-muted)}
+.phone-shell.unified-hud #resources .resource-icon{font-size:15px}
+.phone-shell.unified-hud #moreResources{min-height:42px;min-width:44px;width:44px;background:#273f31;border:0;color:var(--shell-moss);border-radius:8px}
+.phone-shell.unified-hud #mobileNav{left:0;right:0;bottom:0;transform:none;width:100%;height:var(--mobile-bottom);padding:3px var(--safe-right) calc(4px + env(safe-area-inset-bottom,0px)) var(--safe-left);grid-template-columns:repeat(5,minmax(0,1fr));gap:4px;border:0;border-top:1px solid var(--shell-edge);border-radius:0;background:var(--shell);box-shadow:0 -3px 18px #091b125c}
+.phone-shell.unified-hud #mobileNav button{min-width:0;min-height:48px;padding:4px 1px;gap:4px;line-height:1;font-size:11px;font-weight:700;color:var(--shell-muted);border-radius:9px}
+.phone-shell.unified-hud #mobileNav button svg{width:21px;height:21px;stroke-width:1.8}
+.phone-shell.unified-hud #mobileNav button.active{color:var(--shell-gold);background:#e7c97a22;border-color:#e7c97a32}
+.phone-shell.unified-hud #mobileNav button[data-mobile-tab=build]:not(.active){color:var(--shell-gold)}
+.phone-shell.unified-hud #mobileNav button:focus:not(:focus-visible){outline:none}
+.phone-shell.unified-hud .cam .phone-menu-settings{display:grid;grid-template-columns:30px minmax(0,1fr) auto;gap:10px;align-items:center;width:100%;min-height:60px;padding:10px;text-align:left;border-radius:11px;background:#c5dd9410;border:1px solid #bcd99155}
+.phone-shell .phone-menu-settings span:first-child{font-size:23px;text-align:center;color:var(--shell-gold)}
+.phone-shell .phone-menu-settings b{display:block;font-size:15px;color:var(--shell-text)}
+.phone-shell .phone-menu-settings small{color:var(--shell-muted);font-size:12px;font-weight:500}
+.phone-shell.unified-hud #questGuide{top:calc(var(--mobile-top) + 10px);left:var(--safe-left)}
+.phone-shell.unified-hud #questGuide.quest-collapsed{width:min(390px,calc(100vw - var(--safe-left) - var(--safe-right)));min-height:56px;border-radius:12px;background:#162b22ee;border:1px solid #bc9f6277;box-shadow:0 4px 12px #08140c62}
+.phone-shell .touch-quest-summary{padding:3px;grid-template-columns:minmax(0,1fr) auto;gap:4px;align-items:stretch}
+.phone-shell.unified-hud #questGuide .touch-quest-summary .quest-summary{display:grid;align-items:center;grid-template-columns:minmax(0,1fr) 16px;min-height:49px;gap:5px;padding:5px 3px 5px 9px;border-radius:9px;box-shadow:none}
+.phone-shell #questGuide .touch-quest-summary .quest-summary>span:first-child{gap:2px;min-width:0}
+.phone-shell #questGuide .touch-quest-summary small{text-transform:uppercase;letter-spacing:.06em;line-height:1.05;color:var(--shell-gold);font-size:10px}
+.phone-shell.unified-hud #questGuide .touch-quest-summary .quest-summary b{display:block;color:var(--shell-text);font-size:13px;line-height:1.17;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.phone-shell #questGuide .touch-quest-summary .quest-expand{font-size:16px;color:var(--shell-gold)}
+.phone-shell.unified-hud #questGuide .touch-quest-summary .quest-go{min-height:46px;width:auto;max-width:37vw;display:flex;justify-content:center;align-items:center;align-self:center;text-align:center;margin:0;padding:4px 8px;background:var(--shell-gold);color:#233023;font-size:12px;line-height:1.18;border-radius:8px}
+.phone-shell.unified-hud #questGuide:not(.quest-collapsed){width:min(360px,calc(100vw - var(--safe-left) - var(--safe-right)));max-height:clamp(130px,48dvh,370px);background:var(--shell);border-radius:13px}
+.phone-shell.unified-hud #questGuide .quest-minimize{min-width:44px;min-height:44px;margin:-3px 0 -3px 2px}
+.phone-shell.unified-hud #questGuide .quest-journal{min-height:44px;margin-left:auto;padding-inline:10px}
+.phone-shell.unified-hud body #tutorialHint:not([hidden]){display:none!important}
+ .phone-shell.unified-hud #tutorialWorldMarker{display:none!important}
+.phone-shell .tutorial-target{outline-offset:-2px!important}
+.phone-shell.unified-hud :is(.cam.mobile-open,#managementDock.mobile-open,#buildDock.mobile-open,#left.show:not(.folded),#right.show:not(.folded),#mapDock.phone-map-open){position:fixed;top:auto;bottom:calc(var(--mobile-bottom) + var(--sheet-gap));left:var(--safe-left);right:var(--safe-right);margin:0;transform:none;width:auto;height:var(--sheet-h);max-height:var(--sheet-h);max-width:none;border-radius:16px;background:var(--shell);border:1px solid var(--shell-edge);box-shadow:0 8px 22px #06140dbb;overflow:hidden;padding:0;display:flex;flex-direction:column;z-index:5}
+.phone-shell.unified-hud :is(#right,#left,#buildDock,#mapDock,.cam,#managementDock)>:is(.drawer-header,.sideHead,.row:first-child){flex:none;display:flex;position:relative;top:auto;justify-content:space-between;min-height:54px;gap:8px;padding:4px 10px 4px 13px;border-bottom:1px solid var(--shell-edge);margin:0;background:var(--shell-light)}
+.phone-shell.unified-hud :is(#right,#left,#buildDock,#mapDock,.cam,#managementDock)>:is(.drawer-header,.sideHead,.row:first-child) :is(h2,h3){font-size:18px;font-weight:750;line-height:1.12;letter-spacing:-.3px;color:var(--shell-text);text-transform:none}
+.phone-shell.unified-hud :is(#right,#left,#buildDock,#mapDock,.cam,#managementDock)>:is(.drawer-header,.sideHead,.row:first-child) button{min-width:44px;min-height:44px;line-height:1;font-size:20px;margin:0;padding:0;display:grid;place-items:center;border:1px solid transparent;border-radius:9px;background:#bac99b12;color:var(--shell-text)}
+.phone-shell.unified-hud #left .sideHead h2 span,.phone-shell.unified-hud #mapDock h3 span{display:block;margin-top:2px;font-size:11px;font-weight:500;letter-spacing:0;color:var(--shell-muted)}
+.phone-shell.unified-hud #right .sideHead h2{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+.phone-shell.unified-hud :is(.cam.mobile-open,#managementDock.mobile-open,#buildDock.mobile-open,#left.show:not(.folded),#mapDock.phone-map-open) .drawer-scroll,.phone-shell.unified-hud #right.show:not(.folded) #selection:not(.worker-selection){flex:1 1 0;min-height:0;padding:10px 12px 14px;overflow-y:auto;overflow-x:hidden;scrollbar-width:thin;overscroll-behavior:contain;touch-action:pan-y;overflow-anchor:none}
+.phone-shell.unified-hud #right.worker-sheet #selection{padding:0;flex:1 1 0}
+.phone-shell.unified-hud #right.worker-sheet:not(.inspector-compact) #selection .worker-inspector{padding:10px 12px 12px}
+.phone-shell.unified-hud #right .worker-footer{background:var(--shell-light);padding:8px 12px;flex:0 0 auto;gap:7px}
+.phone-shell.unified-hud #right .worker-footer button{font-size:13px;min-height:44px;background:#78986c20}
+.phone-shell.unified-hud #right .worker-footer button.gold{background:var(--shell-gold);color:#233023}
+.phone-shell.unified-hud #right.inspector-compact.show:not(.folded){height:auto;max-height:min(var(--sheet-h),215px)}
+.phone-shell.unified-hud #right.inspector-compact #selection{padding:4px 12px 6px}
+.phone-shell.unified-hud #right.inspector-compact .worker-footer{display:none}
+.phone-shell.unified-hud #right.role-sheet #inspectorSnap{display:none}
+.phone-shell.unified-hud #right .world-details,.phone-shell.unified-hud #right .chronicle{display:none}
+.phone-shell .worker .worker-content{display:grid;gap:4px;min-width:0;flex:1 1 auto}
+.phone-shell .worker .worker-activity{font-size:12px;line-height:1.25;color:var(--shell-muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.phone-shell.unified-hud #left #people{display:grid;gap:7px}
+.phone-shell.unified-hud #left .worker{padding:8px;background:var(--shell-raised);border-radius:10px;margin:0}
+.phone-shell.unified-hud #left .worker .row{gap:5px;min-height:44px}
+.phone-shell.unified-hud #left .worker-name{min-height:40px;padding:1px 4px}
+.phone-shell.unified-hud #left .worker .follow-people{display:none}
+.phone-shell.unified-hud #left .worker .people-profession{display:flex;min-height:46px;padding:7px 8px;margin:6px 0 0;border-color:#97b78355;gap:6px;font-size:14px}
+.phone-shell .people-profession span{display:flex;align-items:center;gap:6px;font-weight:650}
+.phone-shell .people-profession b{font-size:12px}
+.phone-shell.unified-hud .role-chip{border-radius:9px;font-size:12px;min-height:44px}
+.phone-shell .worker-identity-note{font-size:13px;color:var(--shell-muted);margin:4px 0 9px}
+.phone-shell .profession-role-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;margin:8px 0}
+.phone-shell.unified-hud #selection .profession-role-list .profession-choice{min-height:58px;padding:8px 9px}
+.phone-shell.unified-hud #selection .profession-role-list .profession-choice b{font-size:13px!important}
+.phone-shell .profession-role-list .profession-choice small{font-size:11px}
+.phone-shell .profession-empty{margin-bottom:8px;font-size:13px;color:var(--shell-muted)}
+.phone-shell .profession-picker-note{font-size:12px;color:var(--shell-muted);line-height:1.4;margin:5px 0 7px}
+.phone-shell .worker-overview-jobs{display:grid;gap:6px}
+.phone-shell.unified-hud #right .worker-overview-jobs button{min-height:44px;width:100%;margin:0;display:flex;justify-content:space-between;align-items:center;gap:6px;padding-inline:10px}
+.phone-shell .profession-advice.role-advice{margin:0 0 10px}
+.phone-shell .profession-more>summary{min-height:44px;cursor:pointer}
+.phone-shell .profession-picker-note strong{color:var(--shell-moss)}
+.phone-shell #left [data-people-refresh]{font-variant-numeric:tabular-nums}
+.phone-shell.unified-hud #buildDock .buildHead{margin:0}
+.phone-shell.unified-hud #buildDock #tabs{width:100%;padding:0 0 1px}
+.phone-shell.unified-hud #buildDock #tabs button{min-height:44px;padding:8px 11px;font-size:13px;flex:none}
+.phone-shell.unified-hud #buildDock #buildSearch{padding:0;margin:8px 0;min-height:44px}
+.phone-shell.unified-hud #buildDock #buildSearch input{font-size:16px;min-height:44px;border-radius:9px;background:#0c2118}
+.phone-shell.unified-hud #buildDock #tiles{grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+.phone-shell.unified-hud #buildDock #tiles .tile{min-height:76px;border-radius:9px;grid-template-columns:28px minmax(0,1fr);grid-template-rows:auto auto;line-height:1.25;background:var(--shell-raised);border-color:#9fbd8c44}
+.phone-shell.unified-hud #buildDock #tiles .tile b{font-size:13px}
+.phone-shell.unified-hud #buildDock #tiles .tile small{font-size:11px}
+.phone-shell .build-drawer-intro{margin:0 0 7px;font-size:12px;color:var(--shell-muted)}
+.phone-shell.unified-hud #mapDock .drawer-scroll{display:block;text-align:center}
+.phone-shell.unified-hud #mapDock #map{width:min(100%,49dvh,490px);height:auto;margin:2px auto 8px;max-width:100%;border-radius:10px;display:block}
+.phone-shell .map-toolbar{display:flex;gap:6px;justify-content:center;flex-wrap:wrap;padding:5px 0 9px}
+.phone-shell .map-toolbar button{min-height:44px;padding:6px 10px}
+.phone-shell .map-tip{font-size:12px;margin-top:8px}
+.phone-shell.unified-hud .dialog.management-screen:not(.title-screen){border-radius:16px 16px 0 0;border-color:var(--shell-edge);background:var(--shell);max-height:calc(100dvh - env(safe-area-inset-top,0px) - 6px)}
+.phone-shell.unified-hud .dialog.management-screen:not(.title-screen)>.game-window-header{background:var(--shell-light);padding:6px var(--safe-right) 6px var(--safe-left);min-height:54px;border-color:var(--shell-edge)}
+.phone-shell.unified-hud .dialog.management-screen:not(.title-screen)>.game-window-header .window-close{width:44px;height:44px;display:grid;place-items:center;margin:0!important;background:#bac99b12;border-radius:9px}
+.phone-shell.unified-hud .dialog.management-screen>.window-scroll{padding:11px max(14px,env(safe-area-inset-right,0px)) calc(14px + env(safe-area-inset-bottom,0px)) max(14px,env(safe-area-inset-left,0px))}
+.phone-shell.unified-hud .dialog.management-screen>.guide-modal-tip{display:none}
+.phone-shell.unified-hud .dialog .menu-row{padding:9px 7px;min-height:52px!important}
+.phone-shell.unified-hud .dialog .menu-section h3{margin:12px 0 4px}
+.phone-shell.unified-hud .dialog .menu-label b{font-size:14px}
+.phone-shell.unified-hud .dialog button:focus-visible{outline-offset:-2px}
+.phone-shell.unified-hud body.touch-placing .top{grid-template-columns:minmax(0,1fr);grid-template-rows:auto}
+.phone-shell.unified-hud body.touch-placing .top>.res{grid-column:1;grid-row:1;min-height:39px;max-width:420px}
+.phone-shell.unified-hud #touchBuildDock:not([hidden]){background:var(--shell);border-color:var(--shell-edge);left:var(--safe-left);right:var(--safe-right);bottom:calc(6px + env(safe-area-inset-bottom,0px));padding:7px 9px 8px;max-height:none;overflow:visible;gap:5px;border-radius:13px}
+.phone-shell #touchBuildDock b{font-size:15px;font-weight:750}
+.phone-shell #touchBuildDock .touch-build-head{min-height:38px;gap:6px}
+.phone-shell #touchBuildDock .touch-build-head #touchBuildIcon{width:30px;height:30px;font-size:19px;background:var(--shell-raised)}
+.phone-shell #touchBuildDock .touch-build-head small{font-size:11px;color:var(--shell-muted);line-height:1.05}
+.phone-shell #touchBuildDock .touch-build-actions>button{min-height:48px;height:48px;min-width:44px;line-height:1.15}
+.phone-shell #touchBuildDock .touch-build-actions>button small{display:block;font-size:9px;margin-top:2px;color:var(--shell-muted)}
+.phone-shell #touchBuildDock .touch-build-status{font-size:12px;line-height:1.2;min-height:22px;padding:4px 7px;color:var(--shell-moss)}
+.phone-shell #touchBuildDock .touch-build-status.invalid{color:#ffd1ad}
+.phone-shell #touchBuildDock .touch-build-back{min-height:44px;border-radius:8px;font-size:18px}
+.phone-shell #touchBuildDock .touch-build-actions #touchBuildConfirm{background:var(--shell-gold);color:#283026;min-width:0}
+.phone-shell #touchBuildDock .touch-build-actions #touchBuildConfirm:disabled{opacity:.65;background:#57705b;color:#f0eedc}
+.phone-shell #touchBuildDock .touch-build-options{font-size:12px;font-weight:600}
+.phone-shell #touchBuildDock .touch-build-options summary{min-height:30px;padding:0 4px;color:var(--shell-muted);touch-action:manipulation}
+.phone-shell #touchBuildDock .touch-build-options>div{position:absolute;bottom:100%;left:0;right:0;display:none;background:var(--shell-light);padding:8px;border:1px solid var(--shell-edge);border-radius:11px;box-shadow:0 6px 15px #091a10bb;margin:0 0 5px}
+.phone-shell #touchBuildDock .touch-build-options[open]>div{display:flex}
+.phone-shell #touchBuildDock .touch-build-options button{flex:1 0 auto}
+.phone-shell #touchBuildDock .touch-build-options small{width:100%;color:var(--shell-muted)}
+.phone-shell #touchBuildDock #touchBuildHint{line-height:1.15}
+.phone-shell #touchBuildDock .touch-build-options .draw-active{background:var(--shell-gold);color:var(--shell)}
+.phone-shell.unified-hud body.touch-placing #toast{position:fixed;bottom:calc(170px + env(safe-area-inset-bottom,0px));z-index:14}
+.phone-shell.unified-hud body[data-hud-panel]:not([data-hud-panel=none]):not([data-hud-panel=placement]):not([data-hud-panel=world-tool]) #toast{bottom:calc(var(--mobile-bottom) + var(--sheet-gap) + var(--sheet-h) + 9px);top:auto;max-height:70px;overflow:hidden}
+.phone-shell.unified-hud #warning,.phone-shell.unified-hud #renderNotice,.phone-shell.unified-hud #expandLegend{max-width:calc(100% - var(--safe-left) - var(--safe-right));top:calc(var(--mobile-top) + 5px)}
+.phone-shell.unified-hud body[data-hud-panel=none]:has(#warning[style*="block"]) #questGuide{top:calc(var(--mobile-top) + 42px)}
+.phone-shell.unified-hud #councilNotice:not([hidden]){bottom:calc(var(--mobile-bottom) + 9px)}
+@media(max-width:359px){
+ .phone-shell.unified-hud .top>.brand #tier{max-width:25vw}
+ .phone-shell.unified-hud .top>.brand h1{font-size:15px!important}
+ .phone-shell.unified-hud .top>.brand .brand-logo{width:21px;height:21px}
+ .phone-shell.unified-hud #resources .item .resource-icon{font-size:13px}
+ .phone-shell.unified-hud #resources .item{padding-inline:2px;gap:2px}
+ .phone-shell.unified-hud #resources .item b{font-size:13px}
+ .phone-shell.unified-hud #questGuide .touch-quest-summary .quest-go{max-width:35vw}
+}
+@media(orientation:landscape) and (max-height:600px){
+ html.unified-hud.phone-shell{--dock-h:51px;--sheet-h:calc(100dvh - var(--mobile-top) - var(--mobile-bottom) - 2 * var(--sheet-gap))}
+ .phone-shell.unified-hud .top{grid-template-columns:auto minmax(0,1fr) auto;grid-template-rows:auto;gap:5px}
+ .phone-shell.unified-hud .top>.brand{grid-column:1;grid-row:1}
+ .phone-shell.unified-hud .top>.brand #tier{max-width:100px}
+ .phone-shell.unified-hud .top>.res{grid-column:2;grid-row:1;justify-self:stretch}
+ .phone-shell.unified-hud .top>.time{grid-column:3;grid-row:1}
+ .phone-shell.unified-hud #mobileNav button{min-height:44px;flex-direction:row;gap:6px;font-size:12px}
+ .phone-shell.unified-hud #questGuide.quest-collapsed{width:min(390px,55vw)}
+ .phone-shell.unified-hud :is(.cam.mobile-open,#managementDock.mobile-open,#buildDock.mobile-open,#left.show:not(.folded),#right.show:not(.folded),#mapDock.phone-map-open){left:auto;right:var(--safe-right);width:min(430px,54vw);height:var(--sheet-h)}
+ .phone-shell.unified-hud :is(#left.show:not(.folded),#buildDock.mobile-open){left:var(--safe-left);right:auto}
+ .phone-shell.unified-hud #mapDock .drawer-scroll{display:grid;grid-template-columns:minmax(0,1fr) 96px;gap:8px;text-align:left}
+ .phone-shell.unified-hud #mapDock #map{width:min(100%,calc(var(--sheet-h) - 66px));grid-row:1/4}
+ .phone-shell .map-toolbar{grid-column:2;grid-row:1;align-content:start;padding:2px 0;gap:5px}
+ .phone-shell .map-toolbar button{width:100%;font-size:11px}
+ .phone-shell .map-key{grid-column:2;grid-row:2;justify-content:flex-start;gap:4px}
+ .phone-shell .map-tip{display:none}
+ .phone-shell.unified-hud .dialog.management-screen:not(.title-screen){width:min(560px,80vw);border-radius:13px;max-height:calc(100dvh - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px) - 12px);margin-bottom:6px}
+ .phone-shell.unified-hud #touchBuildDock:not([hidden]){left:auto;right:var(--safe-right);width:min(288px,40vw)}
+ .phone-shell.unified-hud body.touch-placing #toast{bottom:calc(145px + env(safe-area-inset-bottom,0px))}
+ .phone-shell.unified-hud body[data-hud-panel]:not([data-hud-panel=none]):not([data-hud-panel=placement]):not([data-hud-panel=world-tool]) #toast{left:var(--safe-left);transform:none;bottom:calc(var(--mobile-bottom) + 9px);max-width:37vw}
+}
+@media(orientation:landscape) and (max-width:620px) and (max-height:420px){
+ .phone-shell.unified-hud .top>.brand{display:none}
+ .phone-shell.unified-hud .top{grid-template-columns:minmax(0,1fr) auto}
+ .phone-shell.unified-hud .top>.res{grid-column:1}
+ .phone-shell.unified-hud .top>.time{grid-column:2}
+}
+
+.unified-hud #mobileClockTools #phoneMenuSettings,.map-toolbar,.build-drawer-intro{display:none}
+.phone-shell .map-toolbar{display:flex}
+.phone-shell .build-drawer-intro{display:block}
+.phone-shell.unified-hud #mobileNav .desktop-settings{display:none}
+.phone-shell.unified-hud .cam .phone-menu-settings{display:grid}
+
+
+.phone-shell.unified-hud body[data-hud-panel]:not([data-hud-panel=none]) #mobileNav .tutorial-target:not(.active){outline:none!important}
+.phone-shell.unified-hud #mobileClockTools #phoneMenuSettings{display:grid;width:100%;padding:10px;border-color:#9bc58b55;background:#bcd99118}
+.phone-shell.unified-hud #mobileClockTools .tool-row#playerEnter{justify-content:flex-start}
+.phone-shell .build-first-step{display:grid;gap:7px;margin:3px 0 10px;padding:10px;border-radius:9px;background:#d1b87012;border:1px solid #d1b87055;color:var(--shell-text);font-size:13px;line-height:1.35}
+.phone-shell .build-first-step button{min-height:44px;justify-self:start}
+.phone-shell .profession-role-list .profession-choice.role-recommended small{color:#f2dca7}
+.phone-shell .role-sheet .worker-identity-note{margin:0 0 7px}
+.phone-shell .touch-build-head .touch-build-copy b{line-height:1.12}
+.phone-shell.unified-hud #right #selection .worker-overview-jobs b{font-size:12px;color:var(--shell-gold)}
+@media(orientation:landscape) and (max-height:600px){
+ .phone-shell.unified-hud #right.role-sheet .worker-footer{padding-block:4px}
+ .phone-shell.unified-hud #right.role-sheet .worker-footer button{min-height:44px}
+ .phone-shell .profession-role-list{gap:5px;margin:6px 0}
+ .phone-shell.unified-hud #selection .profession-role-list .profession-choice{min-height:49px;padding-block:6px}
+ .phone-shell .profession-role-list .profession-choice small{font-size:10px}
+ .phone-shell.unified-hud #right.role-sheet>.sideHead{min-height:50px}
+}
+.phone-shell .advanced-world summary{min-height:44px;padding:12px 5px;color:var(--shell-muted);cursor:pointer}
+.phone-shell .advanced-world{border-top:1px solid var(--shell-edge);padding-top:4px}
