@@ -742,7 +742,7 @@ window.skipGuidedGame=()=>{S.progression.guideWelcome=true;window.dismissTutoria
 function tutorialModalGuide(q){let d=$('dialog'),h=d.querySelector('#gameWindowTitle')?.textContent||'',targetEl=null,tip='',key='';
  let find=s=>Array.from(d.querySelectorAll(s)).find(x=>tutorialVisible(x)&&!x.disabled);
  if(q?.action==='rank'&&d.querySelector('[onclick="proclaimRank()"]')){key='rank';targetEl=find('[onclick="proclaimRank()"]');tip=targetEl?'All requirements met. Proclaim your next rank.':'Meet the listed population and infrastructure requirements, then proclaim the next rank.'}
- else if(h==='World map'){key='scout';targetEl=find('#scoutCandidate')||find('[onclick^="regionalScout("]');tip='Choose an available villager, then select a compass direction to dispatch a scout. The map fills in only when scouts return.'}
+ else if(h==='World map'){key='scout';targetEl=find('[onclick^="regionalScout("]')||find('#scoutCandidate');tip='Choose an available villager, then select a compass direction to dispatch a scout. The map fills in only when scouts return.'}
  else if(d.querySelector('#mayorCandidate')){key='deputy';targetEl=find('#mayorCandidate');tip='Choose a villager and press Appoint. Your deputy handles routine work, while you retain major decisions.'}
  else if(h==='Village households'&&q?.id==='settler'){key='households';tip='A free cottage attracts a new settler. Build another cottage if all homes are occupied.'}
  else if(h==='Trading post'){key='trade';targetEl=find('.trade-tabs button:not(.active)')||find('[onclick^="doTrade("]');tip='Switch between Sell and Buy, then select a trade. Check the resources and gold before accepting.'}
@@ -753,6 +753,10 @@ function tutorialModalGuide(q){let d=$('dialog'),h=d.querySelector('#gameWindowT
  else if(h==='Travelling specialists'){key='visitors';targetEl=find('[onclick^="lifeCommission("]');tip='Complete commissions when you have spare supplies. They stay available after the visitor leaves.'}
  else if(h==='Settings'){key='settings';tip='Change preferences here. Save and reset actions are grouped at the top.'}
  else if(h==='Living economy'){key='economy';tip='Review prices before buying or selling. Supplies, seasons and recent trading influence prices.'}
+ else if(h==='Settlement reputations'){key='reputation';tip='Each settlement has its own scores. Improve local services, jobs and defences to build its reputation.'}
+ else if(h==='Offline progress'){key='offline';tip='Enable limited work while away. You can return whenever you want without raids or hunger being simulated in your absence.'}
+ else if(h==='Saved worlds'){key='saves';tip='Export a backup before making major changes. Import or recover a previous save here.'}
+ else if(h==='Resources'){key='inventory';tip='Resources are shared across settlements. Construct storage when space runs low.'}
  let old=d.querySelector('.guide-modal-tip');let seen=S.progression.guideSeen??={};if(!key||seen[key]){old?.remove();tutorialMark(null);return}
  if(!old||old.dataset.guide!==key){old?.remove();old=document.createElement('div');old.className='guide-modal-tip';old.dataset.guide=key;let p=document.createElement('p');p.textContent=tip;let button=document.createElement('button');button.textContent='Got it';button.onclick=()=>{seen[key]=true;old.remove();tutorialMark(null);saveGame(true)};old.append(p,button);d.querySelector('.game-window-header')?.after(old)}else if(old.querySelector('p').textContent!==tip)old.querySelector('p').textContent=tip;
  tutorialMark(targetEl)
@@ -765,7 +769,7 @@ function tutorialGuide(){
  if(!q){el.hidden=true;tutorialClear();return}
  let w=workers().find(x=>!isChild(x)&&x.hp>0&&x.role==='Idle')||workers().find(x=>!isChild(x)&&x.hp>0);
  let type=q.id==='settler'?'house':specs[q.action]?q.action:null;
- let building=type&&goalBuilding(type);
+ let building=type&&(q.id==='settler'?buildings().find(b=>b.type==='house'&&b.hp>0&&!complete(b)):goalBuilding(type));
  if(mode&&specs[mode]){targetEl=$('placementControls');tip='Place '+specs[mode].name+' on a green preview. Rotate if needed; tap clear ground to confirm.';let point=hover;if(point&&Number.isFinite(point.x)&&Number.isFinite(point.z)){world=point;worldLabel='Placement preview';height=.3}}
  else if(expandMode){if(right&&selected?.kind==='territory'){targetEl=sel.querySelector('[onclick^="claimTerritory("]');tip=targetEl?.disabled?'Gather more gold or choose an adjacent plot.':'Press Claim territory to expand your settlement.'}else{targetEl=$('expandLegend');tip='Tap a gold-outlined adjacent plot to inspect its price.'}}
  else if(q.id==='settler'&&vacantHouses('Overworld').length){tip='A vacant home is ready. Keep the game running until a new settler arrives.';world=vacantHouses('Overworld')[0];worldLabel='Vacant home';height=2.8}
