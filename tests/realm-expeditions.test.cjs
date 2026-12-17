@@ -1,0 +1,186 @@
+'use strict';
+const {chromium}=require('playwright'), fs=require('node:fs'), http=require('node:http'),
+ path=require('node:path'), assert=require('node:assert/strict'), {before,after,test}=require('node:test');
+const fixture=require('./fixtures/camp-road-pocket.json').snapshot;
+const root=path.resolve(process.env.BLOCKSHIRE_DIR||path.join(__dirname,'..'));
+const files=new Set(fs.readdirSync(root).filter(n=>/^[a-z0-9.-]+\.(?:js|html|css|svg)$/.test(n)));
+const mime={html:'text/html',js:'text/javascript',css:'text/css',svg:'image/svg+xml'};
+let server,browser,origin;
+before(async()=>{
+ server=http.createServer((req,res)=>{
+  const f=new URL(req.url,'http://localhost').pathname.slice(1)||'index.html';
+  if(!files.has(f))return res.writeHead(404).end();
+  res.writeHead(200,{'Content-Type':mime[f.split('.').at(-1)]}).end(fs.readFileSync(path.join(root,f)));
+ });
+ await new Promise(r=>server.listen(0,'127.0.0.1',r));
+ origin='http://127.0.0.1:'+server.address().port;
+ browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH,args:['--disable-gpu','--disable-background-networking','--disable-dev-shm-usage']});
+});
+after(async()=>{await browser?.close();if(server)await new Promise(r=>server.close(r))});
+const status=(page,realm)=>page.evaluate(realm=>({
+ realm:R(),trip:realmJournal().trips[realm]||null,report:realmJournal().reports[realm]||null,
+ house:outpostCottage(realm),people:S.workers.map(w=>({id:w.id,realm:w.realm,job:w.role,home:w.homeId,portal:portalDuty(w)})),
+ wood:S.r.wood,stone:S.r.stone,
+}),realm);
+async function launch(t,mobile,mode='full'){
+ const ctx=await browser.newContext({viewport:mobile?{width:390,height:844}:{width:1280,height:800},isMobile:mobile,hasTouch:mobile,deviceScaleFactor:1,serviceWorkers:'block'});
+ t.after(()=>ctx.close());
+ const errors=[],external=[];
+ await ctx.route('**/*',r=>{if(new URL(r.request().url()).origin===origin)return r.continue();external.push(r.request().url());return r.abort()});
+ await ctx.addInitScript(({seed,mode})=>{
+   if(localStorage.getItem('blockshire-save-v2'))return;
+   Object.assign(seed,{offlineAt:Date.now(),offlineEligible:false,netherPoolsVersion:mode==='legacy-away'?0:1,time:9,seq:100,realm:mode==='legacy-away'?'End':'Overworld',
+    realmGovernment:{rank:3},unlocks:['Overworld','Nether','End']});
+   Object.assign(seed.r,{wood:42,stone:20,food:20,gold:20});
+   Object.assign(seed.progression,{chapter:3,tutorialDismissed:true});
+   seed.owned.Overworld=['0,0','1,0','-1,0','0,-1','0,1'];
+   seed.buildings=[
+    {id:11,type:'nether',realm:'Overworld',x:-4,z:3.5,progress:1,hp:100,level:1,rotation:0},
+    {id:12,type:'end',realm:'Overworld',x:4,z:3.5,progress:mode==='locked'?.5:1,hp:mode==='legacy-away'?0:100,level:1,rotation:0},
+    {id:13,type:'house',realm:'Overworld',x:-4,z:-4,progress:1,hp:100,level:1,rotation:0},
+   ];
+   const make=(id,name,role,x,z,extra={})=>({...seed.workers[0],id,name,role,primaryRole:role,x,z,homeId:null,phase:'seek',carry:null,autoBuild:false,previous:null,walkDistance:0,ageStage:'adult',parents:[],children:[],partnerId:null,sleepState:null,...extra});
+   seed.workers=[make(1,'Rowan','Idle',-2,2.7,{homeId:13}),make(2,'Ada','Idle',2,2.8),make(3,'Theo','Woodcutter',0,1.8)];
+   if(mode==='corrupt'){
+    seed.workers[0].realm='Nether';seed.workers[0].regionalDuty='portal';
+    seed.realmJournal={trips:{Nether:{kind:'scout',phase:'unknown',worker:1,landing:{x:9000,z:999}},Other:{worker:2}},reports:{Nether:{day:1,supplies:{quartz:-2,unknown:1000}},Other:{day:1}}};
+   }
+   for(let x=-5;x<=5;x+=2)for(let z=1;z<=7;z+=2)seed.cleared['Overworld:'+x+','+z]=true;
+   localStorage.setItem('blockshire-save-v2',JSON.stringify(seed));
+   localStorage.setItem('blockshire-audio-v1','{"music":false,"effects":false}');
+ },{seed:fixture,mode});
+ const p=await ctx.newPage();p.setDefaultTimeout(7000);p.on('pageerror',e=>errors.push(e.message));
+ const ready=()=>p.locator('#loading.hidden').waitFor({state:'attached',timeout:30000});
+ await p.goto(origin+'/?cpu=1&offline=1',{waitUntil:'domcontentloaded'});await ready();
+ const click=l=>mobile?l.tap():l.click(),button=name=>p.getByRole('button',{name,exact:true});
+ const card=realm=>p.locator('#dialog .life-card').filter({has:p.getByRole('heading',{name:realm,exact:true})});
+ const menu=async()=>{await click(p.locator('#mobileNav [data-mobile-tab=tools]'));await click(p.getByRole('button',{name:/Travel realms/}).last())};
+ const close=()=>click(button('Close window'));
+ const portal=async realm=>{
+   const loc=await p.evaluate(realm=>{
+    const gate=realmPortal(realm);distance=9;el=.95;
+    const box=canvas.getBoundingClientRect(),x=Math.round(box.left+box.width/2),y=Math.round(box.top+box.height/2);
+    for(const direction of [1.31,.4,2.8,-.5])for(const height of [1.9,1.2,2.5,.72]){
+     az=direction;target=[gate.x,foundationHeight(gate.x,gate.z,specs[gate.type].size)+height,gate.z];
+     const hit=pickWorld(x,y);if(hit?.kind==='building'&&hit.id===gate.id&&document.elementFromPoint(x,y)===canvas)return {x,y,correct:true};
+    }
+    return{x,y,correct:false};
+   },realm);
+   assert.equal(loc.correct,true);
+   if(mobile)await p.touchscreen.tap(loc.x,loc.y);else await p.mouse.click(loc.x,loc.y);
+   await click(button('Realm travel'));
+ };
+ const check=()=>{assert.deepEqual(errors,[]);assert.deepEqual(external,[])};
+ return {p,click,button,card,menu,close,portal,check,ready};
+}
+for(const [realm,mobile] of [['Nether',false],['End',true]])test(realm+' dispatches, scouts, founds and visits by trusted '+(mobile?'touch':'desktop')+' controls',{timeout:100000},async t=>{
+ const {p,click,button,card,menu,close,portal,check,ready}=await launch(t,mobile);
+ await portal(realm);
+ const initial=await status(p,realm);
+ await click(card(realm).getByRole('button',{name:'Visit '+realm,exact:true}));
+ let v=await status(p,realm); assert.equal(v.realm,realm);assert.deepEqual(v.people,initial.people);
+ await menu();await click(button('Return to Overworld'));
+ await portal(realm);
+ await click(card(realm).getByRole('button',{name:'Send scout',exact:true}));
+ await p.locator('#realmTraveller').selectOption('1');
+ await click(button('Dispatch scout'));
+ assert.ok((await status(p,realm)).trip,await p.locator('#toast').textContent());
+ if(!mobile){
+  await p.waitForFunction(realm=>S.workers[0].realm===realm&&!!realmJournal().trips[realm],realm,{timeout:22000});
+  const routed=await p.evaluate(()=>({moves:S.workers[2].walkDistance||0,viaWorker:!!routeWorker&&!routeWorkerBroken,staff:workerStatus(S.workers[2]),routeMetrics:{...routeMetrics},t:S.time,speed}));
+  assert.ok(routed.moves>0&&routed.viaWorker,'capital worker should continue normal Worker-driven economy while scouting: '+JSON.stringify(routed));
+  await p.reload({waitUntil:'domcontentloaded'});await ready();
+  const resumed=await status(p,realm);assert.equal(resumed.people[0].realm,realm);assert.ok(resumed.trip,'mid-trip save should survive reload');
+ }
+ await p.waitForFunction(realm=>!!realmJournal().reports[realm]&&!realmJournal().trips[realm],realm,{timeout:35000});
+ const surveyed=await status(p,realm);
+ assert.deepEqual(surveyed.people,initial.people,'scouting must preserve both the scout’s home and other housing');
+ assert.ok(Object.keys(surveyed.report.supplies).length);
+ await portal(realm);
+ assert.match(await card(realm).innerText(),/Survey · day/);
+ await click(card(realm).getByRole('button',{name:/Found outpost/}));
+ await p.locator('#realmTraveller').selectOption('2');
+ if(!mobile)await p.evaluate(()=>{
+  // Isolated recorded idle position that formerly reproduced a corner stall.
+  speed=0;Object.assign(S.workers[1],{x:2.89071695641657,z:-.8907169564165702});
+ });
+ await click(button('Dispatch settler'));
+ if(!(await status(p,realm)).trip)t.diagnostic(JSON.stringify(await p.evaluate(realm=>{
+  const landing=portalLand(realm),w=S.workers[1],portal=realmPortal(realm),entrance=portalEntrance(portal,w);
+  return {landing,entrance,site:withRealm(realm,()=>portalCottageSite(landing)),candidate:portalCandidates(realm,true).map(w=>w.id),r:S.r};
+ },realm)));
+ const departure=(await status(p,realm)).trip;
+ assert.ok(departure,await p.locator('#toast').textContent());
+ if(!mobile){
+  assert.deepEqual([departure.home.x,departure.home.z],[2.89071695641657,-.8907169564165702]);
+  assert.equal(await p.evaluate(realm=>{
+   const t=realmJournal().trips[realm],w=S.workers[1],path=portalRoute(w,t.approach);
+   return !!path&&path.every((q,i)=>portalSegmentClear(i?path[i-1]:w,q));
+  },realm),true);
+ }
+ await p.evaluate(()=>{speed=3}); // accelerate the same movement/build simulation while waiting
+ try{await p.waitForFunction(realm=>!!outpostCottage(realm)&&!realmJournal().trips[realm],realm,{timeout:21000})}
+ catch(e){t.diagnostic(JSON.stringify(await p.evaluate(realm=>({trip:realmJournal().trips[realm],staff:S.workers.map(w=>[w.id,w.realm,w.x,w.z,w.waitReason]),site:S.buildings.filter(b=>b.realm===realm),time:S.time,speed,r:S.r,log:S.log}),realm)));throw e}
+ const founded=await status(p,realm);assert.equal(founded.house.portalOutpost,true);assert.equal(founded.people[1].home,founded.house.id);
+ assert.equal(await p.evaluate(realm=>withRealm(realm,()=>{const h=outpostCottage(realm);return !footprintCells(h.x,h.z,4).some(p=>wet(p.x,p.z))}),realm),true);
+ assert.equal(founded.people[1].realm,realm);assert.equal(founded.people[2].job,'Woodcutter');assert.equal(founded.people[2].realm,'Overworld');
+ await portal(realm);
+ await click(card(realm).getByRole('button',{name:'Visit '+realm+' outpost',exact:true}));
+ assert.equal(await p.evaluate(()=>R()),realm);
+ assert.equal(await p.evaluate(realm=>target[0]===outpostCottage(realm).x&&target[2]===outpostCottage(realm).z,realm),true);
+ await p.reload({waitUntil:'domcontentloaded'});await ready();
+ assert.equal((await status(p,realm)).people[1].home,founded.house.id);
+ await menu();await click(button('Return to Overworld'));
+ assert.equal((await status(p,realm)).realm,'Overworld');
+ if(mobile){
+  await portal(realm);
+  await click(card(realm).getByRole('button',{name:'Send visitor',exact:true}));
+  await p.locator('#realmTraveller').selectOption('1');
+  await click(button('Dispatch visitor'));
+  assert.equal((await status(p,realm)).trip?.kind,'visit',await p.locator('#toast').textContent());
+  try{await p.waitForFunction(realm=>S.workers[0].realm===realm&&realmJournal().trips[realm]?.kind==='visit'||S.log.some(line=>line.includes('visited the '+realm+' outpost and returned home')),realm,{timeout:22000})}
+  catch(e){t.diagnostic(JSON.stringify(await status(p,realm)));t.diagnostic(await p.locator('#toast').textContent());throw e}
+  await p.waitForFunction(realm=>!realmJournal().trips[realm]&&S.log.some(line=>line.includes('visited the '+realm+' outpost and returned home')),realm,{timeout:30000});
+  assert.deepEqual((await status(p,realm)).people[0],initial.people[0]);
+ }
+ check()
+});
+test('locked and legacy return paths are safe',{timeout:45000},async t=>{
+ const locked=await launch(t,false,'locked');await locked.menu();
+ assert.equal(await locked.card('End').getByRole('button',{name:'Visit End',exact:true}).isDisabled(),true);
+ assert.equal(await locked.card('End').getByRole('button',{name:'Send scout'}).count(),0);
+ locked.check();
+ const old=await launch(t,true,'legacy-away');await old.menu();
+ assert.equal(await old.card('End').getByRole('button',{name:'Current realm',exact:true}).isDisabled(),true);
+ await old.click(old.button('Return to Overworld'));
+ assert.equal((await status(old.p,'End')).realm,'Overworld');old.check();
+ const malformed=await launch(t,false,'corrupt');
+ const corrected=await status(malformed.p,'Nether');
+ assert.equal(corrected.people[0].portal,false);assert.equal(corrected.people[0].realm,'Overworld');
+ assert.equal(corrected.trip,null);assert.equal(corrected.report.supplies.quartz,0);
+ assert.equal(Object.hasOwn(corrected.report.supplies,'unknown'),false);malformed.check()
+});
+test('blocked and recalled trips do not spend materials, strand people or count as a settlement',{timeout:65000},async t=>{
+ const {p,click,button,card,portal,check}=await launch(t,false);
+ await p.evaluate(()=>{realmJournal().reports.Nether={day:1,supplies:{quartz:2}};renderUI()}); // previously surveyed fixture
+ await portal('Nether');
+ await click(card('Nether').getByRole('button',{name:/Found outpost/}));
+ await p.locator('#realmTraveller').selectOption('2');await click(button('Dispatch settler'));
+ assert.ok((await status(p,'Nether')).trip,await p.locator('#toast').textContent());
+ await p.evaluate(()=>{S.r.wood=0;S.r.stone=0}); // another purchase has consumed the stock after dispatch
+ await p.waitForFunction(()=>!realmJournal().trips.Nether,null,{timeout:28000});
+ const rejected=await status(p,'Nether');
+ assert.equal(rejected.house,null);assert.equal(rejected.people[1].realm,'Overworld');assert.equal(rejected.people[1].portal,false);
+ assert.ok(rejected.wood>=0);assert.equal(rejected.stone,0);
+ await click(p.locator('#mobileNav [data-mobile-tab=tools]'));await click(p.getByRole('button',{name:/Travel realms/}).last());await click(card('Nether').getByRole('button',{name:'Send scout'}));
+ await p.locator('#realmTraveller').selectOption('1');await click(button('Dispatch scout'));
+ await p.waitForFunction(()=>S.workers[0].realm==='Nether',null,{timeout:22000});
+ await p.evaluate(()=>{speed=0;realmPortal('Nether').hp=0;navRevision++});
+ await click(p.locator('#mobileNav [data-mobile-tab=tools]'));await click(p.getByRole('button',{name:/Travel realms/}).last());
+ await click(card('Nether').getByRole('button',{name:'Recall villager'}));
+ const recalled=await status(p,'Nether');
+ assert.equal(recalled.trip,null);assert.equal(recalled.people[0].realm,'Overworld');assert.equal(recalled.people[0].home,13);
+ assert.equal(recalled.people[0].portal,false);
+ assert.equal(await card('Nether').getByRole('button',{name:'Visit Nether'}).isDisabled(),true);
+ check()
+});
