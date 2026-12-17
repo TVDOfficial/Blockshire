@@ -377,7 +377,44 @@ function walk(w,p,dt,allowFerry=true){if(w.boatTrip){boatStep(w,dt);return false
 
 function storageSites(w){let depots=buildings().filter(b=>complete(b)&&['storage','warehouse','lumber','outpost'].includes(b.type)&& (b.type!=='lumber'||Object.keys(w.carry||{}).every(k=>k==='wood'))),p=campChest(),fallback=[{x:p.x,z:p.z+.83,chest:true},...[[0,1],[1,0],[-1,0],[0,-1]].map(([x,z])=>({x:p.x+x*.95,z:p.z+z*.95,chest:true}))];let dedicated=depots.flatMap(b=>accessibleApproaches(w,b).slice(0,4).map(p=>({...p,depot:b.id}))).sort((a,b)=>dist2(w,a)-dist2(w,b));return [...dedicated,...fallback.sort((a,b)=>dist2(w,a)-dist2(w,b))]}
 function deliveryLabel(p){return p?.depot?specs[S.buildings.find(b=>b.id===p.depot)?.type]?.name||'Storage':'Town supplies'}
-function dropPoint(w){let cached=w.dropChoice;if(w.dropRevision!==navRevision){delete w.dropChoice;delete w.dropRetry;delete w.dropFailures;w.dropRevision=navRevision;cached=null}w.dropFailures??={};let key=p=>[p.depot||'camp',p.x,p.z].join('|');if(cached&&walkable(cached.x,cached.z)&&w.route!==null)return cached;if(cached&&w.route===null&&w.dropAttempted){w.dropFailures[key(cached)]=S.elapsed+20;delete w.dropChoice;cached=null}if(S.elapsed<(w.dropRetry||0))return null;w.dropRetry=S.elapsed+1;let candidates=storageSites(w).filter(p=>(w.dropFailures[key(p)]||0)<=S.elapsed);w.dropChoice=candidates.find(p=>exactRoute(w,p)!==null)||null;w.dropAttempted=false;return w.dropChoice}
+// A completed Town Hall is still the settlement's storage when its crate
+// approaches become boxed in. Reuse the normal footprint approaches, but
+// require a clear last step toward the actual facade, not a drop through a wall.
+let hallStorageApproachCache=null;
+function hallStorageApproaches(){
+ const hall=civicCore();if(!hall||!complete(hall))return [];
+ if(hallStorageApproachCache?.state===S&&hallStorageApproachCache.revision===navRevision&&hallStorageApproachCache.hall===hall)return hallStorageApproachCache.sites;
+ const edge=specs[hall.type].size/2+ACTOR_RADIUS+.04;
+ const sites=accessibleApproaches(hall,hall).filter(p=>{
+  const dx=p.x-hall.x,dz=p.z-hall.z,side=Math.abs(dx)>Math.abs(dz);
+  const x=side?hall.x+Math.sign(dx)*edge:p.x,z=side?p.z:hall.z+Math.sign(dz)*edge;
+  return walkable(x,z)&&segmentClear(p.x,p.z,x,z)
+ }).map(p=>({...p,depot:hall.id}));
+ hallStorageApproachCache={state:S,revision:navRevision,hall,sites};
+ return sites
+}
+function hallStorageDrop(w,key){
+ const candidates=hallStorageApproaches().filter(p=>(w.dropFailures[key(p)]||0)<=S.elapsed).sort((a,b)=>dist2(w,a)-dist2(w,b));
+ // A crowded or disconnected hall must not cause a burst of route requests.
+ // Actual walking still has to reach a valid endpoint before unloading.
+ for(const p of candidates.slice(0,3)){
+  if(exactRoute(w,p)!==null)return p;
+  w.dropFailures[key(p)]=S.elapsed+8
+ }
+ return null
+}
+function dropPoint(w){
+ let cached=w.dropChoice;
+ if(w.dropRevision!==navRevision){delete w.dropChoice;delete w.dropRetry;delete w.dropFailures;w.dropRevision=navRevision;cached=null}
+ w.dropFailures??={};const key=p=>[p.depot||'camp',p.x,p.z].join('|');
+ if(cached&&walkable(cached.x,cached.z)&&w.route!==null)return cached;
+ if(cached&&w.route===null&&w.dropAttempted){w.dropFailures[key(cached)]=S.elapsed+20;delete w.dropChoice}
+ if(S.elapsed<(w.dropRetry||0))return null;
+ w.dropRetry=S.elapsed+1;
+ const candidates=storageSites(w).filter(p=>(w.dropFailures[key(p)]||0)<=S.elapsed);
+ w.dropChoice=candidates.find(p=>exactRoute(w,p)!==null)||hallStorageDrop(w,key);
+ w.dropAttempted=false;return w.dropChoice
+}
 function finishBuilding(b){delete b.accessRoad;debugLog('construction','Completed '+b.type,{building:b.id,x:b.x,z:b.z,level:levelOf(b)});worldSound('complete',b,.85);b.progress=1;navRevision++;objectsDirty=true;if(b.type==='treefarm'&&!b.relocating)b.timberReady=S.elapsed+3*DAY_SECONDS;delete b.relocating;if(specs[b.type].cat==='Roads'&&!['sign','harbor'].includes(b.type)){S.roads=S.roads.filter(r=>!(r.realm===b.realm&&r.x===b.x&&r.z===b.z));S.roads.push({x:b.x,z:b.z,type:isBridge(b.type)?'bridge':b.type,realm:b.realm,...(isBridge(b.type)?{material:b.type}: {})});S.buildings=S.buildings.filter(r=>r!==b);navRevision++;markDevelopment();terrainDirty=true;if(selected?.id===b.id)selected=null;log(specs[b.type].name+' completed.');return}log(`${specs[b.type].name} completed.`);if(b.type==='nether'&&!S.unlocks.includes('Nether'))S.unlocks.push('Nether');if(b.type==='end'&&!S.unlocks.includes('End'))S.unlocks.push('End');if(b.type==='house'){syncHousing();toast('Cottage ready! A vacant home attracts a new settler.');}else toast(`${specs[b.type].name} completed.`)}
 function nightHours(){return S.time>=BEDTIME||S.time<SUNRISE}
 function lampsOn(){return R()==='Overworld'&&(S.time>=SUNSET||S.time<SUNRISE)}function nightLight(){return lampsOn()?(S.time>=SUNSET?.45+.55*clamp((S.time-SUNSET)/2,0,1):.45+.55*clamp((SUNRISE-S.time)/2,0,1)):0}
@@ -1880,9 +1917,13 @@ function moveTouchGhost(e,grab){
  hover=next;overlayKey='';touchBuildStatusKey='';renderTouchPlacement()
 }
 function touchPreviewAt(p){if(!touchPlacement()||!p)return false;clearLine();hover={...p};const options=$('touchBuildDock')?.querySelector('details');if(options)options.open=false;overlayKey='';touchBuildStatusKey='';renderTouchPlacement();return true}
-function placementPlayArea(){
- const r=canvas.getBoundingClientRect(),dock=$('touchBuildDock').getBoundingClientRect(),header=document.querySelector('.top .res').getBoundingClientRect();
- const side=dock.width>0&&dock.width<r.width*.6,top=Math.max(r.top+14,header.bottom+14);
+function placementViewport(){
+ const r=canvas.getBoundingClientRect(),dockEl=$('touchBuildDock'),dock=dockEl.getBoundingClientRect(),header=document.querySelector('.top .res').getBoundingClientRect();
+ return {r,dockEl,dock,side:dock.width>0&&dock.width<r.width*.6,top:Math.max(r.top+14,header.bottom+14)}
+}
+function placementPlayArea(view=placementViewport()){
+ // Keep a dependable clear rectangle for Find and for the full-width portrait dock.
+ const {r,dock,top,side}=view;
  return {left:r.left+16,right:Math.max(r.left+70,side?dock.left-16:r.right-16),top,bottom:Math.max(top+34,!side&&dock.height?dock.top-12:r.bottom-18)}
 }
 function placementScreenPoint(p){
@@ -1895,10 +1936,38 @@ function placementAreaPoint(){
  return [(a.left+a.right)*.5,(a.top+a.bottom)*.5]
 }
 function placementVisible(p,drawn=null){
- const a=placementPlayArea(),r=canvas.getBoundingClientRect(),project=projectionOverlay(r.width,r.height);
- const visible=(q,h)=>{const v=project([q.x,h,q.z]);return !!v&&v[0]+r.left>=a.left&&v[0]+r.left<=a.right&&v[1]+r.top>=a.top&&v[1]+r.top<=a.bottom};
- if(drawn){for(const q of drawn.cells.values())if(visible(q,ground(q.x,q.z)+.12))return true;return false}
- return !!p&&visible(p,foundationHeight(p.x,p.z,specs[mode].size)+.08)
+ const view=placementViewport(),{r,dockEl,dock,top,side}=view,project=projectionOverlay(r.width,r.height);
+ // Portrait retains its existing anchor bounds. With a side dock the world
+ // extends above and beside it, so use the full canvas and subtract the actual obstruction.
+ const bounds=side?{left:r.left+16,right:r.right-16,top,bottom:r.bottom-18}:placementPlayArea(view);
+ const blocked=side?[dock]:[],options=side&&dockEl.querySelector('details[open]>div');
+ if(options)blocked.push(options.getBoundingClientRect());
+ const covered=(left,up,right,bottom)=>blocked.some(b=>b.width&&b.height&&left<b.right+8&&right>b.left-8&&up<b.bottom+8&&bottom>b.top-8);
+ function point(q,h){
+  const v=project([q.x,h,q.z]);return v?[v[0]+r.left,v[1]+r.top]:null
+ }
+ function visible(q,h){
+  const at=point(q,h);if(!at)return false;
+  const [x,y]=at;return x>=bounds.left&&x<=bounds.right&&y>=bounds.top&&y<=bounds.bottom&&!covered(x,y,x,y)
+ }
+ if(drawn){
+  // Long routes do not need to fit on-screen, but some of the preview must be visible.
+  for(const q of drawn.cells.values())if(visible(q,ground(q.x,q.z)+.12))return true;
+  return false
+ }
+ if(!p)return false;
+ const size=specs[mode].size,floorY=foundationHeight(p.x,p.z,size)+.08;
+ if(!visible(p,floorY))return false;
+ if(!side)return true;
+ // Keep the staged centre in view as before, but reject a ground footprint
+ // that really overlaps the side controls even if the centre is clear.
+ let left=Infinity,up=Infinity,right=-Infinity,bottom=-Infinity;
+ const half=size*.5;
+ for(const dx of [-half,half])for(const dz of [-half,half]){
+  const v=point({x:p.x+dx,z:p.z+dz},floorY);if(!v)return false;
+  left=Math.min(left,v[0]);up=Math.min(up,v[1]);right=Math.max(right,v[0]);bottom=Math.max(bottom,v[1])
+ }
+ return !covered(left,up,right,bottom)
 }
 function refocusPlacement(p){
  if(!p)return;
@@ -1935,6 +2004,7 @@ function renderTouchPlacement(){
  $('touchBuildRotate').hidden=!canRotateBlueprint(mode);$('touchBuildLength').hidden=!sizedPath(mode);$('touchBuildLength').textContent='Length '+pathSize;$('touchBuildDraw').hidden=!lineTool();$('touchBuildDraw').textContent=touchBuildDrawing?'Drawing on':'Draw line';$('touchBuildDraw').classList.toggle('draw-active',touchBuildDrawing);$('touchBuildDraw').setAttribute('aria-pressed',String(touchBuildDrawing));$('touchBuildGrid').textContent=placementGrid?'Grid on':'Grid off';$('touchBuildSnap').textContent=tileStructure(mode)?'Tile snap':placementSnap?'Snap on':'Snap off';$('touchBuildSnap').disabled=tileStructure(mode);
  $('touchBuildHint').textContent=touchBuildDrawing?'Drag to draw. Pinch to move the camera.':touchCanGrabPreview()?'Drag the preview to move it. Drag elsewhere to pan or pinch to zoom.':'Tap ground to move preview. Drag to pan; pinch to zoom.';
 }
+$('touchBuildDock').querySelector('details').addEventListener('toggle',()=>{if(touchPlacement())renderTouchPlacement()});
 window.touchBuildConfirm=()=>{if(!touchPlacement()||drag||touchPoints.size)return;let check=touchPlacementCheck();if(check.err){toast(check.err);return}if(!placementVisible(check.p,lineDraw)){toast('Tap Find to see the preview before building.');return}if(check.line){window.buildDrawnLine();hover=null;touchInitPreview();return}let type=mode,p=check.p;if(sizedPath(type)&&pathSize>1){let cells=pathCells(p.x,p.z);for(let cell of cells)if(!build(type,cell.x,cell.z))break}else if(!build(type,p.x,p.z))return;
  if(mode&&specs[mode]){hover=null;touchInitPreview()}else{window.gameHUD?.hidePanels();selected=null;renderSelection(true);toast((specs[type]?.name||'Construction')+(type==='townmove'?' moved':' · work queued'))}saveGame(true);window.gameHUD?.sync();renderTouchPlacement()};
 window.touchBuildLength=()=>window.setPathSize(pathSize%3+1);
