@@ -46,7 +46,7 @@ test('Nether surface quartz is visible and mineable without a Mine, both manuall
  await p.evaluate(()=>{S.unlocks.push('Nether');S.buildings.push({id:11,type:'nether',realm:'Overworld',x:-4,z:3.5,progress:1,hp:100,level:1,rotation:0});navRevision++;realmUI()});
  await p.locator('button[onclick="travel(\'Nether\')"]').click();
  const fixture=await p.evaluate(()=>{
-  speed=0;closeModal();S.time=12;S.r.quartz=0;S.r.ore=0;
+  speed=0;closeModal();S.time=12;S.r.quartz=0;S.r.ore=12;S.storageMaterialLimits={ore:12};
   const w=S.workers[0];w.realm='Nether';Object.assign(w,{role:'Idle',primaryRole:'Idle'});
   const nodes=makeNodes(R()),stock=nodes.filter(n=>n.type==='quartz'&&manualHarvestTerritory(n)&&!resourceOverlapsOwned(n)&&!harvestRestriction(n));
   let chosen=null;
@@ -61,20 +61,17 @@ test('Nether surface quartz is visible and mineable without a Mine, both manuall
   if(!chosen)throw Error('No natural border quartz connected to the camp');
   const {n,point}=chosen;
   Object.assign(w,point);clearWorkerRoute(w);
-  const ore=nodes.find(q=>q.type==='ore'&&own(q.x,q.z));
   const far=nodes.find(q=>q.type==='quartz'&&!manualHarvestTerritory(q)&&dist2(q,townPosition())<45);
   const wetCandidate={id:'Nether:qa-wet-quartz',x:13,z:-6,type:'quartz'};
   navRevision++;
   const covers=lod=>batches(()=>sceneryNode(n,0,lod,3)).length;
-  selected={kind:'resource',id:ore.id};revealInspector();renderUI();
-  return {id:n.id,point,far:harvestRestriction(far),wet:wet(wetCandidate.x,wetCandidate.z)&&gatheringApproaches(wetCandidate,wetCandidate).length===0,
+  const wildTypes=[...new Set(nodes.map(n=>n.type))];
+  return {id:n.id,point,wildTypes,far:harvestRestriction(far),wet:wet(wetCandidate.x,wetCandidate.z)&&gatheringApproaches(wetCandidate,wetCandidate).length===0,
    art:[covers(0),covers(2)],noMine:jobBuildings('Miner',R()).length};
  });
- assert.equal(fixture.noMine,0);assert.match(fixture.far,/Outside gathering range/);assert.equal(fixture.wet,true);
+ assert.equal(fixture.noMine,0);assert.ok(!fixture.wildTypes.some(k=>['ore','food','wood'].includes(k)));assert.match(fixture.far,/Outside gathering range/);assert.equal(fixture.wet,true);
  assert.ok(fixture.art[0]>0&&fixture.art[1]>fixture.art[0]);
  const inspector=p.locator('#selection');
- await inspector.getByText('Ore deposit',{exact:true}).waitFor();
- await inspector.getByText(/same stockpile as Overworld ore/).waitFor();
  await p.evaluate(id=>{selected={kind:'resource',id};revealInspector();renderUI()},fixture.id);
  await inspector.getByText('Quartz deposit',{exact:true}).waitFor();
  await inspector.getByText(/quartz roads, bridges and the End portal/).waitFor();
@@ -94,11 +91,18 @@ test('Nether surface quartz is visible and mineable without a Mine, both manuall
   const canAssign=setRole(w,'Miner');syncJobs();
   const assigned={role:w.role,site:assignedWorkplace(w)?.id??null,candidates:gatheringCandidates(w,'Miner').length};
   await step(()=>S.r.quartz>=8);
-  return {first,canAssign,assigned,stock:{quartz:S.r.quartz,ore:S.r.ore},manual:w.manualOrder??null,quest:realmQuestState('Nether').delivered,why:w.waitReason};
+  const stock={quartz:S.r.quartz,ore:S.r.ore};
+  const legacy={realm:'Nether',level:2,cart:{state:'ready',progress:0},mineLoad:{ore:3}};
+  const legacyEligible=mineCartCanUnload(legacy);
+  const pickedUp=takeMineCart(w,legacy);
+  depositCargo(w,null);
+  return {first,canAssign,assigned,stock,manual:w.manualOrder??null,quest:realmQuestState('Nether').delivered,why:w.waitReason,
+   output:mineYield(legacy,false),legacy:{legacyEligible,pickedUp,stock:S.r.ore,remaining:loadCount(mineLoad(legacy))}};
  },fixture);
- assert.equal(result.first.quartz,4,JSON.stringify(result));assert.equal(result.first.ore,1);
+ assert.equal(result.first.quartz,4,JSON.stringify(result));assert.equal(result.first.ore,12);
  assert.equal(result.first.role,'Idle');assert.equal(result.first.depleted,true);assert.equal(result.first.permanent,false);
  assert.equal(result.canAssign,true);assert.deepEqual(result.assigned,{role:'Miner',site:null,candidates:1});
- assert.deepEqual(result.stock,{quartz:8,ore:2},JSON.stringify(result));assert.equal(result.manual,null);assert.equal(result.quest,true);
+ assert.deepEqual(result.stock,{quartz:8,ore:12},JSON.stringify(result));assert.equal(result.manual,null);assert.equal(result.quest,true);
+ assert.deepEqual(result.output,{quartz:6});assert.deepEqual(result.legacy,{legacyEligible:true,pickedUp:true,stock:15,remaining:0});
  assert.deepEqual(errors,[]);
 });
