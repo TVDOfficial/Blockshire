@@ -69,6 +69,13 @@ for (const mobile of [false,true]) test('redstone workshop on '+(mobile?'touch':
  await on.click();
  await page.evaluate(id=>selectBuilding(id),ids.lamp);
  await selection.getByText('Powered · signal 13/15',{exact:true}).waitFor();
+ await page.evaluate(id=>selectBuilding(id),ids.wire);
+ await selection.getByRole('button',{name:'Rotate 90°',exact:true}).click();
+ await selection.getByText('Unpowered',{exact:true}).waitFor();
+ A.equal(await page.evaluate(id=>isPowered(S.buildings.find(b=>b.id===id)),ids.lamp),false);
+ await selection.getByRole('button',{name:'Rotate 90°',exact:true}).click();
+ A.equal(await page.evaluate(id=>isPowered(S.buildings.find(b=>b.id===id)),ids.lamp),true);
+ await page.evaluate(id=>selectBuilding(id),ids.lamp);
  await selection.getByRole('button',{name:'Find powering lever'}).click();
  await selection.getByRole('button',{name:'Switch off',exact:true}).waitFor();
  A.equal(await page.evaluate(()=>S.progression.journal.wiredLamp),true);
