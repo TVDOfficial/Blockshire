@@ -1444,6 +1444,7 @@ function mineProspect(b,room){
  return true
 }
 function recordDeepMineDelivery(w,resource,count){
+ recordRealmQuestDelivery(w,resource,count);
  if(!w.deepMineCargo||count<=0)return;
  if(resource==='iron')deepMiningRecord().deepMineIronDelivered=true;
  if(resource==='diamonds')deepMiningRecord().deepMineDiamondDelivered=true
@@ -2310,10 +2311,89 @@ function realmTripsTick(dt){
    else t.deadline+=dt;
    if(b.progress<1)continue;
    withRealm(realm,()=>finishBuilding(b));setHome(w,b);w.phase='seek';delete w.regionalDuty;delete w.waitReason;delete journal.trips[realm];clearWorkerRoute(w);
-   log(w.name+' founded the '+realm+' outpost.');saveGame(true);uiDirty=true
+   markRealmQuest(realm,'founded');log(w.name+' founded the '+realm+' outpost.');saveGame(true);uiDirty=true
   }
  }
 }
+const REALM_QUESTS={
+ Nether:{id:'netherQuest',type:'nether',title:'Into the Nether',resource:'quartz',label:'quartz',terrain:'Watch for lava and use clear dry approach tiles. Your outpost mine can supply quartz for the End portal.'},
+ End:{id:'endQuest',type:'end',title:'Beyond the End portal',resource:'gems',label:'gems',terrain:'Explore the pale terrain from the landing. An outpost mine can recover rare gems.'}
+};
+function realmQuestState(realm){
+ const quest=REALM_QUESTS[realm];if(!quest)return null;
+ const j=S.progression.journal??={},log=realmJournal(),gate=realmPortal(realm),outpost=outpostCottage(realm);
+ const trip=log.trips[realm],report=log.reports[realm],pendingPortal=S.buildings.find(b=>b.realm==='Overworld'&&b.type===quest.type&&b.hp>0&&!complete(b));
+ const local=S.workers.filter(w=>w.realm===realm&&w.hp>0&&!isChild(w)&&!w.regionalDuty);
+ const mine=S.buildings.find(b=>b.realm===realm&&b.type==='mine'&&b.hp>0&&complete(b)),mineOrder=!mine&&S.buildings.find(b=>b.realm===realm&&b.type==='mine'&&b.hp>0&&!complete(b));
+ const flags=j[quest.id]||{},built=!!(gate||S.unlocks.includes(realm)),visited=!!(flags.visited||R()===realm||report||outpost);
+ const surveyed=!!(report||outpost),founded=!!(flags.founded||outpost),delivered=!!flags.delivered;
+ const expeditionDone=built&&visited&&surveyed&&founded,done=expeditionDone&&(!local.length||delivered);
+ const opened=!techLocked(quest.type)||built||R()===realm||!!trip;
+ return {...quest,gate,pendingPortal,built,visited,surveyed,founded,report,trip,outpost,local,mine,mineOrder,delivered,done,opened};
+}
+function markRealmQuest(realm,key){
+ const quest=REALM_QUESTS[realm];if(!quest)return;
+ const flags=((S.progression.journal??={})[quest.id]??={});
+ if(flags[key])return;flags[key]=true;uiDirty=true;
+}
+function recordRealmQuestDelivery(w,resource,count){
+ if(count>0&&REALM_QUESTS[w.realm]?.resource===resource)markRealmQuest(w.realm,'delivered');
+}
+function realmQuestOpenings(){
+ return Object.keys(REALM_QUESTS).map(realm=>{
+  const q=realmQuestState(realm);
+  return {id:q.id,title:q.title,realm,ready:q.opened&&!q.done,open:()=>window.openRealmQuest(realm)}
+ })
+}
+function realmQuestLinks(){
+ return Object.keys(REALM_QUESTS).filter(realm=>realmQuestState(realm).opened).map(realm=>'<button type="button" onclick="openRealmQuest(\''+realm+'\')">'+REALM_QUESTS[realm].title+'</button> ').join('')
+}
+function realmQuestAction(realm,q){
+ const button=(text,code)=>'<button type="button" class="gold" onclick="'+code+'">'+text+'</button>';
+ const local=R()===realm,home=R()==='Overworld',returnHome=button('Return to Overworld',"travel('Overworld')");
+ const visit=button('Visit '+realm,"travel('"+realm+"')");
+ if(!home&&!local)return returnHome;
+ if(q.done)return local?returnHome:button('Open Realms','openRealms()');
+ if(!q.gate){
+  if(!home)return returnHome;
+  if(q.pendingPortal)return button('Locate portal construction','focusRealmQuestSite('+q.pendingPortal.id+')');
+  if(!techLocked(q.type))return button('Review '+specs[q.type].name+' blueprint',"questNavigate('"+q.type+"')");
+  return '';
+ }
+ if(!q.visited)return local?'':visit;
+ if(!q.surveyed||!q.founded){
+  if(!home)return returnHome;
+  if(q.trip)return button('View expedition','openRealms()');
+  return !q.surveyed?button('Choose a scout','openRealms()'):button('Review outpost expedition','openRealms()');
+ }
+ if(!local)return visit;
+ if(!q.mine)return q.mineOrder?button('Locate mine construction','focusRealmQuestSite('+q.mineOrder.id+')'):button('Review Mine blueprint',"questNavigate('mine')")+' <button type="button" onclick="questNavigate(\'expand\')">Open expansion map</button>';
+ const miner=q.local.find(w=>w.role==='Miner')||q.local.find(w=>w.role==='Idle')||q.local[0];
+ return miner?button('Choose a local Miner','openRealmQuestMiner('+miner.id+')'):'';
+}
+window.openRealmQuestMiner=id=>{
+ const w=workers().find(w=>w.id===id&&w.hp>0&&!isChild(w)&&!w.regionalDuty);if(!w)return;
+ closeModal();returnToTownForQuest();window.openWorkerProfession(id)
+};
+window.focusRealmQuestSite=id=>{
+ const b=buildings().find(b=>b.id===id&&b.hp>0);
+ if(b)onboardingAction({kind:'construction',building:b});
+};
+window.openRealmQuest=realm=>{
+ const q=realmQuestState(realm);if(!q?.opened)return;
+ const mineCost=costText(specs.mine.cost),portalCopy=q.gate?'Portal is ready.':q.pendingPortal?'A Builder must finish the queued portal.':(q.built?'This portal was completed before; restore a working Overworld portal. ':'')+'Build in the Overworld under Build → Realms. Cost: '+costText(specs[q.type].cost)+'.';
+ const rows=[
+  [q.built,'Build the '+realm+' portal',portalCopy],
+  [q.visited,'Visit '+realm,'Travel through the completed portal. Visiting moves your camera, not your villagers. '+q.terrain],
+  [q.surveyed,'Bring back a resource survey',q.report?'Survey returned on day '+q.report.day+'.':q.trip?'Expedition underway. Follow the villager’s status in Realms.':'From the Overworld, open Realms and send a spare idle adult. The scout returns with a report; they do not settle there.'],
+  [q.founded,'Found an outpost cottage','After the survey, send an available Builder from Realms. They construct the cottage and settle there. Cost: '+costText(specs.house.cost)+'.']
+ ];
+ if(q.local.length||q.delivered)rows.push([q.delivered,'Deliver '+q.label+' in '+realm,'Build a local level 1 Mine ('+mineCost+'), assign a resident as Miner, and let them deliver '+q.label+' to local supplies. You can also order a reachable deposit mined on claimed land. If the Mine won’t fit, clear a 4 × 4 site or claim another dry plot. Leave room for '+q.label+' in storage.']);
+ const panel=rows.map(([done,title,body])=>'<section class="upgrade-box"><b>'+(done?'✓ ':'○ ')+escapeText(title)+'</b><p>'+escapeText(body)+'</p></section>').join('');
+ modal('<div class="eyebrow">Optional realm quest</div><h1>'+q.title+'</h1>'+panel+(q.done?'<p class="good">✓ Expedition complete</p>':'')+
+  realmQuestAction(realm,q)+' <button type="button" onclick="openObjectives()">Quest journal</button>');
+};
+window.openRealms=realmUI;
 function realmUI(){
  const j=realmJournal(),details={Nether:'Lava rivers, quartz and ore',End:'Pale terrain, rare gems and ore'};
  const cards=Object.keys(PORTAL_REALMS).map(realm=>{
@@ -2323,7 +2403,7 @@ function realmUI(){
   const actions=inCapital&&portal&&!trip?'<div class="goal-actions"><button onclick="openRealmDispatch(\''+realm+'\',false)" '+(!people.length?'disabled':'')+'>Send scout</button>'+(outpost?'<button onclick="openRealmDispatch(\''+realm+'\',false,true)" '+(!people.length?'disabled':'')+'>Send visitor</button>':'')+(found?'<button onclick="openRealmDispatch(\''+realm+'\',true)" '+(!settlers.length||!can(specs.house.cost)?'disabled':'')+'>Found outpost · '+costText(specs.house.cost)+'</button>':'')+'</div>'+(!people.length?'<p class="muted">Leave an adult at home and free an idle villager to travel.</p>':'')+(found&&!settlers.length?'<p class="muted">Founding requires a spare idle adult with no household to leave behind.</p>':''):'';
   return '<section class="life-card"><h3>'+title+'</h3><p>'+details[realm]+'</p><p>'+(!portal?'Complete and maintain an Overworld '+realm+' portal.':outpost?'Outpost cottage ready · '+residents(outpost).length+' resident(s)':pending&&!trip?'Outpost cottage is queued. Visit this realm and assign a Builder to finish it.':'Portal ready')+'</p>'+
    (trip?'<p>'+escapeText(worker?.name||'Scout')+' · '+escapeText(worker?.waitReason||'Preparing to depart')+'</p><button onclick="recallRealmTrip(\''+realm+'\')">Recall villager</button>':'')+survey+actions+
-   '<button onclick="travel(\''+realm+'\')" '+(!portal||R()===realm?'disabled':'')+'>'+(R()===realm?'Current realm':outpost?'Visit '+realm+' outpost':'Visit '+realm)+'</button></section>'
+   '<button onclick="travel(\''+realm+'\')" '+(!portal||R()===realm?'disabled':'')+'>'+(R()===realm?'Current realm':outpost?'Visit '+realm+' outpost':'Visit '+realm)+'</button>'+(realmQuestState(realm).opened?'<button type="button" onclick="openRealmQuest(\''+realm+'\')">View realm quest</button>':'')+'</section>'
  }).join('');
  modal('<div class="eyebrow">Beyond the Overworld</div><h1>Realms</h1><p>Visit without moving villagers. Send a spare idle adult to scout and return with a resource report. Once surveyed, send an available Builder to establish the first outpost cottage.</p>'+(R()!=='Overworld'?'<button class="gold" onclick="travel(\'Overworld\')">Return to Overworld</button>':'')+cards+'<button onclick="closeModal()">Close</button>');
 }
@@ -2349,7 +2429,7 @@ window.travel=realm=>{
  resetTools();window.gameHUD?.hidePanels();selected=null;S.realm=realm;terrainDirty=objectsDirty=uiDirty=true;navRevision++;home();
  const outpost=outpostCottage(realm);
  if(outpost&&realm!=='Overworld'){target=[outpost.x,ground(outpost.x,outpost.z),outpost.z];distance=17}
- log(realm==='Overworld'?'Returned to the Overworld.':'Visited the '+realm+(outpost?' outpost.':'.'));
+ markRealmQuest(realm,'visited');log(realm==='Overworld'?'Returned to the Overworld.':'Visited the '+realm+(outpost?' outpost.':'.'));
  closeModal();saveGame(true);renderUI()
 };
 function audioControls(expanded=false,heading=true){
@@ -2633,7 +2713,7 @@ function familyQuestCottage(){const homes=familyHouses('Overworld');return homes
 window.focusFamilyQuestCottage=()=>{if(R()!=='Overworld')return toast('Return to the Overworld first.');const b=familyQuestCottage();if(!b)return window.goalAction('house');return onboardingAction({kind:'construction',building:b})};
 window.openStartFamilyQuest=()=>{const done=startFamilyDone(),homes=familyHouses('Overworld'),people=localFamilyAdults(),housed=people.filter(w=>houseFor(w)).length;const room=homes.some(b=>levelOf(b)>=2),pending=homes.some(b=>levelOf(b)<2&&b.upgrade?.to>=2);const checks=[{ok:housed>=2,text:housed>=2?'Two adults have homes':'House two adult villagers ('+housed+' / 2)'},{ok:room,text:room?'Level 2 cottage ready':pending?'Finish the cottage upgrade already under way':'Upgrade an occupied cottage to level 2'},{ok:done,text:'A family shares a cottage'}];modal('<div class="eyebrow">Optional quest · Households</div><h1>'+START_FAMILY_TITLE+'</h1>'+(done?'<div class="goal-progress good">✓ Completed</div><p>A family has shared a home in your settlement.</p>':'<p>Give your villagers room to start a family. This quest does not affect story progression.</p>'+checks.map(({ok,text})=>'<div class="goal-req '+(ok?'good':'')+'">'+(ok?'✓ ':'○ ')+escapeText(text)+'</div>').join('')+'<p>Keep both adults housed and let the game run. Compatible, unrelated single adults can partner up on their own after at least one in-game day as residents. Keep a vacant cottage for new arrivals if nobody can pair yet.</p><p>Children are not required. Level 3 cottages can later make room for children when there is enough food and spare population capacity.</p>'+(R()!=='Overworld'?'<button class="gold" onclick="travel(\'Overworld\')">Return to Overworld</button>':'<button class="gold" onclick="focusFamilyQuestCottage()">'+(homes.length?'Locate cottage':'Open cottage blueprint')+'</button>'))+' <button onclick="openFamilies()">View households</button> <button onclick="openVillagePractice()">Village projects</button>')};
 function villagePracticeVisible(q){if(q.id==='treefarm')return practiceDone(q)||treeFarmPracticePending();return practiceDone(q)||(R()==='Overworld'&&(!techLocked(q.type)||q.id==='storage'&&storageQuestOffered()))}
-function villagePracticeLink(){return startFamilyReady()||VILLAGE_PRACTICE.some(villagePracticeVisible)?'<button onclick="openVillagePractice()">Optional village quests</button> ':''}
+function villagePracticeLink(){return (startFamilyReady()||VILLAGE_PRACTICE.some(villagePracticeVisible)?'<button onclick="openVillagePractice()">Optional village quests</button> ':'')+realmQuestLinks()}
 function villagePracticeCard(q){
  const done=practiceDone(q),lock=techLocked(q.type);
  if(done&&!S.progression?.journal?.['villagePractice_'+q.id])markVillagePractice(q.id);
@@ -2675,6 +2755,16 @@ function villagePracticeCard(q){
     buttons+='<button onclick="questNavigate(\'trade\')">Check trade</button>';
    }
   }else buttons='<button class="gold" onclick="questNavigate(\'treefarm\')">Open Tree Farm blueprint</button>';
+ }else if(q.id==='grinder'&&!done&&!lock){
+  const plant=buildings().find(b=>b.type==='grinder'&&complete(b)),pending=!plant&&buildings().find(b=>b.type==='grinder'&&b.hp>0);
+  detail='<p class="muted">Build cost: '+costText(specs.grinder.cost)+'.</p>';
+  if(plant){
+   detail+='<p class="muted">'+(isPowered(plant)?'Powered · wait for a production cycle and keep storage space for the haul.':'Unpowered · place a lever at the grinder or connect it with redstone wire, then switch the lever on.')+'</p>';
+   buttons='<button onclick="focusRealmQuestSite('+plant.id+')">Locate Mob grinder</button>';
+  }else if(pending){
+   detail+='<p class="muted">Construction in progress. Assign a Builder to finish the grinder.</p>';
+   buttons='<button onclick="focusRealmQuestSite('+pending.id+')">Show construction</button>';
+  }else buttons='<button onclick="questNavigate(\'grinder\')">Open Mob grinder blueprint</button>';
  }else if(!done&&!lock)buttons='<button onclick="questNavigate(\''+q.type+'\')">Open '+specs[q.type].name+' blueprint</button>';
  return '<section class="upgrade-box"><b>'+(done?'✓ ':'○ ')+q.title+'</b><p>'+q.steps+'</p>'+detail+
   (!done&&lock?'<p class="muted">'+escapeText(lock)+'</p>':'')+buttons+
@@ -3129,8 +3219,8 @@ function optionalQuestOffers(forNotice=true){const project=id=>VILLAGE_PRACTICE.
 {id:'assistant',title:ASSISTANT_QUEST_TITLE,ready:assistantQuestReady()&&!assistantQuestDone()&&(!forNotice||!j.villagePractice_assistantMayorSeen),open:()=>window.openAssistantQuest()},
 {id:'mining',title:'Deep Mining',ready:chapterIndex()>=1&&!j.deepMineReward&&buildings().some(b=>b.type==='mine'&&complete(b)),open:()=>window.openDeepMining()},
 {id:'redstone',title:'Redstone workshop',ready:redstoneWorkshopUnlocked()&&!j.wiredLamp,open:()=>window.openRedstoneWorkshop()},
-{id:'grinder',title:'The first grinder haul',ready:ready('grinder'),open:()=>window.openVillagePractice('grinder')}]}
-function availableOptionalQuests(){return R()==='Overworld'?optionalQuestOffers(false).filter(q=>q.ready):[]}
+{id:'grinder',title:'The first grinder haul',ready:ready('grinder'),open:()=>window.openVillagePractice('grinder')},...realmQuestOpenings()]}
+function availableOptionalQuests(){return R()==='Overworld'?optionalQuestOffers(false).filter(q=>q.ready):realmQuestOpenings().filter(q=>q.realm===R()&&q.ready)}
 window.openAvailableOptionalQuests=()=>{
  const quests=availableOptionalQuests();
  modal('<div class="eyebrow">Quest journal</div><h1>Optional quests</h1><p>These projects do not block the main story.</p>'+
@@ -4773,7 +4863,7 @@ function tickGrinders(dt){
   if(!power.has(b.id))continue;
   if(b.type==='grinder'){
    b.grindTime=(b.grindTime||0)+dt;
-   if(b.grindTime>=25){b.grindTime-=25;let before=(S.r.gold||0)+(S.r.arrows||0)+(S.r.ore||0);add('gold',3);add('arrows',2);add('ore',1);markVillagePractice('grinder');if(!S.progression?.journal?.poweredWorkshop&&(S.r.gold||0)+(S.r.arrows||0)+(S.r.ore||0)>before&&redstoneWorkshopUnlocked())markWorkshop('poweredWorkshop');uiDirty=true}
+   if(b.grindTime>=25){b.grindTime-=25;let before=(S.r.gold||0)+(S.r.arrows||0)+(S.r.ore||0);add('gold',3);add('arrows',2);add('ore',1);const delivered=(S.r.gold||0)+(S.r.arrows||0)+(S.r.ore||0)>before;if(delivered&&!S.progression?.journal?.villagePractice_grinder){markVillagePractice('grinder');saveGame(true)}if(delivered&&!S.progression?.journal?.poweredWorkshop&&redstoneWorkshopUnlocked())markWorkshop('poweredWorkshop');uiDirty=true}
    continue
   }
   if(ironFarmBlock(b,true))continue;

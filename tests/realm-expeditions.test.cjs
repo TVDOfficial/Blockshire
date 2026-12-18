@@ -77,10 +77,16 @@ for(const [realm,mobile] of [['Nether',false],['End',true]])test(realm+' dispatc
  const {p,click,button,card,menu,close,portal,check,ready}=await launch(t,mobile);
  await portal(realm);
  const initial=await status(p,realm);
- await click(card(realm).getByRole('button',{name:'Visit '+realm,exact:true}));
+ await click(card(realm).getByRole('button',{name:'View realm quest',exact:true}));
+ const questTitle=realm==='Nether'?'Into the Nether':'Beyond the End portal';
+ await p.getByRole('heading',{name:questTitle}).waitFor();
+ await click(button('Visit '+realm));
+ assert.equal(await p.evaluate(r=>realmQuestState(r).visited,realm),true);
  let v=await status(p,realm); assert.equal(v.realm,realm);assert.deepEqual(v.people,initial.people);
  await menu();await click(button('Return to Overworld'));
  await portal(realm);
+ await click(card(realm).getByRole('button',{name:'View realm quest',exact:true}));
+ await click(button('Choose a scout'));
  await click(card(realm).getByRole('button',{name:'Send scout',exact:true}));
  await p.locator('#realmTraveller').selectOption('1');
  await click(button('Dispatch scout'));
@@ -98,6 +104,8 @@ for(const [realm,mobile] of [['Nether',false],['End',true]])test(realm+' dispatc
  assert.ok(Object.keys(surveyed.report.supplies).length);
  await portal(realm);
  assert.match(await card(realm).innerText(),/Survey · day/);
+ await click(card(realm).getByRole('button',{name:'View realm quest',exact:true}));
+ await click(button('Review outpost expedition'));
  const found=card(realm).getByRole('button',{name:/Found outpost/});
  assert.ok(await found.isDisabled(),'idle resident must not be permitted to found an outpost');
  await p.evaluate(()=>{const w=S.workers.find(w=>w.id===2);if(!assignPrimaryRole(w,'Builder'))throw Error('assign Builder failed');realmUI()});
@@ -134,9 +142,71 @@ for(const [realm,mobile] of [['Nether',false],['End',true]])test(realm+' dispatc
  assert.equal(await p.evaluate(realm=>target[0]===outpostCottage(realm).x&&target[2]===outpostCottage(realm).z,realm),true);
  await p.reload({waitUntil:'domcontentloaded'});await ready();
  assert.equal((await status(p,realm)).people[1].home,founded.house.id);
- await menu();await click(button('Return to Overworld'));
+ const resource=realm==='Nether'?'quartz':'gems';
+ await menu();await click(card(realm).getByRole('button',{name:'View realm quest',exact:true}));
+ await p.getByText('Deliver '+resource+' in '+realm,{exact:false}).waitFor();
+ await p.evaluate(r=>{speed=0;const resource=REALM_QUESTS[r].resource;S.r[resource]=1;},realm);
+ assert.equal(await p.evaluate(r=>realmQuestState(r).delivered,realm),false,'inventory is not a delivery');
+ await click(button('Review Mine blueprint'));
+ const findMine=()=>p.evaluate(()=>{
+  const w=workers().find(w=>w.id===2),spots=[];
+  for(const key of S.owned[R()]){
+   const [cx,cz]=tilecenter(key);
+   for(let x=cx-5.5;x<=cx+5.5;x++)for(let z=cz-5.5;z<=cz+5.5;z++)spots.push({x,z});
+  }
+  for(const {x,z} of spots.sort((a,b)=>dist2(w,a)-dist2(w,b)))for(let turn=0;turn<4;turn++){
+   if(canBuild('mine',x,z,null,null,turn))continue;
+   const stand=buildingEntrance({type:'mine',rotation:turn,x,z},.8);
+   if(portalLandPath(w,stand))return {x,z,turn};
+  }
+  return null
+ });
+ let localMine=await findMine();
+ if(!localMine){
+  // Ordinary adjacent expansion, paid from this isolated save's gold.
+  await p.evaluate(r=>{
+   S.r.gold=160;window.openRealmQuest(r);
+  },realm);
+  await click(button('Open expansion map'));
+  await p.evaluate(()=>{unlock(R()==='Nether'?'0,-1':'1,0');window.openRealmQuest(R())});
+  await click(button('Review Mine blueprint'));
+  localMine=await findMine();
+ }
+ assert.ok(localMine,'No legal reachable Mine footprint, even after expansion');
+ await p.evaluate(at=>{target=[at.x,ground(at.x,at.z),at.z];distance=16;hover=at;rotation=at.turn;},localMine);
+ if(mobile)await p.locator('#touchBuildConfirm').tap();
+ else{
+  const clickAt=await p.evaluate(async at=>{
+   await new Promise(r=>setTimeout(r,100));const b=canvas.getBoundingClientRect(),xy=projectionOverlay(b.width,b.height)([at.x,ground(at.x,at.z),at.z]);
+   for(let i=-14;i<=14;i++)for(let j=-14;j<=14;j++){
+    const x=Math.round(xy[0]+b.left)+i,y=Math.round(xy[1]+b.top)+j,g=rayGround(x,y),q=g&&placementPoint('mine',g);
+    if(q?.x===at.x&&q.z===at.z&&document.elementFromPoint(x,y)===canvas)return {x,y}
+   }return null
+  },localMine);
+  assert.ok(clickAt);await p.mouse.click(clickAt.x,clickAt.y);
+ }
+ assert.equal(await p.evaluate(()=>buildings().some(b=>b.type==='mine'&&!complete(b))),true);
+ const localWork=await p.evaluate(async()=>{
+  const w=workers().find(w=>w.id===2),mine=buildings().find(b=>b.type==='mine');
+  for(let i=0;i<500&&!complete(mine);i++){S.elapsed+=.22;builderTick(w,.22);if(i%6===0)await new Promise(r=>setTimeout(r,14))}
+  return [complete(mine),realmQuestState(R()).delivered,workerStatus(w)];
+ });
+ assert.deepEqual(localWork.slice(0,2),[true,false],JSON.stringify(localWork));
+ await p.evaluate(r=>window.openRealmQuest(r),realm);
+ await click(button('Choose a local Miner'));
+ await click(p.locator('[data-profession="Miner"]:visible').first());
+ const delivered=await p.evaluate(async()=>{
+  const w=workers().find(w=>w.id===2);
+  for(let i=0;i<480&&!realmQuestState(R()).delivered;i++){S.elapsed+=.22;workerTick(w,.22);if(i%6===0)await new Promise(r=>setTimeout(r,14))}
+  return [realmQuestState(R()).delivered,S.r[REALM_QUESTS[R()].resource],workerStatus(w),S.r];
+ });
+ assert(delivered[0]&&delivered[1]>1,JSON.stringify(delivered));
+ await menu();await click(card(realm).getByRole('button',{name:'View realm quest',exact:true}));
+ await p.getByText('Expedition complete',{exact:false}).waitFor();
+ await click(button('Return to Overworld'));
  assert.equal((await status(p,realm)).realm,'Overworld');
  if(mobile){
+  await p.evaluate(()=>{speed=3});
   await portal(realm);
   await click(card(realm).getByRole('button',{name:'Send visitor',exact:true}));
   await p.locator('#realmTraveller').selectOption('1');
@@ -210,4 +280,25 @@ test('old unpaid idle founding safely recalls, and paid foundations retain progr
  await portal('Nether');
  assert.match(await card('Nether').innerText(),/Outpost cottage is queued/);
  assert.equal(await card('Nether').getByRole('button',{name:/Found outpost/}).count(),0);
+});
+
+test('Portal quests appear on their original chapter unlocks, without adding story objectives',async t=>{
+ const {p,click,button,check}=await launch(t,false,'locked');
+ const set=chapter=>p.evaluate(chapter=>{
+  speed=0;S.progression.chapter=chapter;S.realmGovernment.rank=0;
+  S.unlocks=['Overworld'];S.buildings=S.buildings.filter(b=>!['nether','end'].includes(b.type));
+  S.r.quartz=0;navRevision++;renderUI();
+  return {chapter:chapterIndex(),open:realmQuestOpenings().filter(q=>q.ready).map(q=>q.id),story:storyQuests().map(q=>q.id)};
+ },chapter);
+ const early=await set(1),nether=await set(2),end=await set(3);
+ assert.deepEqual([early.open,nether.open,end.open],[[],['netherQuest'],['netherQuest','endQuest']]);
+ assert(!end.story.some(id=>/netherQuest|endQuest/.test(id)));
+ await p.evaluate(()=>window.openObjectives());
+ await click(button('Beyond the End portal'));
+ await p.getByRole('heading',{name:'Beyond the End portal'}).waitFor();
+ assert.equal(await p.getByRole('button',{name:'Visit End',exact:true}).count(),0);
+ await click(button('Review End portal blueprint'));
+ assert.equal(await p.evaluate(()=>S.r.quartz),0);
+ assert.equal(await p.evaluate(()=>buildings().some(b=>b.type==='end')),false);
+ check();
 });
