@@ -69,18 +69,18 @@ async function review(p,stock,cap=null){
 }
 for(const mobile of [false,true])test('Food relief has hysteresis and preserves an in-flight load on '+(mobile?'touch':'desktop'),async t=>{
  const {p,errors}=await launch(t,mobile),act=x=>mobile?x.tap():x.click();
- assert.deepEqual(await seed(p),{minimum:48,recovered:65});
+ assert.deepEqual(await seed(p),{minimum:48,recovered:91});
  await toggle(p,act,true);
  assert.equal((await review(p,48)).relief,null);
  assert.equal((await review(p,47,64)).relief,null);
  const start=await review(p,47);
  assert.equal(start.primary,'Idle');assert.equal(start.role,'Forager');assert(start.relief);
- assert.equal((await review(p,64)).role,'Forager');
+ assert.equal((await review(p,90)).role,'Forager');
  const staged=await p.evaluate(()=>{
   const w=S.workers.find(w=>w.id===2),a=hallStorageApproaches()[0];if(!a)throw Error('no storage bay');
   Object.assign(w,{x:a.x+.06,z:a.z,phase:'return',carry:{food:6}});clearWorkerRoute(w);saveGame(true);return {x:w.x,z:w.z};
  });
- assert((await review(p,65)).relief.returning);
+ assert((await review(p,91)).relief.returning);
  await p.evaluate(()=>saveGame(true));await p.reload({waitUntil:'domcontentloaded'});
  await p.locator('#loading.hidden').waitFor({state:'attached'});
  const result=await p.evaluate(async staged=>{
@@ -107,5 +107,32 @@ test('Food relief unwinds when toggled off or when cap makes recovery impossible
  await act(button);
  assert.deepEqual(await p.evaluate(()=>{const w=S.workers.find(w=>w.id===2);return [w.role,w.primaryRole,!!w.foodRelief,w.playerProfession]}),['Woodcutter','Woodcutter',false,true]);
  assert.equal((await review(p,47)).role,'Woodcutter');
+ assert.deepEqual(errors,[]);
+});
+
+test('New villagers consume the actual daily ration once; winter and saved nights preserve the same price',async t=>{
+ const {p,errors}=await launch(t);
+ const initial=await p.evaluate(()=>({people:adults().length,food:S.r.food,daily:dailyFoodNeeded(),reserve:traderFoodReserve()}));
+ assert.equal(initial.people,1);
+ assert.equal(initial.daily,5);
+ assert.ok(initial.food>=initial.daily,'guided start can pay for the first day before gathering');
+ const days=await p.evaluate(()=>{
+  S.workers=Array.from({length:3},(_,i)=>newWorker(i));S.workers[2].ageStage='child';S.events=[];
+  S.r.food=100;S.day=1;S.time=23.99;
+  advanceClock(.02/NIGHT_RATE);
+  const spring=[S.day,S.r.food,traderFoodReserve()];
+  S.day=21;S.time=23.99;S.workers.forEach(w=>w.sleepState='camp');S.events=[];
+  const skipped=skipNight(),winter=[S.day,S.r.food,traderFoodReserve()];
+  saveGame(true);return {spring,winter,skipped};
+ });
+ assert.deepEqual(days,{spring:[2,87,13],winter:[22,70,17],skipped:true});
+ await p.reload({waitUntil:'domcontentloaded'});
+ await p.locator('#loading.hidden').waitFor({state:'attached'});
+ const low=await p.evaluate(()=>{
+  speed=0;closeModal();
+  const afterReload=[S.day,S.r.food];S.r.food=2;S.time=23.99;advanceClock(.02/NIGHT_RATE);
+  return {afterReload,afterShortage:[S.day,S.r.food]};
+ });
+ assert.deepEqual(low,{afterReload:[22,70],afterShortage:[23,0]});
  assert.deepEqual(errors,[]);
 });
