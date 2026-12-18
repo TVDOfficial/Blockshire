@@ -98,7 +98,11 @@ for(const [realm,mobile] of [['Nether',false],['End',true]])test(realm+' dispatc
  assert.ok(Object.keys(surveyed.report.supplies).length);
  await portal(realm);
  assert.match(await card(realm).innerText(),/Survey · day/);
- await click(card(realm).getByRole('button',{name:/Found outpost/}));
+ const found=card(realm).getByRole('button',{name:/Found outpost/});
+ assert.ok(await found.isDisabled(),'idle resident must not be permitted to found an outpost');
+ await p.evaluate(()=>{const w=S.workers.find(w=>w.id===2);if(!assignPrimaryRole(w,'Builder'))throw Error('assign Builder failed');realmUI()});
+ assert.equal(await found.isDisabled(),false);
+ await click(found);
  await p.locator('#realmTraveller').selectOption('2');
  if(!mobile)await p.evaluate(()=>{
   // Isolated recorded idle position that formerly reproduced a corner stall.
@@ -121,7 +125,7 @@ for(const [realm,mobile] of [['Nether',false],['End',true]])test(realm+' dispatc
  await p.evaluate(()=>{speed=3}); // accelerate the same movement/build simulation while waiting
  try{await p.waitForFunction(realm=>!!outpostCottage(realm)&&!realmJournal().trips[realm],realm,{timeout:21000})}
  catch(e){t.diagnostic(JSON.stringify(await p.evaluate(realm=>({trip:realmJournal().trips[realm],staff:S.workers.map(w=>[w.id,w.realm,w.x,w.z,w.waitReason]),site:S.buildings.filter(b=>b.realm===realm),time:S.time,speed,r:S.r,log:S.log}),realm)));throw e}
- const founded=await status(p,realm);assert.equal(founded.house.portalOutpost,true);assert.equal(founded.people[1].home,founded.house.id);
+ const founded=await status(p,realm);assert.equal(founded.house.portalOutpost,true);assert.equal(founded.people[1].home,founded.house.id);assert.equal(founded.people[1].job,'Builder');
  assert.equal(await p.evaluate(realm=>withRealm(realm,()=>{const h=outpostCottage(realm);return !footprintCells(h.x,h.z,4).some(p=>wet(p.x,p.z))}),realm),true);
  assert.equal(founded.people[1].realm,realm);assert.equal(founded.people[2].job,'Woodcutter');assert.equal(founded.people[2].realm,'Overworld');
  await portal(realm);
@@ -164,6 +168,7 @@ test('blocked and recalled trips do not spend materials, strand people or count 
  const {p,click,button,card,portal,check}=await launch(t,false);
  await p.evaluate(()=>{realmJournal().reports.Nether={day:1,supplies:{quartz:2}};renderUI()}); // previously surveyed fixture
  await portal('Nether');
+ await p.evaluate(()=>{const w=S.workers.find(w=>w.id===2);if(!assignPrimaryRole(w,'Builder'))throw Error('assign Builder failed');realmUI()});
  await click(card('Nether').getByRole('button',{name:/Found outpost/}));
  await p.locator('#realmTraveller').selectOption('2');await click(button('Dispatch settler'));
  assert.ok((await status(p,'Nether')).trip,await p.locator('#toast').textContent());
@@ -183,4 +188,26 @@ test('blocked and recalled trips do not spend materials, strand people or count 
  assert.equal(recalled.people[0].portal,false);
  assert.equal(await card('Nether').getByRole('button',{name:'Visit Nether'}).isDisabled(),true);
  check()
+});
+
+test('old unpaid idle founding safely recalls, and paid foundations retain progress without another settler order',async t=>{
+ const {p,click,card,portal}=await launch(t,false);
+ const result=await p.evaluate(()=>{
+  const w=S.workers[1],j=realmJournal(),realm='Nether',gate=realmPortal(realm),home={x:w.x,z:w.z,house:w.homeId},approach={x:w.x,z:w.z},landing=portalLand(realm);
+  const order={kind:'found',worker:w.id,portal:gate.id,phase:'depart',approach,landing,plan:{x:landing.x+3,z:landing.z,approach:landing},home,deadline:S.elapsed+100};
+  w.regionalDuty='portal';j.trips[realm]={...order};
+  const stock={wood:S.r.wood,stone:S.r.stone};realmTripsTick(.01);
+  const unpaid={realm:w.realm,duty:w.regionalDuty??null,trip:!!j.trips[realm]};
+  const b={id:803,type:'house',realm,x:landing.x+3,z:landing.z,progress:.36,hp:100,level:1,rotation:0,portalOutpost:true,paidCost:{wood:15,stone:4}};S.buildings.push(b);
+  Object.assign(w,{realm,x:landing.x,z:landing.z,regionalDuty:'portal'});
+  j.reports[realm]={day:1,supplies:{quartz:1}};j.trips[realm]={...order,phase:'building',cottage:b.id};
+  realmTripsTick(.01);
+  return {unpaid,paid:{realm:w.realm,duty:w.regionalDuty??null,trip:!!j.trips[realm],progress:b.progress,cost:b.paidCost,canAssign:!jobError(w,'Builder'),available:portalCandidates(realm,true).length},stock,same:S.r.wood===stock.wood&&S.r.stone===stock.stone};
+ });
+ assert.deepEqual(result.unpaid,{realm:'Overworld',duty:null,trip:false});
+ assert.deepEqual(result.paid,{realm:'Nether',duty:null,trip:false,progress:.36,cost:{wood:15,stone:4},canAssign:true,available:0});
+ assert.ok(result.same);
+ await portal('Nether');
+ assert.match(await card('Nether').innerText(),/Outpost cottage is queued/);
+ assert.equal(await card('Nether').getByRole('button',{name:/Found outpost/}).count(),0);
 });

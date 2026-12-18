@@ -171,6 +171,9 @@ test('delegated cottage orders save a rank-eligible style without replacing the 
     if(!mayorQueue('house',pick(),w,null,tag))throw Error('Could not queue '+tag);
     return S.buildings.at(-1);
    };
+   const prior=JSON.stringify([S.r,S.buildings.length]);
+   if(mayorQueue('house',pick(),w,null,'unqualified')||JSON.stringify([S.r,S.buildings.length])!==prior)throw Error('Unqualified cottage order charged or queued');
+   if(!assignPrimaryRole(w,'Builder'))throw Error('Cannot assign qualified delegate');
    const l=life();l.styles=[0];
    const first=queue('housing');
    l.styles=[0,1,2];l.style=1;
@@ -218,6 +221,9 @@ test('320px phone shows only eligible actual models, restores the Build drawer, 
  await tile.waitFor({state:'visible'});
  await tab.tap();
  assert.equal(await page.evaluate(()=>activeQuest()?.id),'cottage');
+ await page.locator('#questGuide .quest-go').tap();
+ await page.locator('[data-recommended-role="Builder"]:visible,[data-profession="Builder"]:visible').first().tap();
+ assert.equal(await page.evaluate(()=>S.workers[0].primaryRole),'Builder');
  await page.locator('#questGuide .quest-go').tap();
  await choices.getByText('Founder cottage',{exact:true}).tap();
  await page.locator('#touchBuildDock').waitFor({state:'visible'});
