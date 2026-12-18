@@ -5,8 +5,8 @@ const {chromium}=require('playwright');
 const path=require('node:path'),http=require('node:http'),fs=require('node:fs/promises');
 const root=path.resolve(process.env.BLOCKSHIRE_DIR||path.join(__dirname,'..'));
 const allowed=new Set(['index.html','game.js','audio.js','tree-lod.js','phone-ui.css','arrival-ui.css',
- 'hud-layout.js','walk-ui.css','save-transfer.css','save-transfer-ui.js','save-preview.js','save-code.js','simulation-clock.js','pathfinding.worker.js','favicon.svg','logo.svg']);
-const mime={html:'text/html',js:'text/javascript',css:'text/css',svg:'image/svg+xml'};
+ 'hud-layout.js','walk-ui.css','save-transfer.css','save-transfer-ui.js','save-preview.js','save-code.js','simulation-clock.js','pathfinding.worker.js','favicon.svg','logo.svg','cottage-models.webp']);
+const mime={html:'text/html',js:'text/javascript',css:'text/css',svg:'image/svg+xml',webp:'image/webp'};
 let server,browser,origin;
 before(async()=>{
  server=http.createServer(async(req,res)=>{
@@ -17,18 +17,18 @@ before(async()=>{
  });
  await new Promise(r=>server.listen(0,'127.0.0.1',r));
  origin='http://127.0.0.1:'+server.address().port;
- browser=await chromium.launch({headless:true,executablePath:process.env.CHROMIUM_PATH||undefined,args:['--disable-dev-shm-usage','--disable-background-networking','--disable-gpu']});
+ browser=await chromium.launch({headless:true,executablePath:process.env.CHROMIUM_PATH||undefined,args:['--disable-dev-shm-usage','--disable-background-networking',...(process.env.BLOCKSHIRE_THREE_MODULE?['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader']:['--disable-gpu'])]});
 });
 after(async()=>{await browser?.close();if(server)await new Promise(r=>server.close(r))});
 
 async function launch(t,mobile=false){
  const ctx=await browser.newContext({viewport:mobile?{width:844,height:390}:{width:1120,height:720},hasTouch:mobile,isMobile:mobile,serviceWorkers:'block'});
  t.after(()=>ctx.close());
- await ctx.route('**/*',r=>new URL(r.request().url()).origin===origin?r.continue():r.abort());
+ await ctx.route('**/*',r=>new URL(r.request().url()).origin===origin?r.continue():process.env.BLOCKSHIRE_THREE_MODULE&&r.request().url().includes('three.module.js')?r.fulfill({path:process.env.BLOCKSHIRE_THREE_MODULE,contentType:'text/javascript',headers:{'access-control-allow-origin':'*'}}):r.abort());
  const p=await ctx.newPage(),errors=[];
  p.on('pageerror',e=>errors.push(e.message));
- await p.addInitScript(()=>{localStorage.setItem('blockshire-save-v2-background','off');if(!localStorage.getItem('blockshire-save-v2-graphics'))localStorage.setItem('blockshire-save-v2-graphics','{"preset":"Low"}')});
- await p.goto(origin+'/?cpu=1&offline=1',{waitUntil:'domcontentloaded'});
+ await p.addInitScript(()=>{localStorage.setItem('blockshire-save-v2-background','off');if(!localStorage.getItem('blockshire-save-v2-graphics'))localStorage.setItem('blockshire-save-v2-graphics','{"preset":"HD"}')});
+ await p.goto(origin+(process.env.BLOCKSHIRE_THREE_MODULE?'/?offline=1':'/?cpu=1&offline=1'),{waitUntil:'domcontentloaded'});
  await p.getByRole('heading',{name:'Welcome to Blockshire',exact:true}).waitFor({timeout:30000});
  await p.getByRole('button',{name:'Start guided game',exact:true}).click();
  await p.waitForFunction(()=>renderer?.name);
@@ -53,22 +53,24 @@ test('Storage has a clear loading bay at every rotation and reads differently fr
    const before=JSON.stringify(b),gy=foundationHeight(b.x,b.z,specs.storage.size);
    const mesh=batches(()=>modelBuilding(b));
    const anchor=buildingEntrance(b,.68),yaw=turn*Math.PI/2;
-   let outside=0,block=0;
+   let outside=0,block=0,catches=0;
    for(let i=0;i<mesh.length;i+=9){
     const x=mesh[i]-b.x,z=mesh[i+2]-b.z,y=mesh[i+1]-gy;
     const lateral=x*Math.cos(yaw)-z*Math.sin(yaw),forward=x*Math.sin(yaw)+z*Math.cos(yaw);
     if(Math.abs(lateral)>2.0001||Math.abs(forward)>2.0001)outside++;
-    if(Math.abs(lateral)<.78&&forward>.80&&y>.25&&y<1.65)block++;
+    if((Math.abs(lateral)<.78&&forward>.80||Math.abs(lateral)<.47&&forward> -1.4)&&y>.25&&y<1.55)block++;
+    if(color('#e6bc6d').every((n,j)=>Math.abs(n-mesh[i+6+j])<1e-5))catches++;
    }
-   samples.push({level,turn,verts:mesh.length/9,untouched:JSON.stringify(b)===before,anchor:[anchor.x-b.x,anchor.z-b.z],outside,block});
+   samples.push({level,turn,catches,verts:mesh.length/9,untouched:JSON.stringify(b)===before,anchor:[anchor.x-b.x,anchor.z-b.z],outside,block});
   }
   Object.assign(b,{rotation:0,level:1});S.buildings=[b,big];S.time=13;selected=null;
-  target=[2,.55,2.4];az=.39;el=.46;distance=12.5;objectsDirty=true;lastDynamic=0;
+  target=[2,.55,2.4];az=.22;el=.35;distance=12.5;objectsDirty=true;lastDynamic=0;
   return {samples,warehouse:batches(()=>modelBuilding(big)).length/9};
  });
  for(const result of check.samples){
   assert.equal(result.outside,0,JSON.stringify(result));
   assert.equal(result.block,0,JSON.stringify(result));
+  assert.equal(result.catches/36,2*result.level,'each chest has one brass catch');
   assert(result.untouched && result.verts < 2400,JSON.stringify(result));
   assert(Math.abs(Math.hypot(...result.anchor)-2.68)<1e-8);
  }
@@ -76,9 +78,13 @@ test('Storage has a clear loading bay at every rotation and reads differently fr
  assert.notEqual(check.warehouse,check.samples[0].verts);
  await p.waitForTimeout(550);
  await shot(p,'storage-depot-level-1-next-to-warehouse');
- await p.evaluate(()=>{const b=S.buildings[0];b.level=3;objectsDirty=true;lastDynamic=0;});
- await p.waitForTimeout(450);
- await shot(p,'storage-depot-level-3');
+ if(evidence){
+  for(const lv of [1,2,3]) {
+   await p.evaluate(lv=>{const b=S.buildings[0];b.level=lv;target=[b.x,.90,b.z+.35];az=.08;el=.28;distance=7.1;objectsDirty=true;lastDynamic=0;},lv);
+   await p.waitForTimeout(380);
+   await shot(p,'storage-depot-level-'+lv);
+  }
+ }
  assert.deepEqual(errors,[]);
 });
 
@@ -97,5 +103,36 @@ test('Storage placement preview uses the depot and remains readable on a phone',
  assert(geom.valid && geom.verts>800&&geom.verts<2400, JSON.stringify(geom));
  await p.waitForTimeout(500);
  await shot(p,'storage-depot-placement-phone');
+ assert.deepEqual(errors,[]);
+});
+
+test('An older depot save gains chests only as upgrades complete',async t=>{
+ const {p,errors}=await launch(t);
+ await p.evaluate(()=>{
+  const b={id:944,type:'storage',x:2,z:3,level:1,hp:100,progress:1,realm:R(),rotation:1};
+  S.buildings.push(b);window.skipGuidedGame();navRevision++;saveGame(true);
+ });
+ await p.reload({waitUntil:'domcontentloaded'});
+ await p.locator('#loading.hidden').waitFor({state:'attached',timeout:30000});
+ const result=await p.evaluate(()=>{
+  speed=0;
+  const b=S.buildings.find(b=>b.id===944);
+  if(!b)throw Error('Older format depot did not load');
+  const scan=()=>{
+   const mesh=batches(()=>modelBuilding(b)),brass=color('#e6bc6d');let catchVerts=0;
+   for(let i=0;i<mesh.length;i+=9)if(brass.every((n,j)=>Math.abs(n-mesh[i+6+j])<1e-5))catchVerts++;
+   return [levelOf(b),catchVerts/36,storageBuildingCapacity(b),b.rotation];
+  };
+  const stages=[scan()];Object.assign(S.r,{wood:200,stone:200,gold:200});devOptions.unlocks=true;
+  for(const lv of [2,3]){
+   if(!requestUpgrade(b.id)||b.upgrade.to!==lv)throw Error('Upgrade did not queue');
+   b.upgrade.progress=.65;
+   stages.push(scan());
+   finishUpgrade(b);
+   stages.push(scan());
+  }
+  return stages;
+ });
+ assert.deepEqual(result,[[1,2,750,1],[1,2,750,1],[2,4,1800,1],[2,4,1800,1],[3,6,3600,1]]);
  assert.deepEqual(errors,[]);
 });

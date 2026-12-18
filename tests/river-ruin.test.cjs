@@ -169,3 +169,47 @@ for(const mobile of [false,true])test('a legacy full world keeps both optional q
  const after=await snapshot();assert.equal(after.story,before.story);assert.ok(after.free>0);assert.equal(after.offered,true);
  assert.deepEqual(errors,[]);
 });
+
+async function prepareSurvey(p,noSite=false){
+ await p.evaluate(blocked=>{
+  S.buildings.push({id:901,type:'house',realm:'Overworld',hp:100,level:1,progress:1,x:-4,z:3,rotation:0});
+  S.time=13;if(blocked){S.owned.Overworld=['4,4'];navRevision++}
+  window.openObjectives();
+ },noSite)
+}
+for(const mobile of [false,true])test('first river survey updates in place when the route resolves · '+(mobile?'touch':'desktop'),async t=>{
+ const {p,errors}=await launch(t,mobile),act=l=>mobile?l.tap():l.click();
+ await prepareSurvey(p);
+ await act(p.getByRole('button',{name:/Across the River/}));
+ const status=p.locator('#riverRuinSurveyStatus');
+ await status.filter({hasText:'Surveying the banks for a walking route…'}).waitFor();
+ const dialog=p.locator('#dialog');
+ const initialFocus=await dialog.evaluate(el=>el.contains(document.activeElement));
+ await p.getByRole('button',{name:'Locate the far-bank ruin'}).waitFor({state:'visible'});
+ assert.equal(await p.getByRole('button',{name:'Check again'}).count(),0);
+ assert.equal(await p.evaluate(()=>discoveries().filter(d=>d.riverRuin).length),1);
+ assert.equal(await dialog.evaluate(el=>el.contains(document.activeElement)),initialFocus);
+ assert.deepEqual(errors,[]);
+});
+test('dismissing a pending survey does not reopen it or create a landmark',async t=>{
+ const {p,errors}=await launch(t);
+ await prepareSurvey(p);
+ await p.getByRole('button',{name:/Across the River/}).click();
+ await p.getByText('Surveying the banks for a walking route…',{exact:true}).waitFor();
+ await p.keyboard.press('Escape');
+ await p.waitForFunction(()=>!!riverRuinPlan(),null,{timeout:8000,polling:250});
+ await p.waitForTimeout(500);
+ assert.equal(await p.locator('#modal.show').count(),0);
+ assert.equal(await p.evaluate(()=>!!riverRuin()),false);
+ assert.deepEqual(errors,[]);
+});
+test('survey truthfully offers a retry when owned land has no candidate bank',async t=>{
+ const {p,errors}=await launch(t);
+ await prepareSurvey(p,true);
+ await p.getByRole('button',{name:/Across the River/}).click();
+ await p.getByText(/No suitable far-bank ruin has been confirmed/).waitFor();
+ assert.equal(await p.getByRole('button',{name:'Check again'}).isVisible(),true);
+ assert.equal(await p.getByRole('button',{name:'Locate the far-bank ruin'}).count(),0);
+ assert.equal(await p.evaluate(()=>!!riverRuin()),false);
+ assert.deepEqual(errors,[]);
+});

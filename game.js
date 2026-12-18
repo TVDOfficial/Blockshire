@@ -4227,9 +4227,19 @@ window.moveTownCore=()=>{if(R()!=='Overworld')return;let b=civicCore();if(b&&(!c
 function moveTownTo(x,z){let err=townMoveError(x,z);if(err){toast(err);return false}let b=civicCore();S.townPosition={x,z,rotation};if(b){Object.assign(b,townLocal(0,-.35));b.rotation=rotation}for(let w of workers()){if(w.sleepState==='camp'){let p=townLocal(-1+(w.id%3)*.8,2.4+Math.floor(w.id%6/3)*.65);w.x=p.x;w.z=p.z}clearWorkerRoute(w);delete w.dropChoice;delete w.dropRetry;delete w.idleGoal;if(w.clearOrder){delete w.clearOrder.drop;delete w.clearOrder.dropRetry}if(w.sleepState==='going'){delete w.sleepState;delete w.sleepHome}}navRevision++;markDevelopment();for(let n of makeNodes(R()))if(n.type!=='animals'&&Math.abs(n.x-x)<2&&Math.abs(n.z-z)<2)permanentlyClear(n);terrainDirty=objectsDirty=uiDirty=true;resetTools();selected={kind:'town',id:'core'};log(civicName()+' relocated.');saveGame(true);renderUI();toast(civicName()+' moved.');return true}
 function civicInspector(){let b=civicCore(),cost=civicCost(b),m=electedMayor(),lv=b?levelOf(b):0,req=civicRequirements(b),canUpgrade=(!b||b.hp<=0||complete(b)&&!b.upgrade&&b.hp>=70&&!b.fire&&lv<3),reqOK=b?.hp<=0||req.every(r=>r.ok);return '<div class="inspect-kicker">SETTLEMENT CENTRE · LEVEL '+lv+'</div><b>'+civicName(b)+'</b><p>Population '+S.workers.length+' / '+populationCap()+'</p><p>'+localAdults().length+' adults · '+workers().filter(isChild).length+' children</p><p>'+familyHouses().length+' homes · '+vacantHouses().length+' vacant</p><p>'+immigrationStatus()+'</p>'+(b?buildingIncidentInfo(b):'')+(b&&b.hp>0&&b.progress<1?'<p>Construction '+Math.floor(b.progress*100)+'%</p>':b?.upgrade?'<p>Upgrade '+Math.floor(b.upgrade.progress*100)+'%</p>':'')+(canUpgrade?'<div class="upgrade-box"><b>'+(b?.hp<=0?'Rebuild Town Hall':['Upgrade to Town Hall','Upgrade to Grand Town Hall','Upgrade to Civic Palace'][lv])+'</b><p class="muted">'+(b?.hp<=0?'Restore governance.':'Population limit '+[6,16,32][lv]+' → '+[16,32,64][lv]+(lv===0?' · Unlocks local administration and advanced technology.':' · Higher daily income.'))+'</p>'+(b?.hp<=0?'':req.map(r=>'<p class="'+(r.ok?'good':'muted')+'">'+(r.ok?'✓ ':'○ ')+r.text+'</p>').join(''))+'<button class="gold" '+(!reqOK||!can(cost)?'disabled':'')+' onclick="upgradeTownCore()">'+costText(cost)+'</button></div>':'')+(b&&complete(b)?'<p>'+(m?deputyTitle()+': '+escapeText(m.name)+(m.insideMayorHall===b.id?' · Inside office':' · '+escapeText(workerStatus(m))):'You are '+playerTitle())+'</p><button class="gold" onclick="openGovernance()">'+deputyTitle()+' &amp; policies</button>'+(m?'<button onclick="inspectWorker('+m.id+')">Inspect appointee</button>':'')+(b.hp<100?'<button onclick="repairBuilding('+b.id+')">Repair hall</button>':''):'')+'<div class="civic-actions">'+(!b||complete(b)&&!b.upgrade&&!b.fire?'<button onclick="moveTownCore()">Move '+escapeText(civicName(b))+'</button>':'')+'<button onclick="openFamilies()">Households</button><button onclick="openTownStorage()">Storage</button></div>'}
 window.openTownStorage=()=>{revealInspector();selected={kind:'chest',id:'camp'};renderUI()};
+// Static closed chest for the depot: the camp chest's proportions, lid, and
+// brass catch without duplicating the hollow interior or moving hinge geometry.
+function storageDisplayChest(beam,x,y,z,wood){
+ const face=z+.238;
+ beam(x,y,z,.65,.365,.476,wood,'#b67e49');
+ beam(x,y+.342,z,.684,.024,.500,'#593e29');
+ beam(x,y+.365,z,.705,.143,.520,'#a97544','#c59658');
+ beam(x,y+.265,face+.026,.142,.172,.043,'#493e30');
+ beam(x,y+.300,face+.052,.076,.091,.021,'#e6bc6d');
+}
 function storageDepotModel(b){
  const {x,z}=b,lv=levelOf(b),wood='#806040',dark='#513b2c',trim='#ac895d',stone='#80827a';
- const beam=(a,y,c,w,h,d,color)=>cube(x+a,y,z+c,w,h,d,color);
+ const beam=(a,y,c,w,h,d,color,top=color)=>cube(x+a,y,z+c,w,h,d,color,top);
  // +Z is the loading face, matching buildingEntrance before model rotation.
  // Leave the middle clear for carts and both lateral hand-off positions.
  beam(0,.035,-.10,3.54,.14,3.16,stone);
@@ -4252,14 +4262,15 @@ function storageDepotModel(b){
  }
  beam(0,2.055,1.943,3.72,.105,.09,trim);
  beam(0,1.908,1.199,.65,.125,.080,trim);
+ // Keep the raised shelves to the sides, letting the back row be seen
+ // above the floor chests without narrowing the central loading passage.
  for(const q of [-1,1]){
-  const a=q*(q<0?1.26:1.18),c=q<0?.26:-.43;
-  beam(a,.177,c,.53,.46,.54,trim);
-  for(const sign of [-1,1])beam(a+sign*.17,.183,c+.280,.056,.448,.028,dark);
-  beam(a,.502,c+.280,.50,.049,.032,dark);
+  const a=q*.861;
+  storageDisplayChest(beam,a,.178,.42,q<0?'#98663b':'#8c5c35');
   if(lv>1){
-   beam(a,.645,c,.48,.39,.48,wood);
-   beam(a,.84,c+.249,.45,.05,.032,trim);
+   beam(a,.689,lv===3?-.30:-.805,.755,.092,lv===3?1.55:.68,dark);
+   storageDisplayChest(beam,a,.781,-.805,'#98663b');
+   if(lv===3)storageDisplayChest(beam,a,.781,.205,'#8c5c35');
   }
  }
  if(lv===3){
@@ -7133,11 +7144,15 @@ window.openLifeEconomy=()=>modal('<h1>Living economy</h1><p>Market prices respon
 function lifeLandmark(d){return ['','Ancient stone arch','Forgotten sacred well','Ruined watchtower'][d.landmark]||'Ancient ruins'}
 function lifeLandmarkCost(d){return [{},{stone:35,wood:15},{stone:25,wood:10},{stone:50,wood:20,gold:15}][d.landmark]||{}}
 const RUIN_WORK_SECONDS=12;
-let riverRuinPlanner=null;
+let riverRuinPlanner=null,riverRuinSurveySites=null;
 function riverRuinPlan(){
  if(R()!=='Overworld'||!worldBuildings('house').some(complete)||techLocked('bridge'))return null;
  if(riverRuinPlanner?.state===S&&riverRuinPlanner.rev===navRevision)return riverRuinPlanner.plan;
- const home=townPosition(),starts=[],bounds=20;
+ const home=townPosition(),origin=townLocal(0,2.6);
+ let starts;
+ if(riverRuinSurveySites?.state===S&&riverRuinSurveySites.rev===navRevision)starts=riverRuinSurveySites.starts;
+ else{
+ starts=[];const bounds=20;
  const populated=new Set(makeNodes(R()).filter(n=>n.type!=='animals'&&!resourceHidden(n)).map(n=>n.x+','+n.z));
  const wetAt=(x,z)=>inside(x,z)&&wet(x,z);
  for(let x=Math.floor(home.x)-bounds;x<=home.x+bounds;x++)for(let z=Math.floor(home.z)-bounds;z<=home.z+bounds;z++){
@@ -7159,7 +7174,9 @@ function riverRuinPlan(){
   }
  }
  starts.sort((a,b)=>a.score-b.score);
- let plan=null,origin=townLocal(0,2.6);
+ riverRuinSurveySites={state:S,rev:navRevision,starts};
+ }
+ let plan=null;
  function hasWaterEdge(route){
   let last=origin;for(const p of route||[]){for(let i=1;i<=Math.ceil(dist2(last,p)*4);i++){let t=i/Math.ceil(dist2(last,p)*4);if(wet(Math.round(last.x+(p.x-last.x)*t),Math.round(last.z+(p.z-last.z)*t)))return true}last=p}
   return false;
@@ -7267,16 +7284,38 @@ function riverRuinQuestLink(){
  const d=riverRuin(),done=d?.restored||d?.dismantled;
  return '<button type="button" onclick="openRiverRuinQuest()">Across the River · '+(done?'complete':'side quest')+'</button> ';
 }
-window.openRiverRuinQuest=()=>{
- let d=riverRuin(),plan=null;
- if(!d&&(plan=riverRuinPlan())){
-  d={id:'river-ruin-'+S.seq++,realm:'Overworld',plot:tile(plan.far.x,plan.far.z),...plan.far,landmark:3,name:'Ruined watchtower',reward:{},claimed:true,riverRuin:true,bridgeHint:plan.near};
-  discoveries().push(d);objectsDirty=true;saveGame(true);
- }
+function finishRiverRuinSurvey(plan){
+ const existing=riverRuin();if(existing||!plan)return existing;
+ const d={id:'river-ruin-'+S.seq++,realm:'Overworld',plot:tile(plan.far.x,plan.far.z),...plan.far,landmark:3,name:'Ruined watchtower',reward:{},claimed:true,riverRuin:true,bridgeHint:plan.near};
+ discoveries().push(d);objectsDirty=true;saveGame(true);return d
+}
+function riverRuinButtons(d){
  const button=(label,call)=>'<button type="button" class="gold" onclick="'+call+'">'+label+'</button>';
- if(!d){modal('<h1>Across the River</h1><p>No suitable far-bank ruin has been confirmed yet. Try again after the map survey, or expand along the river. This optional quest never blocks chapter progress.</p>'+button('Check again','openRiverRuinQuest()'));return}
- if(d.dismantled||d.restored){modal('<h1>Across the River · Complete</h1><p>You '+(d.restored?'restored the old watchtower.':'dismantled the old watchtower and recovered its materials.')+'</p>');return}
- modal('<h1>Across the River</h1><p>Reach the ruined watchtower on the far bank. Complete a bridge that gives a real walking route from town, not just any bridge. Existing crossings count. Claim land along the route if the Build tool needs it.</p><p>Once connected, inspect the ruin and assign Builders to restore it or recover the materials.</p>'+button('Locate the far-bank ruin','focusDiscovery('+escapeText(JSON.stringify(d.id))+')')+' '+(d.bridgeHint?button('Show suggested bank','focusRiverRuinBank()'):''));
+ return button('Locate the far-bank ruin','focusDiscovery('+escapeText(JSON.stringify(d.id))+')')+' '+(d.bridgeHint?button('Show suggested bank','focusRiverRuinBank()'):'')
+}
+window.openRiverRuinQuest=()=>{
+ const story='Reach the ruined watchtower on the far bank. Complete a bridge that gives a real walking route from town, not just any bridge. Existing crossings count. Claim land along the route if the Build tool needs it.';
+ const work='Once connected, inspect the ruin and assign Builders to restore it or recover the materials.';
+ const panel=()=>document.getElementById('riverRuinSurveyStatus');
+ const unavailable='No suitable far-bank ruin has been confirmed yet. Try again after expanding along the river. This optional quest never blocks chapter progress.';
+ const pending=()=>R()==='Overworld'&&worldBuildings('house').some(complete)&&!techLocked('bridge')&&
+  !(riverRuinPlanner?.state===S&&riverRuinPlanner.rev===navRevision);
+ const d=riverRuin()||finishRiverRuinSurvey(riverRuinPlan());
+ if(d?.dismantled||d?.restored){modal('<h1>Across the River · Complete</h1><p>You '+(d.restored?'restored the old watchtower.':'dismantled the old watchtower and recovered its materials.')+'</p>');return}
+ if(d){modal('<h1>Across the River</h1><p>'+story+'</p><p>'+work+'</p>'+riverRuinButtons(d));return}
+ modal('<h1>Across the River</h1><p id="riverRuinSurveyStatus" role="status">'+(pending()?'Surveying the banks for a walking route…':unavailable)+'</p><p id="riverRuinSurveyWork" hidden>'+work+'</p><div id="riverRuinSurveyActions"></div>');
+ const status=panel(),world=S,began=performance.now();
+ const showRetry=()=>{const button=document.createElement('button');button.type='button';button.className='gold';button.textContent='Check again';button.onclick=window.openRiverRuinQuest;$('riverRuinSurveyActions').replaceChildren(button)};
+ if(!pending()){showRetry();return}
+ const refresh=()=>{
+  if(S!==world||R()!=='Overworld'||!status.isConnected||!$('modal').classList.contains('show'))return;
+  const next=riverRuin()||finishRiverRuinSurvey(riverRuinPlan());
+  if(next){status.textContent=story;$('riverRuinSurveyWork').hidden=false;$('riverRuinSurveyActions').innerHTML=riverRuinButtons(next);return}
+  if(!pending()){status.textContent=unavailable;showRetry();return}
+  if(performance.now()-began>10000){status.textContent='The walking-route survey is taking longer than expected. Try checking again.';showRetry();return}
+  setTimeout(refresh,200)
+ };
+ setTimeout(refresh,200)
 };
 window.focusRiverRuinBank=()=>{const d=riverRuin();if(!d?.bridgeHint)return;closeModal();resetTools();stopFollowing();const p=d.bridgeHint;target=[p.x,ground(p.x,p.z),p.z];distance=14;toast('Start a bridge here and continue to dry land.')};
 window.lifeRestore=i=>{const d=discoveries()[i];if(d)window.focusDiscovery(d.id)};
