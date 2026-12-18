@@ -96,7 +96,9 @@ for(const [realm,mobile] of [['Nether',false],['End',true]])test(realm+' dispatc
   const routed=await p.evaluate(()=>({moves:S.workers[2].walkDistance||0,viaWorker:!!routeWorker&&!routeWorkerBroken,staff:workerStatus(S.workers[2]),routeMetrics:{...routeMetrics},t:S.time,speed}));
   assert.ok(routed.moves>0&&routed.viaWorker,'capital worker should continue normal Worker-driven economy while scouting: '+JSON.stringify(routed));
   await p.reload({waitUntil:'domcontentloaded'});await ready();
-  const resumed=await status(p,realm);assert.equal(resumed.people[0].realm,realm);assert.ok(resumed.trip,'mid-trip save should survive reload');
+  const resumed=await status(p,realm);
+  if(resumed.trip){assert.equal(resumed.people[0].realm,realm,'mid-trip save should survive reload')}
+  else {assert.equal(resumed.people[0].realm,'Overworld');assert.ok(resumed.report,'a short trip can finish during reload, but its survey must be persisted')}
  }
  await p.waitForFunction(realm=>!!realmJournal().reports[realm]&&!realmJournal().trips[realm],realm,{timeout:35000});
  const surveyed=await status(p,realm);
