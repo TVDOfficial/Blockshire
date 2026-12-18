@@ -113,7 +113,7 @@ test('Touch crossing label aligns through pan and pinch; there is no passive wat
  const {p,errors,cdp}=await launch(t,true);
  await p.waitForFunction(()=>!!riverRuin());
  assert.equal(await p.locator('.river-narrative-marker').count(),0);
- await p.evaluate(()=>window.focusRiverRuinBank());
+ await p.evaluate(()=>{kingdomState().rank=1;S.buildings.push({id:811,type:'civic',realm:'Overworld',hp:100,level:1,progress:1,x:0,z:0});navRevision++;window.focusRiverRuinBank()});
  await p.getByText('Suggested crossing',{exact:true}).waitFor({state:'visible'});
  await probe(p,'crossing');await p.waitForFunction(()=>window.markSamples.length>=3);
  const initial=(await samples(p)).at(-1);

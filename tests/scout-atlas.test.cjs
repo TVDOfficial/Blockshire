@@ -79,7 +79,16 @@ async function chooseSector(f,sector){
 }
 for(const mobile of [false,true])test('actual atlas selects without charging, dispatches named parties, and reads a genuine empty report '+(mobile?'on phone':'on desktop'),{timeout:100000},async t=>{
  const f=await launch(t,{mobile}),{p,click,snapshot,step,close}=f;
- await p.evaluate(()=>{const w=regionalWorld();w.factions=w.factions.filter(f=>scoutSector(f)!==4)});
+ await p.evaluate(()=>{
+  const w=regionalWorld();
+  // This old foreign-fixture terrain is flattened for precise Scout routing.
+  // Start with its earlier River requirement already satisfied, as in a
+  // grandfathered save; both actual River outcomes have their own suite.
+  riverStoryState().grandfathered=true;
+  w.factions=w.factions.filter(f=>scoutSector(f)!==4);
+  renderUI();
+ });
+ assert.equal(await p.evaluate(()=>activeQuest()?.id),'scout');
  await openAtlas(f);
  const initial=await snapshot();
  const send=p.locator('#scoutSend');

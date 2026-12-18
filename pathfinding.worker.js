@@ -39,7 +39,7 @@ class RouteHeap{constructor(){this.a=[]}get length(){return this.a.length}push(q
 const LAND_DIRS=[[1,0],[-1,0],[0,1],[0,-1],[1,1],[-1,1],[1,-1],[-1,-1]];
 function landEdge(nav,x,z,dir,raid){let cache=raid?(nav.raidEdges??=new Int8Array(WORLD_SIZE*WORLD_SIZE*8)):(nav.landEdges??=new Int8Array(WORLD_SIZE*WORLD_SIZE*8)),k=((x-MIN)*WORLD_SIZE+z-MIN)*8+dir;if(cache[k])return cache[k]===1;let [dx,dz]=LAND_DIRS[dir],X=x+dx,Z=z+dz,ok=inside(X,Z)&&segmentClear(x,z,X,Z,raid)&&(Math.abs(ground(X,Z)-ground(x,z))<=1.05||nav.roads.get(X+','+Z)==='bridge'||nav.roads.get(x+','+z)==='bridge');cache[k]=ok?1:-1;return ok}
 function search(w,p,full=false){
- const raid=w.kind==='raid',nav=snapshot,roads=nav.roads,dist=dist2(w,p),radius=full?Math.min(65,Math.max(RADIUS,Math.ceil(dist)+16)):RADIUS,local=(x,z)=>inside(x,z)&&Math.hypot(x-w.x,z-w.z)<=radius, key=(x,z)=>(x-MIN)*WORLD_SIZE+z-MIN;
+ const raid=w.kind==='raid',nav=snapshot,roads=nav.roads,dist=dist2(w,p),radius=typeof full==='number'?Math.max(RADIUS,Math.min(70,full)):full?Math.min(65,Math.max(RADIUS,Math.ceil(dist)+16)):RADIUS,local=(x,z)=>inside(x,z)&&Math.hypot(x-w.x,z-w.z)<=radius, key=(x,z)=>(x-MIN)*WORLD_SIZE+z-MIN;
  const starts=[];for(let x=Math.round(w.x)-1;x<=Math.round(w.x)+1;x++)for(let z=Math.round(w.z)-1;z<=Math.round(w.z)+1;z++)if(local(x,z)&&walkable(x,z,null,raid)&&routeConnectorClear(w.x,w.z,x,z,raid))starts.push({x,z});
  if(!starts.length)return null;
  const exact=walkable(p.x,p.z,null,raid),near=dist<=radius,goals=[];
@@ -55,4 +55,4 @@ function search(w,p,full=false){
  }
  return best?result(best,false):null;
 }
-self.onmessage=e=>{let m=e.data;if(m.type==='snapshot'){snapshot=m.nav;MIN=m.min??-72;MAX=m.max??72;WORLD_SIZE=MAX-MIN;S.terrainEdits=m.edits;S.terrainVersion=m.terrainVersion??1;S.netherPools=m.netherPools||null;return}if(m.type==='route'){try{self.postMessage({id:m.id,result:search(m.w,m.p,!!m.full)})}catch(error){self.postMessage({id:m.id,result:null,error:String(error)})}}};
+self.onmessage=e=>{let m=e.data;if(m.type==='snapshot'){snapshot=m.nav;MIN=m.min??-72;MAX=m.max??72;WORLD_SIZE=MAX-MIN;S.terrainEdits=m.edits;S.terrainVersion=m.terrainVersion??1;S.netherPools=m.netherPools||null;return}if(m.type==='route'){try{self.postMessage({id:m.id,result:search(m.w,m.p,m.full||false)})}catch(error){self.postMessage({id:m.id,result:null,error:String(error)})}}};

@@ -34,7 +34,7 @@ async function launch(t,mobile=false){
  await p.getByRole('button',{name:'Start guided game',exact:true}).click();
  await p.waitForFunction(()=>renderer?.name);
  await p.evaluate(()=>{speed=0;closeModal()}); // simulation is advanced explicitly inside the tests.
- return {p,errors,mobile}
+ return {p,errors,mobile,cdp:await ctx.newCDPSession(p)}
 }
 const evidence=process.env.BLOCKSHIRE_EVIDENCE;
 async function shot(p,name){
@@ -43,7 +43,8 @@ async function shot(p,name){
  await p.screenshot({path:path.join(evidence,name+'.png')})
 }
 
-async function survey(p){
+async function survey(p,mobile=false){
+ const act=l=>mobile?l.tap():l.click();
  await p.waitForFunction(()=>!!riverRuin(),null,{timeout:12000});
  assert.equal(await p.evaluate(()=>storyQuests().some(q=>q.id==='riverRuin')),false);
  await p.evaluate(()=>{
@@ -51,16 +52,31 @@ async function survey(p){
   S.progression={chapter:1,goals:Object.fromEntries(keys.map(k=>[k,true]))};
   S.buildings.push({id:901,type:'house',realm:'Overworld',hp:100,level:1,progress:1,x:-4,z:3,rotation:0});
   S.r.wood=70;S.r.stone=70;S.r.gold=300;S.time=13;
+  for(let i=1;i<4;i++)S.workers.push(newWorker(i));
   const builder=S.workers[0];if(!setRole(builder,'Builder'))throw Error('test builder');
   S.buildings.push({id:902,type:'civic',realm:'Overworld',hp:100,level:1,progress:.9,x:0,z:0,rotation:0});
   renderUI();
  });
  assert.equal(await p.evaluate(()=>storyQuests().some(q=>q.id==='riverRuin')),false);
- await p.evaluate(()=>{finishBuilding(S.buildings.find(b=>b.id===902));renderUI();window.openObjectives()});
+ await p.evaluate(()=>{finishBuilding(S.buildings.find(b=>b.id===902));renderUI()});
+ assert.equal(await p.evaluate(()=>activeQuest()?.id),'village');
+ assert.equal(await p.evaluate(()=>storyQuests().some(q=>q.id==='riverRuin')),false);
+ assert.equal(await p.evaluate(()=>rankRequirements(1).some(r=>r.text.includes('Across the River'))),false);
+ await p.evaluate(()=>window.openObjectives());
+ assert.equal(await p.locator('[data-assistant-quest="journal"]').count(),0);
+ await p.getByRole('button',{name:'Proclaim your Village'}).waitFor();
+ await act(p.getByRole('button',{name:'Proclaim your Village'}));
+ const proclaim=p.getByRole('button',{name:'Proclaim Village',exact:true});
+ await proclaim.waitFor();
+ assert.match(await proclaim.getAttribute('class'),/rank-ready-action/);
+ await act(proclaim);
+ assert.equal(await p.evaluate(()=>kingdomState().rank),1);
  assert.equal(await p.evaluate(()=>activeQuest()?.id),'riverRuin');
- assert.equal(await p.evaluate(()=>rankRequirements(1).find(r=>r.text==='Complete Across the River')?.ok),false);
- await p.getByRole('button',{name:/Across the River/}).click();
- await p.getByRole('button',{name:'Locate ruin',exact:true}).click();
+ await p.locator('[data-assistant-quest="tracker"]').waitFor();
+ assert.equal(await p.evaluate(()=>rankRequirements(2).find(r=>r.text==='Complete Across the River')?.ok),false);
+ await p.evaluate(()=>window.openObjectives());
+ await act(p.locator('#dialog').getByRole('button',{name:/Across the River/}));
+ await p.getByText('Claim crossing land if needed.').waitFor();
  return p.evaluate(()=>{const d=riverRuin();return {water:d.bridgeWater,near:d.bridgeHint,far:d,bank:d.bridgeBank}})
 }
 
@@ -70,7 +86,7 @@ for(const mobile of [false,true])test('Actual bank route, crew and '+(mobile?'sa
  await p.waitForFunction(()=>!!riverRuin());
  assert.equal(await p.locator('.river-narrative-marker',{hasText:'Ruined watchtower'}).count(),0);
  await shot(p,'ruin-start-'+(mobile?'phone':'desktop'));
- const plan=await survey(p);
+ const plan=await survey(p,mobile);
  assert(plan.water.length>=1);
  const blocked=await p.evaluate(()=>{const d=riverRuin();return ruinAccess(d)});
  assert.notEqual(blocked,'ready');
@@ -82,23 +98,49 @@ for(const mobile of [false,true])test('Actual bank route, crew and '+(mobile?'sa
   return water.length>=1&&ruinAccess(d)!=='ready';
  },plan);
  assert(unrelated);
- await p.evaluate(({water})=>{
-  for(const q of water){
-   const plot=tile(q.x,q.z);if(!S.owned.Overworld.includes(plot)){window.claimTerritory(plot);if(!S.owned.Overworld.includes(plot))throw Error('Plot unavailable: '+plot)}
-  }
-  window.openRiverRuinQuest();
- },plan);
+ const act=l=>mobile?l.tap():l.click();
+ const beforeClaim=await p.evaluate(()=>({gold:S.r.gold,plots:S.owned.Overworld.length,claim:riverQuestPlan(riverRuin()).claim}));
+ assert(beforeClaim.claim,'starter crossing needs one adjacent plot');
+ const claimCost=await p.evaluate(k=>territoryCost(k),beforeClaim.claim);
+ await act(p.getByRole('button',{name:'Review crossing plot',exact:true}));
+ assert.deepEqual(await p.evaluate(()=>[S.r.gold,S.owned.Overworld.length,selected?.key]),[beforeClaim.gold,beforeClaim.plots,beforeClaim.claim]);
+ await act(p.getByRole('button',{name:'Claim territory · '+claimCost+' gold',exact:true}));
+ assert.deepEqual(await p.evaluate(()=>[S.r.gold,S.owned.Overworld.length]),[beforeClaim.gold-claimCost,beforeClaim.plots+1]);
+ assert(await p.evaluate(()=>footprintCells(riverRuin().x,riverRuin().z,2.25).every(q=>tile(q.x,q.z)===riverRuin().plot)),'entire ruin is in one claimable plot');
+ await p.evaluate(()=>{toggleExpansion(false);window.openRiverRuinQuest()});
  await p.getByRole('button',{name:'Locate crossing',exact:true}).click();
  await p.locator('.river-narrative-marker',{hasText:'Suggested crossing'}).waitFor({state:'visible'});
+ await p.locator('.river-narrative-marker',{hasText:'Far bank'}).waitFor({state:'visible'});
  await p.evaluate(({water})=>{
   window.openRiverRuinQuest();
  },plan);
  await p.getByRole('button',{name:'Choose wood bridge'}).click();
- await p.evaluate(({water})=>{
-  lineDraw={type:'bridge',realm:'Overworld',cells:new Map(water.map(q=>[q.x+','+q.z,q]))};
-  confirmLine();
+ const endpoints=await p.evaluate(({water})=>{
+  const a=water[0],b=water.at(-1);target=[(a.x+b.x)/2,.2,(a.z+b.z)/2];distance=19;az=.27;el=1.37;hover=null;
+  const r=canvas.getBoundingClientRect(),project=projectionOverlay(r.width,r.height);
+  return [a,b].map(q=>{
+   const p=project([q.x,-.49,q.z]);
+   for(let j=-8;j<=8;j++)for(let i=-8;i<=8;i++){
+    const x=Math.round(p[0]+r.left)+i,y=Math.round(p[1]+r.top)+j,g=rayGround(x,y);
+    if(g?.x===q.x&&g.z===q.z&&document.elementFromPoint(x,y)===canvas)return {x,y};
+   }
+   throw Error('No visible water tile at '+JSON.stringify(q))
+  })
  },plan);
- await p.getByRole('button',{name:'Build selection'}).click();
+ if(mobile){
+  const opts=p.locator('#touchBuildDock summary');if(await opts.isVisible())await opts.tap();
+  await p.locator('#touchBuildDraw').tap();
+  const pt=(i)=>({x:Math.round(endpoints[0].x+(endpoints[1].x-endpoints[0].x)*i/8),y:Math.round(endpoints[0].y+(endpoints[1].y-endpoints[0].y)*i/8),id:1});
+  const {cdp}=await (async()=>({cdp:await p.context().newCDPSession(p)}))();
+  await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[pt(0)]});
+  for(let i=1;i<=8;i++)await cdp.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[pt(i)]});
+  await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
+  await p.locator('#touchBuildConfirm').tap()
+ }else{
+  await p.mouse.move(endpoints[0].x,endpoints[0].y);await p.mouse.down();
+  await p.mouse.move(endpoints[1].x,endpoints[1].y,{steps:12});await p.mouse.up();
+  await p.getByRole('button',{name:'Build selection'}).click()
+ }
  const initialBridge=await p.evaluate(({water})=>({orders:S.buildings.filter(b=>b.type==='bridge'&&b.progress<1).length,cost:water.length*3,wood:S.r.wood}),plan);
  assert.equal(initialBridge.orders,plan.water.length);
  assert(initialBridge.wood<70);
@@ -149,7 +191,7 @@ for(const mobile of [false,true])test('Actual bank route, crew and '+(mobile?'sa
  else {assert(result.crossed,'Builders really cross a completed bridge before working');assert(result.restored&&!result.dismantled);assert.equal(result.after.gold,result.before.gold+40);assert(result.saved.restored)}
  assert.equal(result.twice,false);
  assert.equal(await p.evaluate(()=>storyQuests().find(q=>q.id==='riverRuin')?.done),true);
- assert.equal(await p.evaluate(()=>rankRequirements(1).find(r=>r.text==='Complete Across the River')?.ok),true);
+ assert.equal(await p.evaluate(()=>rankRequirements(2).find(r=>r.text==='Complete Across the River')?.ok),true);
  assert.deepEqual(errors,[]);
 });
 
@@ -202,7 +244,7 @@ for(const occupied of [false,true])test(occupied?'Legacy occupied ruin footprint
  await p.waitForFunction(()=>!!riverRuin());
  const save=await p.evaluate(occupied=>{
   const d=riverRuin(),raw=JSON.parse(JSON.stringify(S)); delete raw.riverStory;
-  raw.offlineEligible=false; raw.discoveries=[];
+  raw.offlineEligible=false; raw.discoveries=[];raw.realmGovernment={rank:1};
   raw.progression={chapter:1,goals:Object.fromEntries(chapterGoals.map(q=>[q.id,true])),journal:{}};
   raw.buildings.push({id:910,type:'civic',realm:'Overworld',hp:100,level:1,progress:1,x:0,z:0,rotation:0});
   if(occupied)raw.buildings.push({id:911,type:'farm',realm:'Overworld',hp:100,level:1,progress:1,x:d.x,z:d.z,rotation:0});
@@ -218,4 +260,75 @@ for(const occupied of [false,true])test(occupied?'Legacy occupied ruin footprint
  if(occupied){assert.equal(state.crop.hp,100);assert.ok(state.dist>2.5)}
  else {assert.equal(state.status,'Restore or salvage the ruin');assert.match(state.options,/Assign|Dismantle/)}
  assert.deepEqual(errors,[]);
+});
+
+test('An alternate bridge counts, but an actual long outside detour is distinguished from a missing bridge',async t=>{
+ const {p,errors}=await launch(t);
+ await p.waitForFunction(()=>!!riverRuin());
+ const bridge=async choose=>p.evaluate(choose=>{
+  const d=riverRuin(),x=choose==='close'?d.bridgeHint.x+9:d.x<0?40:-40;
+  if(!globalCivic())S.buildings.push({id:920,type:'civic',realm:'Overworld',hp:100,level:1,progress:1,x:0,z:0,rotation:0});
+  kingdomState().rank=1;
+  S.roads=S.roads.filter(r=>r.type!=='bridge');
+  for(let z=2;z<32;z++)if(wet(x,z))S.roads.push({x,z,type:'bridge',material:'bridge',realm:'Overworld'});
+  navRevision++;renderUI();
+  return {x,suggested:d.bridgeHint.x}
+ },choose);
+ const route=()=>p.evaluate(()=>{
+  const d=riverRuin(),origin=riverTownApproach(),r=requestLandRoute(origin,d,62);
+  return {access:ruinAccess(d),crossed:r?.done&&waterCrossed(origin,r.result?.route),outside:r?.done&&r.result?.route?riverOutsideLength(origin,r.result.route):null,detail:riverQuestPlan(d).detail,guide:riverQuestPlan(d).label}
+ });
+ const close=await bridge('close');assert.notEqual(close.x,close.suggested);
+ await p.waitForFunction(()=>ruinAccess(riverRuin())!=='checking',null,{timeout:15000});
+ const near=await route();assert(near.crossed&&near.access==='ready'&&near.outside<50,JSON.stringify(near));
+ assert.equal(near.guide,'Locate ruin','an alternative does not require purchasing the suggested plot');
+ await p.evaluate(()=>{setRole(S.workers[0],'Builder');window.focusDiscovery(riverRuin().id)});
+ await p.getByRole('button',{name:'Dismantle ruin…'}).click();
+ await p.locator('input[name=ruinCrew]').first().check();
+ await p.getByRole('button',{name:'Assign builders'}).click();
+ const traversed=await p.evaluate(async x=>{
+  const w=S.workers[0],d=riverRuin();
+  for(let i=0;i<420;i++){
+   S.elapsed+=.18;ruinBuilderTick(w,.18);
+   if(Math.round(w.x)===x&&wet(Math.round(w.x),Math.round(w.z))&&bridgeAt(w.x,w.z))return true;
+   if(i%6===0)await new Promise(r=>setTimeout(r,18));
+  }
+  return false
+ },close.x);
+ assert(traversed,'assigned Builder really crossed the alternate bridge');
+ await p.getByRole('button',{name:'Cancel work'}).click();
+
+ const far=await bridge('far');assert.notEqual(far.x,far.suggested);
+ await p.waitForFunction(()=>ruinAccess(riverRuin())!=='checking',null,{timeout:15000});
+ const long=await route();assert(long.crossed&&long.access==='far'&&long.outside>50,JSON.stringify(long));
+ assert.match(long.detail,/too far/);
+ await p.evaluate(()=>{
+  const o=riverTownApproach(),d=riverRuin(),steps=requestLandRoute(o,d,62).result.route;
+  for(const q of steps){const k=tile(q.x,q.z);if(!S.owned.Overworld.includes(k))S.owned.Overworld.push(k)}
+  navRevision++;
+ });
+ await p.waitForFunction(()=>ruinAccess(riverRuin())==='ready',null,{timeout:15000});
+ const within=await route();assert(within.crossed&&within.outside<1.2,JSON.stringify(within));
+ assert.deepEqual(errors,[]);
+});
+
+for(const flavor of ['village-unworked','village-active','town-active'])test('Legacy '+flavor+' keeps its rank, geometry and chosen work',async t=>{
+ const {p,errors}=await launch(t);
+ await p.waitForFunction(()=>!!riverRuin());
+ const save=await p.evaluate(flavor=>{
+  const raw=JSON.parse(JSON.stringify(S)),d=raw.discoveries.find(d=>d.riverRuin),town=flavor==='town-active';
+  raw.realmGovernment={rank:town?2:1};raw.riverStory={revision:1,grandfathered:true};raw.offlineEligible=false;
+  raw.progression={chapter:town?2:1,goals:Object.fromEntries(chapterGoals.map(q=>[q.id,true])),journal:{}};
+  raw.buildings.push({id:910,type:'civic',realm:'Overworld',x:0,z:0,hp:100,progress:1,level:town?2:1});
+  if(flavor!=='village-unworked')d.work={kind:'restore',progress:.23,crew:[],paid:{wood:6,stone:12}};
+  return raw
+ },flavor);
+ await p.evaluate(raw=>{loadingReplacementSave=true;localStorage.setItem(KEY,JSON.stringify(raw))},save);
+ await p.reload({waitUntil:'domcontentloaded'});await p.locator('#loading.hidden').waitFor({state:'attached',timeout:30000});
+ const r=await p.evaluate(()=>({rank:kingdomState().rank,chapter:chapterIndex(),data:riverRuin(),count:discoveries().filter(d=>d.riverRuin).length,active:activeQuest()?.id,exempt:riverStoryComplete()}));
+ assert.equal(r.rank,save.realmGovernment.rank);assert(r.chapter>=save.progression.chapter);
+ assert.equal(r.count,1);assert.deepEqual(r.data,save.discoveries.find(d=>d.riverRuin));
+ if(r.rank===1){assert.equal(r.active,'riverRuin');assert.equal(r.exempt,false)}
+ else assert.equal(r.exempt,true);
+ assert.deepEqual(errors,[])
 });

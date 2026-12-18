@@ -32,16 +32,14 @@ test('Village quest, chest and Build catalogue share one persistent collection',
    localStorage.setItem('blockshire-save-v2',JSON.stringify(seed));
    localStorage.setItem('blockshire-audio-v1','{"music":false,"effects":false}');
  },fixture);
- const page=await ctx.newPage();page.on('pageerror',e=>errors.push(e.message));
+ const page=await ctx.newPage();page.setDefaultTimeout(10000);page.on('pageerror',e=>errors.push(e.message));
  const load=async reload=>{
   if(reload)await page.reload({waitUntil:'domcontentloaded'});else await page.goto(origin+'/?cpu=1&offline=1',{waitUntil:'domcontentloaded'});
   await page.locator('#loading.hidden').waitFor({state:'attached',timeout:30000});
   await page.evaluate(()=>{speed=0;closeModal();renderUI()});
  };
  await load();
- await page.waitForFunction(()=>!!riverRuin());
- await page.evaluate(()=>{riverRuin().restored=true;saveGame(true);renderUI()});
- const questButton=()=>page.getByRole('button',{name:/Become a Village/});
+ const questButton=()=>page.getByRole('button',{name:/Proclaim your Village/});
  const openQuest=async done=>{
   const journal=page.getByRole('button',{name:'Open quest journal'});
   if(!await journal.isVisible())await page.getByRole('button',{name:'Expand current quest'}).click();
@@ -52,10 +50,8 @@ test('Village quest, chest and Build catalogue share one persistent collection',
  const claim=page.getByRole('button',{name:'Claim Timber lodge blueprint'});
  await openQuest(false);
  assert.equal(await claim.isDisabled(),true);
- await page.getByRole('button',{name:'View requirements'}).click();
- await page.getByRole('button',{name:/Proclaim Village/}).click();
+ await page.locator('#dialog').getByRole('button',{name:/Proclaim Village/}).click();
  assert.equal(await page.evaluate(()=>kingdomState().rank),1);
- await page.getByRole('button',{name:'Close window'}).click();
  await openQuest(true);
  await claim.click();
  assert.equal(await page.getByText('Timber lodge · Already in your blueprint collection').isVisible(),true);
@@ -132,7 +128,7 @@ test('mobile Build shortcut and prior specialist ownership remain discoverable',
  await page.locator('#mobileNav [data-mobile-tab=tools]').tap();
  await page.getByRole('button',{name:/Quest journal/}).tap();
  await page.locator('#dialog .quest-history summary').tap();
- await page.getByRole('button',{name:/Become a Village/}).tap();
+ await page.getByRole('button',{name:/Proclaim your Village/}).tap();
  assert.equal(await page.getByText('Timber lodge · Already in your blueprint collection').isVisible(),true);
  assert.equal(await page.getByRole('button',{name:'Claim Timber lodge blueprint'}).count(),0);
  await page.getByRole('button',{name:'Close window'}).tap();
