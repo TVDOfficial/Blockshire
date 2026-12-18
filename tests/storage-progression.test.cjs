@@ -11,7 +11,7 @@ function fixture(){
  const hall={type:'civic',realm:'Overworld',hp:100,level:1,progress:1};let realm='Overworld';
  const S={buildings:[hall],r:{wood:760,food:900},storageMaterialLimits:{}};
  const context=vm.createContext({
-  S,complete:b=>b.hp>0&&b.progress>=1,levelOf:b=>Math.max(1,b?.level||1),
+  S,clamp:(v,a,b)=>Math.max(a,Math.min(b,v)),complete:b=>b.hp>0&&b.progress>=1,levelOf:b=>Math.max(1,b?.level||1),
   globalCivic:()=>S.buildings.find(b=>b.type==='civic'&&b.realm==='Overworld'&&b.hp>0&&b.progress>=1),
   buildings:()=>S.buildings.filter(b=>b.realm===realm),R:()=>realm,
   chapterIndex:()=>3,CHAPTERS:[{name:'I'},{name:'II'},{name:'III'},{name:'IV'}],
@@ -19,7 +19,7 @@ function fixture(){
  vm.runInContext([
   segment('function storageInfrastructure(', 'function buildLimit('),
   segment('function upgradeRequirements(', '\nfunction'),
-  segment('function storedResource(', 'function storageRemovalPlan(').split('\n').filter(l=>l.startsWith('function storedResource(')||l.startsWith('function storageBuildingCapacity(')||l.startsWith('function storageCapacity(')).join('\n'),
+  segment('function storedResource(', 'function storageRemovalPlan(').split('\n').filter(l=>l.startsWith('function storedResource(')||l.startsWith('function storageBuildingCapacity(')||l.startsWith('function storageCapacity(')||l.startsWith('function storageRoster(')).join('\n'),
   segment('const STORAGE_SHARES=', 'function storageIntakeFree('),
  ].join('\n'),context);
  const add=(type='storage',properties={})=>{
@@ -27,14 +27,17 @@ function fixture(){
  };
  return {context,add,S,hall,realm:r=>{realm=r}};
 }
-test('first completed L1 depot gives 500 independent basic storage slots with Hall L1',()=>{
- const {context:c,add,S}=fixture(),caps=()=>['wood','stone','food'].map(k=>c.storageAutoCap(k));
+test('storage curve preserves starting slots and gives 500 each to a Grand Town Hall with one L2 depot',()=>{
+ const {context:c,add,S,hall}=fixture(),caps=()=>['wood','stone','food'].map(k=>c.storageAutoCap(k));
+ S.buildings=[];assert.deepEqual(caps(),[108,90,99]);S.buildings=[hall];
  assert.deepEqual(caps(),[216,180,198]);
  const depot=add('storage',{progress:0});assert.deepEqual(caps(),[216,180,198]);
- depot.progress=1;assert.deepEqual(caps(),[500,500,500]);assert.equal(c.storageAutoCap('gold'),Infinity);assert.equal(c.storageAutoCap('ore'),315);
- depot.progress=0;depot.relocating=true;assert.deepEqual(caps(),[500,500,500]);
- depot.level=2;assert.ok(caps().every(n=>n>500));
- depot.level=3;assert.ok(caps().every(n=>n>1200));
+ depot.progress=1;assert.deepEqual(caps(),[366,330,348]);assert.equal(c.storageAutoCap('gold'),Infinity);assert.equal(c.storageAutoCap('ore'),315);
+ depot.progress=0;depot.relocating=true;assert.deepEqual(caps(),[366,330,348]);
+ hall.level=2;depot.level=2;assert.deepEqual(caps(),[500,500,500]);assert.equal(c.storageAutoCap('ore'),720);
+ assert.equal(c.storageMaterialCap('food',c.storageCapacity(depot),depot),250);
+ add();assert.deepEqual(caps(),[650,650,650]);
+ hall.level=3;depot.level=3;assert.deepEqual(caps(),[880,880,880]);
  assert.deepEqual(S.r,{wood:760,food:900});assert.equal(c.storageMaterialFree('food'),Math.max(0,c.storageAutoCap('food')-900));
  S.storageMaterialLimits.food=20;assert.equal(c.storageMaterialCap('food'),20);
 });

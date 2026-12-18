@@ -178,7 +178,7 @@ for(const touch of [false,true])test('one genuine full delivery offers an attain
   finishBuilding(b);renderUI();saveGame(true);
  },queued.id);
  const finished=await getOffer(p);
- assert.equal(finished.done,true);assert.equal(finished.cap,before.cap+750);assert.equal(finished.materialCap,before.materialCap+540);assert.equal(finished.quest,before.quest);
+ assert.equal(finished.done,true);assert.equal(finished.cap,before.cap+750);assert.equal(finished.materialCap,before.materialCap+150);assert.equal(finished.quest,before.quest);
  // Full again after the original project, even if the original depot is gone.
  await p.evaluate(id=>{
   S.buildings=S.buildings.filter(b=>b.id!==id);

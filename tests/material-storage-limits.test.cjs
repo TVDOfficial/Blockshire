@@ -63,14 +63,17 @@ test('Independent material storage caps save, scale, and leave other materials u
    const plan=storageRemovalPlan(b,false);
    return {base,delivered,pending,coin,fits,blueprint,complete,upgrade,food:S.r.food,wood:S.r.wood,waiting:S.storageOverflow.food,clamp:storageMaterialCap('food'),loss:plan.loss};
   });
-  assert.deepEqual(checks,{base:216,delivered:true,pending:0,coin:3,fits:[false,true,false],blueprint:216,complete:500,upgrade:897,food:457,wood:47,waiting:4,clamp:60,loss:{}});
+  assert.deepEqual(checks,{base:216,delivered:true,pending:0,coin:3,fits:[false,true,false],blueprint:216,complete:366,upgrade:466,food:457,wood:47,waiting:4,clamp:60,loss:{}});
   await act(p.getByRole('button',{name:'Set material limits',exact:true}));
   await p.getByLabel('Food',{exact:true}).fill('');
   await act(p.getByRole('button',{name:'Save limits',exact:true}));
-  assert.deepEqual(await p.evaluate(()=>[storageCustomCap('food'),S.r.food,S.storageOverflow.food]),[undefined,461,undefined]);
+  assert.deepEqual(await p.evaluate(()=>[storageCustomCap('food'),S.r.food,S.storageOverflow.food]),[undefined,457,4]);
   await p.reload();await p.waitForFunction(()=>renderer?.name);
   await p.evaluate(()=>{speed=0;closeModal()});
-  assert.deepEqual(await p.evaluate(()=>[storageCustomCap('food'),S.r.food]),[undefined,461]);
+  assert.deepEqual(await p.evaluate(()=>[storageCustomCap('food'),S.r.food]),[undefined,457]);
+  const expanded=await p.evaluate(()=>{globalCivic().level=2;flushStorageOverflow();const b=buildings().find(b=>b.type==='storage');selectBuilding(b.id);return [storageAutoCap('wood'),storageAutoCap('stone'),storageAutoCap('food'),S.r.food,S.storageOverflow.food]});
+  assert.deepEqual(expanded,[500,500,500,461,undefined]);
+  await p.getByText(/Wood \+250.*Stone \+250.*Food \+250/).waitFor();
   assert.deepEqual(errors,[]);
  }
 });
