@@ -205,6 +205,45 @@ test('old Chapter II map remains gated by supplies and separate from ranks and C
  f.check();
 });
 
+test('Scout is a selectable job, permits an idle backup, and reports a real ruin without changing profession', {timeout:90000},async t=>{
+ const f=await launch(t,{width:1280,height:780}),{p,click,button,snapshot,step}=f;
+ await p.evaluate(()=>{riverStoryState().grandfathered=true;window.inspectWorker(1)});
+ const more=p.locator('#right details.profession-more summary');
+ if(await more.isVisible())await click(more);
+ await click(p.locator('#right [data-profession="Scout"]'));
+ assert.equal((await snapshot()).people[0].role,'Scout');
+ let backup=await p.evaluate(()=>{
+  const w=S.workers[1];if(!assignPrimaryRole(w,'Builder'))throw Error('fixture Builder unavailable');
+  window.setBackupRole(w.id,'Scout');
+  const ready=scoutAvailable(w);
+  w.carry={wood:2};const busy=scoutAvailable(w);w.carry=null;
+  return [w.role,w.backupRole,ready,busy];
+ });
+ assert.deepEqual(backup,['Builder','Scout',true,false]);
+ await click(button('Plan scout expedition'));
+ assert.equal(await p.locator('#scoutCandidate').inputValue(),'1');
+ assert.match(await p.locator('#scoutCandidate option[value="2"]').textContent(),/Backup Scout/);
+ await chooseSector(f,'East');
+ assert.match(await p.locator('#scoutDraft').textContent(),/on foot.*one game day/i);
+ await click(button('Dispatch scout'));
+ assert.deepEqual((await snapshot()).exp[0].units,[1]);
+ await step({sector:0,phase:'survey'});
+ await p.evaluate(()=>{
+  const w=regionalWorld(),e=w.expeditions.find(q=>q.sector===0);
+  w.factions=w.factions.filter(q=>scoutSector(q)!==0);
+  discoveries().push({id:'scout-fixture-ruin',realm:'Overworld',...e.exit,name:'Hidden stone arch',landmark:2,dismantled:false});
+  S.elapsed=e.arrive-.01;
+ });
+ await step({sector:0,phase:'done'});
+ assert.deepEqual((await snapshot()).people.map(w=>[w.role,w.duty]),[['Scout',null],['Builder',null]]);
+ await p.evaluate(()=>refreshRegionalScoutUI(true));
+ assert.match(await p.locator('#scoutReports').innerText(),/found Hidden stone arch/);
+ assert.equal(await p.locator('.scout-ruin-pin').count(),1);
+ await click(button('Locate ruin'));
+ assert.equal(await p.evaluate(()=>selected?.id),'scout-fixture-ruin');
+ f.check();
+});
+
 for(const mobile of [false,true])test('World Map reports a scout return without closing on '+(mobile?'phone':'desktop'),{timeout:45000},async t=>{
  const f=await launch(t,{mobile,width:mobile?844:1280,height:mobile?390:760}),{p,click,close}=f;
  await openAtlas(f);
