@@ -1960,7 +1960,7 @@ function openGoal(id){let g=chapterGoals.find(g=>g.id===id);if(!g)return;let ste
 window.openGoal=openGoal;
 window.goalAction=action=>{closeModal();if(['people','expand','defence'].includes(action)||Object.hasOwn(specs,action))returnToTownForQuest();if(expandMode)toggleExpansion(false);resetTools();if(action==='people'||action==='recruit'){$('left').classList.remove('folded');if(window.gameHUD)window.gameHUD.open('people');else{$('right').classList.remove('show');$('left').classList.add('show')}workforceFilter='All';renderUI();if(action==='people'){let w=workers().find(w=>!isChild(w)&&w.role==='Idle')||workers().find(w=>!isChild(w));if(w)window.inspectWorker(w.id)}else window.openFamilies();return}if(action==='expand'){toggleExpansion(true);return}if(action==='trade'){tradeUI();return}if(action==='defence'){window.changeTab('Defence');if(window.gameHUD)window.gameHUD.open('build');else $('buildDock').classList.add('mobile-open');return}if(specs[action]){window.changeTab(specs[action].cat);if(can(specs[action].cost)&&!techLocked(action)&&!buildLimit(action))window.choose(action);else{if(window.gameHUD)window.gameHUD.open('build');else $('buildDock').classList.add('mobile-open');toast('Review blueprint requirements: '+costText(specs[action].cost))}renderUI()}};
 function escapeText(s){return String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]))}
-function showGraphicsInfo(){let forced=new URLSearchParams(location.search).has('cpu'),name=renderer?.name||'Starting',hardware=gpuInfo?escapeText(gpuInfo.renderer):'Not detected';modal('<div class="eyebrow">Performance diagnostics</div><h1>Graphics engine</h1><p><b>'+escapeText(name)+'</b> · '+perfFPS+' FPS · '+qualityMode+'</p><p>GPU: '+hardware+'</p>'+(forced?'<p>CPU mode is forced by the URL. Open the normal game address to enable GPU detection.</p>':gpuInfo?.software?'<p>The browser reports a software WebGL device instead of hardware acceleration.</p>':'')+(gpuErrors.length?'<h3>GPU initialization messages</h3><pre class="gpu-errors">'+escapeText(gpuErrors.map(e=>e.stage+': '+e.message).join('\n\n'))+'</pre>':'<p>No GPU initialization errors recorded.</p>')+'<p>In Edge, open edge://gpu and check Graphics Feature Status → WebGL / WebGL2. In Chrome use chrome://gpu. Hardware acceleration must be active for those features, not just enabled in settings.</p><button class="gold" onclick="retryGraphics()">Retry GPU</button><button onclick="closeModal()">Close</button>')}
+function showGraphicsInfo(){let forced=new URLSearchParams(location.search).has('cpu'),name=renderer?.name||'Starting',hardware=gpuInfo?escapeText(gpuInfo.renderer):'Not detected';modal('<div class="eyebrow">Performance diagnostics</div><h1>Graphics engine</h1><p><b>'+escapeText(name)+'</b> · '+perfFPS+' FPS · '+escapeText(graphicsLabel())+'</p><p>GPU: '+hardware+'</p>'+(forced?'<p>CPU mode is forced by the URL. Open the normal game address to enable GPU detection.</p>':gpuInfo?.software?'<p>The browser reports a software WebGL device instead of hardware acceleration.</p>':'')+(gpuErrors.length?'<h3>GPU initialization messages</h3><pre class="gpu-errors">'+escapeText(gpuErrors.map(e=>e.stage+': '+e.message).join('\n\n'))+'</pre>':'<p>No GPU initialization errors recorded.</p>')+'<p>In Edge, open edge://gpu and check Graphics Feature Status → WebGL / WebGL2. In Chrome use chrome://gpu. Hardware acceleration must be active for those features, not just enabled in settings.</p><button class="gold" onclick="retryGraphics()">Retry GPU</button><button onclick="closeModal()">Close</button>')}
 window.showGraphicsInfo=showGraphicsInfo;window.retryGraphics=()=>{closeModal();if(new URLSearchParams(location.search).has('cpu'))return toast('Open the game without ?cpu=1.');tryGPU()};
 const hudMarkup=new WeakMap();function updateMarkup(el,markup){if(hudMarkup.get(el)===markup)return;el.innerHTML=markup;hudMarkup.set(el,markup)}
 function renderPeople(){
@@ -3517,14 +3517,15 @@ function minerLensColor(w,rest,x,y,z){
 const RAIN_CAPE_LIMIT=8,FOG_LENS_LIMIT=4;
 let weatherProps=null;
 function sampleWeatherProps(){
- if(qualityMode==='Low'||qualityMode==='Auto'&&adaptiveActorBudget<=18||R()!=='Overworld'||!dynamicView)return null;
- const weather=typeof ambientWeather==='function'?ambientWeather():{rain:weatherType()==='Rain'?1:0,fog:0};
- return weather.rain>.12||weather.fog>.12?weather:null;
+ const detail=graphicsLevel('weatherProps');
+ if(detail==='off'||qualityMode==='Auto'&&adaptiveActorBudget<=18||R()!=='Overworld'||!dynamicView)return null;
+ const weather=ambientWeather(),fog=graphicsLevel('fog')==='off'?0:weather.fog;
+ return weather.rain>.12||fog>.12?{rain:weather.rain,fog,rainLimit:detail==='low'?4:RAIN_CAPE_LIMIT,fogLimit:detail==='low'?2:FOG_LENS_LIMIT}:null;
 }
 function rainCapeVisible(w,x,y,z,rest){
  if(!weatherProps||weatherProps.rain<=.12||rest||w.sleepState||w.kind||w.hp<=0||w.mineEntry||w.insideMineId||w.insideMayorHall||w.boatTrip||w.regionalDuty||
    ['Hauler','Forager','Archer','Mayor'].includes(w.role)||!w.target&&w.phase!=='work'&&w.phase!=='return'&&!w.clearOrder||
-   (dynamicCounts.rainCapes||0)>=RAIN_CAPE_LIMIT)return false;
+   (dynamicCounts.rainCapes||0)>=weatherProps.rainLimit)return false;
  const eye=dynamicView.eye,dx=x-eye[0],dy=y+.9-eye[1],dz=z-eye[2];
  if(dx*dx+dy*dy+dz*dz>18*18||!dynamicVisible(x,z,0))return false;
  dynamicCounts.rainCapes=(dynamicCounts.rainCapes||0)+1;return true;
@@ -3539,7 +3540,7 @@ function drawFogLanternGlass(){
   yOffset=0;cube(x,y+1.982,z,.356,.25,.356,'#f0c786');count++;
  }
  if(moveId!=='town'){const p=civicCore()?townLocal(1.38,1.32):townLocal(-1.5,.8);glass(p.x,townHeight(),p.z)}
- for(const b of buildings()){if(count>=FOG_LENS_LIMIT)break;if(b.type==='lamp'&&complete(b)&&b.id!==moveId)glass(b.x,foundationHeight(b.x,b.z,specs.lamp.size),b.z)}
+ for(const b of buildings()){if(count>=weatherProps.fogLimit)break;if(b.type==='lamp'&&complete(b)&&b.id!==moveId)glass(b.x,foundationHeight(b.x,b.z,specs.lamp.size),b.z)}
  dynamicCounts.fogLenses=count;
 }
 const poseCache=new Map();function actor(w,now,station=null,rest=0){if(w.kind!=='raid')ensureIdentity(w);let actorStart=v.length,key=(w.kind||'worker')+w.id,old=poseCache.get(key),moving=!rest&&(w.kind==='visitor'?w.moving:speed>0&&S.elapsed-(w.movedAt??-100)<.14&&!station),working=!rest&&speed>0&&!moving&&(w.phase==='work'||w.role==='Builder'&&S.elapsed-(w.workingAt??-99)<.16||w.role==='Smith'&&w.route?.length===0||w.role==='Firefighter'&&w.route?.length===0),heading=w.angle||0,attacking=S.elapsed-(w.attackAt??-99)<.5;if(attacking&&Number.isFinite(w.attackAngle))heading=w.attackAngle;if(working&&w.role!=='Builder'&&w.target)heading=Math.atan2(w.target.x-w.x,w.target.z-w.z);if(station){let e=nearest(station,S.events.filter(e=>e.realm===R()&&e.hp>0));if(e)heading=Math.atan2(e.x-station.x,e.z-station.z)}let x=rest?0:station?station.x:w.x,z=rest?0:station?station.z:w.z,entry=!rest&&w.mineEntry&&buildings().find(b=>b.id===w.mineEntry.id&&complete(b));if(entry){let p=buildingEntrance(entry,-.85),f=clamp(w.mineEntry.progress||0,0,1);x+=(p.x-x)*f;z+=(p.z-z)*f}let gy=rest?0:station?ground(x,z)+3.9:entry?foundationHeight(entry.x,entry.z,specs[entry.type].size):w.herd?herderHeight(w):['Guard','Archer'].includes(w.role)?guardGround(x,z):supportHeight(x,z,.33);let dt=old?clamp(now-old.t,0,.12):.04,a=rest?0:old?old.a+Math.atan2(Math.sin(heading-old.a),Math.cos(heading-old.a))*Math.min(1,dt*15):heading,base=w.kind==='visitor'?w.y:gy;if(!rest)poseCache.set(key,{a,y:base,t:now,x,z});let phase=(w.walkDistance||0)*6.8, swing=moving?Math.sin(phase)*.59:0, bob=moving?Math.abs(Math.cos(phase))*.035:0, work=working?(w.role==='Fisher'?(w.fishStage==='reeling'?-0.65-1.15*Math.sin(Math.PI*clamp(w.timer/1.05,0,1)):-.65):-.65-.72*Math.sin(S.elapsed*7)):0;let military=['Guard','Archer'].includes(w.role),shirt=w.kind==='trader'?'#345e91':w.kind==='raid'?(w.mobType==='zombie'?'#497d64':w.mobType==='skeleton'?'#c9c5b3':'#824b43'):military?w.equip?'#a4b5bf':'#68796b':actorUniforms[w.role]||'#b7a27d',skin=w.mobType==='zombie'?'#79965d':w.mobType==='skeleton'?'#ddd8c5':actorSkins[w.skinTone??w.id%5],hair=actorHair[w.hairColor??w.id%5];let co=Math.cos(a),si=Math.sin(a);yOffset=0;
@@ -3570,7 +3571,41 @@ if(adultVillager&&rainCapeVisible(w,x,base+bob,z,rest)){
  const cape=w.id%2?'#52625a':'#687253',trim=w.id%2?'#67766a':'#808565';
  part(0,.535,-.196,.565,.505,.072,cape);
  part(0,.983,-.075,.586,.087,.342,trim);
-} part(0,.57,.194,.11,.075,.035,'#d9b66d');part(0,1.10,0,.19,.12,.19,skin);const headStart=v.length;part(0,1.18,0,.43,.43,.40,skin);part(0,1.53,0,.46,.12,.43,military&&w.equip?'#83939d':hair);part(0,1.30,-.19,.44,.24,.06,hair);if(!military||!w.equip){if(w.gender==='female'){
+} part(0,.57,.194,.11,.075,.035,'#d9b66d');part(0,1.10,0,.19,.12,.19,skin);const headStart=v.length;part(0,1.18,0,.43,.43,.40,skin);const sculpted=adultVillager&&w.gender==='female'&&!(military&&w.equip);
+if(!sculpted){
+ part(0,1.53,0,.46,.12,.43,military&&w.equip?'#83939d':hair);
+ part(0,1.30,-.19,.44,.24,.06,hair);
+}
+if(sculpted){
+ // All dimensions sit in the same animated head rig. Side and back layers stay below job hats.
+ // Mirror the part by persistent identity; never roll new appearance data while drawing.
+ const side=w.id%2?-1:1,style=w.hairStyle%3,tie=['#926454','#897c52','#617d75'][w.id%3];
+ part(0,1.553,-.012,.388,.077,.35,hair);
+ part(0,1.463,-.092,.454,.096,.237,hair);
+ part(side*.066,1.487,.131,.296,.104,.191,hair);
+ part(side*.139,1.438,.167,.146,.062,.112,hair);
+ if(style===0){
+  // Tucked bun, off-centre sweep and two small temple locks.
+  part(0,1.297,-.214,.418,.241,.095,hair);
+  part(side*.06,1.382,-.311,.198,.160,.163,hair);
+  part(side*.06,1.400,-.356,.128,.099,.100,hair);
+  for(const q of [-1,1])part(q*.203,1.360,-.062,.077,.201,.243,hair);
+ }else if(style===1){
+  // Layered bob with stepped ends; keep the cheeks and role-specific sleeves clear.
+  part(0,1.147,-.213,.421,.390,.10,hair);
+  for(const q of [-1,1]){
+   part(q*.197,1.235,-.044,.091,.315,.264,hair);
+   part(q*.174,1.163,-.147,.095,.083,.145,hair);
+  }
+ }else{
+  // Compact side braid, broken into broad voxel segments with a muted cloth tie.
+  part(0,1.178,-.215,.414,.365,.094,hair);
+  part(side*.162,1.153,-.231,.138,.230,.142,hair);
+  part(side*.185,1.038,-.199,.116,.146,.123,hair);
+  part(side*.191,1.022,-.189,.120,.029,.128,tie);
+  part(-side*.205,1.338,-.053,.075,.200,.205,hair);
+ }
+}else if(!military||!w.equip){if(w.gender==='female'){
  part(0,1.14,-.205,.45,.39,.095,hair);
  if(w.hairStyle===0){
   part(0,1.47,-.255,.24,.21,.20,hair);part(0,1.26,-.30,.13,.21,.13,hair);
@@ -3585,9 +3620,10 @@ if(adultVillager&&rainCapeVisible(w,x,base+bob,z,rest)){
 }else if(w.hairStyle===1){part(0,1.20,.218,.20,.08,.04,hair);part(0,1.165,.195,.24,.055,.065,hair)}}for(let side of [-1,1]){
  if(rest>.48)part(side*.105,1.399,.208,.075,.020,.022,'#594239');
  else{part(side*.105,1.38,.204,.075,.065,.022,'#e9dfc8');part(side*.092,1.39,.219,.036,.044,.016,'#35463d')}
+ if(sculpted&&rest<.48)part(side*.10,1.465,.205,.066,.018,.016,hair);
  part(side*.23,1.32,0,.08,.12,.13,skin);
 }
-part(0,1.28,.224,.095,.12,.09,skin);part(0,1.225,.209,.12,.025,.019,'#865c47');
+part(0,1.28,.224,.095,.12,.09,skin);part(0,1.225,.209,sculpted?.096:.12,sculpted?.018:.025,.019,'#865c47');
 if(rest)for(let i=headStart;i<v.length;i+=9)v[i+2]+=.125*rest;
 if(!rest){
 if(military&&w.equip){part(0,.73,.17,.48,.33,.08,'#c1c9cb');part(0,1.49,.11,.49,.13,.39,'#aab6bb');part(0,1.31,-.18,.47,.19,.085,'#8798a2')}if(w.role==='Farmer'){part(0,1.55,0,.75,.065,.69,'#bda15e');part(0,1.62,0,.43,.15,.42,'#d8bd79');part(0,1.62,.214,.44,.045,.025,'#876c3e')}else if(w.role==='Herder'){part(0,1.55,0,.61,.08,.60,'#745941');part(0,1.63,0,.43,.18,.43,'#9a7957');part(0,.65,fittedTunic?.220:.19,.43,.34,.06,'#c1b199');part(.25,.59,.12,.15,.18,.17,'#a7895d')}else if(w.role==='Forager'){part(0,1.51,0,.48,.18,.48,'#6b8949');part(0,1.49,.24,.45,.06,.25,'#8da864');part(0,.62,-.23,.34,.32,.21,'#a68a52')}
@@ -3723,7 +3759,7 @@ function drawFlyingBirds(){
  }
 }
 let fishWaterCache;
-function drawJumpingFish(){drawFlyingBirds();if(!graphics.fish||R()!=='Overworld')return;let cycle=Math.floor(S.elapsed/5),phase=S.elapsed%5;if(phase>1.1)return;if(!fishWaterCache){fishWaterCache=[];for(let x=MIN+1;x<MAX-1;x++)for(let z=MIN+1;z<MAX-1;z++)if(wet(x,z)&&wet(x+1,z)&&wet(x,z+1))fishWaterCache.push({x,z})}let near=fishWaterCache.filter(p=>Math.hypot(p.x-target[0],p.z-target[2])<22&&!bridgeAt(p.x,p.z));if(!near.length)return;let p=near[Math.floor(hash(cycle,3,291)*near.length)],u=phase/1.1,y=-.49+Math.sin(Math.PI*u)*.75;cube(p.x+(u-.5)*.75,y,p.z,.32,.13,.15,'#b9c7b9');cube(p.x+(u-.5)*.75-.19,y-.01,p.z,.12,.20,.035,'#7e9eaa')}
+function drawJumpingFish(){drawFlyingBirds();if(!graphics.fish||weatherMotion.matches||R()!=='Overworld')return;let cycle=Math.floor(S.elapsed/5),phase=S.elapsed%5;if(phase>1.1)return;if(!fishWaterCache){fishWaterCache=[];for(let x=MIN+1;x<MAX-1;x++)for(let z=MIN+1;z<MAX-1;z++)if(wet(x,z)&&wet(x+1,z)&&wet(x,z+1))fishWaterCache.push({x,z})}let near=fishWaterCache.filter(p=>Math.hypot(p.x-target[0],p.z-target[2])<22&&!bridgeAt(p.x,p.z));if(!near.length)return;let p=near[Math.floor(hash(cycle,3,291)*near.length)],u=phase/1.1,y=-.49+Math.sin(Math.PI*u)*.75;cube(p.x+(u-.5)*.75,y,p.z,.32,.13,.15,'#b9c7b9');cube(p.x+(u-.5)*.75-.19,y-.01,p.z,.12,.20,.035,'#7e9eaa')}
 // Local ambience only: no dolphin is added to the world, save, or animal simulation.
 const dolphinWindow=76,dolphinDuration=2.6,dolphinWaterY=-.49;
 const dolphinMotion=matchMedia('(prefers-reduced-motion: reduce)');
@@ -3988,12 +4024,12 @@ layout(location=0) in vec3 pos;uniform mat4 light;void main(){gl_Position=light*
 precision highp float;void main(){}`), main=program(`#version 300 es
 layout(location=0) in vec3 pos;layout(location=1) in vec3 normal;layout(location=2) in vec3 col;uniform mat4 vp,light;out vec3 P,N,C;out vec4 S;void main(){P=pos;N=normal;C=col;S=light*vec4(pos,1.);gl_Position=vp*vec4(pos,1.);}`,`#version 300 es
 precision highp float;in vec3 P,N,C;in vec4 S;uniform sampler2D shadow,actorShadow;uniform float shadowsOn,waterEffects,worldSurfaceDetail;uniform vec3 eye,sky;uniform float tm,daylight,isWater,lava;out vec4 frag;${waterGLSL}${localLightGLSL}void main(){vec3 q=S.xyz/S.w*.5+.5;vec3 sun=normalize(vec3(-.65,1.,.48));float nd=max(0.,dot(N,sun));float vis=1.;if(shadowsOn>.5&&q.x>0.&&q.x<1.&&q.y>0.&&q.y<1.&&q.z<1.){vis=0.;float bias=max(.00035,.0014*(1.-nd));for(int x=-1;x<=1;x++)for(int y=-1;y<=1;y++){vec2 off=vec2(float(x),float(y));float d=min(texture(shadow,q.xy+off/2048.).r,texture(actorShadow,q.xy+off/1024.).r);vis+=q.z-bias<=d?1.:0.;}vis/=9.;}vec3 ambient=vec3(.43,.51,.59)*(.76+.24*max(N.y,0.));float grain=1.;vec3 material=worldSurfaceDetail>.5?surfaceDetail(P,N,C):C;vec3 c=material*(ambient+vec3(.64,.58,.46)*nd*(.23+.77*vis))*grain;float night=mix(.125,.805,daylight);c*=night*mix(vec3(.69,.83,1.14),vec3(1.),daylight);if(isWater>.5)c=(waterEffects>.5?waterShade(P,eye,tm,lava):mix(vec3(.16,.43,.54),vec3(.87,.31,.08),lava))*mix(mix(.10,.80,daylight),1.,lava);c=applyVillageLight(c,isWater>.5?vec3(.18,.47,.56):material,P,normalize(N),windowGlow(C)*nightGlow);float fog=smoothstep(65.,290.,distance(P,eye));c=mix(c,sky,fog*.73);frag=vec4(c,1.);}`);
-const slots={};for(let k of SCENE_SLOTS){let vao=gl.createVertexArray(),buf=gl.createBuffer();gl.bindVertexArray(vao);gl.bindBuffer(gl.ARRAY_BUFFER,buf);for(let i=0;i<3;i++){gl.enableVertexAttribArray(i);gl.vertexAttribPointer(i,3,gl.FLOAT,false,36,i*12)}slots[k]={vao,buf,count:0}}gl.enable(gl.DEPTH_TEST);const shadow=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,shadow);gl.texImage2D(gl.TEXTURE_2D,0,gl.DEPTH_COMPONENT24,2048,2048,0,gl.DEPTH_COMPONENT,gl.UNSIGNED_INT,null);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.NEAREST);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.NEAREST);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);const fb=gl.createFramebuffer();gl.bindFramebuffer(gl.FRAMEBUFFER,fb);gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.DEPTH_ATTACHMENT,gl.TEXTURE_2D,shadow,0);gl.drawBuffers([gl.NONE]);gl.readBuffer(gl.NONE);if(gl.checkFramebufferStatus(gl.FRAMEBUFFER)!==gl.FRAMEBUFFER_COMPLETE)throw Error('Shadow framebuffer incomplete');gl.bindFramebuffer(gl.FRAMEBUFFER,null);const actorShadow=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,actorShadow);gl.texImage2D(gl.TEXTURE_2D,0,gl.DEPTH_COMPONENT24,1024,1024,0,gl.DEPTH_COMPONENT,gl.UNSIGNED_INT,null);for(let p of [gl.TEXTURE_MIN_FILTER,gl.TEXTURE_MAG_FILTER])gl.texParameteri(gl.TEXTURE_2D,p,gl.NEAREST);for(let p of [gl.TEXTURE_WRAP_S,gl.TEXTURE_WRAP_T])gl.texParameteri(gl.TEXTURE_2D,p,gl.CLAMP_TO_EDGE);const actorFb=gl.createFramebuffer();gl.bindFramebuffer(gl.FRAMEBUFFER,actorFb);gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.DEPTH_ATTACHMENT,gl.TEXTURE_2D,actorShadow,0);gl.drawBuffers([gl.NONE]);gl.readBuffer(gl.NONE);if(gl.checkFramebufferStatus(gl.FRAMEBUFFER)!==gl.FRAMEBUFFER_COMPLETE)throw Error('Actor shadow framebuffer incomplete');gl.bindFramebuffer(gl.FRAMEBUFFER,null);let actorShadowDirty=true;let light=mul(ortho(-62,62,-62,62,1,170),look([-55,80,45],[0,0,0])), shadowDirty=true,shadowCenter='';let u={};for(let k of ['vp','light','eye','sky','shadow','actorShadow','shadowsOn','waterEffects','worldSurfaceDetail','tm','daylight','isWater','lava','villageLamps[0]','nightGlow','softGlow'])u[k]=gl.getUniformLocation(main,k);function slot(k){let s=slots[k];if(!s.count)return;gl.bindVertexArray(s.vao);gl.drawArrays(gl.TRIANGLES,0,s.count)}return {name:'WebGL2 offline',surface,contextLost:()=>gl.isContextLost(),update(k,data){let s=slots[k];gl.bindBuffer(gl.ARRAY_BUFFER,s.buf);if(k==='dynamic'){if(!s.capacity||s.capacity<data.byteLength){s.capacity=Math.max(4096,Math.ceil(data.byteLength*1.25));gl.bufferData(gl.ARRAY_BUFFER,s.capacity,gl.DYNAMIC_DRAW)}if(data.length)gl.bufferSubData(gl.ARRAY_BUFFER,0,data)}else gl.bufferData(gl.ARRAY_BUFFER,data,gl.STATIC_DRAW);s.count=data.length/9;if(k==='terrain'||k==='objects'||k.startsWith('scenery'))shadowDirty=true;if(k==='dynamic')actorShadowDirty=true},render(now){let dpr=gpuPixelRatio(),w=Math.max(1,Math.floor(canvas.clientWidth*dpr)),h=Math.max(1,Math.floor(canvas.clientHeight*dpr));if(surface.width!==w||surface.height!==h){surface.width=w;surface.height=h}let center=detailOrigin.join(',');if(center!==shadowCenter){shadowCenter=center;let [x,z]=detailOrigin;light=mul(ortho(-62,62,-62,62,1,170),look([x-55,80,z+45],[x,0,z]));shadowDirty=actorShadowDirty=true}if(graphics.shadows&&shadowDirty){shadowDirty=false;gl.bindFramebuffer(gl.FRAMEBUFFER,fb);gl.viewport(0,0,2048,2048);gl.clear(gl.DEPTH_BUFFER_BIT);gl.useProgram(depth);gl.uniformMatrix4fv(gl.getUniformLocation(depth,'light'),false,light);slot('terrain');slot('objects');for(let k of SCENERY_KEYS)slot(k);gl.bindFramebuffer(gl.FRAMEBUFFER,null)}if(graphics.shadows&&actorShadowDirty){actorShadowDirty=false;gl.bindFramebuffer(gl.FRAMEBUFFER,actorFb);gl.viewport(0,0,1024,1024);gl.clear(gl.DEPTH_BUFFER_BIT);gl.useProgram(depth);gl.uniformMatrix4fv(gl.getUniformLocation(depth,'light'),false,light);slot('dynamic');gl.bindFramebuffer(gl.FRAMEBUFFER,null)}let eye=eyePosition(),sky=skyColor();gl.viewport(0,0,w,h);gl.clearColor(...sky,1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);gl.useProgram(main);gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,shadow);gl.uniform1i(u.shadow,0);gl.activeTexture(gl.TEXTURE1);gl.bindTexture(gl.TEXTURE_2D,actorShadow);gl.uniform1i(u.actorShadow,1);gl.uniform1f(u.shadowsOn,graphics.shadows?1:0);gl.uniform1f(u.waterEffects,graphics.water?1:0);gl.uniformMatrix4fv(u.light,false,light);gl.uniformMatrix4fv(u.vp,false,mul(persp(.73,w/h,.15,360),look(eye,target)));gl.uniform3fv(u.eye,eye);gl.uniform3fv(u.sky,sky);gl.uniform1f(u.tm,now);gl.uniform1f(u.daylight,worldLighting().day);gl.uniform1f(u.lava,R()==='Nether'?1:0);gl.uniform4fv(u['villageLamps[0]'],lightArray());gl.uniform1f(u.nightGlow,nightLight());gl.uniform1f(u.softGlow,graphics.bloom?1:0);gl.uniform1f(u.isWater,0);gl.uniform1f(u.worldSurfaceDetail,1);slot('terrain');slot('objects');for(let k of SCENERY_KEYS)slot(k);
+const slots={};for(let k of SCENE_SLOTS){let vao=gl.createVertexArray(),buf=gl.createBuffer();gl.bindVertexArray(vao);gl.bindBuffer(gl.ARRAY_BUFFER,buf);for(let i=0;i<3;i++){gl.enableVertexAttribArray(i);gl.vertexAttribPointer(i,3,gl.FLOAT,false,36,i*12)}slots[k]={vao,buf,count:0}}gl.enable(gl.DEPTH_TEST);let shadowEnabled=graphics.shadows;const shadow=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,shadow);gl.texImage2D(gl.TEXTURE_2D,0,gl.DEPTH_COMPONENT24,shadowEnabled?2048:1,shadowEnabled?2048:1,0,gl.DEPTH_COMPONENT,gl.UNSIGNED_INT,null);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.NEAREST);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.NEAREST);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);const fb=gl.createFramebuffer();gl.bindFramebuffer(gl.FRAMEBUFFER,fb);gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.DEPTH_ATTACHMENT,gl.TEXTURE_2D,shadow,0);gl.drawBuffers([gl.NONE]);gl.readBuffer(gl.NONE);if(gl.checkFramebufferStatus(gl.FRAMEBUFFER)!==gl.FRAMEBUFFER_COMPLETE)throw Error('Shadow framebuffer incomplete');gl.bindFramebuffer(gl.FRAMEBUFFER,null);const actorShadow=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,actorShadow);gl.texImage2D(gl.TEXTURE_2D,0,gl.DEPTH_COMPONENT24,shadowEnabled?1024:1,shadowEnabled?1024:1,0,gl.DEPTH_COMPONENT,gl.UNSIGNED_INT,null);for(let p of [gl.TEXTURE_MIN_FILTER,gl.TEXTURE_MAG_FILTER])gl.texParameteri(gl.TEXTURE_2D,p,gl.NEAREST);for(let p of [gl.TEXTURE_WRAP_S,gl.TEXTURE_WRAP_T])gl.texParameteri(gl.TEXTURE_2D,p,gl.CLAMP_TO_EDGE);const actorFb=gl.createFramebuffer();gl.bindFramebuffer(gl.FRAMEBUFFER,actorFb);gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.DEPTH_ATTACHMENT,gl.TEXTURE_2D,actorShadow,0);gl.drawBuffers([gl.NONE]);gl.readBuffer(gl.NONE);if(gl.checkFramebufferStatus(gl.FRAMEBUFFER)!==gl.FRAMEBUFFER_COMPLETE)throw Error('Actor shadow framebuffer incomplete');gl.bindFramebuffer(gl.FRAMEBUFFER,null);let actorShadowDirty=true;let light=mul(ortho(-62,62,-62,62,1,170),look([-55,80,45],[0,0,0])), shadowDirty=true,shadowCenter='';let u={};for(let k of ['vp','light','eye','sky','shadow','actorShadow','shadowsOn','waterEffects','worldSurfaceDetail','tm','daylight','isWater','lava','villageLamps[0]','nightGlow','softGlow'])u[k]=gl.getUniformLocation(main,k);function slot(k){let s=slots[k];if(!s.count)return;gl.bindVertexArray(s.vao);gl.drawArrays(gl.TRIANGLES,0,s.count)}return {name:'WebGL2 offline',surface,contextLost:()=>gl.isContextLost(),update(k,data){let s=slots[k];gl.bindBuffer(gl.ARRAY_BUFFER,s.buf);if(k==='dynamic'){if(!s.capacity||s.capacity<data.byteLength){s.capacity=Math.max(4096,Math.ceil(data.byteLength*1.25));gl.bufferData(gl.ARRAY_BUFFER,s.capacity,gl.DYNAMIC_DRAW)}if(data.length)gl.bufferSubData(gl.ARRAY_BUFFER,0,data)}else gl.bufferData(gl.ARRAY_BUFFER,data,gl.STATIC_DRAW);s.count=data.length/9;if(k==='terrain'||k==='objects'||k.startsWith('scenery'))shadowDirty=true;if(k==='dynamic')actorShadowDirty=true},render(now){let dpr=gpuPixelRatio(),w=Math.max(1,Math.floor(canvas.clientWidth*dpr)),h=Math.max(1,Math.floor(canvas.clientHeight*dpr));if(surface.width!==w||surface.height!==h){surface.width=w;surface.height=h}let center=detailOrigin.join(',');if(center!==shadowCenter){shadowCenter=center;let [x,z]=detailOrigin;light=mul(ortho(-62,62,-62,62,1,170),look([x-55,80,z+45],[x,0,z]));shadowDirty=actorShadowDirty=true}if(graphics.shadows!==shadowEnabled){shadowEnabled=graphics.shadows;for(const [tex,size] of [[shadow,2048],[actorShadow,1024]]){const side=shadowEnabled?size:1;gl.bindTexture(gl.TEXTURE_2D,tex);gl.texImage2D(gl.TEXTURE_2D,0,gl.DEPTH_COMPONENT24,side,side,0,gl.DEPTH_COMPONENT,gl.UNSIGNED_INT,null)}shadowDirty=actorShadowDirty=true}if(graphics.shadows&&shadowDirty){shadowDirty=false;gl.bindFramebuffer(gl.FRAMEBUFFER,fb);gl.viewport(0,0,2048,2048);gl.clear(gl.DEPTH_BUFFER_BIT);gl.useProgram(depth);gl.uniformMatrix4fv(gl.getUniformLocation(depth,'light'),false,light);slot('terrain');slot('objects');for(let k of SCENERY_KEYS)slot(k);gl.bindFramebuffer(gl.FRAMEBUFFER,null)}if(graphics.shadows&&actorShadowDirty){actorShadowDirty=false;gl.bindFramebuffer(gl.FRAMEBUFFER,actorFb);gl.viewport(0,0,1024,1024);gl.clear(gl.DEPTH_BUFFER_BIT);gl.useProgram(depth);gl.uniformMatrix4fv(gl.getUniformLocation(depth,'light'),false,light);slot('dynamic');gl.bindFramebuffer(gl.FRAMEBUFFER,null)}let eye=eyePosition(),sky=skyColor();gl.viewport(0,0,w,h);gl.clearColor(...sky,1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);gl.useProgram(main);gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,shadow);gl.uniform1i(u.shadow,0);gl.activeTexture(gl.TEXTURE1);gl.bindTexture(gl.TEXTURE_2D,actorShadow);gl.uniform1i(u.actorShadow,1);gl.uniform1f(u.shadowsOn,graphics.shadows?1:0);gl.uniform1f(u.waterEffects,graphics.water?1:0);gl.uniformMatrix4fv(u.light,false,light);gl.uniformMatrix4fv(u.vp,false,mul(persp(.73,w/h,.15,360),look(eye,target)));gl.uniform3fv(u.eye,eye);gl.uniform3fv(u.sky,sky);gl.uniform1f(u.tm,weatherMotion.matches?0:now);gl.uniform1f(u.daylight,worldLighting().day);gl.uniform1f(u.lava,R()==='Nether'?1:0);gl.uniform4fv(u['villageLamps[0]'],lightArray());gl.uniform1f(u.nightGlow,nightLight());gl.uniform1f(u.softGlow,graphics.bloom?1:0);gl.uniform1f(u.isWater,0);gl.uniform1f(u.worldSurfaceDetail,1);slot('terrain');slot('objects');for(let k of SCENERY_KEYS)slot(k);
 gl.uniform1f(u.worldSurfaceDetail,0);slot('dynamic');
 gl.uniform1f(u.worldSurfaceDetail,1);slot('placement');gl.uniform1f(u.isWater,1);slot('water')}}}
-function makeThree(T,surface=canvas){let r=new T.WebGLRenderer({canvas:surface,antialias:true,alpha:false,powerPreference:'high-performance'});captureGPU(r.getContext());r.debug.checkShaderErrors=true;r.debug.onShaderError=(gl,program,vs,fs)=>{throw Error('Three.js shader error: '+gl.getProgramInfoLog(program)+' '+gl.getShaderInfoLog(fs))};r.shadowMap.enabled=true;r.shadowMap.autoUpdate=false;r.shadowMap.type=T.PCFSoftShadowMap;r.outputColorSpace=T.SRGBColorSpace;r.toneMapping=T.ACESFilmicToneMapping;r.toneMappingExposure=1.04;let scene=new T.Scene(),cam=new T.PerspectiveCamera(.73*180/Math.PI,1,.15,360),sun=new T.DirectionalLight(0xffe6c2,2.35),hemi=new T.HemisphereLight(0xc4e2ff,0x8d805e,1.25);scene.add(sun,hemi);sun.position.set(-55,80,45);scene.add(sun.target);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);Object.assign(sun.shadow.camera,{left:-62,right:62,top:62,bottom:-62,near:1,far:170});sun.shadow.bias=-.00012;sun.shadow.normalBias=.045;sun.shadow.radius=3;let mat=new T.MeshStandardMaterial({vertexColors:true,roughness:.85}),animatedMat=new T.MeshStandardMaterial({vertexColors:true,roughness:.85}),lampUniform={value:lightArray()},nightUniform={value:0},glowUniform={value:0};mat.defines.BLOCKSHIRE_STATIC_SURFACE=1;mat.onBeforeCompile=animatedMat.onBeforeCompile=shader=>{shader.uniforms.villageLamps=lampUniform;shader.uniforms.nightGlow=nightUniform;shader.uniforms.softGlow=glowUniform;shader.vertexShader=shader.vertexShader.replace('#include <common>','#include <common>\nvarying vec3 vTerrainPos; varying vec3 vTerrainNormal;').replace('#include <begin_vertex>','#include <begin_vertex>\nvTerrainPos=position;vTerrainNormal=normal;');shader.fragmentShader=shader.fragmentShader.replace('#include <common>','#include <common>\nvarying vec3 vTerrainPos;varying vec3 vTerrainNormal;\n#ifdef BLOCKSHIRE_STATIC_SURFACE\n'+materialGLSL+'\n#endif\n'+localLightGLSL).replace('#include <color_fragment>','#include <color_fragment>\n#ifdef BLOCKSHIRE_STATIC_SURFACE\ndiffuseColor.rgb=surfaceDetail(vTerrainPos,vTerrainNormal,diffuseColor.rgb);\n#endif').replace('#include <opaque_fragment>','#include <opaque_fragment>'.replace('#include <opaque_fragment>','outgoingLight=applyVillageLight(outgoingLight,diffuseColor.rgb,vTerrainPos,normalize(vTerrainNormal),windowGlow(vColor.rgb)*nightGlow);\n#include <opaque_fragment>'))};let reflection=new T.WebGLRenderTarget(512,512,{depthBuffer:true}),mirror=new T.PerspectiveCamera(),reflectMatrix=new T.Matrix4(),reflectionPlane=new T.Plane(new T.Vector3(0,1,0),.49),lastReflect=-1,lastShadow=-Infinity,shadowChanged=true;let waterMat=new T.ShaderMaterial({uniforms:{tm:{value:0},eye:{value:new T.Vector3()},lava:{value:0},daylight:{value:1},waterEffects:{value:1},reflectionMap:{value:reflection.texture},reflectMatrix:{value:reflectMatrix},reflectOn:{value:0}},vertexShader:'varying vec3 P;void main(){P=(modelMatrix*vec4(position,1.)).xyz;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',fragmentShader:`varying vec3 P;uniform float tm,lava,daylight,reflectOn,waterEffects;uniform vec3 eye;uniform sampler2D reflectionMap;uniform mat4 reflectMatrix;${waterGLSL}void main(){vec3 col=(waterEffects>.5?waterShade(P,eye,tm,lava):mix(vec3(.16,.43,.54),vec3(.87,.31,.08),lava))*mix(mix(.10,.80,daylight),1.,lava);vec3 N=waterNormal(P,tm),V=normalize(eye-P);vec4 q=reflectMatrix*vec4(P,1.);vec2 uv=q.xy/q.w*.5+.5+N.xz*.018;float f=.09+.74*pow(1.-clamp(dot(N,V),0.,1.),4.);if(reflectOn>.5&&lava<.5&&q.w>0.&&all(greaterThan(uv,vec2(0.)))&&all(lessThan(uv,vec2(1.))))col=mix(col,texture2D(reflectionMap,uv).rgb,f);gl_FragColor=vec4(col,1.);
+function makeThree(T,surface=canvas){let r=new T.WebGLRenderer({canvas:surface,antialias:true,alpha:false,powerPreference:'high-performance'});captureGPU(r.getContext());r.debug.checkShaderErrors=true;r.debug.onShaderError=(gl,program,vs,fs)=>{throw Error('Three.js shader error: '+gl.getProgramInfoLog(program)+' '+gl.getShaderInfoLog(fs))};r.shadowMap.enabled=true;r.shadowMap.autoUpdate=false;r.shadowMap.type=T.PCFSoftShadowMap;r.outputColorSpace=T.SRGBColorSpace;r.toneMapping=T.ACESFilmicToneMapping;r.toneMappingExposure=1.04;let scene=new T.Scene(),cam=new T.PerspectiveCamera(.73*180/Math.PI,1,.15,360),sun=new T.DirectionalLight(0xffe6c2,2.35),hemi=new T.HemisphereLight(0xc4e2ff,0x8d805e,1.25);scene.add(sun,hemi);sun.position.set(-55,80,45);scene.add(sun.target);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);Object.assign(sun.shadow.camera,{left:-62,right:62,top:62,bottom:-62,near:1,far:170});sun.shadow.bias=-.00012;sun.shadow.normalBias=.045;sun.shadow.radius=3;let mat=new T.MeshStandardMaterial({vertexColors:true,roughness:.85}),animatedMat=new T.MeshStandardMaterial({vertexColors:true,roughness:.85}),lampUniform={value:lightArray()},nightUniform={value:0},glowUniform={value:0};mat.defines.BLOCKSHIRE_STATIC_SURFACE=1;mat.onBeforeCompile=animatedMat.onBeforeCompile=shader=>{shader.uniforms.villageLamps=lampUniform;shader.uniforms.nightGlow=nightUniform;shader.uniforms.softGlow=glowUniform;shader.vertexShader=shader.vertexShader.replace('#include <common>','#include <common>\nvarying vec3 vTerrainPos; varying vec3 vTerrainNormal;').replace('#include <begin_vertex>','#include <begin_vertex>\nvTerrainPos=position;vTerrainNormal=normal;');shader.fragmentShader=shader.fragmentShader.replace('#include <common>','#include <common>\nvarying vec3 vTerrainPos;varying vec3 vTerrainNormal;\n#ifdef BLOCKSHIRE_STATIC_SURFACE\n'+materialGLSL+'\n#endif\n'+localLightGLSL).replace('#include <color_fragment>','#include <color_fragment>\n#ifdef BLOCKSHIRE_STATIC_SURFACE\ndiffuseColor.rgb=surfaceDetail(vTerrainPos,vTerrainNormal,diffuseColor.rgb);\n#endif').replace('#include <opaque_fragment>','#include <opaque_fragment>'.replace('#include <opaque_fragment>','outgoingLight=applyVillageLight(outgoingLight,diffuseColor.rgb,vTerrainPos,normalize(vTerrainNormal),windowGlow(vColor.rgb)*nightGlow);\n#include <opaque_fragment>'))};let reflection=new T.WebGLRenderTarget(512,512,{depthBuffer:true}),mirror=new T.PerspectiveCamera(),reflectMatrix=new T.Matrix4(),reflectionPlane=new T.Plane(new T.Vector3(0,1,0),.49),lastReflect=-1,lastShadow=-Infinity,shadowChanged=true,reflectionAllocated=false;let waterMat=new T.ShaderMaterial({uniforms:{tm:{value:0},eye:{value:new T.Vector3()},lava:{value:0},daylight:{value:1},waterEffects:{value:1},reflectionMap:{value:reflection.texture},reflectMatrix:{value:reflectMatrix},reflectOn:{value:0}},vertexShader:'varying vec3 P;void main(){P=(modelMatrix*vec4(position,1.)).xyz;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',fragmentShader:`varying vec3 P;uniform float tm,lava,daylight,reflectOn,waterEffects;uniform vec3 eye;uniform sampler2D reflectionMap;uniform mat4 reflectMatrix;${waterGLSL}void main(){vec3 col=(waterEffects>.5?waterShade(P,eye,tm,lava):mix(vec3(.16,.43,.54),vec3(.87,.31,.08),lava))*mix(mix(.10,.80,daylight),1.,lava);vec3 N=waterNormal(P,tm),V=normalize(eye-P);vec4 q=reflectMatrix*vec4(P,1.);vec2 uv=q.xy/q.w*.5+.5+N.xz*.018;float f=.09+.74*pow(1.-clamp(dot(N,V),0.,1.),4.);if(reflectOn>.5&&lava<.5&&q.w>0.&&all(greaterThan(uv,vec2(0.)))&&all(lessThan(uv,vec2(1.))))col=mix(col,texture2D(reflectionMap,uv).rgb,f);gl_FragColor=vec4(col,1.);
 #include <colorspace_fragment>
-}`});let meshes={},staticChunks={};for(let k of SCENE_SLOTS){let m=new T.Mesh(new T.BufferGeometry(),k==='water'?waterMat:k==='dynamic'?animatedMat:mat);m.castShadow=k!=='water';m.receiveShadow=k!=='water';m.frustumCulled=false;scene.add(m);meshes[k]=m}let w0=0,h0=0,d0=0;return {name:'Three.js',surface,contextLost:()=>r.getContext().isContextLost(),dispose(){r.dispose();reflection.dispose();animatedMat.dispose()},update(k,data){let mesh=meshes[k];if(k==='terrain'||k==='objects'||k.startsWith('scenery')){for(let m of staticChunks[k]||[]){scene.remove(m);m.geometry.dispose()}let groups=new Map(),keys=new Int32Array(data.length/27);for(let i=0,t=0;i<data.length;i+=27,t++){let key=(Math.floor((data[i]+data[i+9]+data[i+18])/96)+1024)*2048+Math.floor((data[i+2]+data[i+11]+data[i+20])/96)+1024;keys[t]=key;let a=groups.get(key);if(!a){a={count:0,offset:0};groups.set(key,a)}a.count+=27}for(let a of groups.values())a.data=new Float32Array(a.count);for(let i=0,t=0;i<data.length;i+=27,t++){let a=groups.get(keys[t]);for(let j=0;j<27;j++)a.data[a.offset+j]=data[i+j];a.offset+=27}staticChunks[k]=[];for(let a of groups.values()){let geo=new T.BufferGeometry(),buf=new T.InterleavedBuffer(a.data,9);geo.setAttribute('position',new T.InterleavedBufferAttribute(buf,3,0));geo.setAttribute('normal',new T.InterleavedBufferAttribute(buf,3,3));geo.setAttribute('color',new T.InterleavedBufferAttribute(buf,3,6));geo.computeBoundingSphere();let m=new T.Mesh(geo,mat);m.castShadow=true;m.receiveShadow=true;scene.add(m);staticChunks[k].push(m)}mesh.visible=false;shadowChanged=true;lastReflect=-1;return}let existing=mesh.geometry.getAttribute('position')?.data;if(k==='dynamic'&&existing&&existing.array.length===data.length){existing.array.set(data);existing.needsUpdate=true;return}let geo=new T.BufferGeometry(),buf=new T.InterleavedBuffer(data,9);if(k==='dynamic')buf.setUsage(T.DynamicDrawUsage);geo.setAttribute('position',new T.InterleavedBufferAttribute(buf,3,0));geo.setAttribute('normal',new T.InterleavedBufferAttribute(buf,3,3));geo.setAttribute('color',new T.InterleavedBufferAttribute(buf,3,6));mesh.geometry.dispose();mesh.geometry=geo;if(k==='terrain'||k==='objects'||k.startsWith('scenery')){shadowChanged=true;lastReflect=-1}},render(now){let w=canvas.clientWidth,h=canvas.clientHeight,d=gpuPixelRatio();if(w!==w0||h!==h0||d!==d0){w0=w;h0=h;d0=d;r.setPixelRatio(d);r.setSize(w,h,false);cam.aspect=w/h;cam.updateProjectionMatrix();lastReflect=-1;reflection.setSize(Math.max(128,Math.min(384,Math.floor(w*.25))),Math.max(128,Math.min(256,Math.floor(h*.25))))}let eye=eyePosition(),lighting=worldLighting(),sky=lighting.sky,light=lighting.day;cam.position.set(...eye);cam.lookAt(...target);sun.target.position.set(detailOrigin[0],0,detailOrigin[1]);sun.position.set(detailOrigin[0]-55,80,detailOrigin[1]+45);scene.background=new T.Color(...sky);scene.fog=new T.Fog(scene.background,Math.max(42,distance*.85),Math.max(135,distance+110));lampUniform.value=lightArray();nightUniform.value=nightLight();glowUniform.value=graphics.bloom?1:0;sun.intensity=lighting.sun;hemi.intensity=lighting.ambient;r.toneMappingExposure=lighting.exposure;sun.color.setRGB(.65+.35*light,.76+.21*light,1-.07*light);hemi.color.setRGB(.38+.39*light,.53+.35*light,.88+.12*light);hemi.groundColor.setRGB(.30+.25*light,.34+.16*light,.52-.15*light);waterMat.uniforms.tm.value=now;waterMat.uniforms.eye.value.set(...eye);waterMat.uniforms.lava.value=R()==='Nether'?1:0;waterMat.uniforms.daylight.value=light;if(r.shadowMap.enabled!==graphics.shadows){r.shadowMap.enabled=graphics.shadows;mat.needsUpdate=animatedMat.needsUpdate=true;shadowChanged=true}let reflect=graphics.water&&R()==='Overworld';waterMat.uniforms.waterEffects.value=graphics.water?1:0;waterMat.uniforms.reflectOn.value=reflect&&lastReflect>=0?1:0;if(!reflect)lastReflect=-1;if(reflect&&(lastReflect<0||now-lastReflect>(cameraMoving?.10:.25))){lastReflect=now;mirror.copy(cam);mirror.position.set(eye[0],-.98-eye[1],eye[2]);mirror.up.set(0,-1,0);mirror.lookAt(target[0],-.98-target[1],target[2]);mirror.updateMatrixWorld();reflectMatrix.multiplyMatrices(mirror.projectionMatrix,mirror.matrixWorldInverse);meshes.water.visible=false;r.clippingPlanes=[reflectionPlane];r.shadowMap.autoUpdate=false;r.setRenderTarget(reflection);if(graphics.shadows&&(shadowChanged||now-lastShadow>.18)){r.shadowMap.needsUpdate=true;lastShadow=now;shadowChanged=false}r.render(scene,mirror);r.setRenderTarget(null);r.clippingPlanes=[];meshes.water.visible=true;waterMat.uniforms.reflectOn.value=1}if(graphics.shadows&&(shadowChanged||now-lastShadow>.18)){r.shadowMap.needsUpdate=true;lastShadow=now;shadowChanged=false}r.render(scene,cam)},stats(){return {fps:perfFPS,triangles:r.info.render.triangles,drawCalls:r.info.render.calls,geometries:r.info.memory.geometries,textures:r.info.memory.textures,pixelRatio:r.getPixelRatio(),verticesBySlot:Object.fromEntries(Object.entries(meshes).map(([k,m])=>[k,staticChunks[k]?staticChunks[k].reduce((n,c)=>n+c.geometry.getAttribute('position').count,0):m.geometry.getAttribute('position')?.count||0])),staticChunks:Object.values(staticChunks).reduce((n,a)=>n+a.length,0)}}}}
+}`});let meshes={},staticChunks={};for(let k of SCENE_SLOTS){let m=new T.Mesh(new T.BufferGeometry(),k==='water'?waterMat:k==='dynamic'?animatedMat:mat);m.castShadow=k!=='water';m.receiveShadow=k!=='water';m.frustumCulled=false;scene.add(m);meshes[k]=m}let w0=0,h0=0,d0=0;return {name:'Three.js',surface,contextLost:()=>r.getContext().isContextLost(),dispose(){r.dispose();reflection.dispose();animatedMat.dispose()},update(k,data){let mesh=meshes[k];if(k==='terrain'||k==='objects'||k.startsWith('scenery')){for(let m of staticChunks[k]||[]){scene.remove(m);m.geometry.dispose()}let groups=new Map(),keys=new Int32Array(data.length/27);for(let i=0,t=0;i<data.length;i+=27,t++){let key=(Math.floor((data[i]+data[i+9]+data[i+18])/96)+1024)*2048+Math.floor((data[i+2]+data[i+11]+data[i+20])/96)+1024;keys[t]=key;let a=groups.get(key);if(!a){a={count:0,offset:0};groups.set(key,a)}a.count+=27}for(let a of groups.values())a.data=new Float32Array(a.count);for(let i=0,t=0;i<data.length;i+=27,t++){let a=groups.get(keys[t]);for(let j=0;j<27;j++)a.data[a.offset+j]=data[i+j];a.offset+=27}staticChunks[k]=[];for(let a of groups.values()){let geo=new T.BufferGeometry(),buf=new T.InterleavedBuffer(a.data,9);geo.setAttribute('position',new T.InterleavedBufferAttribute(buf,3,0));geo.setAttribute('normal',new T.InterleavedBufferAttribute(buf,3,3));geo.setAttribute('color',new T.InterleavedBufferAttribute(buf,3,6));geo.computeBoundingSphere();let m=new T.Mesh(geo,mat);m.castShadow=true;m.receiveShadow=true;scene.add(m);staticChunks[k].push(m)}mesh.visible=false;shadowChanged=true;lastReflect=-1;return}let existing=mesh.geometry.getAttribute('position')?.data;if(k==='dynamic'&&existing&&existing.array.length===data.length){existing.array.set(data);existing.needsUpdate=true;return}let geo=new T.BufferGeometry(),buf=new T.InterleavedBuffer(data,9);if(k==='dynamic')buf.setUsage(T.DynamicDrawUsage);geo.setAttribute('position',new T.InterleavedBufferAttribute(buf,3,0));geo.setAttribute('normal',new T.InterleavedBufferAttribute(buf,3,3));geo.setAttribute('color',new T.InterleavedBufferAttribute(buf,3,6));mesh.geometry.dispose();mesh.geometry=geo;if(k==='terrain'||k==='objects'||k.startsWith('scenery')){shadowChanged=true;lastReflect=-1}},render(now){let w=canvas.clientWidth,h=canvas.clientHeight,d=gpuPixelRatio();if(w!==w0||h!==h0||d!==d0){w0=w;h0=h;d0=d;r.setPixelRatio(d);r.setSize(w,h,false);cam.aspect=w/h;cam.updateProjectionMatrix();lastReflect=-1;reflection.setSize(Math.max(128,Math.min(384,Math.floor(w*.25))),Math.max(128,Math.min(256,Math.floor(h*.25))))}let eye=eyePosition(),lighting=worldLighting(),sky=lighting.sky,light=lighting.day;cam.position.set(...eye);cam.lookAt(...target);sun.target.position.set(detailOrigin[0],0,detailOrigin[1]);sun.position.set(detailOrigin[0]-55,80,detailOrigin[1]+45);scene.background=new T.Color(...sky);scene.fog=new T.Fog(scene.background,Math.max(42,distance*.85),Math.max(135,distance+110));lampUniform.value=lightArray();nightUniform.value=nightLight();glowUniform.value=graphics.bloom?1:0;sun.intensity=lighting.sun;hemi.intensity=lighting.ambient;r.toneMappingExposure=lighting.exposure;sun.color.setRGB(.65+.35*light,.76+.21*light,1-.07*light);hemi.color.setRGB(.38+.39*light,.53+.35*light,.88+.12*light);hemi.groundColor.setRGB(.30+.25*light,.34+.16*light,.52-.15*light);waterMat.uniforms.tm.value=weatherMotion.matches?0:now;waterMat.uniforms.eye.value.set(...eye);waterMat.uniforms.lava.value=R()==='Nether'?1:0;waterMat.uniforms.daylight.value=light;if(r.shadowMap.enabled!==graphics.shadows){r.shadowMap.enabled=graphics.shadows;if(!graphics.shadows&&sun.shadow.map){sun.shadow.map.dispose();sun.shadow.map=null}mat.needsUpdate=animatedMat.needsUpdate=true;shadowChanged=true}let reflect=graphics.water&&R()==='Overworld';waterMat.uniforms.waterEffects.value=graphics.water?1:0;waterMat.uniforms.reflectOn.value=reflect&&lastReflect>=0?1:0;if(!reflect&&reflectionAllocated){reflection.dispose();reflectionAllocated=false;lastReflect=-1}if(reflect&&(lastReflect<0||now-lastReflect>(cameraMoving?.10:.25))){lastReflect=now;mirror.copy(cam);mirror.position.set(eye[0],-.98-eye[1],eye[2]);mirror.up.set(0,-1,0);mirror.lookAt(target[0],-.98-target[1],target[2]);mirror.updateMatrixWorld();reflectMatrix.multiplyMatrices(mirror.projectionMatrix,mirror.matrixWorldInverse);meshes.water.visible=false;r.clippingPlanes=[reflectionPlane];r.shadowMap.autoUpdate=false;r.setRenderTarget(reflection);reflectionAllocated=true;if(graphics.shadows&&(shadowChanged||now-lastShadow>.18)){r.shadowMap.needsUpdate=true;lastShadow=now;shadowChanged=false}r.render(scene,mirror);r.setRenderTarget(null);r.clippingPlanes=[];meshes.water.visible=true;waterMat.uniforms.reflectOn.value=1}if(graphics.shadows&&(shadowChanged||now-lastShadow>.18)){r.shadowMap.needsUpdate=true;lastShadow=now;shadowChanged=false}r.render(scene,cam)},stats(){return {fps:perfFPS,triangles:r.info.render.triangles,drawCalls:r.info.render.calls,geometries:r.info.memory.geometries,textures:r.info.memory.textures,pixelRatio:r.getPixelRatio(),verticesBySlot:Object.fromEntries(Object.entries(meshes).map(([k,m])=>[k,staticChunks[k]?staticChunks[k].reduce((n,c)=>n+c.geometry.getAttribute('position').count,0):m.geometry.getAttribute('position')?.count||0])),staticChunks:Object.values(staticChunks).reduce((n,a)=>n+a.length,0)}}}}
 // Canvas 2D perspective fallback for browsers where GPU APIs are blocked.
 // Geometry, orbital camera, hit-testing and simulation are shared with the GPU renderers.
 function makeSoftware(){let out=document.createElement('canvas');out.id='softwareView';out.className='worldCanvas';out.style.visibility='hidden';canvas.before(out);let ctx=out.getContext('2d',{alpha:false});if(!ctx)throw Error('Canvas rendering is unavailable.');let slots={},image=null,depth=null,pixels=null,lastDraw=-1,dirty=true,cpuScale=.60,lastCost=16,settledFrames=0,renderedFrames=0,visibleFaces=0,drawFPS=0;
@@ -4006,7 +4042,7 @@ let area=(b[0]-a[0])*(c[1]-a[1])-(b[1]-a[1])*(c[0]-a[0]);if(Math.abs(area)<.001)
  let R=Math.min(255,Math.max(0,base[0]*shade+glow*lr+er))|0,
   G=Math.min(255,Math.max(0,base[1]*shade+glow*lg+eg))|0,
   B=Math.min(255,Math.max(0,base[2]*shade+glow*lb+eb))|0;pixels[idx]=0xff000000|(B<<16)|(G<<8)|R}}}
-return {name:'Canvas 3D fallback',surface:out,update(k,data){slots[k]=buildFaces(data,k);dirty=true},render(now){if(now-lastDraw<.024&&image)return;let started=performance.now();if(lastDraw>=0)drawFPS=Math.round(.8*drawFPS+.2/(now-lastDraw));lastDraw=now;let desired=qualityMode==='HD'?1:qualityMode==='Low'?.45:cpuScale;let scale=Math.min(Math.round(desired*20)/20,1920/Math.max(1,canvas.clientWidth),1200/Math.max(1,canvas.clientHeight)),w=Math.max(1,Math.round(canvas.clientWidth*scale)),h=Math.max(1,Math.round(canvas.clientHeight*scale));if(!image||out.width!==w||out.height!==h){out.width=w;out.height=h;image=ctx.createImageData(w,h);depth=new Float32Array(w*h);pixels=new Uint32Array(image.data.buffer)}depth.fill(0);let lighting=worldLighting(),sky=lighting.sky,light=lighting.world,night=nightLight(),lamps=activeLights(),eye=eyePosition(),forward=norm(sub(target,eye)),right=norm(cross(forward,[0,1,0])),up=cross(right,forward),sc=h/(2*Math.tan(.73/2)),sun=norm([-.65,1,.48]);for(let y=0;y<h;y++){let k=.83+.17*y/h,R=sky[0]*k*255|0,G=sky[1]*k*255|0,B=sky[2]*k*255|0;pixels.fill(0xff000000|(B<<16)|(G<<8)|R,y*w,(y+1)*w)}
+return {name:'Canvas 3D fallback',surface:out,update(k,data){slots[k]=buildFaces(data,k);dirty=true},render(now){if(now-lastDraw<.024&&image)return;let started=performance.now();if(lastDraw>=0)drawFPS=Math.round(.8*drawFPS+.2/(now-lastDraw));lastDraw=now;let resolution=graphicsLevel('resolution'),desired=resolution==='HD'?1:resolution==='Low'?.45:resolution==='Medium'?.70:cpuScale;let scale=Math.min(Math.round(desired*20)/20,1920/Math.max(1,canvas.clientWidth),1200/Math.max(1,canvas.clientHeight)),w=Math.max(1,Math.round(canvas.clientWidth*scale)),h=Math.max(1,Math.round(canvas.clientHeight*scale));if(!image||out.width!==w||out.height!==h){out.width=w;out.height=h;image=ctx.createImageData(w,h);depth=new Float32Array(w*h);pixels=new Uint32Array(image.data.buffer)}depth.fill(0);let lighting=worldLighting(),sky=lighting.sky,light=lighting.world,night=nightLight(),lamps=activeLights(),eye=eyePosition(),forward=norm(sub(target,eye)),right=norm(cross(forward,[0,1,0])),up=cross(right,forward),sc=h/(2*Math.tan(.73/2)),sun=norm([-.65,1,.48]);for(let y=0;y<h;y++){let k=.83+.17*y/h,R=sky[0]*k*255|0,G=sky[1]*k*255|0,B=sky[2]*k*255|0;pixels.fill(0xff000000|(B<<16)|(G<<8)|R,y*w,(y+1)*w)}
 const softGlow=graphics.bloom ? .16 : 0;
 function glowAt(p,n){if(!lamps.length)return 0;let g=0;
  for(const l of lamps){
@@ -4029,7 +4065,7 @@ let groups=[];let tan=Math.tan(.73/2),tanX=tan*w/h;for(let k of SCENE_SLOTS)for(
   let glow=glowAt(p,n);const peak=glow*lampPeak;
   if(peak>room*.65)glow*=room/(room+peak-room*.65);
   return [dot(a,right),dot(a,up),dot(a,forward),u,v,glow]
- });if(poly.every(p=>p[2]<.2))continue;if(poly.some(p=>p[2]<.2))poly=clipNear(poly);let pp=poly.map(p=>{let iz=1/p[2];return [w/2+p[0]*sc*iz,h/2-p[1]*sc*iz,iz,p[3]*iz,p[4]*iz,p[5]*iz]});if(pp.every(p=>p[0]<0)||pp.every(p=>p[0]>w)||pp.every(p=>p[1]<0)||pp.every(p=>p[1]>h))continue;for(let j=1;j<pp.length-1;j++)raster(pp[0],pp[j],pp[j+1],w,h,rgb,mat,now,lr,lg,lb,emit)}ctx.putImageData(image,0,0);dirty=false;renderedFrames++;lastCost=performance.now()-started;if(qualityMode==='Auto'&&renderedFrames%6===0){if(lastCost>32){cpuScale=Math.max(.3,cpuScale-.05);settledFrames=0}else if(lastCost<17&&!cameraMoving){if(++settledFrames>=3){cpuScale=Math.min(1,cpuScale+.05);settledFrames=0}}else settledFrames=0}},stats(){return {renderedFrames,visibleFaces,scale:cpuScale,lastCost,width:out.width,height:out.height,fps:drawFPS}}}
+ });if(poly.every(p=>p[2]<.2))continue;if(poly.some(p=>p[2]<.2))poly=clipNear(poly);let pp=poly.map(p=>{let iz=1/p[2];return [w/2+p[0]*sc*iz,h/2-p[1]*sc*iz,iz,p[3]*iz,p[4]*iz,p[5]*iz]});if(pp.every(p=>p[0]<0)||pp.every(p=>p[0]>w)||pp.every(p=>p[1]<0)||pp.every(p=>p[1]>h))continue;for(let j=1;j<pp.length-1;j++)raster(pp[0],pp[j],pp[j+1],w,h,rgb,mat,mat===4&&weatherMotion.matches?0:now,lr,lg,lb,emit)}ctx.putImageData(image,0,0);dirty=false;renderedFrames++;lastCost=performance.now()-started;if(resolution==='Auto'&&renderedFrames%6===0){if(lastCost>32){cpuScale=Math.max(.3,cpuScale-.05);settledFrames=0}else if(lastCost<17&&!cameraMoving){if(++settledFrames>=3){cpuScale=Math.min(1,cpuScale+.05);settledFrames=0}}else settledFrames=0}},stats(){return {renderedFrames,visibleFaces,scale:cpuScale,lastCost,width:out.width,height:out.height,fps:drawFPS}}}
 }
 function rayGround(clientX,clientY){let rect=canvas.getBoundingClientRect(),u=(clientX-rect.left)/rect.width*2-1,vs=1-(clientY-rect.top)/rect.height*2,eye=eyePosition(),forward=norm(sub(target,eye)),right=norm(cross(forward,[0,1,0])),up=cross(right,forward),f=Math.tan(.73/2),ray=norm(forward.map((a,i)=>a+right[i]*u*f*rect.width/rect.height+up[i]*vs*f));if(ray[1]>=-.005)return null;for(let t=0;t<360;t+=.25){let p=eye.map((v,i)=>v+t*ray[i]),x=Math.round(p[0]),z=Math.round(p[2]);if(!inside(x,z))continue;if(p[1]<=(wet(x,z)?-.49:ground(x,z))+.045)return {x,z,rawX:p[0],rawZ:p[2]}}return null}
 function rayBox(ray,lo,hi){let near=0,far=360;for(let i=0;i<3;i++){let d=ray.dir[i],o=ray.eye[i];if(Math.abs(d)<1e-7){if(o<lo[i]||o>hi[i])return Infinity;continue}let a=(lo[i]-o)/d,b=(hi[i]-o)/d;near=Math.max(near,Math.min(a,b));far=Math.min(far,Math.max(a,b));if(near>far)return Infinity}return near}
@@ -4530,19 +4566,103 @@ window.addEventListener('blur',()=>{
  if(touchPlacement())renderTouchPlacement()
 });
 canvas.addEventListener('wheel',e=>{e.preventDefault();if(blockingWorldInput())return;if(player){if(!player.firstPerson)distance=clamp(distance*Math.exp(e.deltaY*.0014),3,10);return}let before=panPlane(e.clientX,e.clientY,target[1]);let delta=e.deltaY*(e.deltaMode===1?16:e.deltaMode===2?canvas.clientHeight:1);distance=clamp(distance*Math.exp(clamp(delta,-180,180)*.0014),5,240);let after=panPlane(e.clientX,e.clientY,target[1]);if(before&&after){target[0]=clamp(target[0]+before[0]-after[0],MIN,MAX);target[2]=clamp(target[2]+before[2]-after[2],MIN,MAX)}},{passive:false});document.addEventListener('keydown',e=>{if($('modal').classList.contains('show')){if(e.key==='Escape'){e.preventDefault();closeModal()}return}if(e.key!=='Escape'&&(e.target?.closest?.('input,select,textarea,[contenteditable=true]')||((e.key===' '||e.key==='Enter')&&e.target?.closest?.('button,summary,a[href]'))))return;if(player){let k=e.key.toLowerCase();if(walkKitKey(e,k))return;if(k==='v'&&!e.repeat){e.preventDefault();playerToggleView();return}if(k==='escape'){e.preventDefault();playerStop();return}if(['w','a','s','d','arrowup','arrowdown','arrowleft','arrowright','shift',' '].includes(k)){e.preventDefault();playerKeys.add(k);if(k===' '&&!e.repeat)playerJump()}return}if(e.key==='Escape'){e.preventDefault();if(window.gameHUD?.back())return;if(followedWorkerId!==null){window.stopFollowingWorker();return}if(lineDraw){window.clearDrawnLine();return}if(moveId!==null){let id=moveId;resetTools();selected=id==='town'?{kind:'town',id:'core'}:{kind:'building',id};renderUI();renderSelection(true);toast('Move cancelled');return}document.activeElement?.blur?.();closeModal();if(expandMode)toggleExpansion(false);resetTools();inspectTool=false;$('inspectTool').classList.remove('active');$('inspectTool').setAttribute('aria-pressed','false');selected=null;mode=null;overlayKey='';renderUI();renderSelection(true);return}if(['INPUT','SELECT','TEXTAREA'].includes(document.activeElement?.tagName))return;if(e.key.toLowerCase()==='r'&&canRotateBlueprint(mode)&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&!$('modal').classList.contains('show')&&!document.body?.classList.contains('hud-edit')){e.preventDefault();if(!e.repeat)window.rotateBlueprint();return}if(e.key===' '){e.preventDefault();speed=speed?0:1;document.querySelectorAll('[data-speed]').forEach(b=>b.classList.toggle('active',+b.dataset.speed===speed))}let k=e.key.toLowerCase(),s=distance*.035;if(['w','a','s','d','arrowup','arrowdown','arrowleft','arrowright'].includes(k))stopFollowing();if(k==='w'||k==='arrowup'){target[0]-=Math.sin(az)*s;target[2]-=Math.cos(az)*s}if(k==='s'||k==='arrowdown'){target[0]+=Math.sin(az)*s;target[2]+=Math.cos(az)*s}if(k==='a'||k==='arrowleft'){target[0]-=Math.cos(az)*s;target[2]+=Math.sin(az)*s}if(k==='d'||k==='arrowright'){target[0]+=Math.cos(az)*s;target[2]-=Math.sin(az)*s}target[0]=clamp(target[0],MIN,MAX);target[2]=clamp(target[2],MIN,MAX)});$('home').onclick=()=>{if(expandMode)toggleExpansion(false);home()};$('overhead').onclick=()=>{stopFollowing();target=[0,0,0];distance=220;el=1.48;az=.01;touchTiltUsed=false;window.gameHUD?.sync()};$('coverage').onclick=()=>{cover=!cover;$('coverage').classList.toggle('active',cover)};$('quality').onclick=()=>window.graphicsSettings();$('fullscreen').onclick=()=>{if(document.fullscreenElement)document.exitFullscreen();else document.documentElement.requestFullscreen?.()};window.addEventListener('beforeunload',()=>{saveGame(true)});
-const GRAPHICS_PRESETS={HD:{shadows:true,bloom:true,water:true,fish:true},Auto:{shadows:true,bloom:false,water:true,fish:false},Low:{shadows:false,bloom:false,water:false,fish:false}};let graphics={...GRAPHICS_PRESETS.HD};
+const GRAPHICS_PRESETS={
+ HD:{shadows:true,bloom:true,water:true,fish:true},
+ Auto:{shadows:true,bloom:false,water:true,fish:false},
+ Medium:{shadows:true,bloom:false,water:false,fish:false},
+ Low:{shadows:false,bloom:false,water:false,fish:false}
+};
+const GRAPHICS_EFFECT_PRESETS={
+ HD:{resolution:'HD',particles:'high',fog:'high',clouds:'high',snowCover:'high',weatherProps:'high'},
+ Auto:{resolution:'Auto',particles:'high',fog:'high',clouds:'high',snowCover:'high',weatherProps:'high'},
+ Medium:{resolution:'Medium',particles:'low',fog:'low',clouds:'low',snowCover:'low',weatherProps:'low'},
+ Low:{resolution:'Low',particles:'off',fog:'low',clouds:'low',snowCover:'off',weatherProps:'off'}
+};
+const GRAPHICS_PRESET_LABELS={Low:'Low',Medium:'Medium',HD:'High',Auto:'Auto'};
+const GRAPHICS_DETAIL_VALUES={off:'Off',low:'Low',high:'High'},GRAPHICS_BOOLEAN_VALUES={off:'Off',on:'On'};
+const GRAPHICS_ROWS={
+ resolution:['Render resolution','Lower settings draw fewer pixels and use smaller buffers.',GRAPHICS_PRESET_LABELS],
+ particles:['Rain & falling snow','Change the number of visible drops and flakes.',GRAPHICS_DETAIL_VALUES],
+ fog:['Fog & storm haze','Reduce atmospheric mist without changing the weather.',GRAPHICS_DETAIL_VALUES],
+ clouds:['Clouds','Reduce the number of stylised clouds in the sky.',GRAPHICS_DETAIL_VALUES],
+ snowCover:['Ground snow','Choose how much settled snow is drawn on land.',GRAPHICS_DETAIL_VALUES],
+ weatherProps:['Weather details','Limit or hide rain capes and fog lantern details.',GRAPHICS_DETAIL_VALUES],
+ shadows:['Shadows','Turn off shadow maps on supported graphics engines.',GRAPHICS_BOOLEAN_VALUES],
+ water:['Water detail','Simple water or detailed ripples and supported reflections.',{off:'Simple',on:'Detailed'}],
+ bloom:['Soft glow','Turn warm environmental glow on or off.',GRAPHICS_BOOLEAN_VALUES],
+ fish:['Fish & dolphins','Show decorative river wildlife without changing fishing.',GRAPHICS_BOOLEAN_VALUES]
+};
+let graphics={...GRAPHICS_PRESETS.HD},graphicsEffects={};
 let qualityMode='HD',renderScale=1,cameraMotionAt=-Infinity,perfFPS=0,perfMS=0,perfSampleAt=0,perfFrames=0,lastCameraKey='',cameraMoving=false;
-try{let saved=JSON.parse(localStorage.getItem(KEY+'-graphics')||'null');if(saved&&GRAPHICS_PRESETS[saved.preset]){qualityMode=saved.preset;graphics={...GRAPHICS_PRESETS[qualityMode]};for(let k of Object.keys(graphics))if(typeof saved.options?.[k]==='boolean')graphics[k]=saved.options[k]}}catch(_){}
-function saveGraphics(){try{localStorage.setItem(KEY+'-graphics',JSON.stringify({preset:qualityMode,options:graphics}))}catch(_){}}
-function graphicsLabel(){return Object.keys(graphics).every(k=>graphics[k]===GRAPHICS_PRESETS[qualityMode][k])?qualityMode:qualityMode+'*'}
-window.setGraphicsPreset=p=>{if(!Object.hasOwn(GRAPHICS_PRESETS,p))return;qualityMode=p;graphics={...GRAPHICS_PRESETS[p]};hd=p!=='Low';renderScale=1;objectsDirty=true;lastDynamic=0;$('quality').textContent=graphicsLabel();saveGraphics();window.graphicsSettings()};
-window.toggleGraphics=k=>{if(!Object.hasOwn(graphics,k))return;graphics[k]=!graphics[k];lastDynamic=0;$('quality').textContent=graphicsLabel();saveGraphics();window.graphicsSettings()};
-window.graphicsSettings=()=>modal('<div class="eyebrow">Game settings</div><h1>Graphics</h1><div class="settings-tabs"><button onclick="audioSettings()">Audio</button><button class="gold" onclick="graphicsSettings()">Graphics</button></div><p>Quality preset · HD is the default. Changes save automatically.</p><div class="settings-tabs">'+Object.keys(GRAPHICS_PRESETS).map(p=>'<button class="'+(qualityMode===p?'gold':'')+'" onclick="setGraphicsPreset(\''+p+'\')">'+p+'</button>').join('')+'</div>'+[['shadows','Shadows','Terrain, buildings and moving characters (GPU).'],['bloom','Soft environmental glow','Enhances world-space illumination without floating screen overlays.'],['water','Water effects','Animated ripples and reflections where supported.'],['fish','Jumping fish','Decorative fish; fishing production is unaffected.']].map(([k,title,desc])=>'<div class="audio-option"><div><b>'+title+'</b><small>'+desc+'</small></div><button aria-pressed="'+graphics[k]+'" class="'+(graphics[k]?'gold':'')+'" onclick="toggleGraphics(\''+k+'\')">'+(graphics[k]?'On':'Off')+'</button></div>').join('')+'<p class="muted">Renderer: '+escapeText(renderer?.name||'Starting')+'. CPU fallback has no shadow maps. Soft glow uses world-space surface lighting on GPU renderers.</p><button onclick="setGraphicsPreset(\'HD\')">Reset to HD</button><button onclick="gameMenu()">‹ Settings</button><button class="gold" onclick="closeModal()">Done</button>');
+function graphicsLevel(key){return graphicsEffects[key]??GRAPHICS_EFFECT_PRESETS[qualityMode][key]}
+try{
+ const saved=JSON.parse(localStorage.getItem(KEY+'-graphics')||'null'),preset=saved?.preset==='High'?'HD':saved?.preset;
+ if(Object.hasOwn(GRAPHICS_PRESETS,preset)){
+  qualityMode=preset;graphics={...GRAPHICS_PRESETS[preset]};
+  for(const k of Object.keys(graphics))if(typeof saved.options?.[k]==='boolean')graphics[k]=saved.options[k];
+  for(const k of Object.keys(GRAPHICS_EFFECT_PRESETS[preset])){
+   const value=saved.effects?.[k];
+   if(typeof value==='string'&&Object.hasOwn(GRAPHICS_ROWS[k][2],value)&&value!==GRAPHICS_EFFECT_PRESETS[preset][k])graphicsEffects[k]=value;
+  }
+ }
+}catch(_){}
+function saveGraphics(){try{localStorage.setItem(KEY+'-graphics',JSON.stringify({preset:qualityMode,options:graphics,effects:graphicsEffects}))}catch(_){}}
+function graphicsCustomized(){return Object.keys(graphicsEffects).length!==0||Object.keys(graphics).some(k=>graphics[k]!==GRAPHICS_PRESETS[qualityMode][k])}
+function graphicsLabel(){return graphicsCustomized()?'Custom':GRAPHICS_PRESET_LABELS[qualityMode]}
+function graphicsChoice(key){return Object.hasOwn(graphics,key)?(graphics[key]?'on':'off'):graphicsLevel(key)}
+function syncGraphicsSettings(){
+ const button=$('quality');if(button)button.textContent=graphicsLabel();
+ const pane=$('graphicsPreferences');if(!pane)return;
+ const custom=graphicsCustomized();
+ pane.querySelectorAll('[data-graphics-preset]').forEach(button=>{
+  const selected=!custom&&button.dataset.graphicsPreset===qualityMode;
+  button.classList.toggle('gold',selected);button.setAttribute('aria-pressed',String(selected));
+ });
+ pane.querySelectorAll('[data-graphics-option]').forEach(input=>{const value=graphicsChoice(input.dataset.graphicsOption);if(input.value!==value)input.value=value});
+ $('graphicsPreferenceStatus').textContent=custom?'Custom · based on '+GRAPHICS_PRESET_LABELS[qualityMode]:GRAPHICS_PRESET_LABELS[qualityMode]+' preset';
+ $('graphicsMotionNote').hidden=!weatherMotion.matches;
+}
+function refreshGraphics(resolutionChanged=false){
+ if(resolutionChanged)renderScale=1;
+ hd=graphicsLevel('resolution')!=='Low';lastDynamic=0;weatherAt=-Infinity;
+ saveGraphics();syncGraphicsSettings();
+}
+window.setGraphicsPreset=p=>{
+ if(p==='High')p='HD';
+ if(!Object.hasOwn(GRAPHICS_PRESETS,p))return;
+ qualityMode=p;graphics={...GRAPHICS_PRESETS[p]};graphicsEffects={};objectsDirty=true;
+ refreshGraphics(true);
+};
+window.setGraphicsEffect=(key,value)=>{
+ if(!Object.hasOwn(GRAPHICS_ROWS,key)||typeof value!=='string'||!Object.hasOwn(GRAPHICS_ROWS[key][2],value))return;
+ if(Object.hasOwn(graphics,key))graphics[key]=value==='on';
+ else if(value===GRAPHICS_EFFECT_PRESETS[qualityMode][key])delete graphicsEffects[key];
+ else graphicsEffects[key]=value;
+ refreshGraphics(key==='resolution');
+};
+window.toggleGraphics=key=>{if(Object.hasOwn(graphics,key))window.setGraphicsEffect(key,graphics[key]?'off':'on')};
+window.graphicsSettings=()=>{
+ const headings={
+  resolution:'Display',particles:'Weather',shadows:'World effects'
+ };
+ const choices=Object.entries(GRAPHICS_ROWS).map(([key,[name,description,values]])=>
+  (headings[key]?'<h3 class="graphics-group-title">'+headings[key]+'</h3>':'')+
+  '<div class="graphics-option"><div><label for="graphics-'+key+'">'+name+'</label><small id="graphics-'+key+'-hint">'+description+'</small></div><select id="graphics-'+key+'" data-graphics-option="'+key+'" aria-describedby="graphics-'+key+'-hint" onchange="setGraphicsEffect(this.dataset.graphicsOption,this.value)">'+
+  Object.entries(values).map(([value,label])=>'<option value="'+value+'">'+label+'</option>').join('')+'</select></div>'
+ ).join('');
+ modal('<div id="graphicsPreferences"><div class="eyebrow">Game settings</div><h1>Graphics</h1><p class="graphics-intro">Pick a preset, or tune effects one at a time. Changes apply immediately and are saved on this device.</p>'+
+ '<div class="graphics-preset-grid" role="group" aria-label="Graphics preset">'+
+ Object.entries(GRAPHICS_PRESET_LABELS).map(([key,label])=>'<button data-graphics-preset="'+key+'" type="button" onclick="setGraphicsPreset(this.dataset.graphicsPreset)" aria-pressed="false">'+label+'</button>').join('')+
+ '</div><p class="graphics-current" id="graphicsPreferenceStatus" role="status"></p><p class="graphics-motion muted" id="graphicsMotionNote" hidden>Reduced motion is on. Falling particles, wildlife animation and cloud drift are paused.</p>'+
+ '<details class="menu-section graphics-advanced"'+(graphicsCustomized()?' open':'')+'><summary>Adjust individual effects</summary>'+choices+'<button class="graphics-reset" type="button" onclick="setGraphicsPreset(\'HD\')">Reset to High</button></details>'+
+ '<p class="graphics-renderer muted">Renderer: '+escapeText(renderer?.name||'Starting')+'. Shadows require WebGL.</p><div class="graphics-actions"><button onclick="gameMenu()">‹ Settings</button><button class="gold" onclick="closeModal()">Done</button></div></div>');
+ syncGraphicsSettings();
+};
 let bloomCanvas=null,bloomKey='';
 function drawBloom(){if(bloomCanvas){bloomCanvas.remove();bloomCanvas=null}bloomKey=''}
 function cameraActivity(now){let k=[az,el,distance,...target].map(v=>v.toFixed(3)).join('|');if(k!==lastCameraKey){lastCameraKey=k;cameraMotionAt=now}cameraMoving=!!drag||touchMulti||now-cameraMotionAt<180}
-function gpuPixelRatio(){let d=Math.min(Math.max(window.devicePixelRatio||1,1),1.75);return qualityMode==='HD'?d:qualityMode==='Low'?.8:Math.round(clamp(d*renderScale,.65,1.5)*10)/10}
-function perfFrame(now){perfFrames++;if(!perfSampleAt)perfSampleAt=now;if(now-perfSampleAt>=1000){let sec=(now-perfSampleAt)/1000;perfFPS=Math.round(perfFrames/sec);adaptiveActorBudget=perfFPS<25?18:perfFPS<40?28:36;perfFrames=0;perfSampleAt=now;if(qualityMode==='Auto'&&renderer?.name!=='Canvas 3D fallback'){if(perfFPS<38)renderScale=Math.max(.55,renderScale-.1);else if(perfFPS>55&&!cameraMoving)renderScale=Math.min(1,renderScale+.05)}let e=$('perf');if(e)e.title='Frame CPU time: '+Object.entries(frameProfile).map(([k,v])=>k+' '+v.toFixed(1)+'ms').join(' · ')+' · Click for graphics diagnostics';if(e)e.textContent=(renderer?.stats?Math.min(perfFPS,renderer.stats().fps||perfFPS):perfFPS)+' FPS · '+(renderer?.name==='Canvas 3D fallback'?'CPU':gpuInfo?.software?'Software GL':'GPU');}}
+function gpuPixelRatio(){const d=Math.min(Math.max(window.devicePixelRatio||1,1),1.75),mode=graphicsLevel('resolution');return mode==='HD'?d:mode==='Low'?.8:mode==='Medium'?Math.min(1.25,d):Math.round(clamp(d*renderScale,.65,1.5)*10)/10}
+function perfFrame(now){perfFrames++;if(!perfSampleAt)perfSampleAt=now;if(now-perfSampleAt>=1000){let sec=(now-perfSampleAt)/1000;perfFPS=Math.round(perfFrames/sec);adaptiveActorBudget=perfFPS<25?18:perfFPS<40?28:36;perfFrames=0;perfSampleAt=now;if(graphicsLevel('resolution')==='Auto'&&renderer?.name!=='Canvas 3D fallback'){if(perfFPS<38)renderScale=Math.max(.55,renderScale-.1);else if(perfFPS>55&&!cameraMoving)renderScale=Math.min(1,renderScale+.05)}let e=$('perf');if(e)e.title='Frame CPU time: '+Object.entries(frameProfile).map(([k,v])=>k+' '+v.toFixed(1)+'ms').join(' · ')+' · Click for graphics diagnostics';if(e)e.textContent=(renderer?.stats?Math.min(perfFPS,renderer.stats().fps||perfFPS):perfFPS)+' FPS · '+(renderer?.name==='Canvas 3D fallback'?'CPU':gpuInfo?.software?'Software GL':'GPU');}}
 let placementCache={key:'',faces:[]};
 function drawTerritories(g,p,w,h){let owned=new Set(S.owned[R()]),point=(x,z)=>p([x,Math.max(-.49,ground(Math.round(clamp(x,MIN,MAX-1)),Math.round(clamp(z,MIN,MAX-1))))+.10,z]);function edge(x,z,X,Z,color,width){g.beginPath();let started=false;for(let i=0;i<=16;i++){let t=i/16,a=point(x+(X-x)*t,z+(Z-z)*t);if(!a){started=false;continue}if(!started){g.moveTo(a[0],a[1]);started=true}else g.lineTo(a[0],a[1])}g.strokeStyle=color;g.lineWidth=width;g.stroke()}for(let a=-PLOT_RADIUS;a<=PLOT_RADIUS;a++)for(let b=-PLOT_RADIUS;b<=PLOT_RADIUS;b++){let k=a+','+b,x=plotMinEdge(a),z=plotMinEdge(b),ownPlot=owned.has(k),available=!ownPlot&&adjacent(k),chosen=selected?.kind==='territory'&&selected.key===k,hot=expandMode&&hover&&tile(hover.x,hover.z)===k,color=ownPlot?'#9bd58e':available?'#e8c36f':'#83918e';if(expandMode){let corners=[[x,z],[x+16,z],[x+16,z+16],[x,z+16]].map(([x,z])=>point(x,z));if(corners.every(Boolean)){g.beginPath();corners.forEach((v,i)=>i?g.lineTo(v[0],v[1]):g.moveTo(v[0],v[1]));g.closePath();g.fillStyle=ownPlot?'#74d29b24':available?(hot||chosen?'#eac26c55':'#eac26c21'):'#17252066';g.fill();g.lineWidth=chosen||hot?3:1.25;g.strokeStyle=color;g.stroke()}let c=point(a*16,b*16);if(c&&c[0]>40&&c[0]<w-40&&c[1]>20&&c[1]<h-25){let label=ownPlot?'OWNED':available?territoryCost(k)+' GOLD':'LOCKED';g.font='700 12px system-ui';let ww=g.measureText(label).width+18;g.fillStyle='#13251fea';g.fillRect(c[0]-ww/2,c[1]-12,ww,24);g.fillStyle=color;g.textAlign='center';g.fillText(label,c[0],c[1]+4);g.textAlign='start'}}if(ownPlot){for(let [da,db,dx,dz,X,Z] of [[-1,0,0,0,0,16],[1,0,16,0,16,16],[0,-1,0,0,16,0],[0,1,0,16,16,16]])if(!owned.has((a+da)+','+(b+db)))edge(x+dx,z+dz,x+X,z+Z,expandMode?'#a7e4ac':'#a0e2b6bb',expandMode?2.5:1.5)}}}
 let selectionGeometryCache=null;
@@ -4750,47 +4870,78 @@ function ambientWeather(){
  return {rain,snow,fog,frost,cloud:w==='Drought'?.32:.55+.35*Math.max(rain,snow)};
 }
 let weatherCanvas,weatherCtx,weatherAt=-Infinity,weatherWorld;
-function drawAtmosphere(t){
- const place=$('placementOverlay'),a=ambientWeather(),low=qualityMode==='Low',still=weatherMotion.matches;
- if(R()!=='Overworld'){
-  if(weatherCanvas)weatherCanvas.hidden=true;
-  return;
+function hideWeatherOverlay(){
+ if(!weatherCanvas||weatherCanvas.hidden)return;
+ weatherCanvas.hidden=true;
+ // Free the pixel backing on inactive scenes instead of retaining a screen-size transparent surface.
+ weatherCanvas.width=weatherCanvas.height=1;
+}
+// Clouds are keyed to world coordinates, never viewport percentages.
+function worldClouds(w,h,t,cap){
+ const zoom=weatherEase(20,32,distance);
+ if(player||!zoom||!cap)return [];
+ const project=projectionOverlay(w,h),step=32,wind=t*.28;
+ const gx=Math.floor((target[0]-wind)/step),gz=Math.floor(target[2]/step),clouds=[];
+ for(let i=gx-2;i<=gx+2;i++)for(let j=gz-2;j<=gz+2;j++){
+  if(hash(i,j,861)<.28)continue;
+  const x=i*step+hash(i,j,862)*step+wind,z=j*step+hash(i,j,863)*step;
+  const y=12+hash(i,j,864)*6,size=5+hash(i,j,865)*8;
+  const p=project([x,y,z]);
+  if(!p||p[2]<17||p[2]>115)continue;
+  const scale=h/(2*Math.tan(.73/2)*p[2]),r=size*scale;
+  if(p[0]+r<0||p[0]-r>w||p[1]+r*.28<0||p[1]-r*.28>h)continue;
+  const fade=zoom*weatherEase(17,32,p[2])*(1-weatherEase(92,115,p[2]));
+  clouds.push({i,j,x:p[0],y:p[1],r,fade,depth:p[2]});
  }
+ return clouds.sort((a,b)=>a.depth-b.depth).slice(0,cap).reverse();
+}
+function paintWorldClouds(ctx,visibleClouds,cloud,daylight){
+ for(const {x,y,r,fade} of visibleClouds){
+  ctx.fillStyle='rgba(219,230,238,'+cloud*(.065+daylight*.19)*fade+')';
+  ctx.beginPath();ctx.rect(x-r*.66,y+r*.07,r*1.30,r*.20);
+  ctx.rect(x-r*.39,y-r*.06,r*.78,r*.20);
+  ctx.rect(x-r*.15,y-r*.14,r*.43,r*.18);ctx.fill();
+ }
+}
+function drawAtmosphere(t){
+ if(R()!=='Overworld'){hideWeatherOverlay();return}
+ const w=canvas.clientWidth,h=canvas.clientHeight;
+ if(!w||!h)return;
+ const a=ambientWeather(),still=weatherMotion.matches,small=touchGame()||w<650;
+ const clouds=graphicsLevel('clouds'),fog=graphicsLevel('fog'),particles=still?'off':graphicsLevel('particles');
+ const cloudCount=!player&&distance>20&&a.cloud>.003?(clouds==='high'?4:clouds==='low'?2:0):0;
+ const max=(high,low)=>particles==='high'?high:particles==='low'?low:0;
+ const n=Math.round((small?max(28,10):max(54,21))*a.rain),flakes=Math.round((small?max(13,5):max(24,9))*a.snow);
+ const mistScale=fog==='high'?1:fog==='low'?.62:0;
+ const density=Math.max(a.fog*.14,a.rain*.05,a.snow*.04)*mistScale;
+ if(!cloudCount&&!n&&!flakes&&density<=.003){hideWeatherOverlay();return}
  if(!weatherCanvas){
   weatherCanvas=document.createElement('canvas');
   weatherCanvas.setAttribute('aria-hidden','true');
   weatherCanvas.style.cssText='position:absolute;inset:0;width:100%;height:100%;z-index:1;pointer-events:none';
-  place.before(weatherCanvas);weatherCtx=weatherCanvas.getContext('2d');
+  $('placementOverlay').before(weatherCanvas);
+  weatherCtx=weatherCanvas.getContext('2d');
  }
  if(!weatherCtx)return;
  const waking=weatherCanvas.hidden||weatherWorld!==S;
  weatherCanvas.hidden=false;weatherWorld=S;
- if(!waking&&t-weatherAt<(low||still?200:64))return;
+ const fine=cloudCount>2||particles==='high'&&(n+flakes>0)||fog==='high'&&density>.003;
+ if(!waking&&t-weatherAt<(still||!fine?200:64))return;
  weatherAt=t;
- const w=canvas.clientWidth,h=canvas.clientHeight;
- if(!w||!h)return;
- const cw=Math.ceil(w/2),ch=Math.ceil(h/2);
- if(weatherCanvas.width!==cw||weatherCanvas.height!==ch){weatherCanvas.width=cw;weatherCanvas.height=ch}
+ const scale=Math.min(fine?.5:.36,1400/w,1000/h),cw=Math.max(1,Math.ceil(w*scale)),ch=Math.max(1,Math.ceil(h*scale));
+ if(weatherCanvas.width!==cw||weatherCanvas.height!==ch){
+  weatherCanvas.width=cw;weatherCanvas.height=ch;
+ }
  const ctx=weatherCtx;
  ctx.setTransform(cw/w,0,0,ch/h,0,0);ctx.clearRect(0,0,w,h);
  const daylight=worldLighting().day,drift=still?0:t/1000;
- // Distant stepped cloud silhouettes. Stay high and keep the playfield visible.
- for(let i=0;i<(low?2:4);i++){
-  const span=w+220,x=((hash(i,82,841)*span+drift*(2+i*.35)-az*32)%span+span)%span-110;
-  const y=h*(.055+hash(i,81,841)*.19),size=Math.min(100,w*.16)*(1+hash(i,80,841)*.55);
-  ctx.fillStyle='rgba(219,230,238,'+a.cloud*(.055+daylight*.16)+')';
-  ctx.beginPath();ctx.rect(x-size*.66,y+size*.07,size*1.30,size*.20);
-  ctx.rect(x-size*.39,y-size*.06,size*.78,size*.20);
-  ctx.rect(x-size*.15,y-size*.14,size*.43,size*.18);ctx.fill();
- }
- const mist=Math.max(a.fog*.14,a.rain*.05,a.snow*.04)*(.38+.62*daylight)*(low?.75:1);
+ paintWorldClouds(ctx,worldClouds(w,h,drift,cloudCount),a.cloud,daylight);
+ const mist=density*(.38+.62*daylight);
  if(mist>.003){
   const g=ctx.createRadialGradient(w*.5,h*.54,h*.17,w*.5,h*.54,Math.max(w,h)*.67);
   g.addColorStop(0,'rgba(176,198,205,0)');g.addColorStop(1,'rgba(176,198,205,'+mist+')');
   ctx.fillStyle=g;ctx.fillRect(0,0,w,h);
  }
- if(still||low)return;
- const mobile=w<650,n=Math.round((mobile?28:54)*a.rain),flakes=Math.round((mobile?13:24)*a.snow);
  if(n){
   ctx.strokeStyle='rgba(183,216,243,'+(.17+.22*daylight)+')';ctx.lineWidth=2;ctx.beginPath();
   for(let i=0;i<n;i++){
@@ -4809,17 +4960,20 @@ function drawAtmosphere(t){
   }
  }
 }
+weatherMotion.addEventListener?.('change',()=>{weatherAt=-Infinity;lastDynamic=0;syncGraphicsSettings()});
 function drawSnowTraces(){
- const frost=ambientWeather().frost;
- if(frost<.02||qualityMode==='Low'||weatherMotion.matches)return;
- // Tiny separate render-only flakes on dry ground. They contract as they melt.
- const ox=Math.floor(target[0]/12)*12,oz=Math.floor(target[2]/12)*12;
- const road=roadLookup().roads,sites=buildings();
+ const detail=graphicsLevel('snowCover');
+ if(detail==='off'||weatherMotion.matches)return;
+ const frost=ambientWeather().frost;if(frost<.02)return;
+ // Only the visual traces use the quality setting; ground, footprints and melt timing are unchanged.
+ const ox=Math.floor(target[0]/12)*12,oz=Math.floor(target[2]/12)*12,low=detail==='low';
+ const road=roadLookup().roads,sites=buildings();let count=0;
  for(let bx=ox-12;bx<=ox+12;bx+=12)for(let bz=oz-12;bz<=oz+12;bz+=12){
+  if(low&&count>=4)return;
   const x=bx+Math.floor(hash(bx,bz,857)*10),z=bz+Math.floor(hash(bx,bz,858)*10);
   if(!inside(x,z)||!dynamicVisible(x,z,2)||wet(x,z)||road.has(x+','+z)||sites.some(b=>Math.hypot(x-b.x,z-b.z)<(specs[b.type]?.size||1)*.75+1))continue;
-  yOffset=0;
-  for(let i=0;i<3;i++)cube(x+(i-1)*.24,ground(x,z)+.017,z+(i%2)*.22,.34*frost,.013,.29*frost,'#d3e5e6','#e9f2ef');
+  yOffset=0;count++;
+  for(let i=0;i<(low?1:3);i++)cube(x+(i-1)*.24,ground(x,z)+.017,z+(i%2)*.22,.34*frost,.013,.29*frost,'#d3e5e6','#e9f2ef');
  }
 }
 function advancedDay(){let pop=S.workers.length,food=S.r.food>=pop*2;for(let b of S.buildings.filter(b=>b.type==='pen'&&complete(b))){let sheep=penKinds(b).filter(k=>k==='sheep').length;if(sheep)add('wool',sheep)}for(let w of S.workers){let n=needs(w),home=houseFor(w),near=t=>S.buildings.some(b=>b.realm===w.realm&&b.type===t&&complete(b)&&dist2(b,home||w)<16);n.nutrition=clamp(n.nutrition+(food?12:-22),0,100);n.social=clamp(n.social+(w.partnerId||near('tavern')?8:-3),0,100);n.happiness=clamp(n.happiness+(home?4:-8)+(food?2:-12)+(near('tavern')?7:0)+(n.social<30?-4:0),0,100);if(food&&(S.r.bread||0)>0&&n.nutrition<100){S.r.bread--;n.nutrition=Math.min(100,n.nutrition+12)}if(near('school')&&isChild(w)&&S.workers.some(p=>p.realm===w.realm&&p.role==='Teacher'))n.xp+=2;if((S.r.clothing||0)>0&&n.happiness<80){S.r.clothing--;n.happiness=Math.min(100,n.happiness+10);w.clothedDay=S.day}if(near('clinic')&&S.workers.some(p=>p.realm===w.realm&&p.role==='Medic'))w.hp=Math.min(100,w.hp+20)}}

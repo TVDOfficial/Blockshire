@@ -234,3 +234,23 @@ html.unified-hud.phone-shell{
 .phone-shell #resetTilt svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 .phone-shell.unified-hud body.touch-placing #resetTilt:not([hidden]){top:calc(var(--mobile-top) + 10px);bottom:auto}
 .phone-shell.unified-hud body.player-mode #resetTilt,.phone-shell.unified-hud body:has(#loading:not(.hidden)) #resetTilt{display:none!important}
+
+/* Graphics: native controls with room for thumbs, inside the existing scrollable settings sheet. */
+#graphicsPreferences .graphics-intro{margin:.15rem 0 .8rem;max-width:41rem}
+.graphics-preset-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:7px}
+.graphics-preset-grid button,.graphics-actions button,.graphics-reset{min-height:44px}
+.graphics-preset-grid button{padding-inline:5px;margin:0;min-width:0}
+#graphicsPreferences .graphics-current{font-weight:700;margin:.55rem 0 .85rem}
+#graphicsPreferences .graphics-motion{margin:0 0 .7rem}
+#graphicsPreferences .graphics-advanced>summary{min-height:44px;align-content:center;cursor:pointer;font-weight:700}
+.graphics-group-title{font-size:.83rem;margin:1rem 0 .28rem;color:var(--gold,#dfc589)}
+.graphics-option{display:grid;grid-template-columns:minmax(0,1fr) minmax(96px,114px);align-items:center;gap:12px;padding:7px 0;border-top:1px solid #bacdb226}
+.graphics-option label,.graphics-option small{display:block}
+.graphics-option label{font-weight:650}
+.graphics-option small{font-size:.78rem;line-height:1.26;margin:.22rem 0;color:#b9c8ba}
+.graphics-option select{font:inherit;width:100%;min-width:0;min-height:44px;padding:.38rem .45rem;color:#f0f0df;background:#243126;border:1px solid #83998280;border-radius:6px;color-scheme:dark}
+.graphics-option select:focus-visible,.graphics-advanced summary:focus-visible{outline:2px solid #e4bf6a;outline-offset:3px}
+.graphics-reset{margin-top:.65rem}
+#graphicsPreferences .graphics-renderer{font-size:.8rem;margin:.75rem 0 .6rem}
+.graphics-actions{display:flex;justify-content:space-between;gap:9px;align-items:center}
+@media(max-width:350px){.graphics-option{gap:8px;grid-template-columns:minmax(0,1fr) 91px}.graphics-option select{padding-inline:4px}}
