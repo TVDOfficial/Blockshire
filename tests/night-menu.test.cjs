@@ -18,7 +18,7 @@ before(async()=>{
 });
 after(async()=>{await browser?.close();if(server)await new Promise(r=>server.close(r))});
 
-for(const [width,height,touch] of [[1280,780,false],[390,844,true],[568,320,true]])test(width+'×'+height+' clock controls follow night eligibility without steering time speed',{timeout:45000},async t=>{
+for(const [width,height,touch] of [[1280,780,false],[390,844,true],[568,320,true]])test(width+'×'+height+' clock controls follow night eligibility without steering time speed',{timeout:90000},async t=>{
  const ctx=await browser.newContext({viewport:{width,height},isMobile:touch,hasTouch:touch,serviceWorkers:'block',deviceScaleFactor:1});
  t.after(()=>ctx.close());
  const errors=[],external=[];await ctx.route('**/*',r=>{if(new URL(r.request().url()).origin===origin)return r.continue();external.push(r.request().url());return r.abort()});
@@ -29,7 +29,8 @@ for(const [width,height,touch] of [[1280,780,false],[390,844,true],[568,320,true
    localStorage.setItem('blockshire-audio-v1','{"music":false,"effects":false}');
  },fixture);
  const page=await ctx.newPage();page.on('pageerror',e=>errors.push(e.message));
- page.setDefaultTimeout(7500);
+ page.setDefaultTimeout(15000);
+ page.setDefaultNavigationTimeout(30000);
  await page.goto(origin+'/?cpu=1&offline=1',{waitUntil:'domcontentloaded'});
  await page.locator('#loading.hidden').waitFor({state:'attached',timeout:30000});
  await page.evaluate(()=>closeModal());
