@@ -206,7 +206,7 @@ for(const mobile of [false,true])test('Actual bank route, crew and '+(mobile?'sa
  await p.waitForFunction(()=>ruinAccess(riverRuin())==='ready',null,{timeout:12000,polling:140});
  await p.evaluate(()=>window.focusDiscovery(riverRuin().id));
  await shot(p,mobile?'ruin-phone-choice':'ruin-desktop-choice');
- const decision=p.getByRole('button',{name:mobile?'Dismantle ruin…':'Restore ruin…'});
+ const decision=p.getByRole('button',{name:mobile?'Dismantle ruin':'Restore ruin',exact:true});
  if(mobile)await decision.tap();else await decision.click();
  await p.locator('input[name=ruinCrew]').first().check();
  await p.getByRole('button',{name:'Assign builders'}).click();
@@ -244,6 +244,79 @@ for(const mobile of [false,true])test('Actual bank route, crew and '+(mobile?'sa
  assert.deepEqual(errors,[]);
 });
 
+for(const mobile of [false,true])test('Ruin choices survive rechecks and queued work uses a free Builder on '+(mobile?'touch':'desktop'),async t=>{
+ const {p,errors}=await launch(t,mobile),act=l=>mobile?l.tap():l.click();
+ p.setDefaultTimeout(8000);
+ await p.waitForFunction(()=>!!riverRuin());
+ await p.evaluate(mobile=>{
+  const d=riverRuin(),w=S.workers[0];
+  S.time=12;S.progression={chapter:1,onboardingGraduated:true,goals:Object.fromEntries(chapterGoals.map(q=>[q.id,true]))};
+  S.buildings.push({id:901,type:'civic',realm:'Overworld',hp:100,level:1,progress:1,x:0,z:0,rotation:0});
+  kingdomState().rank=1;villageMineStory().grandfathered=true;
+  Object.assign(S.r,{wood:35,stone:35,gold:20});
+  for(const q of d.bridgeWater){
+   const k=tile(q.x,q.z);if(!S.owned.Overworld.includes(k))S.owned.Overworld.push(k);
+   S.roads.push({...q,type:'bridge',realm:R(),material:'bridge'});
+  }
+  setRole(w,mobile?'Woodcutter':'Builder');
+  if(!mobile){w.carry={wood:1};w.phase='return'}
+  navRevision++;renderUI()
+ },mobile);
+ const ready=()=>p.waitForFunction(()=>ruinAccess(riverRuin())==='ready',null,{timeout:15000});
+ await ready();await p.evaluate(()=>window.focusDiscovery(riverRuin().id));
+ const panel=p.locator('#selection'),restore=panel.getByRole('button',{name:'Restore ruin',exact:true});
+ await restore.waitFor();
+ for(let i=0;i<3;i++){
+  const result=await p.evaluate(()=>{
+   const right=$('right'),button=$('selection').querySelector('.ruin-restore');
+   button.focus();right.scrollTop=30;const scroll=right.scrollTop;
+   navRevision++;renderSelection();
+   return [ruinAccess(riverRuin()),document.activeElement===button,button.isConnected,scroll===right.scrollTop]
+  });
+  assert.deepEqual(result,['checking',true,true,true]);await ready();
+ }
+ await act(panel.getByRole('button',{name:'Dismantle ruin',exact:true}));
+ await p.getByRole('button',{name:'Queue dismantling'}).waitFor();
+ await act(p.locator('#dialog').getByRole('button',{name:'Back',exact:true}));
+ assert.equal(await p.evaluate(()=>!!riverRuin().work),false);
+ await p.evaluate(()=>{S.roads=[];navRevision++;renderSelection()});
+ await p.waitForFunction(()=>ruinAccess(riverRuin())==='blocked');
+ await p.evaluate(()=>renderSelection());assert.equal(await restore.count(),0);
+ await p.evaluate(()=>{
+  const d=riverRuin();window.confirmRuinCrew(d.id,'restore',true);
+  if(d.work||S.r.wood!==35)throw Error('Unreachable order was charged');
+  S.roads=d.bridgeWater.map(q=>({...q,type:'bridge',realm:R(),material:'bridge'}));navRevision++;
+ });
+ await ready();await p.evaluate(()=>renderSelection());
+ const queue=async()=>{await act(restore);await act(p.getByRole('button',{name:'Queue restoration'}))};
+ await queue();
+ assert.deepEqual(await p.evaluate(()=>{
+  const d=riverRuin();window.confirmRuinCrew(d.id,'restore',true);dispatchWaitingOrders();
+  return [S.r.wood,S.r.stone,d.work.crew.length,d.work.progress]
+ }),[29,23,0,0]);
+ await act(panel.getByRole('button',{name:'Cancel work'}));
+ assert.deepEqual(await p.evaluate(()=>[S.r.wood,S.r.stone]),[35,35]);
+ await queue();
+ await p.evaluate(()=>{S.offlineEligible=false;saveGame(true);loadingReplacementSave=true});
+ await p.reload();await p.locator('#loading.hidden').waitFor({state:'attached'});
+ await p.evaluate(()=>{speed=0;closeModal()});await ready();
+ assert.deepEqual(await p.evaluate(()=>[S.r.wood,S.r.stone,riverRuin().work?.auto]),[29,23,true]);
+ await p.evaluate(mobile=>{
+  const w=S.workers[0];w.carry=null;w.phase='seek';
+  if(mobile)window.setBackupRole(w.id,'Builder');
+ },mobile);
+ await p.waitForFunction(()=>{
+  const w=S.workers[0];S.elapsed+=.1;dispatchWaitingOrders();
+  return riverRuin().work.crew.includes(w.id)&&workingBuilder(w)
+ },null,{timeout:12000});
+ await p.waitForFunction(()=>{
+  for(let i=0;i<6&&!riverRuin().restored;i++){S.elapsed+=.1;workerTick(S.workers[0],.1)}
+  return riverRuin().restored
+ },null,{polling:20,timeout:20000});
+ assert.deepEqual(await p.evaluate(()=>[S.r.gold,S.workers[0].role,riverStoryComplete()]),[60,mobile?'Woodcutter':'Builder',true]);
+ assert.deepEqual(errors,[]);
+});
+
 test('Old generic ruin cannot bypass access, and cancelling releases crew and returns funds once',async t=>{
  const {p,errors}=await launch(t);
  p.setDefaultTimeout(8000);
@@ -256,7 +329,7 @@ test('Old generic ruin cannot bypass access, and cancelling releases crew and re
  await p.waitForFunction(()=>ruinAccess(discoveries()[0])==='ready',null,{timeout:12000,polling:200});
  await p.evaluate(()=>window.focusDiscovery('old-ruin'));
  const before=await p.evaluate(()=>({wood:S.r.wood,stone:S.r.stone,gold:S.r.gold}));
- await p.getByRole('button',{name:'Restore ruin…'}).click();
+ await p.getByRole('button',{name:'Restore ruin',exact:true}).click();
  await p.locator('input[name=ruinCrew]').first().check();await p.getByRole('button',{name:'Assign builders'}).click();
  const paid=await p.evaluate(()=>{const d=discoveries()[0],w=S.workers[0];Object.assign(w,{x:d.x,z:d.z});ruinBuilderTick(w,.3);return {progress:d.work?.progress,wood:S.r.wood,stone:S.r.stone}});
  assert(paid.progress>0);assert.equal(paid.wood,before.wood-15);assert.equal(paid.stone,before.stone-35);
@@ -332,7 +405,7 @@ test('An alternate bridge counts, but an actual long outside detour is distingui
  const near=await route();assert(near.crossed&&near.access==='ready'&&near.outside<50,JSON.stringify(near));
  assert.equal(near.guide,'Locate ruin','an alternative does not require purchasing the suggested plot');
  await p.evaluate(()=>{setRole(S.workers[0],'Builder');window.focusDiscovery(riverRuin().id)});
- await p.getByRole('button',{name:'Dismantle ruin…'}).click();
+ await p.getByRole('button',{name:'Dismantle ruin',exact:true}).click();
  await p.locator('input[name=ruinCrew]').first().check();
  await p.getByRole('button',{name:'Assign builders'}).click();
  const traversed=await p.evaluate(async x=>{

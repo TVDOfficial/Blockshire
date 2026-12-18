@@ -1056,6 +1056,8 @@ function manualHarvestTerritory(n){
  })
 }
 let manualHarvestScan=null,manualHarvestTimer=null;
+const pendingHarvestScans=new WeakMap();
+function pendingHarvest(id){return S.manualOrders?.find(q=>q.realm===R()&&q.id===id)}
 const HARVEST_MESSAGES={busy:'No civilian free · wait for a delivery or free an adult',checking:'Checking which villagers can reach this resource…',water:'Build a bridge to reach this resource.',blocked:'No safe route from an available villager · clear access and try again.'};
 function directManualPath(from,to){
  if(dist2(from,to)>7||!walkable(from.x,from.z)||!walkable(to.x,to.z)||
@@ -1087,11 +1089,11 @@ function scheduleManualHarvestInspector(n){
   if(S===state&&R()===realm&&selected?.kind==='resource'&&selected.id===n.id&&$('right').classList.contains('show'))renderSelection()
  },160)
 }
-function manualHarvestAccess(n){
+function manualHarvestAccess(n,order=null){
  const role=HARVEST_ROLES[n.type]||'Miner',available=harvestCivilians().sort((a,b)=>Number(b.role===role)-Number(a.role===role)||dist2(n,a)-dist2(n,b));
  if(!available.length)return {status:'busy'};
  if(manualWaterSeparates(n,available))return {status:'water'};
- let scan=manualHarvestScan;
+ let scan=order?pendingHarvestScans.get(order):manualHarvestScan;
  const fresh=scan?.state===S&&scan.rev===navRevision&&scan.realm===R()&&scan.id===n.id;
  const belongs=scan?.from.length===available.length&&available.every(w=>scan.from.some(f=>f.w===w&&
   dist2(w,f)<=.8&&(dist2(w,f)<.045||directManualPath(w,f))));
@@ -1112,7 +1114,8 @@ function manualHarvestAccess(n){
     }
    }
   }
-  scan=manualHarvestScan={state:S,rev:navRevision,realm:R(),id:n.id,from,checks,index:0,pending:[]}
+  scan={state:S,rev:navRevision,realm:R(),id:n.id,from,checks,index:0,pending:[]};
+  if(order)pendingHarvestScans.set(order,scan);else manualHarvestScan=scan
  }
  if(scan.ready)return scan.ready;
  const ready=(q,legResults)=>{
@@ -1136,9 +1139,10 @@ function manualHarvestAccess(n){
  return {status:'checking'}
 }
 function harvestCivilians(){
- return localAdults().filter(w=>!w.regionalDuty&&!w.clearOrder&&!w.boatTrip&&!w.ferryOrder&&!w.carry&&!w.manualOrder&&!w.storageSale&&w.hp>0&&!w.insideMineId&&!w.mineEntry&&!w.insideMayorHall&&!w.herd&&!w.station&&!w.autoBuild&&!['Guard','Archer','Builder','Mayor'].includes(w.role))
+ return localAdults().filter(w=>!w.sleepState&&!w.huntOrder&&!w.mayorRestUntil&&!w.backupActive&&!primaryGuard(w)&&
+  !w.regionalDuty&&!w.clearOrder&&!w.boatTrip&&!w.ferryOrder&&!w.carry&&!w.manualOrder&&!w.storageSale&&w.hp>0&&!w.insideMineId&&!w.mineEntry&&!w.insideMayorHall&&!w.herd&&!w.station&&!w.autoBuild&&!['Guard','Archer','Builder','Mayor'].includes(w.role))
 }
-function harvestRestriction(n){
+function harvestRestriction(n,targetOnly=false){
  if(!n||!Object.hasOwn(HARVEST_NAMES,n.type))return 'Resource cannot be harvested here.';
  if(S.cleared?.[n.id])return 'Permanently cleared';
  if(S.depleted[n.id])return 'Regrowing';
@@ -1146,6 +1150,7 @@ function harvestRestriction(n){
  if(!manualHarvestTerritory(n))return MANUAL_WILDERNESS.has(n.type)?'Outside gathering range · up to 10 blocks from claimed land':n.type==='food'?'Unclaimed land · claim this plot to harvest':'Unclaimed land · claim this plot to mine';
  if(blocked(n.x,n.z))return 'Blocked by a structure';
  if(S.roads.some(r=>r.realm===R()&&dist2(n,r)<1))return 'Blocked by a road';
+ if(targetOnly)return '';
  const limit=storageGatherFailure(gatheringOutput(n));if(limit)return limit;
  if(!gatheringApproaches(n,n).length)return 'No clear space beside this resource';
  return ''
@@ -1153,13 +1158,16 @@ function harvestRestriction(n){
 function renderHarvestResource(n){
  if(!n)return 'Resource unavailable';
  const restriction=harvestRestriction(n),name=HARVEST_NAMES[n.type]||'Resource',assigned=workers().find(w=>w.manualOrder?.id===n.id||w.clearOrder?.targetId===n.id);
- const access=!restriction&&!assigned?manualHarvestAccess(n):null;
+ const order=pendingHarvest(n.id);
+ const access=!restriction&&!assigned?manualHarvestAccess(n,order):null;
  const claimable=(restriction.startsWith('Unclaimed land')||restriction.startsWith('Outside gathering range'))&&validPlot(tile(n.x,n.z))&&adjacent(tile(n.x,n.z));
  const action=n.type==='wood'?'Cut down tree':n.type==='food'?'Harvest berries':'Mine deposit';
  let details=assigned?'<p class="good">Villager assigned: '+escapeText(assigned.name)+' · '+escapeText(workerStatus(assigned))+'</p>':
+  order?'<p role="status">Clearing queued · '+escapeText(restriction||(access.status==='ready'?'Waiting for dispatch':harvestAccessMessage(n,access.status)))+'</p>'+
+   `<button onclick="cancelHarvestOrder('${n.id}')">Cancel clearing</button>`:
   restriction?'<p>'+escapeText(restriction)+'</p>'+(claimable?'<button onclick="showHarvestPlot('+n.x+','+n.z+')">View territory</button>':''):
   '<p role="status">'+escapeText(access.status==='ready'?'Available to harvest · '+access.w.name+' can reach it':harvestAccessMessage(n,access.status))+'</p>'+
-  '<button class="gold" '+(access.status!=='ready'?'disabled ':'')+`onclick="harvestOrder('${n.id}')">${action}</button>`+
+  '<button class="gold" '+(!['ready','busy'].includes(access.status)?'disabled ':'')+`onclick="harvestOrder('${n.id}')">${access.status==='busy'?'Queue clearing':action}</button>`+
   '<p class="muted">'+(own(n.x,n.z)?'Cleared permanently on owned land.':resourceOverlapsOwned(n)?'Border cleanup · the highlighted footprint overlaps claimed land. No new territory is claimed.':'Within gathering range · no land is claimed. Wilderness resources regrow.')+'</p>';
  return '<div class="inspect-kicker">RESOURCE</div><b>'+escapeText(name)+'</b><p>X '+n.x+' · Z '+n.z+'</p>'+details
 }
@@ -1170,9 +1178,17 @@ window.showHarvestPlot=(x,z)=>{
 function harvestOrder(id){
  let n=makeNodes(R()).find(n=>n.id===id),restriction=harvestRestriction(n);
  if(restriction)return toast(restriction);
- if(workers().some(w=>w.manualOrder?.id===id||w.clearOrder?.targetId===id))return toast('Already assigned.');
+ if(pendingHarvest(id)||workers().some(w=>w.manualOrder?.id===id||w.clearOrder?.targetId===id))return toast('Already assigned.');
  const access=manualHarvestAccess(n);
+ if(access.status==='busy'){
+  (S.manualOrders??=[]).push({realm:R(),id});
+  saveGame(true);renderUI();return true
+ }
  if(access.status!=='ready'){toast(harvestAccessMessage(n,access.status));return false}
+ return assignHarvest(n,access)
+}
+function assignHarvest(n,access,queued=false){
+ const id=n.id;
  const role=HARVEST_ROLES[n.type]||'Miner',{w,p,from}=access,previous=w.role;
  if(!setRole(w,role,true)){toast('That villager is not free.');return false}
  clearWorkerRoute(w);
@@ -1181,9 +1197,35 @@ function harvestOrder(id){
  w.routeKey=routeKeyFor(p);w.routePartial=false;
  w.waitReason='Walking to '+(role==='Woodcutter'?'tree':role==='Forager'?'berry bush':'mineral deposit');
  const message=w.name+' assigned to '+(role==='Woodcutter'?'cut this tree':role==='Forager'?'harvest this bush':'mine this deposit')+'.';
- log(message);toast(message);saveGame(true);renderUI();return true
+ log(message);
+ if(!queued){toast(message);saveGame(true);renderUI()}
+ return true
 }
 window.harvestOrder=harvestOrder;
+window.cancelHarvestOrder=id=>{
+ const order=pendingHarvest(id);if(!order)return;
+ S.manualOrders.splice(S.manualOrders.indexOf(order),1);saveGame(true);renderUI()
+};
+function dispatchManualOrders(){
+ const orders=S.manualOrders;
+ if(!orders?.length)return false;
+ let changed=false;
+ // Rotate the pending targets so a blocked crossing cannot monopolize the route worker.
+ for(let i=Math.min(orders.length,4);i>0;i--){
+  const order=orders.shift();
+  if(order.realm!==R()){orders.push(order);continue}
+  const n=makeNodes(R()).find(n=>n.id===order.id);
+  if(harvestRestriction(n,true)||workers().some(w=>w.manualOrder?.id===order.id||w.clearOrder?.targetId===order.id)){
+   changed=true;continue
+  }
+  if(!nightHours()&&!harvestRestriction(n)){
+   const access=manualHarvestAccess(n,order);
+   if(access.status==='ready'&&assignHarvest(n,access,true)){changed=true;continue}
+  }
+  orders.push(order)
+ }
+ return changed
+}
 function finishManual(w){if(!w.manualOrder)return;delete w.manualBlockedSince;let previous=w.manualOrder.previous;if(!resumeFoodReliefAfterOrder(w)&&!setRole(w,previous||'Idle'))setRole(w,'Idle',true)}
 // Keep idle villagers moving, and avoid selecting the same unreachable job indefinitely.
 function clearWorkerRoute(w){walkRequests.delete(w);autoFerries.delete(w);w.route=null;w.routeKey=null;w.routeRetry=0;w.routePartial=false}
@@ -1245,7 +1287,7 @@ function gatheringCandidates(w,role,storageState=null){
  if(role==='Miner'&&!w.manualOrder&&w.role==='Miner'&&assignedWorkplace(w))choices=[assignedWorkplace(w)].map(b=>({...buildingEntrance(b,.7),type:R()==='Nether'?'quartz':R()==='End'?'gems':'stone',id:'b'+b.id,building:'mine'}));
  if(role==='Herder')choices=choices.map(n=>{let a=animalStates.get(n.id);return a?{...n,x:a.x,z:a.z}:n});
  if(!w.manualOrder){
-  const orders=new Set(),occupied=new Set(),wild=WILD_ROLES.includes(role);
+  const orders=new Set(S.manualOrders?.filter(q=>q.realm===R()).map(q=>q.id)),occupied=new Set(),wild=WILD_ROLES.includes(role);
   for(const other of workers()){
    if(other===w)continue;
    if(other.manualOrder)orders.add(other.manualOrder.id);
@@ -1525,7 +1567,7 @@ function fishWorker(w,dt){let b=assignedWorkplace(w),p=b&&fishingSpot(b);if(!p){
 const CLEAR_TYPES=new Set(['wood','stone','ore','redstone','quartz','gems','food']);
 function clearableNode(n,ordered=false){return CLEAR_TYPES.has(n.type)&&(own(n.x,n.z)||ordered===true&&resourceOverlapsOwned(n))&&!resourceHidden(n)&&!blocked(n.x,n.z)&&!S.roads.some(r=>onrealm(r)&&dist2(n,r)<1)}
 function villageClearNodes(ordered=false){return makeNodes(R()).filter(n=>clearableNode(n,ordered))}
-function reservedClearNode(w,n){return workers().some(v=>v!==w&&(v.manualOrder?.id===n.id||v.clearOrder?.targetId===n.id))}
+function reservedClearNode(w,n){return !!pendingHarvest(n.id)||workers().some(v=>v!==w&&(v.manualOrder?.id===n.id||v.clearOrder?.targetId===n.id))}
 function clearRole(n){return n.type==='wood'?'Woodcutter':n.type==='food'?'Forager':'Miner'}
 // Associate presentation with this actual load; it never enters saved worker data.
 const carriedSource=new WeakMap();
@@ -1992,7 +2034,9 @@ window.resolveCouncil=(id,index)=>{
 };
 
 function sim(dt){if(jobSyncState!==S||S.elapsed-jobSyncAt>=1){jobSyncState=S;jobSyncAt=S.elapsed;syncJobs()}let opened=S.elapsed-(S.chestOpenedAt??-99)<.8;S.elapsed+=dt;if(opened&&S.elapsed-(S.chestOpenedAt??-99)>=.8)objectsDirty=true;advanceClock(dt);advancedTick(dt);populationTick(dt);mayorTick();kingdomTick();councilTick();regionalTick();refreshRegionalScoutUI();traderTick(dt);realmTripsTick(dt);let guarded=hostileTick();
-migrateClearing();for(let k of Object.keys(S.depleted))if(S.depleted[k]<=S.elapsed){let n=makeNodes(R()).find(n=>n.id===k);if(n&&n.type!=='animals'&&developedLand(n))permanentlyClear(n);else delete S.depleted[k];navRevision++;sceneryDirty=true}if(S.elapsed-growthVisualAt>=2){growthVisualAt=S.elapsed;let signature=makeNodes(R()).filter(n=>n.type==='wood'&&S.depleted[n.id]&&!resourceHidden(n)).map(n=>n.id+':'+growStage(n)).join('|')+'|'+buildings().filter(b=>b.type==='treefarm'&&complete(b)).map(b=>b.id+':'+farmTreeStage(b)).join('|');if(signature!==sim.growthSignature){sim.growthSignature=signature;navRevision++;objectsDirty=true}}tickAnimals(dt);tickMineCarts(dt);for(let w of workers())workerTick(w,dt);separateWorkers(dt);mayorOffscreenColony(dt);let wasAttacked=S.events.some(e=>e.realm===R()&&e.hp>0);eventTick(dt,guarded);if(R()==='Overworld'&&wasAttacked&&!activeHostiles()){let g=hostileSchedule();if(g.ready)g.nextMob=introductoryDefence()?calendarNow()+.2:Math.max(g.nextMob||0,calendarNow()+.6)}for(let b of buildings()){if(b.fire>0&&b.hp>0){let well=buildings().some(w=>w.type==='well'&&complete(w)&&dist2(w,b)<=10+3*(levelOf(w)-1));b.fire=clamp(b.fire+dt*(well?-.24:.027),0,1);let old=Math.floor(b.hp/10);b.hp=Math.max(0,b.hp-dt*b.fire*(well?.25:1.5));if(Math.floor(b.hp/10)!==old)objectsDirty=true;if(b.hp===0){buildingIncident(b,b.fireOrigin==='Dragon attack'?'Dragon fire':'Fire',b.fireOrigin==='Dragon attack'?'Burned down after being set alight by a dragon.':b.fireOrigin?'Burned down after fire spread from a nearby building.':'Burned down in a fire.');b.fire=0;navRevision++;log(`${specs[b.type].name} burned down.`);objectsDirty=true}else if(Math.random()<dt*.04*b.fire){let near=buildings().find(c=>c!==b&&c.hp>0&&!c.fire&&dist2(b,c)<(specs[b.type].size+specs[c.type].size)/2+2&&!['wall','well','tower'].includes(c.type));if(near){near.fire=.4;near.fireOrigin='Spread from '+specs[b.type].name;buildingIncident(near,'Fire spread','Caught fire from a nearby '+specs[b.type].name.toLowerCase()+'.');log('Fire spread to a nearby building!')}}}}tickGrinders(dt);if(S.autoSkipNight&&sleepReadiness().ready)skipNight();if(S.elapsed-saveAt>12&&performance.now()-(sim.lastRealSave||0)>10000){saveAt=S.elapsed;sim.lastRealSave=performance.now();saveGame(true)}}
+migrateClearing();for(let k of Object.keys(S.depleted))if(S.depleted[k]<=S.elapsed){let n=makeNodes(R()).find(n=>n.id===k);if(n&&n.type!=='animals'&&developedLand(n))permanentlyClear(n);else delete S.depleted[k];navRevision++;sceneryDirty=true}if(S.elapsed-growthVisualAt>=2){growthVisualAt=S.elapsed;let signature=makeNodes(R()).filter(n=>n.type==='wood'&&S.depleted[n.id]&&!resourceHidden(n)).map(n=>n.id+':'+growStage(n)).join('|')+'|'+buildings().filter(b=>b.type==='treefarm'&&complete(b)).map(b=>b.id+':'+farmTreeStage(b)).join('|');if(signature!==sim.growthSignature){sim.growthSignature=signature;navRevision++;objectsDirty=true}}tickAnimals(dt);tickMineCarts(dt);
+dispatchWaitingOrders();
+for(let w of workers())workerTick(w,dt);separateWorkers(dt);mayorOffscreenColony(dt);let wasAttacked=S.events.some(e=>e.realm===R()&&e.hp>0);eventTick(dt,guarded);if(R()==='Overworld'&&wasAttacked&&!activeHostiles()){let g=hostileSchedule();if(g.ready)g.nextMob=introductoryDefence()?calendarNow()+.2:Math.max(g.nextMob||0,calendarNow()+.6)}for(let b of buildings()){if(b.fire>0&&b.hp>0){let well=buildings().some(w=>w.type==='well'&&complete(w)&&dist2(w,b)<=10+3*(levelOf(w)-1));b.fire=clamp(b.fire+dt*(well?-.24:.027),0,1);let old=Math.floor(b.hp/10);b.hp=Math.max(0,b.hp-dt*b.fire*(well?.25:1.5));if(Math.floor(b.hp/10)!==old)objectsDirty=true;if(b.hp===0){buildingIncident(b,b.fireOrigin==='Dragon attack'?'Dragon fire':'Fire',b.fireOrigin==='Dragon attack'?'Burned down after being set alight by a dragon.':b.fireOrigin?'Burned down after fire spread from a nearby building.':'Burned down in a fire.');b.fire=0;navRevision++;log(`${specs[b.type].name} burned down.`);objectsDirty=true}else if(Math.random()<dt*.04*b.fire){let near=buildings().find(c=>c!==b&&c.hp>0&&!c.fire&&dist2(b,c)<(specs[b.type].size+specs[c.type].size)/2+2&&!['wall','well','tower'].includes(c.type));if(near){near.fire=.4;near.fireOrigin='Spread from '+specs[b.type].name;buildingIncident(near,'Fire spread','Caught fire from a nearby '+specs[b.type].name.toLowerCase()+'.');log('Fire spread to a nearby building!')}}}}tickGrinders(dt);if(S.autoSkipNight&&sleepReadiness().ready)skipNight();if(S.elapsed-saveAt>12&&performance.now()-(sim.lastRealSave||0)>10000){saveAt=S.elapsed;sim.lastRealSave=performance.now();saveGame(true)}}
 let modalFocusOrigin=null,modalReturnPanel='';
 const dialogControls='button,summary,input,select,textarea,a[href],[tabindex],[contenteditable="true"]';
 function modalControlVisible(el,root){
@@ -7698,6 +7742,7 @@ function primaryBuilderReady(w){
 }
 
 function backupProfessionTick(w){if(w.foodRelief)return;if(guardBackupConflict(w))migrateGuardBackup(w);if(primaryGuard(w))return;if(isChild(w)||w.role==='Mayor'||w.autoBuild||w.clearOrder||w.manualOrder||w.storageSale||w.boatTrip||w.ferryOrder||w.herd||w.sleepState)return;let primary=w.primaryRole||jobRole(w);if(w.backupActive&&['Guard','Archer'].includes(primary)&&activeHostiles(w.realm)){switchBackup(w,primary,true);return}if(w.carry)return;
+if(w.backupActive&&workingBuilder(w)&&assignedRuin(w))return;
 if(w.priorityBuildId!=null){
  const site=buildings().find(b=>b.id===w.priorityBuildId);
  if(w.backupActive&&w.role==='Builder'&&w.backupRole==='Builder'&&site&&w.buildSite===site.id&&queuedConstruction(site)&&buildJob(site))return;
@@ -8480,13 +8525,16 @@ function queueRiverSurvey(){
 }
 // Only the quest remembers guidance. Access, orders and work still require a fresh route.
 const riverQuestGuidance=new WeakMap();
+function riverBridgeLayout(){
+ return navData().riverBridges??=S.roads.filter(r=>r.realm==='Overworld'&&r.type==='bridge'&&wet(r.x,r.z))
+  .map(r=>r.x+','+r.z).join('|');
+}
 function riverQuestPlan(d){
  if(!d)return {action:'riverRuin',label:'View river quest',detail:riverSurveySettled()?'No safe site found':'Surveying for a crossing',steps:'Survey the riverbanks to find a usable route.'};
- if(d.work)return {action:'riverRuin',label:'View ruin work',detail:'Builders are on the job',steps:'Your Builders must reach the ruin before work begins.'};
+ if(d.work)return {action:'riverRuin',label:'View ruin work',detail:d.work.auto&&!d.work.crew.length?'Waiting for a free Builder':'Builders are on the job',steps:'Your Builders must reach the ruin before work begins.'};
  if(R()!=='Overworld')return {action:'riverRuin',label:'View river quest',detail:'Return to the Overworld',steps:'The watchtower is in the Overworld.'};
  const access=ruinAccess(d),water=d.bridgeWater||[];
- const bridges=navData().riverBridges??=S.roads.filter(r=>r.realm==='Overworld'&&r.type==='bridge'&&wet(r.x,r.z))
-  .map(r=>r.x+','+r.z).join('|');
+ const bridges=riverBridgeLayout();
  const last=riverQuestGuidance.get(d);
  const refreshing=access==='checking'&&bridges&&last?.state===S&&last.bridges===bridges;
  if(access!=='checking')riverQuestGuidance.set(d,{state:S,bridges,access});
@@ -8544,11 +8592,53 @@ function ruinAccess(d,from=d?.riverRuin?riverTownApproach():townLocal(0,2.6)){
  if(!route.result?.final||dist2(steps?.at(-1)||from,to)>.27)return 'blocked';
  if(!d.riverRuin||from?.role==='Builder')return 'ready';
  if(!waterCrossed(from,steps))return 'blocked';
- return !d.work&&riverOutsideLength(from,steps)>MAX_RUIN_OUTSIDE+.5?'far':'ready'
+ return riverOutsideLength(from,steps)>MAX_RUIN_OUTSIDE+.5?'far':'ready'
 }
 function ruinWorkCost(d){return d.riverRuin?{wood:6,stone:12}:lifeLandmarkCost(d)}
 function ruinSalvage(d){return d.landmark===3?{stone:12,wood:6}:d.landmark===2?{stone:9,wood:3}:{stone:8,wood:4}}
-function ruinWorkerAvailable(w){return workingBuilder(w)&&w.hp>0&&!isChild(w)&&!w.regionalDuty&&!w.clearOrder&&!w.manualOrder&&!w.autoBuild&&!w.sleepState&&!w.carry&&!w.boatTrip&&!w.ferryOrder}
+function ruinWorkerAvailable(w){return workingBuilder(w)&&builderFree(w)&&w.phase!=='return'&&w.buildSite==null&&w.priorityBuildId==null}
+function freeRuinCrew(d){
+ return workers().filter(w=>ruinWorkerAvailable(w)&&(d.work?.crew?.includes(w.id)||!assignedRuin(w)))
+}
+const ruinChoiceViews=new WeakMap(),ruinDispatchStarts=new WeakMap();
+function dispatchRuinWork(d){
+ const order=d.work;
+ if(!order?.auto||d.restored||d.dismantled||!d.landmark||(!d.claimed&&!d.riverRuin))return false;
+ if(order.crew.length){
+  if(order.crew.some(id=>S.workers.some(w=>w.id===id&&w.realm===d.realm&&workingBuilder(w))))return false;
+  order.crew=[];
+ }
+ if(nightHours()||ruinAccess(d)!=='ready')return false;
+ const crew=localAdults().filter(w=>trainedBuilder(w)&&constructionStaffFree(w)&&w.buildSite==null&&w.priorityBuildId==null&&
+  !w.foodRelief&&!w.autoBuild&&!primaryGuard(w)&&w.role!=='Mayor'&&w.phase!=='work'&&
+  !(w.role==='Archer'&&activeHostiles())&&!(w.role==='Firefighter'&&buildings().some(b=>b.hp>0&&b.fire>0)));
+ crew.sort((a,b)=>Number(primaryBuilder(b))-Number(primaryBuilder(a))||dist2(a,d)-dist2(b,d));
+ for(const w of crew){
+  // Allow ordinary movement while the worker verifies a route from this villager.
+  let from=ruinDispatchStarts.get(w);
+  if(!from||dist2(w,from)>2||!directManualPath(w,from)){
+   from={x:w.x,z:w.z,role:'Builder'};ruinDispatchStarts.set(w,from)
+  }
+  if(ruinAccess(d,from)!=='ready')continue;
+  if(!workingBuilder(w)&&!switchBackup(w,'Builder',primaryBuilder(w)))continue;
+  clearBuildJob(w);order.crew=[w.id];return true
+ }
+ return false
+}
+function releaseRuinCrew(order){
+ for(const w of workers().filter(w=>order.crew.includes(w.id))){
+  clearBuildJob(w);
+  if(order.auto&&w.backupActive&&workingBuilder(w)&&builderFree(w))switchBackup(w,w.primaryRole,true)
+ }
+}
+let orderWorld=null,orderRealm=null,nextOrderCheck=0;
+function dispatchWaitingOrders(){
+ if(orderWorld===S&&orderRealm===R()&&S.elapsed<nextOrderCheck)return;
+ orderWorld=S;orderRealm=R();nextOrderCheck=S.elapsed+.25;
+ let changed=false;
+ for(const d of discoveries())if(d.realm===R()&&d.work?.auto&&dispatchRuinWork(d))changed=true;
+ if(dispatchManualOrders()||changed){uiDirty=true;saveGame(true)}
+}
 function ruinCrew(d){return workers().filter(w=>ruinWorkerAvailable(w)&&d.work?.crew?.includes(w.id)).slice(0,BUILD_CREW_LIMIT)}
 function actionableRuin(id){return discoveries().find(d=>d.id===id&&d.realm===R()&&d.landmark&&!d.dismantled)}
 function ruinInspect(d){
@@ -8558,14 +8648,21 @@ function ruinInspect(d){
  const access=ruinAccess(d);
  if(d.work){
   const active=ruinCrew(d),verb=d.work.kind==='restore'?'Restoration':'Dismantling';
-  let note=access==='checking'?'Checking the walking route…':access!=='ready'?'Paused · restore access to the ruin.':d.work.progress>=1?'Paused · make room in storage for salvage.':!active.length?'Waiting for assigned Builders. Change crew if none return.':'Builders travel to the ruin before work begins.';
+  let note=access==='checking'?'Checking the walking route…':access!=='ready'?'Paused · restore access to the ruin.':d.work.progress>=1?'Paused · make room in storage for salvage.':!active.length?d.work.auto?'Queued · waiting for a free Builder who can reach the ruin. Assign a primary or backup Builder in People.':'Waiting for assigned Builders. Change crew if none return.':'Builders travel to the ruin before work begins.';
   return '<div class="inspect-kicker">RUIN WORK ORDER</div><b>'+verb+' · '+Math.floor(d.work.progress*100)+'%</b><p>'+note+'</p><p>'+active.map(w=>escapeText(w.name)).join(', ')+'</p>'+
    '<button type="button" onclick="openRuinCrew('+args+')">Change builders</button> <button type="button" onclick="cancelRuinWork('+args+')">Cancel work</button>';
  }
- if(access!=='ready')return '<div class="inspect-kicker">RUIN</div><b>'+title+'</b><p>'+ (access==='checking'?'Checking the walking route…':access==='far'?'Route is too far from the village. Use a closer crossing or extend your claimed land.':d.riverRuin?'Build or reconnect a bridge from town to the far bank to reach this ruin.':'This ruin needs a walkable approach before work can start.')+'</p>';
+ // Keep the same buttons during a routine refresh. Confirmation always checks live access.
+ const deck=d.riverRuin?riverBridgeLayout():'';
+ if(access==='ready')ruinChoiceViews.set(d,{world:S,deck});
+ const view=ruinChoiceViews.get(d);
+ if(access!=='ready'&&!(access==='checking'&&view?.world===S&&view.deck===deck)){
+  ruinChoiceViews.delete(d);
+  return '<div class="inspect-kicker">RUIN</div><b>'+title+'</b><p>'+ (access==='checking'?'Checking the walking route…':access==='far'?'Route is too far from the village. Use a closer crossing or extend your claimed land.':d.riverRuin?'Build or reconnect a bridge from town to the far bank to reach this ruin.':'This ruin needs a walkable approach before work can start.')+'</p>';
+ }
  if(!d.claimed&&!d.riverRuin)return '<div class="inspect-kicker">RUIN</div><b>'+title+'</b><p>Recover the cache before assigning work.</p><p>'+costText(d.reward)+'</p><button class="gold" onclick="claimDiscovery('+args+')">Collect reward</button>';
- return '<div class="inspect-kicker">RUIN · ACCESS OPEN</div><b>'+title+'</b><p>Choose one outcome. Builders must travel here to do the work.</p><p>Restore: '+costText(ruinWorkCost(d))+' → permanent monument and 40 gold.</p><p>Dismantle: removes the ruin → '+costText(ruinSalvage(d))+'.</p>'+
-  '<button type="button" onclick="openRuinCrew('+args+',\'restore\')">Restore ruin…</button> <button type="button" onclick="openRuinCrew('+args+',\'dismantle\')">Dismantle ruin…</button>';
+ return '<div class="inspect-kicker">RUIN · CHOOSE AN OUTCOME</div><b>'+title+'</b><p>Choose one outcome. Builders must travel here to do the work.</p><p>Restore: '+costText(ruinWorkCost(d))+' → permanent monument and 40 gold.</p><p>Dismantle: removes the ruin → '+costText(ruinSalvage(d))+'.</p>'+
+  '<button type="button" class="ruin-restore" onclick="openRuinCrew('+args+',\'restore\')">Restore ruin</button> <button type="button" class="danger ruin-dismantle" onclick="openRuinCrew('+args+',\'dismantle\')">Dismantle ruin</button>';
 }
 window.viewRuinLookout=id=>{
  const d=actionableRuin(id);if(!d?.restored||d.landmark!==3)return;
@@ -8574,25 +8671,28 @@ window.viewRuinLookout=id=>{
 };
 window.openRuinCrew=(id,kind)=>{
  const d=actionableRuin(id);kind=d?.work?.kind||kind;if(!d||d.restored||!['restore','dismantle'].includes(kind)||!d.claimed&&!d.riverRuin||d.riverRuin&&!d.work&&!newRiverWorkUnlocked())return;
- const args=escapeText(JSON.stringify(id)),crew=workers().filter(ruinWorkerAvailable);
+ const args=escapeText(JSON.stringify(id)),crew=freeRuinCrew(d),queue=!d.work&&!crew.length;
  const task=kind==='restore'?'Restore the ruin':'Dismantle the ruin';
  modal('<h1>'+task+'</h1><p>'+ (kind==='restore'?'Cost: '+costText(ruinWorkCost(d))+' · Keep a restored monument and earn 40 gold.':'Removes the landmark · Recover '+costText(ruinSalvage(d))+'.')+'</p><p>Choose up to '+BUILD_CREW_LIMIT+' Builders. If their route closes or they change jobs, work pauses.</p>'+
- (crew.length?crew.map(w=>'<label class="row line"><span>'+escapeText(w.name)+'</span><input type="checkbox" name="ruinCrew" value="'+w.id+'" '+(d.work?.crew?.includes(w.id)?'checked':'')+'></label>').join(''):'<p>No available Builders. Use People to assign one, then return.</p>')+
- '<button class="gold" onclick="confirmRuinCrew('+args+',\''+kind+'\')" '+(!crew.length?'disabled':'')+'>'+(d.work?'Save crew':'Assign builders')+'</button> <button onclick="closeModal()">Back</button>');
+ (crew.length?crew.map(w=>'<label class="row line"><span>'+escapeText(w.name)+'</span><input type="checkbox" name="ruinCrew" value="'+w.id+'" '+(d.work?.crew?.includes(w.id)?'checked':'')+'></label>').join(''):(queue?'<p>No free Builders. Queue this order for the next available primary or backup Builder. '+(kind==='restore'?'Materials are reserved now and returned if cancelled.':'The ruin will be removed permanently when work finishes.')+'</p>':'<p>No free Builders. The order remains in place.</p>'))+
+ '<button class="'+(kind==='restore'?'ruin-restore':'danger ruin-dismantle')+'" onclick="confirmRuinCrew('+args+',\''+kind+'\','+queue+')" '+(!queue&&!crew.length?'disabled':'')+'>'+
+ (queue?kind==='restore'?'Queue restoration':'Queue dismantling':d.work?'Save crew':'Assign builders')+'</button> <button onclick="focusDiscovery('+args+')">Back</button>');
 };
-window.confirmRuinCrew=(id,kind)=>{
+window.confirmRuinCrew=(id,kind,queue=false)=>{
  const d=actionableRuin(id);if(!d||d.restored||!['restore','dismantle'].includes(kind)||!d.claimed&&!d.riverRuin||d.riverRuin&&!d.work&&!newRiverWorkUnlocked()||d.work&&d.work.kind!==kind)return false;
  const requested=[...document.querySelectorAll('input[name="ruinCrew"]:checked')].map(el=>+el.value);
- const valid=workers().filter(w=>requested.includes(w.id)&&ruinWorkerAvailable(w)&&!discoveries().some(q=>q!==d&&q.work?.crew?.includes(w.id)));
- if(!valid.length||valid.length>BUILD_CREW_LIMIT)return toast('Choose '+(valid.length?'at most '+BUILD_CREW_LIMIT:'available')+' Builders.');
- const access=ruinAccess(d);if(access!=='ready')return toast(access==='far'?'Route is too far from the village. Use a closer crossing.':'Builders need a clear walking route to the ruin.');
+ if(queue&&d.work)return false;
+ const valid=freeRuinCrew(d).filter(w=>requested.includes(w.id));
+ if(!queue&&(!valid.length||valid.length>BUILD_CREW_LIMIT))return toast('Choose '+(valid.length?'at most '+BUILD_CREW_LIMIT:'available')+' Builders.');
+ const access=ruinAccess(d);if(access!=='ready')return toast(access==='checking'?'Checking the walking route. Try again shortly.':access==='far'?'Route is too far from the village. Use a closer crossing.':'Builders need a clear walking route to the ruin.');
  if(!d.work){const cost=kind==='restore'?ruinWorkCost(d):{};if(!can(cost))return toast('Gather restoration materials first.');pay(cost);d.work={kind,progress:0,crew:[],paid:{...cost}}}
- d.work.crew=valid.map(w=>{clearBuildJob(w);return w.id});
+ if(queue)d.work.auto=true;
+ else {delete d.work.auto;d.work.crew=valid.map(w=>{clearBuildJob(w);return w.id})}
  closeModal();selected={kind:'discovery',id};revealInspector();renderUI();saveGame(true);return true
 };
 window.cancelRuinWork=id=>{
  const d=actionableRuin(id);if(!d?.work)return;
- for(const w of workers().filter(w=>d.work.crew.includes(w.id)))clearBuildJob(w);
+ releaseRuinCrew(d.work);
  if(d.work.kind==='restore')for(const [key,amount] of Object.entries(ruinWorkCost(d)))if(d.work.paid?.[key]===amount)add(key,amount);
  delete d.work;toast('Ruin work cancelled. Reserved materials returned or queued for storage.');renderUI();saveGame(true)
 };
@@ -8608,7 +8708,7 @@ function ruinBuilderTick(w,dt){
  const paid=d.work;delete d.work;
  if(paid.kind==='restore')d.restored=true;else d.dismantled=true;
  for(const [k,v] of Object.entries(result))add(k,v);
- for(const mate of workers().filter(m=>paid.crew.includes(m.id)))clearBuildJob(mate);
+ releaseRuinCrew(paid);
  if(d.dismantled&&selected?.id===d.id)selected=null;
  objectsDirty=true;lastDynamic=0;lifeLog(lifeLandmark(d)+(d.restored?' restored':' dismantled')+'.');saveGame(true);renderUI();
  return true

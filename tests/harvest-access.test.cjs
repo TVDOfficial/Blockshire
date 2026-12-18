@@ -69,6 +69,47 @@ async function fresh(t,viewport,mobile){
   },key);
   return {p,clean,status};
 }
+for(const mobile of [false,true])test('Busy civilian queues independent clearing requests on '+(mobile?'phone':'desktop'),async t=>{
+ const {p,clean}=await fresh(t,mobile?{width:390,height:844}:{width:1120,height:720},mobile);
+ const act=l=>mobile?l.tap():l.click();
+ const targets=await p.evaluate(()=>{
+  S.time=12;S.owned.Overworld=['0,0','0,1','1,0','-1,0'];navRevision++;
+  S.progression.tutorialDismissed=true;
+  const w=S.workers[0];w.carry={stone:1};w.phase='return';
+  const nodes=makeNodes(R()).filter(n=>own(n.x,n.z)&&!harvestRestriction(n)).sort((a,b)=>dist2(a,w)-dist2(b,w));
+  const near=nodes.filter(n=>n.z<river(n.x));
+  return [nodes.find(n=>n.z>river(n.x)&&n.type==='wood'),...['wood','stone','food'].map(type=>near.find(n=>n.type===type)),near.filter(n=>n.type==='wood')[1]].map(n=>n.id);
+ });
+ const [far,tree,stone,bush,stale]=targets;
+ const inspect=id=>p.evaluate(id=>{selected={kind:'resource',id};revealInspector();renderUI()},id);
+ const card=p.locator('#selection');
+ for(const id of targets){
+  await inspect(id);await act(card.getByRole('button',{name:'Queue clearing'}));
+  await card.getByText(/Clearing queued/).waitFor();
+ }
+ assert.equal(await p.evaluate(id=>{harvestOrder(id);return S.manualOrders.length},tree),5);
+ await act(card.getByRole('button',{name:'Cancel clearing'}));
+ assert.equal(await p.evaluate(id=>!!pendingHarvest(id),stale),false);
+ await p.evaluate(id=>{
+  harvestOrder(id);permanentlyClear(makeNodes(R()).find(n=>n.id===id));
+  saveGame(true);loadingReplacementSave=true
+ },stale);
+ await p.reload();await p.locator('#loading.hidden').waitFor({state:'attached'});
+ await p.evaluate(()=>{speed=0;closeModal();const w=S.workers[0];w.carry=null;setRole(w,'Idle');S.time=12});
+ await p.waitForFunction(()=>{
+  for(let i=0;i<4;i++){
+   S.elapsed+=.1;dispatchWaitingOrders();workerTick(S.workers[0],.1);
+  }
+  return S.manualOrders.length===1&&!S.workers[0].manualOrder;
+ },null,{timeout:30000,polling:25});
+ assert.deepEqual(await p.evaluate(ids=>[S.manualOrders[0].id,...ids.map(id=>!!S.cleared[id]),S.workers[0].role],targets),
+  [far,false,true,true,true,true,'Idle']);
+ await inspect(far);await card.getByText(/Build a bridge/).waitFor();
+ await act(card.getByRole('button',{name:'Cancel clearing'}));
+ assert.equal(await p.evaluate(()=>S.manualOrders.length),0);
+ clean()
+});
+
 const job=(p,role)=>p.locator(listing+'[data-profession="'+role+'"]').first();
 async function assertHittable(locator){
   const result=await locator.evaluate(e=>{
@@ -198,7 +239,7 @@ test('owned stone with no standing room and merchant-bound workers report separa
  assert.equal(await card.getByRole('button',{name:'Mine deposit'}).count(),0);
  await p.evaluate(()=>{S.terrainEdits={};navRevision++;S.workers[0].storageSale={started:S.elapsed};renderUI()});
  assert.match(await card.innerText(),/No civilian free/);
- assert.equal(await card.getByRole('button',{name:'Mine deposit'}).isDisabled(),true);
+ assert.equal(await card.getByRole('button',{name:'Queue clearing'}).isEnabled(),true);
  assert.equal(await p.evaluate(id=>!!S.cleared[id],rock.id),false);
 });
 test('explicit Clear village queues the border stone, without letting passive jobs clear it',{timeout:80000},async t=>{

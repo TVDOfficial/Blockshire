@@ -194,6 +194,19 @@ if(process.env.BLOCKSHIRE_DAY5_EXPORT)test('the real played Day 5 export round-t
   console.log('real Day 5 save code length:',code.length);
 });
 
+test('unassigned clearing and restoration orders survive transfer without duplicate targets',async()=>{
+  const world=fixture();
+  world.manualOrders=[{realm:'Overworld',id:'Overworld:-1,-9'},{realm:'Overworld',id:'Overworld:3,5'}];
+  world.discoveries=[{id:'river-ruin-12',plot:'0,-1',realm:'Overworld',x:1,z:-10,
+    name:'Ruined watchtower',reward:{},landmark:3,claimed:true,riverRuin:true,
+    work:{kind:'restore',progress:0,crew:[],auto:true,paid:{wood:6,stone:12}}}];
+  const saved=JSON.parse((await codec.decode(await codec.encode(world,rules),rules)).raw);
+  assert.deepEqual(saved.manualOrders,world.manualOrders);
+  assert.deepEqual(saved.discoveries,world.discoveries);
+  world.manualOrders.push(world.manualOrders[0]);
+  assert.throws(()=>codec.readWorld(JSON.stringify(world),rules),/not a valid/);
+});
+
 test('a river ruin work order survives portable save and rejects malformed crew lists',async()=>{
   const world=fixture();
   world.discoveries=[{id:'river-ruin-12',plot:'0,-1',realm:'Overworld',x:1,z:-10,

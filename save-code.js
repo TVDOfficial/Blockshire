@@ -73,7 +73,9 @@
         ids.add(obj.id);
       }
     }
-    const ruinWork=v=>record(v)&&['restore','dismantle'].includes(v.kind)&&finite(v.progress,0,1)&&
+    if(!optional(save.manualOrders,orders=>Array.isArray(orders)&&orders.every(q=>record(q)&&REALMS.has(q.realm)&&token(q.id))&&
+      new Set(orders.map(q=>q.realm+':'+q.id)).size===orders.length))rejects();
+    const ruinWork=v=>record(v)&&optional(v.auto,a=>typeof a==='boolean')&&['restore','dismantle'].includes(v.kind)&&finite(v.progress,0,1)&&
       Array.isArray(v.crew)&&v.crew.length<=4&&new Set(v.crew).size===v.crew.length&&v.crew.every(i=>integer(i,1))&&
       countMap(v.paid)&&Object.keys(v.paid).every(k=>['wood','stone','gold'].includes(k)&&v.paid[k]<=50);
     const worker=w=>optional(w.name,v=>text(v,160))&&rulesRoles.has(w.role)&&optional(w.hp,v=>finite(v,0,1e5))&&
