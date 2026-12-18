@@ -81,6 +81,53 @@ async function survey(p,mobile=false){
  return p.evaluate(()=>{const d=riverRuin();return {water:d.bridgeWater,near:d.bridgeHint,far:d,bank:d.bridgeBank}})
 }
 
+for(const mobile of [false,true])test('River quest stays actionable during route refresh on '+(mobile?'touch':'desktop'),async t=>{
+ const {p,errors}=await launch(t,mobile);
+ await p.waitForFunction(()=>!!riverRuin());
+ await p.evaluate(()=>{
+  // A pre-mine Village with a scout report and the optional Tree Farm offer.
+  S.progression={chapter:1,onboardingGraduated:true,scoutGuideDone:true,goals:Object.fromEntries(chapterGoals.map(q=>[q.id,true]))};
+  S.buildings.push({id:901,type:'civic',realm:'Overworld',hp:100,level:1,progress:1,x:0,z:0,rotation:0});
+  kingdomState().rank=1;villageMineStory().grandfathered=true;
+  S.r.wood=0;currentOptionalOffer=null;
+  for(const q of riverRuin().bridgeWater){
+   const k=tile(q.x,q.z);if(!S.owned.Overworld.includes(k))S.owned.Overworld.push(k)
+  }
+  navRevision++;renderQuestGuide();
+ });
+ await p.locator('#questGuide .quest-optional-notice',{hasText:'Plant a Tree Farm'}).waitFor({state:'visible'});
+ for(const complete of [false,true,false,true,false]){
+  await p.evaluate(complete=>{
+   const water=riverRuin().bridgeWater;
+   S.roads=(complete?water:water.slice(0,-3)).map(q=>({...q,type:'bridge',realm:'Overworld',material:'bridge'}));
+   navRevision++;
+  },complete);
+  const access=complete?'ready':'blocked';
+  for(let i=0;i<3;i++){
+   await p.waitForFunction(a=>ruinAccess(riverRuin())===a,access,{timeout:12000});
+   const sample=await p.evaluate(()=>{
+    const d=riverRuin(),guide=$('questGuide');
+    renderQuestGuide();
+    const html=guide.innerHTML;
+    // Render again in the same turn, before the new worker reply can arrive.
+    navRevision++;renderQuestGuide();
+    return {stable:guide.innerHTML===html,access:ruinAccess(d),done:riverStoryComplete(),
+     detail:activeQuest().detail,button:guide.querySelector('.quest-go').textContent,
+     short:!!guide.querySelector('.quest-short-summary'),offer:guide.querySelector('.quest-optional-notice')?.textContent,
+     open:ruinInspect(d).includes('ACCESS OPEN')};
+   });
+   assert.equal(sample.stable,true,JSON.stringify(sample));
+   assert.equal(sample.access,'checking');
+   assert.equal(sample.done||sample.open,false);
+   assert.equal(sample.short,mobile);
+   assert.equal(sample.detail,complete?'Restore or salvage the ruin':'Build a bridge · 9 wood');
+   assert.ok(sample.button.includes(complete?'Locate ruin':'Choose wood bridge'));
+   assert.match(sample.offer,/Plant a Tree Farm/);
+  }
+ }
+ assert.deepEqual(errors,[]);
+});
+
 for(const mobile of [false,true])test('Actual bank route, crew and '+(mobile?'salvage on touch':'restoration on desktop'),async t=>{
  const {p,errors}=await launch(t,mobile);
  p.setDefaultTimeout(8000);

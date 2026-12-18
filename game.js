@@ -8446,19 +8446,30 @@ function queueRiverSurvey(){
  }
  riverSurveyTimer=setTimeout(run,0);
 }
+// Only the quest remembers guidance. Access, orders and work still require a fresh route.
+const riverQuestGuidance=new WeakMap();
 function riverQuestPlan(d){
  if(!d)return {action:'riverRuin',label:'View river quest',detail:riverSurveySettled()?'No safe site found':'Surveying for a crossing',steps:'Survey the riverbanks to find a usable route.'};
  if(d.work)return {action:'riverRuin',label:'View ruin work',detail:'Builders are on the job',steps:'Your Builders must reach the ruin before work begins.'};
  if(R()!=='Overworld')return {action:'riverRuin',label:'View river quest',detail:'Return to the Overworld',steps:'The watchtower is in the Overworld.'};
  const access=ruinAccess(d),water=d.bridgeWater||[];
- if(access==='ready')return {action:'riverFind',label:'Locate ruin',detail:'Restore or salvage the ruin',steps:'The bridge is usable. Locate the ruin and assign Builders to restore it or recover the materials.'};
+ const bridges=navData().riverBridges??=S.roads.filter(r=>r.realm==='Overworld'&&r.type==='bridge'&&wet(r.x,r.z))
+  .map(r=>r.x+','+r.z).join('|');
+ const last=riverQuestGuidance.get(d);
+ const refreshing=access==='checking'&&bridges&&last?.state===S&&last.bridges===bridges;
+ if(access!=='checking')riverQuestGuidance.set(d,{state:S,bridges,access});
+ const checking='Checking whether an existing crossing reaches the watchtower.';
+ if(access==='ready'||refreshing&&last.access==='ready')
+  return {action:'riverFind',label:'Locate ruin',detail:'Restore or salvage the ruin',
+   steps:access==='ready'?'The bridge is usable. Locate the ruin and assign Builders to restore it or recover the materials.':checking};
  if(riverSurveySettled()&&riverRuinPlanner.fixed===d&&!riverRuinPlanner.plan)
   return {action:'riverRuin',label:'View river quest',detail:access==='far'?'Route is too far from the village':'No safe suggested crossing',
    steps:'No suitable nearby line is available at the moment. Clear the riverbank approaches, or build another usable crossing. The ruin stays where it is.'};
  if(access==='far')return {action:d.bridgeHint?'riverBank':'riverRuin',label:d.bridgeHint?'Locate a shorter crossing':'View river quest',detail:'Route is too far from the village',
   steps:'The bridge is walkable, but the route travels more than about '+MAX_RUIN_OUTSIDE+' blocks outside claimed land. Use a closer crossing or extend the village along the route.'};
- if(access==='checking'&&S.roads.some(r=>r.realm==='Overworld'&&r.type==='bridge'&&wet(r.x,r.z)))
-  return {action:'riverRuin',label:'View river quest',detail:'Checking the walking route',steps:'Checking whether an existing crossing reaches the watchtower.'};
+ // Recompute claims, queued tiles and wood from the live crossing even while checking.
+ if(access==='checking'&&bridges&&!(refreshing&&last.access==='blocked'&&water.some(p=>!bridgeAt(p.x,p.z))))
+  return {action:'riverRuin',label:'View river quest',detail:'Checking the walking route',steps:checking};
  const plots=[...new Set(water.map(p=>tile(p.x,p.z)))].filter(k=>!S.owned.Overworld.includes(k));
  const claim=plots.find(k=>validPlot(k)&&adjacent(k));
  if(claim){
