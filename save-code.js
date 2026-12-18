@@ -82,6 +82,9 @@
       ['parents','children','ancestors'].every(k=>optional(w[k],v=>Array.isArray(v)&&v.every(x=>integer(x,1))))&&
       optional(w.carry,countMap)&&optional(w.ageStage,v=>v==='adult'||v==='child');
     objects(save.workers,worker);
+    if(!optional(save.golems,v=>Array.isArray(v)&&v.length<=3))rejects();
+    objects(save.golems||[],g=>g.realm==='Overworld'&&finite(g.hp,0,180)&&integer(g.settlementId,0));
+    if(!optional(save.golemNextDay,v=>integer(v,1,1000015)))rejects();
     objects(save.buildings||[],b=>token(b.type)&&(!rules.buildings||rules.buildings.has(b.type))&&
       finite(b.progress,0,1.00001)&&finite(b.hp,0,1e5)&&optional(b.level,v=>integer(v,1,3))&&
       optional(b.upgrade,v=>record(v)&&optional(v.progress,p=>finite(p,0,1.00001))&&optional(v.to,i=>integer(i,1,3))));
