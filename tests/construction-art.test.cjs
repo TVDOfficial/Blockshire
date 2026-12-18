@@ -139,46 +139,41 @@ test('older world restores existing half-built grinder on a phone without extra 
  A.deepEqual(errors,[]);
 });
 
-test('Nether landings pave level grass without editing a neighboring cliff',async t=>{
+test('Nether landings substitute full grass cells at grade and leave cliffs alone',async t=>{
  const {page,errors}=await boot(t);
  const samples=await page.evaluate(()=>{
-  const x=5.5,z=-5.5,realm=R(),original=JSON.stringify(S.terrainEdits);
-  for(const {x:gx,z:gz} of footprintCells(x,z,4))S.terrainEdits[realm+':'+gx+','+gz]=0;
-  // A partly level site with a much steeper cliff outside the footprint.
+  const x=5.5,z=-5.5,realm=R(),b={id:5070,type:'nether',x,z,realm,rotation:0,progress:1,level:1,hp:100};
+  for(const p of footprintCells(x,z,4))S.terrainEdits[realm+':'+p.x+','+p.z]=0;
   S.terrainEdits[realm+':5,-5']=.5;
   S.terrainEdits[realm+':5,-8']=2.5;
   const edited=JSON.stringify(S.terrainEdits);
-  const footprint=(b,p)=>{
-   const mesh=batches(()=>drawBuildingFooting(b,4,foundationHeight(b.x,b.z,4)));
-   const heights=[];
+  const top=(mesh,x,z)=>{
    for(let i=0;i<mesh.length;i+=27){
-    const tri=[i,i+9,i+18];
-    if(mesh[i+4]!==1)continue;
-    const xs=tri.map(v=>mesh[v]),zs=tri.map(v=>mesh[v+2]);
-    if(p.x>=Math.min(...xs)&&p.x<=Math.max(...xs)&&p.z>=Math.min(...zs)&&p.z<=Math.max(...zs))heights.push(mesh[i+1]);
-   }
-   return Math.max(-99,...heights);
+    const ix=[i,i+9,i+18];if(mesh[i+4]!==1)continue;
+    const ax=ix.map(n=>mesh[n]),az=ix.map(n=>mesh[n+2]);
+    if(x>Math.min(...ax)&&x<Math.max(...ax)&&z>Math.min(...az)&&z<Math.max(...az))return Array.from(mesh.slice(i+1,i+9));
+   }return null;
   };
-  const b={id:5070,type:'nether',x,z,realm,rotation:0,progress:0,level:1,hp:100};
-  const before=footprint(b,{x:5,z:-5}), lower=footprint(b,{x:5,z:-4});
-  b.progress=1;
-  const after=footprint(b,{x:5,z:-5});
-  const portal=[0,1,2,3].map(rotation=>{
-   const p={...b,rotation},a=rotation*Math.PI/2;
-   const front=footprint(p,{x:x+Math.sin(a)*1.4,z:z+Math.cos(a)*1.4});
-   const behind=footprint(p,{x:x-Math.sin(a)*1.4,z:z-Math.cos(a)*1.4});
-   return {front,behind};
+  const near=[5,-4],step=[5,-5],cliff=[5,-8];
+  const old=terrainGeometry(),grass=top(old,...near),oldCliff=top(old,...cliff);
+  S.buildings.push(b);
+  const mesh=terrainGeometry();
+  const flat=top(mesh,...near),high=top(mesh,...step),newCliff=top(mesh,...cliff);
+  const support=batches(()=>drawBuildingFooting(b,4,foundationHeight(b.x,b.z,4)));
+  const rotations=[0,1,2,3].map(rotation=>{
+   b.rotation=rotation;const a=rotation*Math.PI/2,d=portalGradeCells();
+   const cell=(m)=>Math.round(x+Math.sin(a)*1.45*m)+','+Math.round(z+Math.cos(a)*1.45*m);
+   return [d.has(cell(1)),d.has(cell(-1))];
   });
-  const house=footprint({...b,type:'house'},{x:5,z:-5});
-  const restored=JSON.stringify(S.terrainEdits)===edited,cliff=ground(5,-8);
-  S.terrainEdits=JSON.parse(original);
-  return {before,lower,after,portal,restored,cliff,house};
+  S.buildings=S.buildings.filter(p=>p!==b);
+  return {grass,flat,high,oldCliff,newCliff,rotations,support:top(support,...near),restored:top(terrainGeometry(),...near),heightMap:JSON.stringify(S.terrainEdits)===edited};
  });
- A.ok(samples.before>.5,'even the high grass tile gets a stone surface');
- A.ok(samples.lower>.5,'uneven halves meet at the same stone surface');
- A.equal(samples.before,samples.after,'the same paving exists during and after construction');
- A.ok(samples.portal.every(p=>p.front>.5&&p.behind<=.502),'paving rotates with the approach, not the rear slope');
- A.ok(samples.house<=.502,'cottage foundations are unchanged');
- A.equal(samples.restored,true);A.equal(samples.cliff,2.5);
- A.deepEqual(errors,[]);
+ A.notDeepEqual(samples.flat.slice(-3),samples.grass.slice(-3),'stone RGB replaces grass');
+ A.equal(samples.flat[0],0,'flat stone lies at ground height');
+ A.equal(samples.high[0],.5,'elevated tile keeps its original grade');
+ A.deepEqual(samples.oldCliff,samples.newCliff,'backing cliff geometry unchanged');
+ A.deepEqual(samples.rotations,Array(4).fill([true,false]),'only the oriented approach is paved');
+ A.equal(samples.support,null,'no paving slab or raised platform is modeled over the landing');
+ A.deepEqual(samples.grass,samples.restored,'grass returns when the portal is removed');
+ A.equal(samples.heightMap,true);A.deepEqual(errors,[]);
 });

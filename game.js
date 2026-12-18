@@ -4329,7 +4329,7 @@ function updateDetailOrigin(){
  if(next!==treeView){treeView=next;sceneryDirty=true}
 }
 function detailedAt(x,z){return Math.abs(x-detailOrigin[0])<=49&&Math.abs(z-detailOrigin[1])<=49}
-function terrainGeometry(){return batches(()=>{let r=R(),paving=r==='Overworld'?buildings().map(buildingPavingBounds).filter(Boolean):[],paved=(x,z)=>paving.some(a=>x>=a.l-.035&&x<=a.r+.035&&z>=a.n-.035&&z<=a.f+.035),roadKeys=new Set(S.roads.filter(onrealm).map(a=>a.x+','+a.z));let palette=r==='Nether'?['#804238','#8d4c41','#754036','#a05140']:r==='End'?['#c5b77c','#b6a571','#cebf84','#bfae75']:['#799849','#7c9a4b','#7b994a','#7e9b4b','#789747'];for(let x=MIN;x<MAX;x++)for(let z=MIN;z<MAX;z++){stableSeed(x,z,11);let y=ground(x,z),w=wet(x,z),locked=!own(x,z),c=pick(palette);if(r==='Overworld'&&seasonName()==='Winter')c=pick(['#d6ded5','#e4e9e1','#c8d4ce']);else if(r==='Overworld'&&seasonName()==='Autumn')c=pick(['#a4a05b','#a99c58','#96944e']);let basin=r==='Nether'?netherPoolTile(x,z):0;if(basin===2)c=pick(['#4e3a3b','#594043','#5f4144','#644044']);if(locked&&!w){let a=color(c).map(v=>Math.round(v*242));c='#'+a.map(n=>n.toString(16).padStart(2,'0')).join('')}if(w){groundBlock(x,z,-.85,r==='Nether'?'#642c26':'#827e5b',r==='Nether'?'#b94c2d':'#999573');if(basin===1&&hash(x,z,951)>.78){yOffset=0;const dx=(hash(x,z,952)-.5)*.46,dz=(hash(x,z,953)-.5)*.46;cube(x+dx,-.50,z+dz,.24+hash(x,z,954)*.18,.037,.11+hash(x,z,955)*.15,'#92503b','#743833');}continue}groundBlock(x,z,y,r==='Overworld'?pick(dirt):r==='Nether'?(basin===2?'#4b3034':'#693a35'):'#99906d',c);let h=hash(x,z,41);if(!detailedAt(x,z))continue;if(r==='Overworld'&&h>.86&&Math.abs(x)+Math.abs(z)>4&&!villageTree({x,z,type:'wood'})&&!blocked(x,z)&&!roadKeys.has(x+','+z)){for(let i=0;i<3;i++){let a=hash(x,z,50+i)-.5,b=hash(x,z,60+i)-.5;const tint=pick(['#688c39','#90ab4d','#a3b65e']);if(!paved(x+a*.65,z+b*.65))cube(x+a*.65,y,z+b*.65,.035,.10+hash(x,z,70+i)*.19,.07,tint)}}if(r==='Overworld'&&h<.045&&!paved(x+.15,z-.15)&&Math.abs(x)+Math.abs(z)>3&&!villageTree({x,z,type:'wood'})&&!blocked(x,z)&&!roadKeys.has(x+','+z)){cube(x+.15,y,z-.15,.055,.16,.055,'#659043');cube(x+.15,y+.16,z-.15,.1,.08,.1,pick(['#e9df97','#dca8bc','#eee9ca']))}}})}
+function terrainGeometry(){return batches(()=>{let r=R(),paving=portalGradeCells(r),roadKeys=new Set(S.roads.filter(onrealm).map(a=>a.x+','+a.z));let palette=r==='Nether'?['#804238','#8d4c41','#754036','#a05140']:r==='End'?['#c5b77c','#b6a571','#cebf84','#bfae75']:['#799849','#7c9a4b','#7b994a','#7e9b4b','#789747'];for(let x=MIN;x<MAX;x++)for(let z=MIN;z<MAX;z++){stableSeed(x,z,11);let y=ground(x,z),w=wet(x,z),locked=!own(x,z),c=pick(palette);if(r==='Overworld'&&seasonName()==='Winter')c=pick(['#d6ded5','#e4e9e1','#c8d4ce']);else if(r==='Overworld'&&seasonName()==='Autumn')c=pick(['#a4a05b','#a99c58','#96944e']);let basin=r==='Nether'?netherPoolTile(x,z):0;if(basin===2)c=pick(['#4e3a3b','#594043','#5f4144','#644044']);if(locked&&!w){let a=color(c).map(v=>Math.round(v*242));c='#'+a.map(n=>n.toString(16).padStart(2,'0')).join('')}if(w){groundBlock(x,z,-.85,r==='Nether'?'#642c26':'#827e5b',r==='Nether'?'#b94c2d':'#999573');if(basin===1&&hash(x,z,951)>.78){yOffset=0;const dx=(hash(x,z,952)-.5)*.46,dz=(hash(x,z,953)-.5)*.46;cube(x+dx,-.50,z+dz,.24+hash(x,z,954)*.18,.037,.11+hash(x,z,955)*.15,'#92503b','#743833');}continue}if(paving.has(x+','+z)){groundBlock(x,z,y,'#6b7068',PORTAL_GRADE_STONE[(Math.abs(x+2*z))%3]);continue}groundBlock(x,z,y,r==='Overworld'?pick(dirt):r==='Nether'?(basin===2?'#4b3034':'#693a35'):'#99906d',c);let h=hash(x,z,41);if(!detailedAt(x,z))continue;if(r==='Overworld'&&h>.86&&Math.abs(x)+Math.abs(z)>4&&!villageTree({x,z,type:'wood'})&&!blocked(x,z)&&!roadKeys.has(x+','+z)){for(let i=0;i<3;i++){let a=hash(x,z,50+i)-.5,b=hash(x,z,60+i)-.5;const tint=pick(['#688c39','#90ab4d','#a3b65e']);cube(x+a*.65,y,z+b*.65,.035,.10+hash(x,z,70+i)*.19,.07,tint)}}if(r==='Overworld'&&h<.045&&Math.abs(x)+Math.abs(z)>3&&!villageTree({x,z,type:'wood'})&&!blocked(x,z)&&!roadKeys.has(x+','+z)){cube(x+.15,y,z-.15,.055,.16,.055,'#659043');cube(x+.15,y+.16,z-.15,.1,.08,.1,pick(['#e9df97','#dca8bc','#eee9ca']))}}})}
 function waterGeometry(){return batches(()=>{for(let x=MIN;x<MAX;x++)for(let z=MIN;z<MAX;z++)if(wet(x,z)){let c=color(R()==='Nether'?(netherPoolTile(x,z)===1?['#d9551d','#ec7829','#fc8429','#d04b18'][Math.floor(hash(x,z,865)*4)]:'#e66a22'):'#338eaa');for(let i of [0,1,2,0,2,3]){let p=faces[2][1][i];v.push(x+p[0]-.5,-.49,z+p[2]-.5,0,1,0,...c)}}})}
 function oldCamp(){cube(0,.01,0,2.8,.07,2.8,'#b1a080');for(let a of [-1,1]){cube(a*.88,.08,-.68,.7,.65,.7,'#926338');cube(a*.88,.68,-.68,.74,.07,.74,'#c2a16b');cube(a*.88,.18,-.29,.09,.42,.02,'#b99c6c')}cube(0,.05,.2,.7,.19,.7,'#79766a');cube(0,.23,.2,.46,.12,.46,'#784b30');for(let i=0;i<4;i++)cube((rng()-.5)*.4,.32,.2+(rng()-.5)*.25,.13,.22+rng()*.2,.13,pick(['#f6a63c','#f4ce65','#ee6d34']));lamp(-1.5,.8)}
 function chestModel(x,z,open=false){
@@ -5039,8 +5039,20 @@ function modelStoneFooting(l,r,n,f,bottom,top){
   cube((l+r)*.5,y-.005,(n+f)*.5,r-l,th+.006,f-n,row%2?'#81867c':'#777d74');
  }
 }
-// Paving is owned by the building model, not a terrain edit. This also repairs
-// existing saves and leaves the original hillside intact on removal or relocation.
+// The landing substitutes the terrain material without changing the height map.
+const PORTAL_GRADE_STONE=['#858b81','#898f86','#8c9288'];
+function portalGradeCells(realm=R()){
+ const paved=new Set();
+ if(realm!=='Overworld')return paved;
+ for(const b of S.buildings){
+  if(b.realm!==realm)continue;
+  const a=buildingPavingBounds(b);if(!a)continue;
+  for(let x=Math.ceil(a.l-.035);x<=Math.floor(a.r+.035);x++)
+   for(let z=Math.ceil(a.n-.035);z<=Math.floor(a.f+.035);z++)
+    if(inside(x,z)&&!wet(x,z))paved.add(x+','+z);
+ }
+ return paved;
+}
 function buildingPavingBounds(b){
  if(b.hp<=0||b.type!=='nether')return null;
  // Only the portal threshold and its built-in front landing, never the hillside behind it.
@@ -5049,23 +5061,19 @@ function buildingPavingBounds(b){
   points.push([b.x+x*c+z*s,b.z-x*s+z*c]);
  return {l:Math.min(...points.map(p=>p[0])),r:Math.max(...points.map(p=>p[0])),n:Math.min(...points.map(p=>p[1])),f:Math.max(...points.map(p=>p[1]))};
 }
-function drawBuildingPaving(bounds,y){
- const {l,r,n,f}=bounds,w=r-l,d=f-n;
- // A base fills the mortar joints; the tiles sit just above grade so grass
- // never competes with stone for the same depth on a level site.
- cube((l+r)/2,y-.012,(n+f)/2,w,.033,d,'#70766c');
- const nx=Math.ceil(w/.85),nz=Math.ceil(d/.85),dx=w/nx,dz=d/nz;
- for(let i=0;i<nx;i++)for(let j=0;j<nz;j++)
-  cube(l+(i+.5)*dx,y+.018,n+(j+.5)*dz,dx-.024,.006,dz-.024,'#757b72',['#858b81','#898f86','#8c9288'][(i+2*j)%3]);
-}
 function drawBuildingFooting(b,sz,gy){
  if(isBridge(b.type))return;
- const paving=buildingPavingBounds(b);
- if(paving)drawBuildingPaving(paving,gy);
+ // Nether portal paving is handled by terrainGeometry at grade.
  const q=sz/2,cut=b.type==='grinder'&&b.hp>0&&constructionStage(b)>=3?grinderEntryMask(b):null;
  for(const p of footprintCells(b.x,b.z,sz)){
   const g=ground(p.x,p.z);if(g>=gy-.01)continue;
   const l=Math.max(p.x-.5,b.x-q),r=Math.min(p.x+.5,b.x+q),n=Math.max(p.z-.5,b.z-q),f=Math.min(p.z+.5,b.z+q);
+  if(b.type==='nether'){
+   // A narrow support may fill beneath the frame, not across its landing.
+   if((b.rotation||0)%2)modelStoneFooting(Math.max(l,b.x-.30),Math.min(r,b.x+.30),n,f,g,gy);
+   else modelStoneFooting(l,r,Math.max(n,b.z-.30),Math.min(f,b.z+.30),g,gy);
+   continue;
+  }
   if(!cut||r<=cut.l||l>=cut.r||f<=cut.n||n>=cut.f){modelStoneFooting(l,r,n,f,g,gy);continue}
   const u=Math.max(l,cut.l),w=Math.min(r,cut.r);
   modelStoneFooting(l,u,n,f,g,gy);modelStoneFooting(w,r,n,f,g,gy);
