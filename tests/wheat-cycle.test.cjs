@@ -94,3 +94,30 @@ test('Wheat is reaped and sown inside the gate, then ripens for the next harvest
  assert.deepEqual(persisted,{stage:1,label:'Wheat: Sprouting'});
  assert.deepEqual(errors,[]);
 });
+
+test('An old melon plot is an irrigated mixed garden with richer food but no wheat credit', {timeout:180000},async t=>{
+ const {p,errors}=await launch(t);
+ const got=await p.evaluate(async()=>{
+  speed=0;S.time=12;S.events=[];S.r.food=15;S.progression.chapter=1;
+  const w=S.workers[0],origin={x:w.x,z:w.z},sites=[];
+  for(let x=-5;x<=5;x++)for(let z=-5;z<=5;z++)if((Math.abs(x)>=5||Math.abs(z)>=5)&&footprintCells(x,z,7).every(p=>!wet(p.x,p.z)&&ground(p.x,p.z)===0))sites.push({x,z});
+  const spot=sites.sort((a,b)=>dist2(a,origin)-dist2(b,origin))[0];
+  const b={...spot,id:91,type:'melon',realm:'Overworld',progress:1,hp:100,level:1,rotation:0};
+  S.buildings.push(b);
+  for(const n of makeNodes(R()))if(dist2(n,b)<5)permanentlyClear(n);
+  navRevision++;setRole(w,'Farmer');syncJobs();
+  if(assignedWorkplace(w)?.id!==b.id)throw Error('Missing garden assignment');
+  const cropArt=stage=>batches(()=>marketGardenModel({...b,gardenCrop:stage}));
+  const matureArt=cropArt(null),seededArt=cropArt({seededAt:S.elapsed,readyAt:S.elapsed+100});
+  const grainBefore=S.r.grain||0;
+  let picking=false;
+  for(let i=0;i<320&&(picking===false||S.r.food===15);i++){
+   S.elapsed+=.1;workerTick(w,.1);
+   if(w.waitReason==='Picking garden crops'&&Math.max(Math.abs(w.x-b.x),Math.abs(w.z-b.z))<2.35)picking=true;
+   if(i%4===0)await new Promise(r=>setTimeout(r,5));
+  }
+  return {label:specs.melon.name,picking,food:S.r.food-15,grain:(S.r.grain||0)-grainBefore,regrowing:wheatStage(b)<3,tracked:farmOutputRates(b).totals,cropArt:matureArt.length>seededArt.length};
+ });
+ assert.deepEqual(got,{label:'Market garden',picking:true,food:9,grain:0,regrowing:true,tracked:[0,0,9],cropArt:true});
+ assert.deepEqual(errors,[]);
+});

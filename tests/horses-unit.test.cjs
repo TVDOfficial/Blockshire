@@ -1,0 +1,24 @@
+'use strict';
+const fs=require('node:fs'),vm=require('node:vm'),path=require('node:path'),assert=require('node:assert/strict'),{test}=require('node:test');
+const src=fs.readFileSync(path.join(__dirname,'..','game.js'),'utf8');
+const helpers=src.slice(src.indexOf('function penHorseCapacity'),src.indexOf('let animalListMemo='));
+test('Horse slots and leases are independent of the old livestock budget',()=>{
+ const pen={id:9,type:'pen',level:1,hp:100,realm:'Overworld',animals:10};
+ const world={expeditions:[]},w={realm:'Overworld'},S={seq:10,workers:[w],buildings:[pen]};
+ const t=vm.createContext({S,window:{},levelOf:b=>b.level,complete:b=>b.hp>0,regionalWorld:()=>world,settlementOf:()=>0,dist2:()=>1,penPoint:()=>({x:0,z:0}),walkable:()=>true,offlinePath:()=>true,specs:{pen:{size:5}}});
+ vm.runInContext(helpers,t);
+ const run=x=>vm.runInContext(x,t);
+ assert.equal(run('!!keepHerderAnimal(S.buildings[0],{kind:"horse"})'),true);
+ assert.equal(run('!!keepHerderAnimal(S.buildings[0],{kind:"horse"})'),true);
+ assert.equal(run('keepHerderAnimal(S.buildings[0],{kind:"horse"})'),null);
+ assert.equal(pen.animals,10);
+ assert.equal(run('JSON.stringify(availableStableHorse(S.workers[0]))'),'{"pen":9,"id":10}');
+ world.expeditions.push({kind:'scout',horse:{pen:9,id:10}});
+ assert.equal(run('availableStableHorse(S.workers[0]).id'),11);
+ w.transport={horse:{pen:9,id:11}};
+ assert.equal(run('availableStableHorse(S.workers[0])'),null);
+ world.expeditions.pop();assert.equal(run('availableStableHorse(S.workers[0]).id'),10);
+ pen.level=2;assert.equal(run('!!keepHerderAnimal(S.buildings[0],{kind:"horse"})'),true);
+ pen.hp=0;assert.equal(run('validStableHorse({pen:9,id:10})'),false);
+ assert.equal(run('availableStableHorse(S.workers[0])'),null);
+});
