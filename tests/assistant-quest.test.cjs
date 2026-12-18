@@ -187,3 +187,27 @@ test('Town Hall rank card reviews real missing requirements and promotes to Town
  assert.deepEqual(await p.evaluate(()=>[kingdomState().rank,!!electedMayor(),storyQuests().some(q=>q.id==='mayor'),activeQuest()?.id]),[2,false,false,'palacecore']);
  assert.deepEqual(errors,[]);
 });
+
+for(const mobile of [false,true])test('Town Square shows exact resource shortfalls and updates without leaving its inspector '+(mobile?'on phone':'on desktop'),async t=>{
+ const {p,errors}=await launch(t,mobile);
+ const act=h=>mobile?h.tap():h.click();
+ await chapterOneComplete(p);
+ await p.evaluate(()=>{Object.assign(S.r,{wood:30,stone:14,gold:8.75});renderUI()});
+ await journal(p);
+ await act(questButton(p,'journal'));
+ await act(p.getByRole('button',{name:'View Town Square'}));
+ const upgrade=p.locator('[onclick="upgradeTownCore()"]').filter({visible:true}).first(),shortfall=p.locator('#civicUpgradeShortage').filter({visible:true});
+ await shortfall.waitFor({state:'visible'});
+ assert.equal(await shortfall.innerText(),'Need 6 more stone · Need 2 more gold');
+ assert.equal(await upgrade.getAttribute('aria-describedby'),'civicUpgradeShortage');
+ assert.equal(await upgrade.isDisabled(),true);
+ await p.evaluate(()=>{S.r.stone=20;renderUI()});
+ assert.equal(await shortfall.innerText(),'Need 2 more gold');
+ await p.evaluate(()=>{S.r.gold=10;renderUI()});
+ await shortfall.waitFor({state:'hidden'});
+ assert.equal(await upgrade.isEnabled(),true);
+ assert.equal(await upgrade.getAttribute('aria-describedby'),null);
+ await act(upgrade);
+ assert(await p.evaluate(()=>!!civicCore()&&!complete(civicCore())));
+ assert.deepEqual(errors,[]);
+});
