@@ -124,3 +124,31 @@ test('Village leads with housing and civic basics, then utilities, with decorati
  await p.waitForFunction(expected=>Array.from($('tiles').querySelectorAll('.tile:not([hidden]) b'),e=>e.textContent).join('|')===expected,titles.join('|'));
  assert.deepEqual(errors,[]);
 });
+
+test('Blueprints show purpose on mouse hover, keyboard focus and touch without placing',{timeout:75000},async t=>{
+ for(const touch of [false,true]){
+  const {p,act,errors}=await launch(t,touch?390:1280,touch?844:800,touch);
+  await p.evaluate(()=>{devOptions.unlocks=true;renderTiles(true);renderUI()});
+  await act(p.getByRole('button',{name:'Realms',exact:true}));
+  const portal=p.locator('#tiles .tile').filter({hasText:'Nether portal'});
+  assert.equal(await portal.locator('svg').count(),1);
+  assert.match(await portal.getAttribute('title'),/Nether.*quartz/i);
+  const end=p.locator('#tiles .tile').filter({hasText:'End portal'});
+  assert.equal(await end.locator('svg').count(),1);
+  assert.notEqual(await portal.locator('svg').innerHTML(),await end.locator('svg').innerHTML());
+  const before=await stock(p);
+  if(touch){
+    await act(p.getByRole('button',{name:'Blueprint info',exact:true}));
+    await act(portal);
+    await p.getByRole('heading',{name:'Nether portal',exact:true}).waitFor();
+    assert.match(await p.locator('#dialog').innerText(),/quartz/i);
+  }else{
+    await portal.hover();assert.match(await p.locator('#buildHint').textContent(),/quartz/i);
+    await end.focus();assert.match(await p.locator('#buildHint').textContent(),/rare gems/i);
+  }
+  assert.deepEqual(await stock(p),before);
+  const stage=await p.evaluate(()=>{let h=[];for(const t of [4,12]){const v=batches(()=>endGatewayModel(0,0,t));h.push({vertices:v.length,highest:Math.max(...v.filter((_,i)=>i%16===1))})}return h});
+  assert.ok(stage[1].vertices>stage[0].vertices,'completed gateway has a distinct finished mesh');
+  assert.deepEqual(errors,[]);
+ }
+});

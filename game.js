@@ -3601,8 +3601,34 @@ function renderTabs(){
 const blueprintArt={
  house:'<path fill="#7a6244" d="M7 15 16 8l9 7v11H7z"/><path fill="#e0be88" d="M8 16h16v9H8z"/><path fill="#a2543b" d="M3 15 14 4h4l11 11v3h-4L16 9l-9 9H3z"/><path fill="#cf7851" d="m5 15 11-9 11 9h-3l-8-7-8 7z"/><path fill="#66422f" d="M14 19h5v7h-5z"/><path fill="#c3d9b2" d="M9 18h4v4H9z"/><path fill="#756544" d="M6 26h20v2H6z"/>',
  styles:'<path fill="#5c6f59" d="M9 3h17v22H9z"/><path fill="#ccae7b" d="M6 7h17v23H6z"/><path fill="#e9d3a2" d="M8 8h14v20H8z"/><path fill="none" stroke="#83543d" stroke-width="1.7" d="m10 18 5-5 5 5m-8-1v5h6v-5m-8 8h10"/><path fill="#9e774e" d="M6 8h2v20H6z"/>',
+ nether:'<path fill="#1d192b" d="M6 4h20v23H6z"/><path fill="#53436b" d="M7 5h18v3H10v18H7z"/><path fill="#8250af" d="M10 8h12v15H10z"/><path fill="#cd84f2" d="M12 9h2v5h-2zm3 5h3v3h-3zm3 4h3v2h-3z"/><path fill="#e1a4f6" d="M24 13h2v2h-2zM4 18h2v2H4zm23 4h2v2h-2z"/>',
+ end:'<path fill="#b7b38b" d="M3 14 16 7l13 7v6l-13 7L3 20z"/><path fill="#6c8c7b" d="M3 14 16 7l13 7-13 8z"/><path fill="#141d32" d="m8 14 8-4 8 4-8 5z"/><path fill="#a9eadb" d="m14 13 2-1 2 1-2 1zM4 15l3 2v2l-3-2zm21 2 3-2v2l-3 2z"/>',
+ redwire:'<path fill="#51514d" d="M3 19l13-7 13 7-13 7z"/><path fill="#a82e38" d="m6 18 3-2 7 4 7-4 3 2-10 6z"/><path fill="#fc7060" d="m8 18 2-1 6 3 6-3 2 1-8 5z"/><path fill="#e35143" d="m12 13 4-2 4 2-4 2z"/>',
+ lever:'<path fill="#5c615c" d="M5 20l12-6 10 5v5l-12 6-10-5z"/><path fill="#a0a196" d="m5 20 12-6 10 5-12 6z"/><path fill="#764a32" d="m14 21-3-3 7-12 4 3-6 12z"/><path fill="#d9a269" d="m17 5 5 3-2 4-5-3z"/>',
+ redlamp:'<path fill="#695340" d="M14 15h4v12h-4zM9 26h14v3H9z"/><path fill="#70442e" d="M8 6h16v12H8z"/><path fill="#ffbb62" d="M10 8h12v8H10z"/><path fill="#ffe2a0" d="M12 9h4v5h-4z"/><path fill="#88543a" d="M7 5h18v3H7zM7 16h18v3H7z"/>',
  town:'<path fill="#85774d" d="M4 23h24v5H4z"/><path fill="#d0b17b" d="M7 20h18v4H7z"/><path fill="#ccae78" d="M8 13h3v8H8zm7 0h3v8h-3zm7 0h3v8h-3z"/><path fill="#6e865f" d="m16 4 13 7v3H3v-3z"/><path fill="#b3bf8c" d="m16 6 10 5H6z"/>'
 };
+function endGatewayModel(x,z,stage){
+ cube(x,0,z,3.66,.12,3.66,'#625f61');
+ for(const a of [-1,1])for(const b of [-1,1]){
+  if(stage<3&&a!==b)continue;
+  cube(x+a*1.43,.12,z+b*1.43,.65,.31,.65,'#c5b892');
+  if(stage>=7)cube(x+a*1.43,.43,z+b*1.43,.33,.10,.33,'#597d70');
+ }
+ if(stage>=5)for(const a of [-1,1])for(let k=-1;k<=1;k++){
+  if(stage<7&&a>0)continue;
+  let c=(k===0?'#a5ab86':'#b8ad86');
+  cube(x+a*1.43,.12,z+k*.67,.55,.3,.63,c);
+  cube(x+k*.67,.12,z+a*1.43,.63,.3,.55,c);
+  if(stage>=10){cube(x+a*1.43,.42,z+k*.67,.20,.035,.28,'#56746d');cube(x+k*.67,.42,z+a*1.43,.28,.035,.20,'#56746d')}
+ }
+ if(stage<12)return;
+ cube(x,.125,z,2.30,.075,2.30,'#171f31');
+ for(let k=0;k<15;k++){
+  const a=hash(k,3,115),b=hash(k,7,116),d=k%4===0?.085:.04;
+  cube(x+(a-.5)*2.15,.202,z+(b-.5)*2.15,d,.005,d,k%3===0?'#ccdecd':'#618b90');
+ }
+}
 function buildTileArt(type,icon){
  const art=blueprintArt[type];
  return '<span class="emoji build-plan-art" aria-hidden="true">'+(art?'<svg viewBox="0 0 32 32" focusable="false">'+art+'</svg>':icon)+'</span>'
@@ -3631,6 +3657,26 @@ function refreshBuildGuidance(){
  if(first)updateMarkup(el,'<div><b>Build your first cottage</b><br>Unlock it by assigning a villager and receiving the first delivery.</div><button class="gold" onclick="questQuickAction()">'+(q.id==='profession'?'Choose a profession':'Find your gatherer')+'</button>')
 }
 const VILLAGE_BUILD_ORDER={house:0,hall:1,storage:10,well:11,warehouse:12,lumber:13,market:20,clinic:21,school:22,library:23,tavern:24,lamp:90,park:91,bench:92,flowerbed:93,fountain:94};
+function buildHintDefault(){return mode?mode==='patrol'?'Click land to add patrol waypoints':'Place '+specs[mode].name+' · Esc to cancel':'Select a blueprint to build'}
+const blueprintTiles=$('tiles'),blueprintHint=$('buildHint');
+let readingBlueprints=false;
+function blueprintDescribe(target){return target?.closest?.('[data-blueprint-description]')?.dataset.blueprintDescription||buildHintDefault()}
+blueprintTiles.addEventListener('pointerover',e=>{if(e.pointerType!=='touch')blueprintHint.textContent=blueprintDescribe(e.target)});
+blueprintTiles.addEventListener('pointerleave',()=>{blueprintHint.textContent=buildHintDefault()});
+blueprintTiles.addEventListener('focusin',e=>{blueprintHint.textContent=blueprintDescribe(e.target)});
+blueprintTiles.addEventListener('focusout',e=>{blueprintHint.textContent=blueprintDescribe(e.relatedTarget)});
+const blueprintInfo=document.createElement('button');
+blueprintInfo.type='button';blueprintInfo.className='tiny';blueprintInfo.id='blueprintInfo';
+blueprintInfo.textContent='Blueprint info';blueprintInfo.title='Read what a blueprint does without entering placement';
+blueprintInfo.setAttribute('aria-pressed','false');blueprintInfo.hidden=true;blueprintTiles.after(blueprintInfo);
+blueprintInfo.addEventListener('click',()=>{readingBlueprints=!readingBlueprints;blueprintInfo.setAttribute('aria-pressed',String(readingBlueprints));blueprintHint.textContent=readingBlueprints?'Select a blueprint to read what it does':buildHintDefault()});
+blueprintTiles.addEventListener('click',e=>{
+ const b=e.target.closest?.('[data-blueprint-description]');
+ if(!readingBlueprints||!b)return;
+ const m=b.getAttribute('onclick')?.match(/'([a-z]+)'/);if(!m)return;
+ e.preventDefault();e.stopImmediatePropagation();readingBlueprints=false;
+ blueprintInfo.setAttribute('aria-pressed','false');inspectBlueprintRequirements(m[1]);
+},true);
 function renderTiles(force=false){
  updatePlacementControls();
  if($('buildDock').classList.contains('mobile-open'))refreshBuildGuidance();
@@ -3638,6 +3684,7 @@ function renderTiles(force=false){
  if(tab==='Village')plans.sort(([a],[b])=>(VILLAGE_BUILD_ORDER[a]??40)-(VILLAGE_BUILD_ORDER[b]??40));
  const extras=(tab==='Village'&&R()==='Overworld'?1:0)+(tab==='Roads'||tab==='Defence'?1:0);
  syncBuildCatalogue(plans.length+extras);
+ blueprintInfo.hidden=$('buildDock').dataset.buildDensity==='compact';if(blueprintInfo.hidden&&readingBlueprints){readingBlueprints=false;blueprintInfo.setAttribute('aria-pressed','false')}
  const catalogPoint=buildCataloguePoint();const key=tab+'|'+mode+'|'+removePathMode+'|'+chapterIndex()+'|'+buildings().length+'|'+plans.map(([k,t])=>k+':'+Object.entries(localConstructionQuote(k,catalogPoint)).map(([r,n])=>r+n+((S.r[r]||0)<n?'!':'')).join('/')+':'+!!buildLimit(k)).join(',')+'|'+has('hall')+'|'+R()+'|'+civicName()+'|'+kingdomState().rank+'|'+availableCottageStyles().join(',');
  if(!force&&key===renderTiles.key)return;
  renderTiles.key=key;
@@ -3647,7 +3694,7 @@ function renderTiles(force=false){
   const name=t.name;
   const reason=limit||(!affordable?'Gather materials':t.cat==='Realms'&&!has('hall')?'Town Hall required':'');
   const costs=buildTileCost(planCost),costName=Object.entries(planCost).map(([resource,amount])=>amount+' '+resource).join(', ');
-  rows.push('<button class="tile build-plan'+(mode===k?' active':'')+'" title="'+escapeText((reason||t.desc)+growthPriceLabel(k,catalogPoint))+'"'+(unavailable?' data-unavailable="true"':'')+' aria-label="'+escapeText(name+(costName?', '+costName:'')+(reason?', '+reason+', view requirements':''))+'" onclick="'+(unavailable?'inspectBlueprintRequirements':'choose')+'('+q+k+q+')">'+buildTileArt(k,t.icon)+'<b>'+escapeText(name)+'</b><small class="blueprint-cost">'+(limit?escapeText(limit):costs||'No material cost')+'</small></button>');
+  rows.push('<button class="tile build-plan'+(mode===k?' active':'')+'" title="'+escapeText((t.desc||name)+(reason?' · '+reason:'')+growthPriceLabel(k,catalogPoint))+'"'+(unavailable?' data-unavailable="true"':'')+' data-blueprint-description="'+escapeText(name+' · '+(t.desc||name)+(reason?' · '+reason:''))+'" aria-label="'+escapeText(name+(costName?', '+costName:'')+(reason?', '+reason+', view requirements':''))+'" onclick="'+(unavailable?'inspectBlueprintRequirements':'choose')+'('+q+k+q+')">'+buildTileArt(k,t.icon)+'<b>'+escapeText(name)+'</b><small class="blueprint-cost">'+(limit?escapeText(limit):costs||'No material cost')+'</small></button>');
  }
  if(tab==='Village'&&R()==='Overworld')rows.splice(plans[0]?.[0]==='house'?1:0,0,'<button class="tile build-shortcut" onclick="selectTownCore()">'+buildTileArt('town','🏛️')+'<b>'+escapeText(civicName())+'</b><small>Upgrade &amp; govern</small></button>');
  if(tab==='Roads')rows.push('<button class="tile build-shortcut '+(removePathMode?'active':'')+'" onclick="togglePathRemoval()">'+buildTileArt('remove','✕')+'<b>Remove paths</b><small>Click or drag</small></button>');
@@ -4668,7 +4715,8 @@ function structureWork(b,stage){
   if(stage>=10)cube(x,0,z-.77,1.94,2.02,.08,'#171e1b');
   return;
  }
- if(type==='nether'||type==='end'){
+ if(type==='end'){endGatewayModel(x,z,stage);return}
+ if(type==='nether'){
   const c=type==='nether'?'#41304f':'#536350',h=stage>=9?3.6:stage>=7?2.59:stage>=5?1.77:stage>=3?.80:.43;
   cube(x,0,z,3,.45,.60,c);
   if(h>.45)for(let a of [-1,1])cube(x+a*1.3,.45,z,.50,h-.45,.60,c);
@@ -5465,7 +5513,8 @@ else if(t==='well'){for(let a=-1;a<=1;a++)for(let c=-1;c<=1;c++)if(a||c)cube(x+a
 else if(t==='tower'||t==='ballista'){for(let a of [-1,1])for(let c of [-1,1])cube(x+a*.85,0,z+c*.85,.28,3.8,.28,'#765031');for(let y of [1.6,3.1]){cube(x,y,z,2.1,.22,2.1,'#a77b49');for(let a of [-1,1]){cube(x+a,.2+y,z,.12,.5,2.0,'#a77b49');cube(x,y+.2,z+a,2,.5,.12,'#a77b49')}}cube(x,3.65,z,2.4,.22,2.4,'#958e7c');for(let a of [-1,1])for(let c of [-1,1])cube(x+a,3.9,z+c,.36,.5,.36,'#8d9081');if(t==='ballista'){cube(x,3.9,z,.4,.32,1.9,'#774a30');cube(x,4.24,z,2.1,.18,.25,'#b68c55');cube(x,4.38,z,.12,.12,2.1,'#a5a5a0')}else{cube(x,4,z,.09,1.5,.09,'#805d3c');cube(x+.45,4.7,z,.9,.58,.06,'#846ca7')}}
 else if(t==='wall'){cube(x,0,z,1,1.85,1,'#81877c');for(let y of [.35,.8,1.25,1.7])cube(x,y,z,1.02,.045,1.02,'#a6aa9b');cube(x,1.85,z,.6,.3,.6,'#a2a595')}
 else if(t==='gate'){for(let a of [-1,1])cube(x+a*.85,0,z,.55,2.65,.7,'#888b7e');cube(x,2.4,z,2.1,.38,.75,'#8c8e80');for(let a of [-1,1]){cube(x+a*.57,0,z-.52,.13,2.15,1.05,'#80542d');for(let i=0;i<4;i++)cube(x+a*.49,.1,z-.92+i*.25,.035,1.95,.05,'#a77d49')}}
-else if(t==='nether'||t==='end'){let co=t==='nether'?'#41304f':'#536350';for(let a of [-1,1])cube(x+a*1.3,0,z,.5,3.6,.6,co);for(let y of [0,3.35])cube(x,y,z,3,.45,.6,co);cube(x,.43,z,2.1,2.9,.17,t==='nether'?'#b45deb':'#83c6ac');if(t==='end')for(let i=0;i<10;i++)cube(x+(rng()-.5)*1.9,.5+rng()*2.8,z+.12,.08,.12,.06,t==='nether'?'#e5a1fe':'#c4ffd4')}
+else if(t==='nether'){let co='#41304f';for(let a of [-1,1])cube(x+a*1.3,0,z,.5,3.6,.6,co);for(let y of [0,3.35])cube(x,y,z,3,.45,.6,co);cube(x,.43,z,2.1,2.9,.17,'#b45deb')}
+else if(t==='end')endGatewayModel(x,z,12)
 if(levelOf(b)>1){let l=levelOf(b),q=sz*.5-.18;
  if(t==='house'){let hd=(sz-.3)/2,upper=2.7+(l-1)*.65;for(let a of [-1,1]){windowAt(x+a*.85,upper-1.0,z+hd,false,1);cube(x+a*.9,upper-.22,z+hd+.12,.85,.12,.35,'#8c6542')}if(l===3){cube(x,upper-.9,z+hd+.19,1.9,.13,.48,'#b49365');for(let a of [-1,1])cube(x+a*.92,upper-.77,z+hd+.37,.10,.50,.09,'#795838');cube(x,upper-.32,z+hd+.37,1.9,.10,.10,'#795838');cube(x,upper+.02,z+hd+.04,.65,.50,.09,'#638477')}}
  else if(['farm','melon','treefarm','pen'].includes(t)){for(let a of [-1,1]){let X=x+a*(q-.45),Z=z-q+.45;cube(X,.10,Z,.70,.45,.62,'#b99a43');for(let k of [-1,1])cube(X+k*.20,.095,Z,.05,.47,.64,'#947032');if(a===1){cube(X,.55,Z,.66,.50,.66,'#876344');for(let k of [.60,.92])cube(X,k,Z,.70,.08,.70,'#626c67');cube(X,1.05,Z,.53,.035,.53,'#67939b')}}if(l===3){let Z=z-q+.50;for(let a of [-1,1])for(let d of [-1,1])cube(x+a*.95,.1,Z+d*.48,.13,1.6,.13,'#775439');for(let i=0;i<3;i++)cube(x,1.68+i*.14,Z,2.23-i*.32,.16,1.28,'#a97b49');cube(x,.1,Z-.49,1.75,.60,.10,'#977044');cube(x-.55,.12,Z,.55,.54,.60,'#a38350')}}
