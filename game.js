@@ -156,14 +156,40 @@ function usableDoorLanding(door,ignore,obstacle=null,ignoreCamp=false){
  return entranceRoadTiles(door).some(p=>inside(p.x,p.z)&&own(p.x,p.z)&&
   entranceStandingClear(p,ignore,ignoreCamp)&&(!obstacle||!doorPointInside(obstacle,p,.5)));
 }
+// Both faces of a Nether gate open onto the built-in landing. A dry
+// side approach is enough: don't reserve the generic cottage doorstep.
+function netherPortalLanding(site,ignore,obstacle=null,ignoreCamp=false){
+ const yaw=(site.rotation||0)*Math.PI/2,dx=Math.round(Math.sin(yaw)),dz=Math.round(Math.cos(yaw));
+ const size=specs.nether.size,q=size/2,grade=foundationHeight(site.x,site.z,size);
+ const clear=p=>entranceStandingClear(p,ignore,ignoreCamp)&&(!obstacle||!doorPointInside(obstacle,p,ACTOR_RADIUS));
+ for(const side of [1,-1])for(const lateral of [0,-.65,.65]){
+  const x=site.x+dz*lateral,z=site.z-dx*lateral;
+  const pad={x:x+dx*side*1.15,z:z+dz*side*1.15};
+  if(!clear(pad))continue;
+  // Keep a real approach from the surrounding ground on at least one
+  // face or flank; don't accept a platform isolated by water or cliffs.
+  for(const [nx,nz,tx,tz] of [[dx*side,dz*side,x,z],[dz,-dx,pad.x-dz*lateral,pad.z+dx*lateral],[-dz,dx,pad.x-dz*lateral,pad.z+dx*lateral]]){
+   const edge={x:tx+nx*(q+.68),z:tz+nz*(q+.68)};
+   if(own(Math.round(edge.x),Math.round(edge.z))&&clear(edge)&&Math.abs(ground(Math.round(edge.x),Math.round(edge.z))-grade)<=1.05)return true;
+  }
+ }
+ return false
+}
 function doorPlacementError(site,ignore=null,ignoreCamp=false){
  // Keep paving and bridges available even when an existing doorway was blocked in an older save.
  if(doorBlocker(site))for(const b of buildings()){
   if(b===ignore||b.hp<=0||NO_FRONT_DOOR.has(b.type))continue;
+  if(b.type==='nether'){
+   if(Math.abs(b.x-site.x)<(specs[b.type].size+specs[site.type].size)/2+1&&
+      Math.abs(b.z-site.z)<(specs[b.type].size+specs[site.type].size)/2+1&&
+      netherPortalLanding(b,b,null,ignoreCamp)&&!netherPortalLanding(b,b,site,ignoreCamp))return 'Keep a walkable approach to the Nether portal';
+   continue
+  }
   const blocksStand=doorPointInside(site,buildingEntrance(b,.68),ACTOR_RADIUS);
   if(!blocksStand&&!entranceRoadTiles(b).some(p=>doorPointInside(site,p,.5)))continue;
   if(blocksStand||usableDoorLanding(b,null,null,ignoreCamp)&&!usableDoorLanding(b,ignore,site,ignoreCamp))return 'Keep one block clear in front of '+specs[b.type].name+'’s entrance';
  }
+ if(site.type==='nether')return netherPortalLanding(site,ignore,null,ignoreCamp)?'':'Needs a walkable approach to the Nether portal landing';
  if(site.rotation!==null&&!NO_FRONT_DOOR.has(site.type)&&!usableDoorLanding(site,ignore,null,ignoreCamp))return 'Leave one clear block in front of the '+specs[site.type].name+' entrance';
  return '';
 }
@@ -5306,7 +5332,7 @@ else if(t==='well'){for(let a=-1;a<=1;a++)for(let c=-1;c<=1;c++)if(a||c)cube(x+a
 else if(t==='tower'||t==='ballista'){for(let a of [-1,1])for(let c of [-1,1])cube(x+a*.85,0,z+c*.85,.28,3.8,.28,'#765031');for(let y of [1.6,3.1]){cube(x,y,z,2.1,.22,2.1,'#a77b49');for(let a of [-1,1]){cube(x+a,.2+y,z,.12,.5,2.0,'#a77b49');cube(x,y+.2,z+a,2,.5,.12,'#a77b49')}}cube(x,3.65,z,2.4,.22,2.4,'#958e7c');for(let a of [-1,1])for(let c of [-1,1])cube(x+a,3.9,z+c,.36,.5,.36,'#8d9081');if(t==='ballista'){cube(x,3.9,z,.4,.32,1.9,'#774a30');cube(x,4.24,z,2.1,.18,.25,'#b68c55');cube(x,4.38,z,.12,.12,2.1,'#a5a5a0')}else{cube(x,4,z,.09,1.5,.09,'#805d3c');cube(x+.45,4.7,z,.9,.58,.06,'#846ca7')}}
 else if(t==='wall'){cube(x,0,z,1,1.85,1,'#81877c');for(let y of [.35,.8,1.25,1.7])cube(x,y,z,1.02,.045,1.02,'#a6aa9b');cube(x,1.85,z,.6,.3,.6,'#a2a595')}
 else if(t==='gate'){for(let a of [-1,1])cube(x+a*.85,0,z,.55,2.65,.7,'#888b7e');cube(x,2.4,z,2.1,.38,.75,'#8c8e80');for(let a of [-1,1]){cube(x+a*.57,0,z-.52,.13,2.15,1.05,'#80542d');for(let i=0;i<4;i++)cube(x+a*.49,.1,z-.92+i*.25,.035,1.95,.05,'#a77d49')}}
-else if(t==='nether'||t==='end'){let co=t==='nether'?'#41304f':'#536350';for(let a of [-1,1])cube(x+a*1.3,0,z,.5,3.6,.6,co);for(let y of [0,3.35])cube(x,y,z,3,.45,.6,co);cube(x,.43,z,2.1,2.9,.17,t==='nether'?'#b45deb':'#83c6ac');for(let i=0;i<10;i++)cube(x+(rng()-.5)*1.9,.5+rng()*2.8,z+.12,.08,.12,.06,t==='nether'?'#e5a1fe':'#c4ffd4')}
+else if(t==='nether'||t==='end'){let co=t==='nether'?'#41304f':'#536350';for(let a of [-1,1])cube(x+a*1.3,0,z,.5,3.6,.6,co);for(let y of [0,3.35])cube(x,y,z,3,.45,.6,co);cube(x,.43,z,2.1,2.9,.17,t==='nether'?'#b45deb':'#83c6ac');if(t==='end')for(let i=0;i<10;i++)cube(x+(rng()-.5)*1.9,.5+rng()*2.8,z+.12,.08,.12,.06,t==='nether'?'#e5a1fe':'#c4ffd4')}
 if(levelOf(b)>1){let l=levelOf(b),q=sz*.5-.18;
  if(t==='house'){let hd=(sz-.3)/2,upper=2.7+(l-1)*.65;for(let a of [-1,1]){windowAt(x+a*.85,upper-1.0,z+hd,false,1);cube(x+a*.9,upper-.22,z+hd+.12,.85,.12,.35,'#8c6542')}if(l===3){cube(x,upper-.9,z+hd+.19,1.9,.13,.48,'#b49365');for(let a of [-1,1])cube(x+a*.92,upper-.77,z+hd+.37,.10,.50,.09,'#795838');cube(x,upper-.32,z+hd+.37,1.9,.10,.10,'#795838');cube(x,upper+.02,z+hd+.04,.65,.50,.09,'#638477')}}
  else if(['farm','melon','treefarm','pen'].includes(t)){for(let a of [-1,1]){let X=x+a*(q-.45),Z=z-q+.45;cube(X,.10,Z,.70,.45,.62,'#b99a43');for(let k of [-1,1])cube(X+k*.20,.095,Z,.05,.47,.64,'#947032');if(a===1){cube(X,.55,Z,.66,.50,.66,'#876344');for(let k of [.60,.92])cube(X,k,Z,.70,.08,.70,'#626c67');cube(X,1.05,Z,.53,.035,.53,'#67939b')}}if(l===3){let Z=z-q+.50;for(let a of [-1,1])for(let d of [-1,1])cube(x+a*.95,.1,Z+d*.48,.13,1.6,.13,'#775439');for(let i=0;i<3;i++)cube(x,1.68+i*.14,Z,2.23-i*.32,.16,1.28,'#a97b49');cube(x,.1,Z-.49,1.75,.60,.10,'#977044');cube(x-.55,.12,Z,.55,.54,.60,'#a38350')}}
@@ -5963,7 +5989,42 @@ function distantWorker(w){
  // This only adds hysteresis to distance. The adaptive render budget is still a hard limit.
  return far||dynamicCounts.full>=adaptiveActorBudget
 }
-function dynamicGeometry(now){actorOverlayFrame={state:S,realm:R(),bounds:new Map()};prepareDynamicView();weatherProps=sampleWeatherProps();return batches(()=>{drawFogLanternGlass();drawSnowTraces();drawMerchantTent();campFlame(now);drawWalkTorches(now);for(let b of buildings())if(b.id!==moveId&&b.type==='mine'&&complete(b)&&levelOf(b)>=2)mineCartModel(b);drawJumpingFish();drawJumpingDolphin();for(let b of buildings())if(b.id!==moveId&&complete(b)&&['pen','farm','melon'].includes(b.type)){let o=workers().find(w=>w.herd?.pen===b.id&&['enter','exit'].includes(w.herd.stage))?.herd,open=o?(o.stage==='enter'?Math.min(1,o.progress*5):Math.min(1,(1-o.progress)*4)):0;gateLeaves(b,open)}if(player&&!player.firstPerson)actor(player,now);if(R()==='Overworld'&&S.incoming)actor(S.incoming,now);if(traderVisible()&&S.trader.phase!=='camping')actor(S.trader,now);for(let w of workers()){if(w.regionalDuty&&!portalDuty(w)&&!regionalWorld().expeditions.some(e=>e.kind==='scout'&&e.units.includes(w.id)&&e.phase!=='survey'))continue;if(w.boatTrip){boatModel(w);continue}if(w.sleepState==='indoors'||w.insideMineId||w.insideMayorHall){campRestCache.delete(w);continue}if(!w.station&&!w.herd&&!dynamicVisible(w.x,w.z)){dynamicCounts.culled++;continue}const rest=campRestPose(w,now);if(rest){const lod=rest.p>.99&&selected?.id!==w.id&&distantWorker(w);campSleeper(w,now,rest,lod);dynamicCounts[lod?'lod':'full']++;continue}let t=w.role==='Archer'&&assignedWorkplace(w);if(!t&&!w.herd&&!w.huntOrder&&selected?.id!==w.id&&distantWorker(w)){farWorker(w);dynamicCounts.lod++}else{actor(w,now,t&&w.station===t.id?t:null);dynamicCounts.full++}if(w.herd)leashModel(w)}animateAnimals(now);for(let e of S.events.filter(onrealm)){if(e.kind==='dragon')dragonModel(e,now);else if(e.mobType==='spider')spiderModel(e,now);else actor({...e,role:e.mobType==='skeleton'?'Archer':'Guard',equip:false,id:e.id},now)}for(let b of buildings())if(b.fire>0&&b.hp>0){yOffset=ground(b.x,b.z);for(let i=0;i<7;i++){let a=hash(i,b.id,1)*2-1,c=hash(i,b.id,2)*2-1,h=.5+Math.sin(now*9+i)*.25;cube(b.x+a*specs[b.type].size*.35,.8+hash(i,b.id,3)*2.6,b.z+c*specs[b.type].size*.35,.24,h,.23,i%2?'#ffb534':'#ed6332');cube(b.x+a*.6+Math.sin(now+i)*.3,2.8+(now*.7+i*.7)%3,b.z+c*.6,.37,.32,.38,'#89857c')}yOffset=0}for(let f of fx){let a=1-f.ttl/f.max,x=f.x+(f.tx-f.x)*a,z=f.z+(f.tz-f.z)*a,y=f.y+(f.ty-f.y)*a;cube(x,y,z,f.kind==='fire'?.6:.10,f.kind==='fire'?.5:.1,f.kind==='fire'?.6:.35,f.kind==='fire'?'#ff9033':'#e6d5a1')}if(cover){for(let b of buildings().filter(b=>complete(b)&&specs[b.type].range)){let range=defenceRange(b);for(let i=0;i<64;i++){let a=i*Math.PI/32,x=b.x+Math.cos(a)*range,z=b.z+Math.sin(a)*range;if(inside(x,z))cube(x,ground(x,z)+.05,z,.27,.045,.27,'#bce789')}}for(let p of S.patrol.filter(onrealm))cube(p.x,ground(p.x,p.z)+.09,p.z,.4,.09,.4,'#e6cc6b')}})}
+const netherPortalMotion=matchMedia('(prefers-reduced-motion: reduce)');
+const portalRippleColors=['#9a4dcf','#a458d7','#ac61de','#b66ce4','#bd78e6','#c184e9'];
+function netherRippleTile(left,right,bottom,top,paint){
+ const [r,g,b]=color(paint);
+ for(const d of [-1,1]){
+  const x0=d<0?right:left,x1=d<0?left:right,z=.092*d;
+  v.push(x0,bottom,z,0,0,d,r,g,b,x1,bottom,z,0,0,d,r,g,b,x1,top,z,0,0,d,r,g,b,
+         x0,bottom,z,0,0,d,r,g,b,x1,top,z,0,0,d,r,g,b,x0,top,z,0,0,d,r,g,b)
+ }
+}
+function netherPortalEffects(now){
+ if(netherPortalMotion.matches||qualityMode==='Low')return;
+ const reduced=renderer?.name==='Canvas 3D fallback'||qualityMode==='Auto'&&adaptiveActorBudget<=18;
+ let portals=0;
+ for(const b of buildings()){
+  if(b.type!=='nether'||b.id===moveId||!complete(b)||!dynamicVisible(b.x,b.z,3)||dist2(b,{x:dynamicView.eye[0],z:dynamicView.eye[2]})>42)continue;
+  const start=v.length,phase=now*1.35+b.id*.37,cols=reduced?5:9,rows=reduced?8:13;
+  // A softly moving palette field on the two faces of the portal. Tiny
+  // tiles keep the block-built style; no lights, textures or draw calls.
+  for(let j=0;j<rows;j++)for(let i=0;i<cols;i++){
+   const x=2.08*((i+.5)/cols-.5),y=.45+2.86*j/rows;
+   const wave=Math.sin(x*4-y*2.7+phase)+.45*Math.cos(y*3.2+x*3+phase*.63);
+   const co=portalRippleColors[clamp(Math.floor(3+wave*1.8),0,5)];
+   netherRippleTile(x-1.04/cols,x+1.04/cols,y,y+2.86/rows,co)
+  }
+  for(let i=0;i<(reduced?4:8);i++){
+   const f=(now*.33+hash(i,b.id,41))%1,fade=Math.sin(f*Math.PI),w=.025+.045*fade;
+   const x=(hash(i,b.id,42)*2-1)*.96+.13*Math.sin(now*1.6+i),y=.48+2.82*f;
+   const z=(i%2?1:-1)*(.11+fade*.45);
+   cube(x,y,z,w,w*.85,w,i%3?'#cc91f2':'#e0afe9')
+  }
+  transformGeometry(start,b.x,foundationHeight(b.x,b.z,specs.nether.size),b.z,(b.rotation||0)*Math.PI/2);
+  if(++portals>=(reduced?2:4))break
+ }
+}
+function dynamicGeometry(now){actorOverlayFrame={state:S,realm:R(),bounds:new Map()};prepareDynamicView();weatherProps=sampleWeatherProps();return batches(()=>{drawFogLanternGlass();drawSnowTraces();drawMerchantTent();campFlame(now);drawWalkTorches(now);netherPortalEffects(now);for(let b of buildings())if(b.id!==moveId&&b.type==='mine'&&complete(b)&&levelOf(b)>=2)mineCartModel(b);drawJumpingFish();drawJumpingDolphin();for(let b of buildings())if(b.id!==moveId&&complete(b)&&['pen','farm','melon'].includes(b.type)){let o=workers().find(w=>w.herd?.pen===b.id&&['enter','exit'].includes(w.herd.stage))?.herd,open=o?(o.stage==='enter'?Math.min(1,o.progress*5):Math.min(1,(1-o.progress)*4)):0;gateLeaves(b,open)}if(player&&!player.firstPerson)actor(player,now);if(R()==='Overworld'&&S.incoming)actor(S.incoming,now);if(traderVisible()&&S.trader.phase!=='camping')actor(S.trader,now);for(let w of workers()){if(w.regionalDuty&&!portalDuty(w)&&!regionalWorld().expeditions.some(e=>e.kind==='scout'&&e.units.includes(w.id)&&e.phase!=='survey'))continue;if(w.boatTrip){boatModel(w);continue}if(w.sleepState==='indoors'||w.insideMineId||w.insideMayorHall){campRestCache.delete(w);continue}if(!w.station&&!w.herd&&!dynamicVisible(w.x,w.z)){dynamicCounts.culled++;continue}const rest=campRestPose(w,now);if(rest){const lod=rest.p>.99&&selected?.id!==w.id&&distantWorker(w);campSleeper(w,now,rest,lod);dynamicCounts[lod?'lod':'full']++;continue}let t=w.role==='Archer'&&assignedWorkplace(w);if(!t&&!w.herd&&!w.huntOrder&&selected?.id!==w.id&&distantWorker(w)){farWorker(w);dynamicCounts.lod++}else{actor(w,now,t&&w.station===t.id?t:null);dynamicCounts.full++}if(w.herd)leashModel(w)}animateAnimals(now);for(let e of S.events.filter(onrealm)){if(e.kind==='dragon')dragonModel(e,now);else if(e.mobType==='spider')spiderModel(e,now);else actor({...e,role:e.mobType==='skeleton'?'Archer':'Guard',equip:false,id:e.id},now)}for(let b of buildings())if(b.fire>0&&b.hp>0){yOffset=ground(b.x,b.z);for(let i=0;i<7;i++){let a=hash(i,b.id,1)*2-1,c=hash(i,b.id,2)*2-1,h=.5+Math.sin(now*9+i)*.25;cube(b.x+a*specs[b.type].size*.35,.8+hash(i,b.id,3)*2.6,b.z+c*specs[b.type].size*.35,.24,h,.23,i%2?'#ffb534':'#ed6332');cube(b.x+a*.6+Math.sin(now+i)*.3,2.8+(now*.7+i*.7)%3,b.z+c*.6,.37,.32,.38,'#89857c')}yOffset=0}for(let f of fx){let a=1-f.ttl/f.max,x=f.x+(f.tx-f.x)*a,z=f.z+(f.tz-f.z)*a,y=f.y+(f.ty-f.y)*a;cube(x,y,z,f.kind==='fire'?.6:.10,f.kind==='fire'?.5:.1,f.kind==='fire'?.6:.35,f.kind==='fire'?'#ff9033':'#e6d5a1')}if(cover){for(let b of buildings().filter(b=>complete(b)&&specs[b.type].range)){let range=defenceRange(b);for(let i=0;i<64;i++){let a=i*Math.PI/32,x=b.x+Math.cos(a)*range,z=b.z+Math.sin(a)*range;if(inside(x,z))cube(x,ground(x,z)+.05,z,.27,.045,.27,'#bce789')}}for(let p of S.patrol.filter(onrealm))cube(p.x,ground(p.x,p.z)+.09,p.z,.4,.09,.4,'#e6cc6b')}})}
 // Shared geometry is rendered by Three.js where available, with an offline WebGL2 renderer.
 const DEFAULT_CAMERA_PITCH=.86;
 let touchTiltUsed=false;
