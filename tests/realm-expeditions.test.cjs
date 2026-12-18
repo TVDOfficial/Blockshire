@@ -342,3 +342,44 @@ test('Realm scout choices explain blocks and recheck that cargo stays with its v
  assert.deepEqual(await p.evaluate(()=>({carry:S.workers[0].carry,trip:realmJournal().trips.Nether||null})),{carry:{wood:7},trip:null});
  check();
 });
+
+test('Nether placement accepts its landing with a walkable side or rear in all four rotations', {timeout:60000},async t=>{
+ const {p,check}=await launch(t,false);
+ const result=await p.evaluate(()=>{
+  speed=0;S.r.wood=S.r.stone=S.r.ore=S.r.gold=500;
+  for(const n of makeNodes(R()))if(n.type!=='animals')permanentlyClear(n);
+  S.owned.Overworld=['0,0','-1,0','0,-1','1,0','0,1','1,1','-1,-1','-1,1','1,-1'];worldBounds();
+  S.buildings=[{x:0,z:0,type:'hall',hp:100,rotation:0,progress:1,realm:R(),id:590,level:1}];navRevision++;
+  const sites=[];
+  for(let r=0;r<4;r++){
+   let result=null;
+   for(let x=-10.5;x<11&&!result;x++)for(let z=-10.5;z<11&&!result;z++){
+    const gate={x,z,type:'nether',hp:100,rotation:r,progress:1,realm:R(),id:600,level:1};
+    if(canBuild('nether',x,z))continue;
+    const walls=entranceRoadTiles(gate).map((pt,i)=>({...pt,type:'wall',realm:R(),progress:1,hp:100,id:610+i}));
+    S.buildings.push(...walls);navRevision++;
+    const oldCheck=usableDoorLanding(gate,null),newCheck=canBuild('nether',x,z,null,null,r);
+    if(!oldCheck&&!newCheck){
+     S.buildings.push(gate);navRevision++;
+     const from=portalLand('Overworld');
+     const travel=from&&portalEntrance(gate,from);
+     const geom=()=>{
+      target=[x,ground(x,z),z];distance=10;prepareDynamicView();
+      const a=batches(()=>netherPortalEffects(1)),b=batches(()=>netherPortalEffects(2));
+      const oldMode=qualityMode;qualityMode='Low';const low=batches(()=>netherPortalEffects(2));qualityMode=oldMode;
+      return [a.length,a.some((v,i)=>v!==b[i]),low.length];
+     };
+     if(travel)result={r,travel,geom:r===0?geom():null};
+     S.buildings.pop();navRevision++;
+    }
+    S.buildings.splice(-walls.length,walls.length);navRevision++;
+   }
+   sites.push(result);
+  }
+  return sites;
+ });
+ for(const [r,site] of result.entries()){assert.equal(site?.r,r);assert.ok(site.travel)}
+ assert.ok(result[0].geom[0]>0);
+ assert.deepEqual(result[0].geom.slice(1),[true,0]);
+ check();
+});
