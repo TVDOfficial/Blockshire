@@ -154,7 +154,59 @@ function entranceStandingClear(p,ignore=null,ignoreCamp=false){
   !(o.buildingId!=null&&OPEN_DOOR_TILES.has(o.buildingType))&&
   Math.abs(p.x-o.x)<o.rx+r&&Math.abs(p.z-o.z)<o.rz+r)
 }
+// The Mine is wider than a cottage door. Its visible mouth (local +Z)
+// can be entered from either shoulder, not only the centre standing point.
+function mineEntranceLanes(mine,ignore=mine,obstacle=null,ignoreCamp=false){
+ const yaw=(mine.rotation||0)*Math.PI/2,dx=Math.round(Math.sin(yaw)),dz=Math.round(Math.cos(yaw));
+ const reach=specs.mine.size/2+.68,candidates=[],failures=[];
+ const clear=p=>entranceStandingClear(p,ignore,ignoreCamp)&&(!obstacle||!doorPointInside(obstacle,p,ACTOR_RADIUS));
+ for(const lane of [0,-.85,.85]){
+  const p={x:mine.x+dx*reach+dz*lane,z:mine.z+dz*reach-dx*lane};
+  const tile={x:Math.round(p.x),z:Math.round(p.z)};
+  if(!inside(tile.x,tile.z)||!own(tile.x,tile.z)){
+   failures.push({tile,reason:'Claim the ground in front of the Mine entrance'});continue
+  }
+  if(!clear(p)){
+   const wetTile=[-ACTOR_RADIUS,ACTOR_RADIUS].flatMap(x=>[-ACTOR_RADIUS,ACTOR_RADIUS].map(z=>({x:Math.round(p.x+x),z:Math.round(p.z+z)}))).find(t=>wet(t.x,t.z)&&!bridgeAt(t.x,t.z));
+   failures.push({tile:wetTile||tile,reason:wetTile?'The Mine needs a dry entrance or a bridge in front':'Clear a path in front of the Mine entrance'});continue
+  }
+  // Check the walkable apron in front, not the hill behind the shaft.
+  const step=ground(tile.x,tile.z);
+  const exits=[[dx,dz],[dz,-dx],[-dz,dx]].map(([x,z])=>({x:tile.x+x,z:tile.z+z})).filter(t=>inside(t.x,t.z)&&own(t.x,t.z)&&clear(t));
+  if(!exits.some(t=>Math.abs(ground(t.x,t.z)-step)<=1.05||bridgeAt(t.x,t.z)||bridgeAt(tile.x,tile.z))){
+   failures.push({tile:exits[0]||tile,reason:exits.length?'Level the steep approach in front of the Mine entrance':'Leave a walkable tile beside or in front of the Mine entrance'});continue
+  }
+  candidates.push(p)
+ }
+ return {candidates,failure:failures[0]||null}
+}
+function minePlacementIssue(p,err,ignore,orientation){
+ if(!err)return null;
+ const mine={type:'mine',...p,rotation:orientation},cells=footprintCells(p.x,p.z,specs.mine.size);
+ let tile=null;
+ if(err==='Footprint crosses unclaimed land')tile=cells.find(t=>!inside(t.x,t.z)||!own(t.x,t.z));
+ else if(err==='Footprint overlaps water')tile=cells.find(t=>wet(t.x,t.z));
+ else if(err==='Space occupied'){
+  const block=buildings().find(b=>b!==ignore&&b.hp>0&&Math.abs(b.x-p.x)<(specs[b.type].size+specs.mine.size)/2-PLACE_EPS&&Math.abs(b.z-p.z)<(specs[b.type].size+specs.mine.size)/2-PLACE_EPS);
+  if(block)tile=cells.find(t=>doorPointInside(block,t,.5));
+ }else if(err==='Keep existing roads clear')tile=cells.find(t=>S.roads.some(r=>r.realm===R()&&r.x===t.x&&r.z===t.z));
+ else if(err==='Clear trees and rocks first'){
+  const n=nearest(p,makeNodes(R()).filter(n=>n.type!=='animals'&&!resourceHidden(n)&&(!S.depleted[n.id]||n.type==='wood'&&growStage(n)>0)&&!blocked(n.x,n.z)&&doorPointInside(mine,n,.22)));
+  if(n)tile={x:Math.round(n.x),z:Math.round(n.z)}
+ }else if(err==='Keep a walkable approach to the Mine entrance'){
+  for(const other of buildings().filter(b=>b!==ignore&&b.type==='mine'&&b.hp>0)){
+   if(!usableDoorLanding(other,other))continue;
+   const blocked=mineEntranceLanes(other,other,mine);
+   if(!blocked.candidates.length){tile=blocked.failure?.tile;break}
+  }
+ }else {
+  const failure=mineEntranceLanes(mine,ignore).failure;
+  if(failure?.reason===err)tile=failure.tile
+ }
+ return tile?{tile,text:err+' · X '+tile.x+' · Z '+tile.z}:null
+}
 function usableDoorLanding(door,ignore,obstacle=null,ignoreCamp=false){
+ if(door.type==='mine')return mineEntranceLanes(door,ignore,obstacle,ignoreCamp).candidates.length>0;
  const stand=buildingEntrance(door,.68);
  if(!entranceStandingClear(stand,ignore,ignoreCamp)||(obstacle&&doorPointInside(obstacle,stand,ACTOR_RADIUS)))return false;
  return entranceRoadTiles(door).some(p=>inside(p.x,p.z)&&own(p.x,p.z)&&
@@ -189,11 +241,21 @@ function doorPlacementError(site,ignore=null,ignoreCamp=false){
       netherPortalLanding(b,b,null,ignoreCamp)&&!netherPortalLanding(b,b,site,ignoreCamp))return 'Keep a walkable approach to the Nether portal';
    continue
   }
+  if(b.type==='mine'){
+   const reach=(specs[b.type].size+specs[site.type].size)/2+2;
+   if(Math.abs(b.x-site.x)<reach&&Math.abs(b.z-site.z)<reach&&
+      usableDoorLanding(b,b,null,ignoreCamp)&&!usableDoorLanding(b,b,site,ignoreCamp))return 'Keep a walkable approach to the Mine entrance';
+   continue
+  }
   const blocksStand=doorPointInside(site,buildingEntrance(b,.68),ACTOR_RADIUS);
   if(!blocksStand&&!entranceRoadTiles(b).some(p=>doorPointInside(site,p,.5)))continue;
   if(blocksStand||usableDoorLanding(b,null,null,ignoreCamp)&&!usableDoorLanding(b,ignore,site,ignoreCamp))return 'Keep one block clear in front of '+specs[b.type].name+'’s entrance';
  }
  if(site.type==='nether')return netherPortalLanding(site,ignore,null,ignoreCamp)?'':'Needs a walkable approach to the Nether portal landing';
+ if(site.type==='mine'){
+  const access=mineEntranceLanes(site,ignore,null,ignoreCamp);
+  return access.candidates.length?'':access.failure?.reason||'Leave a walkable opening in front of the Mine'
+ }
  if(site.rotation!==null&&!NO_FRONT_DOOR.has(site.type)&&!usableDoorLanding(site,ignore,null,ignoreCamp))return 'Leave one clear block in front of the '+specs[site.type].name+' entrance';
  return '';
 }
@@ -270,7 +332,7 @@ window.openBuildRoster=()=>{
  if(adults.length===1){window.openWorkerProfession(adults[0].id);return}
  workforceFilter='All';window.gameHUD?.open('people');renderUI();
 };
-function build(type,x,z){if(type==='townmove')return moveTownTo(x,z);if(type==='ruinmove')return moveRestoredWatchtowerTo(x,z);let existing=moveId===null?null:buildings().find(b=>b.id===moveId);if(moveId!==null&&!existing){resetTools();return false}let err=canBuild(type,x,z,existing,null,rotation);if(err){toast(err);return false}let t=specs[type],b;if(existing){b=existing;b.x=x;b.z=z;b.rotation=rotation;b.progress=0;b.relocating=true;moveId=null;for(let w of workers()){if(w.sleepHome===b.id){delete w.sleepState;delete w.sleepHome}w.routeKey=null}}else{let paidCost=localConstructionQuote(type,{x,z});pay(paidCost);b={id:S.seq++,type,x,z,realm:R(),progress:0,hp:100,fire:0,level:1,animals:0,rotation,paidCost};if(type==='house')b.style=mode==='house'?cottagePlacementStyle():life().style;S.buildings.push(b)}navRevision++;markDevelopment();terrainDirty=objectsDirty=true;selected={kind:'building',id:b.id};if(existing||['sign','harbor'].includes(type)||t.cat!=='Roads'&&!['wall','redwire'].includes(type)){mode=null;hover=null;revealInspector()}worldSound('place',{x,z},.8);log(t.name+' construction queued.');renderUI();return true}
+function build(type,x,z){if(type==='townmove')return moveTownTo(x,z);if(type==='ruinmove')return moveRestoredWatchtowerTo(x,z);let existing=moveId===null?null:buildings().find(b=>b.id===moveId);if(moveId!==null&&!existing){resetTools();return false}let err=canBuild(type,x,z,existing,null,rotation);if(err){toast(err);return false}let t=specs[type],b;if(existing){b=existing;b.x=x;b.z=z;b.rotation=rotation;b.progress=0;b.relocating=true;moveId=null;for(let w of workers()){if(w.sleepHome===b.id){delete w.sleepState;delete w.sleepHome}w.routeKey=null}}else{let paidCost=localConstructionQuote(type,{x,z});pay(paidCost);b={id:S.seq++,type,x,z,realm:R(),progress:0,hp:100,fire:0,level:1,animals:0,rotation,paidCost};if(type==='house')b.style=mode==='house'?cottagePlacementStyle():life().style;S.buildings.push(b)}if(type==='mine')b.mineEntranceVersion=1;navRevision++;markDevelopment();terrainDirty=objectsDirty=true;selected={kind:'building',id:b.id};if(existing||['sign','harbor'].includes(type)||t.cat!=='Roads'&&!['wall','redwire'].includes(type)){mode=null;hover=null;revealInspector()}worldSound('place',{x,z},.8);log(t.name+' construction queued.');renderUI();return true}
 const upgradeInfo={fishdock:'Cold storage and larger fish deliveries.',treefarm:'More timber per harvest.',house:'Improves family accommodation and increases daily tax income.',hall:'Adds daily kingdom revenue.',farm:'Increases wheat harvested per trip.',melon:'Increases melons harvested per trip.',mine:'Increases stone and ore per trip.',pen:'Increases livestock capacity.',forge:'Produces more armour and arrows.',market:'Improves selling prices.',tower:'Increases range and damage.',ballista:'Increases range and damage.',well:'Increases fire protection radius.',lamp:'Increases lantern intensity.',wall:'Reduces damage from hostile attacks.',gate:'Reduces damage from hostile attacks.',barracks:'Improves soldier damage.',storage:'Expands shared storage capacity without claiming additional land.',warehouse:'Greatly expands regional bulk storage.',lumber:'Increases timber delivered to lumber camps.'};
 function upgradeCost(b){let l=levelOf(b),c={};for(let [k,n] of Object.entries(baseConstructionCost(b.type)))c[k]=Math.max(1,Math.ceil(n*(l===1?1.15:1.75)));c.gold=l===1?12:30;if(l>=2&&researchState().done.engineering)c.planks=(c.planks||0)+4;return c}
 function upgradeRequirements(b){let next=levelOf(b)+1,chapter={ok:chapterIndex()>=next-1,text:'Reach Chapter '+CHAPTERS[next-1].name};if(storageInfrastructure(b.type))return [chapter,{ok:storageCivicLevel()>=next,text:'Completed '+storageCivicRequirement(next)}];return [chapter,...(b.type==='house'?(next===2?[{ok:localAdults().length>=2,text:'2 adult villagers'}]:[{ok:has('hall'),text:'Completed Town Hall'},{ok:localAdults().length>=4,text:'4 adult villagers'}]):[{ok:has('hall'),text:'Completed Town Hall'},...(next===3?[{ok:!!globalCivic()&&levelOf(globalCivic())>=2,text:'Grand Town Hall'}]:[])])]}
@@ -1705,8 +1767,16 @@ window.openDeepMining=id=>{
 function mineCart(b){b.cart??={state:'underground',progress:0};return b.cart}
 function mineStaff(b,role){return jobStaff(role,b.realm).filter(w=>w.workplaceId===b.id)}
 function leaveMine(w){delete w.mineEntry; if(!w.insideMineId)return;delete w.insideMineId;delete w.mineWork;w.timer=0;w.phase=w.carry?'return':'seek';w.waitReason=null;clearWorkerRoute(w);uiDirty=true}
-function mineAccess(w,b){let p=w.mineApproach;if(p&&w.mineApproachRevision===navRevision&&walkable(p.x,p.z))return p;if(S.elapsed<(w.mineRetry||0)&&w.mineApproachRevision===navRevision)return null;let a=(b.rotation||0)*Math.PI/2,dx=Math.round(Math.sin(a)),dz=Math.round(Math.cos(a)),q=specs[b.type].size/2+.68;let front=[0,-.5,.5,-1,1].map(k=>({x:b.x+dx*q+dz*k,z:b.z+dz*q-dx*k}));p=front.find(p=>walkable(p.x,p.z)&&exactRoute(w,p)!==null)||null;w.mineApproach=p;w.mineApproachRevision=navRevision;w.mineRetry=S.elapsed+2;clearWorkerRoute(w);return p}
-function approachMine(w,b,dt){let p=mineAccess(w,b);if(!p){w.waitReason='Mine entrance blocked · clear space in front';return false}let arrived=walk(w,p,dt);if(arrived&&dist2(w,p)<.35){w.angle=Math.atan2(b.x-w.x,b.z-w.z);return true}if(w.route===null||arrived){delete w.mineApproach;w.mineRetry=S.elapsed+1}return false}
+function mineAccess(w,b){
+ let p=w.mineApproach;
+ if(p&&w.mineApproachBuilding===b.id&&w.mineApproachRevision===navRevision&&walkable(p.x,p.z))return p;
+ if(S.elapsed<(w.mineRetry||0)&&w.mineApproachBuilding===b.id&&w.mineApproachRevision===navRevision)return null;
+ const lanes=mineEntranceLanes(b).candidates,a=(b.rotation||0)*Math.PI/2,dx=Math.round(Math.sin(a)),dz=Math.round(Math.cos(a)),q=specs.mine.size/2+.68;
+ const legacy=b.mineEntranceVersion===1?[]:[0,-.5,.5,-1,1].map(k=>({x:b.x+dx*q+dz*k,z:b.z+dz*q-dx*k}));
+ p=[...lanes,...legacy].find(q=>walkable(q.x,q.z)&&exactRoute(w,q)!==null)||null;
+ w.mineApproach=p;w.mineApproachBuilding=b.id;w.mineApproachRevision=navRevision;w.mineRetry=S.elapsed+2;clearWorkerRoute(w);return p
+}
+function approachMine(w,b,dt){let p=mineAccess(w,b);if(!p){w.waitReason=mineEntranceLanes(b).failure?.reason||'No walking route to the Mine entrance';return false}let arrived=walk(w,p,dt);if(arrived&&dist2(w,p)<.35){w.angle=Math.atan2(b.x-w.x,b.z-w.z);return true}if(w.route===null||arrived){delete w.mineApproach;w.mineRetry=S.elapsed+1}return false}
 function tickMineCarts(dt){for(let b of buildings().filter(b=>b.type==='mine'&&complete(b)&&levelOf(b)>=2)){let c=mineCart(b),duration=levelOf(b)>=3?1.5:2.5;if(c.state==='underground'&&loadCount(mineLoad(b))>=mineCapacity(b)){c.state='rising';c.progress=0;uiDirty=true}if(c.state==='rising'||c.state==='descending'){c.progress=Math.min(1,(c.progress||0)+dt/duration);if(c.progress>=1){c.state=c.state==='rising'?'ready':'underground';c.progress=0;uiDirty=true}}}}
 // Existing Nether carts may contain ore from an older game version. Let
 // that already-mined cargo leave the cart, even if its new intake is full.
@@ -7233,7 +7303,8 @@ function touchPlacementCheck(){
  let p=placementPoint(mode,hover),ignore=moveId===null?null:buildings().find(b=>b.id===moveId);
  let err=sizedPath(mode)?pathError(mode,p.x,p.z):canBuild(mode,p.x,p.z,ignore,null,rotation);
  if(!err&&!can(cost))err='Not enough resources';
- return {p,cost,err}
+ const mineIssue=mode==='mine'?minePlacementIssue(p,err,ignore,rotation):null;
+ return {p,cost,err:mineIssue?.text||err}
 }
 // A phone gesture grabs only the actual ghost mesh or its marked footprint.
 function touchCanGrabPreview(){return touchPlacement()&&!lineTool()&&!lineDraw&&!expandMode&&!flattenMode}
@@ -7852,12 +7923,18 @@ function drawSelectionBox(g,p,bounds){
 }
 let overlayKey='';function drawSignLabels(g,p,w,h){if(expandMode||distance>48)return;for(let b of buildings().filter(b=>b.id!==moveId&&b.type==='sign'&&complete(b))){let a=p([b.x,foundationHeight(b.x,b.z,1)+1.6,b.z]);if(!a||a[0]<0||a[0]>w||a[1]<0||a[1]>h)continue;let label=b.label||'Village';g.save();g.font='600 11px system-ui';let ww=g.measureText(label).width+12;g.fillStyle='#392b1edb';g.fillRect(a[0]-ww/2,a[1]-14,ww,18);g.fillStyle='#f4dfb2';g.textAlign='center';g.fillText(label,a[0],a[1]-1);g.restore()}}
 function drawBuildGrid(g,p,x,z){let rad=9,loX=Math.max(MIN,Math.floor(x)-rad),hiX=Math.min(MAX-1,Math.floor(x)+rad),loZ=Math.max(MIN,Math.floor(z)-rad),hiZ=Math.min(MAX-1,Math.floor(z)+rad);g.lineWidth=.8;for(let a=loX;a<=hiX;a++)for(let b=loZ;b<=hiZ;b++){let y=Math.max(-.49,ground(a,b))+.025,pts=[[-.5,-.5],[.5,-.5],[.5,.5],[-.5,.5]].map(([u,v])=>p([a+u,y,b+v]));if(pts.some(v=>!v))continue;g.beginPath();pts.forEach((v,i)=>i?g.lineTo(v[0],v[1]):g.moveTo(v[0],v[1]));g.closePath();g.strokeStyle=own(a,b)?'#d6f1c54a':'#ff968a2e';g.stroke()}}
-function drawPlacementOverlay(){let out=$('placementOverlay');if(!out)return;let w=canvas.clientWidth,h=canvas.clientHeight;if(!w||!h)return;let d=Math.min(window.devicePixelRatio||1,2);let bounds=selectionBounds();let overlaySignature=[w,h,d,az,el,distance,...target,navRevision,kingdomState().rank,R(),S.owned[R()].join(';'),expandMode,flattenMode,flattenLevel,flattenBrush,flattenTarget?.x,flattenTarget?.z,mode,moveId,rotation,pathSize,lineVersion,roadBatch()&&!!drag,removePathMode,placementGrid,placementSnap,hover?.x,hover?.z,mode&&specs[mode]?placementPoint(mode,hover)?.x:null,mode&&specs[mode]?placementPoint(mode,hover)?.z:null,selected?.kind,selected?.id,selected?.key,...(bounds?[...bounds.lo,...bounds.hi].map(v=>v.toFixed(3)):[]),mode?Object.values(S.r).join(','):''].join('|');if(overlaySignature===overlayKey)return;overlayKey=overlaySignature;if(out.width!==Math.round(w*d)||out.height!==Math.round(h*d)){out.width=Math.round(w*d);out.height=Math.round(h*d)}let g=out.getContext('2d');g.setTransform(d,0,0,d,0,0);g.clearRect(0,0,w,h);if(roadBatch()&&!lineDraw)renderRoadBatchActions(null);if(player?.firstPerson){if(player.kit?.open)drawWalkKitAim(g,projectionOverlay(w,h));return}if(placementGrid&&mode&&specs[mode]&&hover){let a=placementPoint(mode,hover);drawBuildGrid(g,projectionOverlay(w,h),a.x,a.z)}drawTerritories(g,projectionOverlay(w,h),w,h);drawSelectionBox(g,projectionOverlay(w,h),bounds);drawSignLabels(g,projectionOverlay(w,h),w,h);if(lineDraw&&lineDraw.type===mode){let p=projectionOverlay(w,h),check=lineCheck(),bad=new Set(check.invalid?.map(q=>q.x+','+q.z)||[]),fresh=new Set(check.cells.map(q=>q.x+','+q.z));for(let q of lineDraw.cells.values()){let y=ground(q.x,q.z)+.12,pts=[[-.48,-.48],[.48,-.48],[.48,.48],[-.48,.48]].map(([a,b])=>p([q.x+a,y,q.z+b]));if(pts.some(v=>!v))continue;let k=q.x+','+q.z,invalid=removePathMode?fresh.has(k):bad.has(k)||!can(check.cost);g.beginPath();pts.forEach((v,i)=>i?g.lineTo(v[0],v[1]):g.moveTo(v[0],v[1]));g.closePath();g.fillStyle=invalid?'#ff766966':fresh.has(k)?'#a8db7977':'#ffffff33';g.strokeStyle=invalid?'#ff9389':'#d1eab2';g.lineWidth=2;g.fill();g.stroke()}if(roadBatch())renderRoadBatchActions(check);let status=$('placementStatus');if(status&&!roadBatch())status.textContent=removePathMode?check.cells.length+' path tiles to remove':check.cells.length+' tiles · '+costText(check.cost)+(check.err?' · '+check.err:'');return}if(removePathMode&&hover){let p=projectionOverlay(w,h),x=hover.x,z=hover.z,y=ground(x,z)+.14,pts=[[-.48,-.48],[.48,-.48],[.48,.48],[-.48,.48]].map(([a,b])=>p([x+a,y,z+b]));if(pts.every(Boolean)){g.beginPath();pts.forEach((v,i)=>i?g.lineTo(v[0],v[1]):g.moveTo(v[0],v[1]));g.closePath();g.fillStyle='#ff766966';g.strokeStyle='#ff9389';g.lineWidth=2;g.fill();g.stroke()}let status=$('placementStatus');if(status)status.textContent='Click or drag paths to remove';return}if(expandMode)return;if(flattenMode){drawFlattenPreview(g,projectionOverlay(w,h));return}if(!mode||mode==='patrol'||!hover||!specs[mode]){let status=$('placementStatus');if(status&&!roadBatch())status.textContent=mode&&specs[mode]?'Point at terrain':'';return;}let p=projectionOverlay(w,h),{x,z}=placementPoint(mode,hover),q=specs[mode].size/2,y=foundationHeight(x,z,specs[mode].size),err=sizedPath(mode)?pathError(mode,x,z):canBuild(mode,x,z,moveId===null?null:buildings().find(b=>b.id===moveId)),ok=!err,col=ok?'#d1eab2':'#ff9389',corners=[[-q,-q],[q,-q],[q,q],[-q,q]].map(([a,b])=>p([x+a,y+.055,z+b]));if(corners.some(a=>!a))return;function poly(a){g.beginPath();g.moveTo(a[0][0],a[0][1]);a.slice(1).forEach(v=>g.lineTo(v[0],v[1]));g.closePath()}poly(corners);g.fillStyle=ok?'#a8d8793d':'#f16d603d';g.fill();g.lineWidth=touchPlacement()?5:2;g.strokeStyle=touchPlacement()?'#12251de8':col;g.stroke();
+function drawPlacementOverlay(){let out=$('placementOverlay');if(!out)return;let w=canvas.clientWidth,h=canvas.clientHeight;if(!w||!h)return;let d=Math.min(window.devicePixelRatio||1,2);let bounds=selectionBounds();let overlaySignature=[w,h,d,az,el,distance,...target,navRevision,kingdomState().rank,R(),S.owned[R()].join(';'),expandMode,flattenMode,flattenLevel,flattenBrush,flattenTarget?.x,flattenTarget?.z,mode,moveId,rotation,pathSize,lineVersion,roadBatch()&&!!drag,removePathMode,placementGrid,placementSnap,hover?.x,hover?.z,mode&&specs[mode]?placementPoint(mode,hover)?.x:null,mode&&specs[mode]?placementPoint(mode,hover)?.z:null,selected?.kind,selected?.id,selected?.key,...(bounds?[...bounds.lo,...bounds.hi].map(v=>v.toFixed(3)):[]),mode?Object.values(S.r).join(','):''].join('|');if(overlaySignature===overlayKey)return;overlayKey=overlaySignature;if(out.width!==Math.round(w*d)||out.height!==Math.round(h*d)){out.width=Math.round(w*d);out.height=Math.round(h*d)}let g=out.getContext('2d');g.setTransform(d,0,0,d,0,0);g.clearRect(0,0,w,h);if(roadBatch()&&!lineDraw)renderRoadBatchActions(null);if(player?.firstPerson){if(player.kit?.open)drawWalkKitAim(g,projectionOverlay(w,h));return}if(placementGrid&&mode&&specs[mode]&&hover){let a=placementPoint(mode,hover);drawBuildGrid(g,projectionOverlay(w,h),a.x,a.z)}drawTerritories(g,projectionOverlay(w,h),w,h);drawSelectionBox(g,projectionOverlay(w,h),bounds);drawSignLabels(g,projectionOverlay(w,h),w,h);if(lineDraw&&lineDraw.type===mode){let p=projectionOverlay(w,h),check=lineCheck(),bad=new Set(check.invalid?.map(q=>q.x+','+q.z)||[]),fresh=new Set(check.cells.map(q=>q.x+','+q.z));for(let q of lineDraw.cells.values()){let y=ground(q.x,q.z)+.12,pts=[[-.48,-.48],[.48,-.48],[.48,.48],[-.48,.48]].map(([a,b])=>p([q.x+a,y,q.z+b]));if(pts.some(v=>!v))continue;let k=q.x+','+q.z,invalid=removePathMode?fresh.has(k):bad.has(k)||!can(check.cost);g.beginPath();pts.forEach((v,i)=>i?g.lineTo(v[0],v[1]):g.moveTo(v[0],v[1]));g.closePath();g.fillStyle=invalid?'#ff766966':fresh.has(k)?'#a8db7977':'#ffffff33';g.strokeStyle=invalid?'#ff9389':'#d1eab2';g.lineWidth=2;g.fill();g.stroke()}if(roadBatch())renderRoadBatchActions(check);let status=$('placementStatus');if(status&&!roadBatch())status.textContent=removePathMode?check.cells.length+' path tiles to remove':check.cells.length+' tiles · '+costText(check.cost)+(check.err?' · '+check.err:'');return}if(removePathMode&&hover){let p=projectionOverlay(w,h),x=hover.x,z=hover.z,y=ground(x,z)+.14,pts=[[-.48,-.48],[.48,-.48],[.48,.48],[-.48,.48]].map(([a,b])=>p([x+a,y,z+b]));if(pts.every(Boolean)){g.beginPath();pts.forEach((v,i)=>i?g.lineTo(v[0],v[1]):g.moveTo(v[0],v[1]));g.closePath();g.fillStyle='#ff766966';g.strokeStyle='#ff9389';g.lineWidth=2;g.fill();g.stroke()}let status=$('placementStatus');if(status)status.textContent='Click or drag paths to remove';return}if(expandMode)return;if(flattenMode){drawFlattenPreview(g,projectionOverlay(w,h));return}if(!mode||mode==='patrol'||!hover||!specs[mode]){let status=$('placementStatus');if(status&&!roadBatch())status.textContent=mode&&specs[mode]?'Point at terrain':'';return;}let p=projectionOverlay(w,h),{x,z}=placementPoint(mode,hover),q=specs[mode].size/2,y=foundationHeight(x,z,specs[mode].size),err=sizedPath(mode)?pathError(mode,x,z):canBuild(mode,x,z,moveId===null?null:buildings().find(b=>b.id===moveId),null,rotation),ok=!err,col=ok?'#d1eab2':'#ff9389',corners=[[-q,-q],[q,-q],[q,q],[-q,q]].map(([a,b])=>p([x+a,y+.055,z+b]));if(corners.some(a=>!a))return;function poly(a){g.beginPath();g.moveTo(a[0][0],a[0][1]);a.slice(1).forEach(v=>g.lineTo(v[0],v[1]));g.closePath()}poly(corners);g.fillStyle=ok?'#a8d8793d':'#f16d603d';g.fill();g.lineWidth=touchPlacement()?5:2;g.strokeStyle=touchPlacement()?'#12251de8':col;g.stroke();
  if(touchPlacement()){g.lineWidth=2.2;g.strokeStyle=col;g.stroke();const centre=p([x,y+.11,z]);if(centre){g.save();g.lineWidth=4;g.strokeStyle='#13261d';g.beginPath();g.arc(centre[0],centre[1],8,0,Math.PI*2);g.stroke();g.lineWidth=2;g.strokeStyle=col;g.stroke();g.fillStyle=col;g.beginPath();g.arc(centre[0],centre[1],2.1,0,Math.PI*2);g.fill();g.restore()}}
  if(sizedPath(mode)&&pathSize>1){for(let cell of pathCells(x,z).slice(1)){let Y=foundationHeight(cell.x,cell.z,1),pts=[[-.5,-.5],[.5,-.5],[.5,.5],[-.5,.5]].map(([a,b])=>p([cell.x+a,Y+.055,cell.z+b]));if(pts.every(Boolean)){poly(pts);g.fill();g.stroke()}}}
 
 if(canRotateBlueprint(mode)){let a=rotation*Math.PI/2,dx=Math.sin(a),dz=Math.cos(a),reach=q+(sizedPath(mode)?pathSize-1:0),base=p([x+dx*(reach+.18),Math.max(y,ground(Math.round(x+dx*(reach+.18)),Math.round(z+dz*(reach+.18))))+.14,z+dz*(reach+.18)]),tip=p([x+dx*(reach+1.35),Math.max(y,ground(Math.round(x+dx*(reach+1.35)),Math.round(z+dz*(reach+1.35))))+.14,z+dz*(reach+1.35)]);if(base&&tip){let vx=tip[0]-base[0],vy=tip[1]-base[1],len=Math.hypot(vx,vy);if(len>1){vx/=len;vy/=len;let L=Math.max(24,Math.min(48,len)),tx=base[0]+vx*L,ty=base[1]+vy*L,head=12,wide=9;g.save();g.lineCap='round';g.lineJoin='round';g.strokeStyle='#18251c';g.lineWidth=9;g.beginPath();g.moveTo(base[0],base[1]);g.lineTo(tx-vx*5,ty-vy*5);g.stroke();g.strokeStyle='#fff1a3';g.lineWidth=5;g.stroke();poly([[tx,ty],[tx-vx*head-vy*wide,ty-vy*head+vx*wide],[tx-vx*head+vy*wide,ty-vy*head-vx*wide]]);g.fillStyle='#fff1a3';g.fill();g.strokeStyle='#18251c';g.lineWidth=2;g.stroke();g.restore()}}}
-let status=$('placementStatus');if(status&&!roadBatch()){status.textContent=(err|| (moveId!==null?'Ready to move':lineTool()?'Click to place · drag to draw':'Ready to build'))+(netherBuildWarning(mode)?' · '+netherBuildWarning(mode):'')+(moveId===null?' · '+(costText(sizedPath(mode)?pathCost(mode):localConstructionQuote(mode,{x,z}))||'No material cost')+growthPriceLabel(mode,{x,z}):'');status.style.color=ok?'#cbe2a4':'#ff9389'}}
+const mineIssue=mode==='mine'?minePlacementIssue({x,z},err,buildings().find(b=>b.id===moveId),rotation):null;
+ if(mineIssue){
+  const {x:X,z:Z}=mineIssue.tile,Y=Math.max(-.42,ground(X,Z))+.12;
+  const pts=[[-.48,-.48],[.48,-.48],[.48,.48],[-.48,.48]].map(([a,b])=>p([X+a,Y,Z+b]));
+  if(pts.every(Boolean)){g.save();g.lineWidth=2.4;g.fillStyle='#e86f5355';g.strokeStyle='#ff9b7f';poly(pts);g.fill();g.stroke();g.restore()}
+ }
+ let status=$('placementStatus');if(status&&!roadBatch()){status.textContent=(mineIssue?.text||err|| (moveId!==null?'Ready to move':lineTool()?'Click to place · drag to draw':'Ready to build'))+(netherBuildWarning(mode)?' · '+netherBuildWarning(mode):'')+(moveId===null?' · '+(costText(sizedPath(mode)?pathCost(mode):localConstructionQuote(mode,{x,z}))||'No material cost')+growthPriceLabel(mode,{x,z}):'');status.style.color=ok?'#cbe2a4':'#ff9389'}}
 function placementGeometry(x,z){let y=foundationHeight(x,z,specs[mode].size);return batches(()=>{if(mode==='ruinmove'){drawRestoredWatchtower({x,z,rotation})}else if(mode==='townmove'){let p={x,z,rotation,preview:true},b=civicCore();camp(p,!!b);if(b){let q=townLocal(0,-.35,p);modelBuilding({...b,...q,rotation,previewTown:p})}}else if(specs[mode].cat==='Roads'&&!['sign','harbor'].includes(mode)){if(ROAD_TYPES.has(mode)){for(let cell of sizedPath(mode)?pathCells(x,z):[{x,z}])roadSurface({type:mode,...cell})}else if(isBridge(mode))bridgeSurface({x,z,type:mode});else cube(x,y+.08,z,.91,.12,.91,'#a98452')}else {let source=moveId===null?null:buildings().find(b=>b.id===moveId);let preview={...source,id:source?.id??0,type:mode,x,z,realm:R(),progress:1,hp:source?.hp??100,level:source?.level??1,rotation,style:mode==='house'?(source?.style??cottagePlacementStyle()):source?.style};modelBuilding(preview);if(['pen','farm','melon'].includes(mode))gateLeaves(preview,0)}})}
 let placementMeshKey='',placementMeshRenderer=null,placementMeshData=null;
 function placementKey(p){return [R(),mode,p.x,p.z,rotation,pathSize,moveId,pendingCottageStyle,navRevision].join('|')}
