@@ -203,7 +203,11 @@ for(const [kind,viewport,mobile,firstRole,resource] of [
 
  if(resource==='generated'&&mobile){
   const compact=await p.locator('#tutorialWorldMarker').evaluate(m=>({compact:m.classList.contains('starter-marker-compact'),width:m.getBoundingClientRect().width,clickable:getComputedStyle(m).pointerEvents}));
-  assert.equal(compact.compact,true,JSON.stringify(compact));assert.ok(compact.width<30);assert.equal(compact.clickable,'none');
+  // The marker shrinks only if its full label would overlap HUD controls.
+  // Either layout must leave the actual resource clickable, as tested below.
+  if(compact.compact)assert.ok(compact.width<30,JSON.stringify(compact));
+  else assert.ok(compact.width>30&&compact.width<135,JSON.stringify(compact));
+  assert.equal(compact.clickable,'none');
  }
  const point=await p.evaluate(()=>{
   const obs=starterObstacle(),r=canvas.getBoundingClientRect(),project=projectionOverlay(r.width,r.height);

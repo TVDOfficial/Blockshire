@@ -59,6 +59,11 @@ async function chapterOneComplete(p){
   renderUI();
  });
 }
+async function riverQuestComplete(p){
+ await p.waitForFunction(()=>!!riverRuin());
+ // The real bridge and either ruin outcome are covered in river-ruin.test.
+ await p.evaluate(()=>{riverRuin().restored=true;renderUI()});
+}
 for(const mobile of [false,true])test('Town Hall to real Adviser appointment and persistent completion '+(mobile?'on phone':'on desktop'),async t=>{
  const {p,errors}=await launch(t,mobile);
  const act=h=>mobile?h.tap():h.click();
@@ -74,6 +79,7 @@ for(const mobile of [false,true])test('Town Hall to real Adviser appointment and
  assert(await p.evaluate(()=>!!civicCore()&&!complete(civicCore())));
  assert.equal(await questButton(p,'tracker').count(),0);
  await p.evaluate(()=>{finishBuilding(civicCore());if(selected)selected=null;renderUI()});
+ await riverQuestComplete(p);
  await p.getByRole('button',{name:'Build',exact:true}).click();
  await act(p.locator('button.build-shortcut').filter({hasText:'Town Hall'}));
  await p.getByText('Next: Village',{exact:true}).waitFor();
@@ -162,6 +168,7 @@ test('Town Hall rank card reviews real missing requirements and promotes to Town
  assert.equal(await p.evaluate(()=>kingdomState().rank),0);
  await p.keyboard.press('Escape');
  await chapterOneComplete(p);
+ await riverQuestComplete(p);
  await hall();await p.getByRole('button',{name:'Proclaim Village',exact:true}).click();
  await hall();
  await p.getByRole('button',{name:'Review Town requirements'}).waitFor();

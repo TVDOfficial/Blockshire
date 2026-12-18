@@ -39,6 +39,8 @@ test('Village quest, chest and Build catalogue share one persistent collection',
   await page.evaluate(()=>{speed=0;closeModal();renderUI()});
  };
  await load();
+ await page.waitForFunction(()=>!!riverRuin());
+ await page.evaluate(()=>{riverRuin().restored=true;saveGame(true);renderUI()});
  const questButton=()=>page.getByRole('button',{name:/Become a Village/});
  const openQuest=async done=>{
   const journal=page.getByRole('button',{name:'Open quest journal'});

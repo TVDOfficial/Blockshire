@@ -38,8 +38,8 @@ const femaleNames=['Mira','Willow','Hazel','Ada','Luna','Iris','Sage','Clover','
 function identity(){let gender=Math.random()<.5?'female':'male',pool=gender==='female'?femaleNames:maleNames;return {gender,name:pool[Math.floor(Math.random()*pool.length)],hairStyle:Math.floor(Math.random()*3),hairColor:Math.floor(Math.random()*5),skinTone:Math.floor(Math.random()*5)}}
 function ensureIdentity(w){if(!w.gender)w.gender=femaleNames.includes((w.name||'').split(' ')[0])?'female':'male';w.hairStyle??=w.id%3;w.hairColor??=w.id%5;w.skinTone??=w.id%5;w.name??=(w.gender==='female'?femaleNames:maleNames)[w.id%12];return w}
 function newWorker(i=0,realm='Overworld'){return {id:i+1,...identity(),homeId:null,partnerId:null,parents:[],children:[],ageStage:'adult',x:0,z:1+i%3,role:'Idle',phase:'seek',timer:0,carry:null,target:null,hp:100,realm,equip:false,patrol:0}}
-function initial(){return {version:2,terrainVersion:2,netherPoolsVersion:1,growthVersion:1,visitVersion:1,clockVersion:1,autoSkipNight:false,governance:{mayorId:null,policies:{},next:0,actions:[]},incoming:null,arrivalDue:null,trader:null,tutorialTraderUsed:false,r:{wood:0,stone:0,food:8,ore:0,redstone:0,gold:25,emerald:0,quartz:0,gems:0,gear:0,arrows:0,animals:0},workers:[newWorker()],buildings:[],roads:[],owned:{Overworld:['0,0'],Nether:['0,0'],End:['0,0']},depleted:{},terrainEdits:{},cleared:{},clearingMigrated:{},realm:'Overworld',time:8,day:1,elapsed:0,nextMerchant:170+Math.random()*60,nextEvent:1170+Math.random()*390,events:[],log:['A new settler arrived with 8 food and 25 gold. Gather timber and stone to build a home.'],seq:1,unlocks:['Overworld'],kills:0,harvest:0,patrol:[],lastRecruit:0}}
-let S=initial();try{const raw=localStorage.getItem(KEY),save=JSON.parse(raw);if(save?.version===2&&Array.isArray(save.workers)&&save.workers.length&&Array.isArray(save.owned?.Overworld)){const base=initial();S={...base,...save,terrainVersion:save.terrainVersion??1,netherPoolsVersion:save.netherPoolsVersion===1?1:0,growthVersion:save.growthVersion,visitVersion:save.visitVersion,clockVersion:save.clockVersion,r:{...base.r,...save.r},owned:{...base.owned,...save.owned}};if(!['Overworld','Nether','End'].includes(S.realm))S.realm='Overworld';S.buildings=(Array.isArray(S.buildings)?S.buildings:[]).filter(b=>b&&specs[b.type]&&Number.isFinite(b.x)&&Number.isFinite(b.z));for(let k of ['roads','events','log','patrol','unlocks'])if(!Array.isArray(S[k]))S[k]=base[k];if(!S.depleted||typeof S.depleted!=='object')S.depleted={};for(let w of S.workers){if(!roles.includes(w.role))w.role='Idle';if(!Number.isFinite(w.x)||!Number.isFinite(w.z)){w.x=0;w.z=1}}}}catch(e){console.warn('Save could not be read',e)};let speed=1,tab='Village',mode=null,selected=null,hover=null,cover=false,hd=true,auto=false,dirty=true,terrainDirty=true,objectsDirty=true,uiDirty=true,toastUntil=0,fx=[],last=performance.now(),saveAt=0,uiAt=0;
+function initial(){return {version:2,riverStory:{revision:1,grandfathered:false},terrainVersion:2,netherPoolsVersion:1,growthVersion:1,visitVersion:1,clockVersion:1,autoSkipNight:false,governance:{mayorId:null,policies:{},next:0,actions:[]},incoming:null,arrivalDue:null,trader:null,tutorialTraderUsed:false,r:{wood:0,stone:0,food:8,ore:0,redstone:0,gold:25,emerald:0,quartz:0,gems:0,gear:0,arrows:0,animals:0},workers:[newWorker()],buildings:[],roads:[],owned:{Overworld:['0,0'],Nether:['0,0'],End:['0,0']},depleted:{},terrainEdits:{},cleared:{},clearingMigrated:{},realm:'Overworld',time:8,day:1,elapsed:0,nextMerchant:170+Math.random()*60,nextEvent:1170+Math.random()*390,events:[],log:['A new settler arrived with 8 food and 25 gold. Gather timber and stone to build a home.'],seq:1,unlocks:['Overworld'],kills:0,harvest:0,patrol:[],lastRecruit:0}}
+let S=initial();try{const raw=localStorage.getItem(KEY),save=JSON.parse(raw);if(save?.version===2&&Array.isArray(save.workers)&&save.workers.length&&Array.isArray(save.owned?.Overworld)){const base=initial();S={...base,...save,riverStory:save.riverStory,terrainVersion:save.terrainVersion??1,netherPoolsVersion:save.netherPoolsVersion===1?1:0,growthVersion:save.growthVersion,visitVersion:save.visitVersion,clockVersion:save.clockVersion,r:{...base.r,...save.r},owned:{...base.owned,...save.owned}};if(!['Overworld','Nether','End'].includes(S.realm))S.realm='Overworld';S.buildings=(Array.isArray(S.buildings)?S.buildings:[]).filter(b=>b&&specs[b.type]&&Number.isFinite(b.x)&&Number.isFinite(b.z));for(let k of ['roads','events','log','patrol','unlocks'])if(!Array.isArray(S[k]))S[k]=base[k];if(!S.depleted||typeof S.depleted!=='object')S.depleted={};for(let w of S.workers){if(!roles.includes(w.role))w.role='Idle';if(!Number.isFinite(w.x)||!Number.isFinite(w.z)){w.x=0;w.z=1}}}}catch(e){console.warn('Save could not be read',e)};let speed=1,tab='Village',mode=null,selected=null,hover=null,cover=false,hd=true,auto=false,dirty=true,terrainDirty=true,objectsDirty=true,uiDirty=true,toastUntil=0,fx=[],last=performance.now(),saveAt=0,uiAt=0;
 const R=()=>S.realm, own=(x,z)=>S.owned[R()].includes(tile(x,z)), tile=(x,z)=>`${Math.floor((x+8)/16)},${Math.floor((z+8)/16)}`, tilecenter=k=>k.split(',').map(n=>Number(n)*16), inside=(x,z)=>x>=MIN&&x<MAX&&z>=MIN&&z<MAX, onrealm=o=>o.realm===R(), complete=b=>b.hp>0&&b.progress>=1, buildings=()=>S.buildings.filter(onrealm), workers=()=>S.workers.filter(onrealm), has=t=>buildings().some(b=>(b.type===t||t==='hall'&&b.type==='civic')&&complete(b)), can=c=>Object.entries(c).every(([k,v])=>(S.r[k]||0)>=v), pay=c=>Object.entries(c).forEach(([k,v])=>S.r[k]-=v), add=(k,v)=>storeResource(k,v), housing=()=>S.buildings.filter(b=>b.type==='house'&&complete(b)).length, capacity=()=>housing(), tier=()=>RANKS[kingdomState().rank].name;
 let lastRecoverySave=0,loadingReplacementSave=false;function log(s){debugLog('game',s);S.log.unshift(s);S.log=S.log.slice(0,12);uiDirty=true}function toast(s){$('toast').hidden=false;$('toast').textContent=s;toastUntil=performance.now()+4500}function saveGame(silent=false){if(loadingReplacementSave)return;try{S.offlineAt=awaySince??Date.now();S.offlineEligible=awaySince!==null?awayEligible:backgroundEnabled&&speed>0;let data=JSON.stringify(S);if(!silent||lastRecoverySave===0||S.elapsed<lastRecoverySave||S.elapsed-lastRecoverySave>=120){let previous=localStorage.getItem(KEY);if(previous){try{localStorage.setItem(KEY+'-recovery',previous)}catch(e){}}lastRecoverySave=Math.max(.001,S.elapsed)}localStorage.setItem(KEY,data);if(!silent)toast('Kingdom saved in this browser.')}catch(e){if(!silent)toast('Browser storage unavailable.')}}
 function hash(x,z,s=0){let n=Math.imul(x+4096,374761393)+Math.imul(z+4096,668265263)+Math.imul(s+17,1274126177);n=Math.imul(n^(n>>>13),1274126177);return ((n^(n>>>16))>>>0)/4294967296}
@@ -166,7 +166,7 @@ function doorPlacementError(site,ignore=null,ignoreCamp=false){
  if(site.rotation!==null&&!NO_FRONT_DOOR.has(site.type)&&!usableDoorLanding(site,ignore,null,ignoreCamp))return 'Leave one clear block in front of the '+specs[site.type].name+' entrance';
  return '';
 }
-function canBuild(type,x,z,ignore=null,plannedClear=null,orientation=0){if(type==='townmove')return townMoveError(x,z);if(type==='civic'||type==='hall'&&R()==='Overworld'&&!ignore)return 'Upgrade the town square instead';if(type==='outpost'&&buildings().filter(b=>b.type==='outpost'&&b.hp>0&&b!==ignore).concat([townPosition()]).some(c=>tile(c.x,c.z)===tile(x,z)||dist2(c,{x,z})<12))return 'Choose another plot at least 12 blocks from a settlement';if(['castle','palace'].includes(type)&&buildings().some(b=>b!==ignore&&b.type===type&&b.hp>0))return 'Only one royal seat of this type';let t=specs[type],s=t.size/2-.03,locked=techLocked(type);if(locked&&!ignore)return locked;if(!ignore){let limit=buildLimit(type);if(limit)return limit;}if(['fishdock','harbor'].includes(type)&&(R()!=='Overworld'||!shoreDirection(x,z)))return 'Place on a dry riverbank';if(!footprintOwned(x,z,t.size))return 'Footprint crosses unclaimed land';let cells=footprintCells(x,z,t.size);for(let p of cells)if(!isBridge(type)&&wet(p.x,p.z))return 'Footprint overlaps water';let center=townPosition(),radius=R()==='Overworld'&&S.townPosition?2:1.5;if(Math.abs(x-center.x)<radius+s&&Math.abs(z-center.z)<radius+s)return 'Keep the supply camp accessible';if(buildings().some(b=>b!==ignore&&b.hp>0&&Math.abs(b.x-x)<(specs[b.type].size+t.size)/2-PLACE_EPS&&Math.abs(b.z-z)<(specs[b.type].size+t.size)/2-PLACE_EPS))return 'Space occupied';if(discoveries().some(d=>d.landmark&&d.realm===R()&&Math.abs(d.x-x)<s+.85&&Math.abs(d.z-z)<s+.85))return 'Preserve the landmark site';if(t.cat!=='Roads'&&S.roads.some(r=>r.realm===R()&&Math.abs(r.x-x)<(t.size+1)/2-PLACE_EPS&&Math.abs(r.z-z)<(t.size+1)/2-PLACE_EPS))return 'Keep existing roads clear';if(t.cat==='Roads'&&S.roads.some(r=>r.realm===R()&&r.x===x&&r.z===z&&((r.type===type&&!isBridge(type)||isBridge(type)&&r.type==='bridge'&&(r.material||'bridge')===type)||['sign','harbor'].includes(type))))return 'Already built';if(t.cat==='Realms'&&!has('hall'))return 'Build a town hall first';if(makeNodes(R()).some(n=>n.id!==plannedClear&&n.type!=='animals'&&!resourceHidden(n)&&(!S.depleted[n.id]||n.type==='wood'&&growStage(n)>0)&&!blocked(n.x,n.z)&&Math.abs(n.x-x)<s+.25&&Math.abs(n.z-z)<s+.25))return 'Clear trees and rocks first';let doorError=doorPlacementError({type,x,z,rotation:orientation},ignore);if(doorError)return doorError;if(!ignore&&!can(t.cost))return 'Not enough resources';return ''}
+function canBuild(type,x,z,ignore=null,plannedClear=null,orientation=0){if(type==='townmove')return townMoveError(x,z);if(type==='civic'||type==='hall'&&R()==='Overworld'&&!ignore)return 'Upgrade the town square instead';if(type==='outpost'&&buildings().filter(b=>b.type==='outpost'&&b.hp>0&&b!==ignore).concat([townPosition()]).some(c=>tile(c.x,c.z)===tile(x,z)||dist2(c,{x,z})<12))return 'Choose another plot at least 12 blocks from a settlement';if(['castle','palace'].includes(type)&&buildings().some(b=>b!==ignore&&b.type===type&&b.hp>0))return 'Only one royal seat of this type';let t=specs[type],s=t.size/2-.03,locked=techLocked(type);if(locked&&!ignore)return locked;if(!ignore){let limit=buildLimit(type);if(limit)return limit;}if(['fishdock','harbor'].includes(type)&&(R()!=='Overworld'||!shoreDirection(x,z)))return 'Place on a dry riverbank';if(!footprintOwned(x,z,t.size))return 'Footprint crosses unclaimed land';let cells=footprintCells(x,z,t.size);for(let p of cells)if(!isBridge(type)&&wet(p.x,p.z))return 'Footprint overlaps water';let center=townPosition(),radius=R()==='Overworld'&&S.townPosition?2:1.5;if(Math.abs(x-center.x)<radius+s&&Math.abs(z-center.z)<radius+s)return 'Keep the supply camp accessible';if(buildings().some(b=>b!==ignore&&b.hp>0&&Math.abs(b.x-x)<(specs[b.type].size+t.size)/2-PLACE_EPS&&Math.abs(b.z-z)<(specs[b.type].size+t.size)/2-PLACE_EPS))return 'Space occupied';if(discoveries().some(d=>d.landmark&&!d.dismantled&&d.realm===R()&&Math.abs(d.x-x)<s+.85&&Math.abs(d.z-z)<s+.85))return 'Preserve the landmark site';if(t.cat!=='Roads'&&S.roads.some(r=>r.realm===R()&&Math.abs(r.x-x)<(t.size+1)/2-PLACE_EPS&&Math.abs(r.z-z)<(t.size+1)/2-PLACE_EPS))return 'Keep existing roads clear';if(t.cat==='Roads'&&S.roads.some(r=>r.realm===R()&&r.x===x&&r.z===z&&((r.type===type&&!isBridge(type)||isBridge(type)&&r.type==='bridge'&&(r.material||'bridge')===type)||['sign','harbor'].includes(type))))return 'Already built';if(t.cat==='Realms'&&!has('hall'))return 'Build a town hall first';if(makeNodes(R()).some(n=>n.id!==plannedClear&&n.type!=='animals'&&!resourceHidden(n)&&(!S.depleted[n.id]||n.type==='wood'&&growStage(n)>0)&&!blocked(n.x,n.z)&&Math.abs(n.x-x)<s+.25&&Math.abs(n.z-z)<s+.25))return 'Clear trees and rocks first';let doorError=doorPlacementError({type,x,z,rotation:orientation},ignore);if(doorError)return doorError;if(!ignore&&!can(t.cost))return 'Not enough resources';return ''}
 let navRevision=Date.now();
 function flattenError(x,z,size=flattenBrush){
  let radius=(size-1)/2;
@@ -2221,7 +2221,7 @@ const CHAPTERS=[
  {name:'V · The Kingdom',population:150,plots:100,homes:100,production:32,unlocks:['palace']},
  {name:'VI · The Empire',population:300,plots:225,homes:200,production:64,unlocks:[]}
 ];
-function chapterIndex(){let g=S.progression??={chapter:0,goals:{}};g.goals??={};for(let goal of chapterGoals)if(goal.done()&&!g.goals[goal.id]){g.goals[goal.id]=true;debugLog('quest','Objective completed',{id:goal.id,title:goal.title})}let c=globalCivic(),rank=kingdomState().rank,earned=chapterGoals.every(q=>g.goals[q.id])?1:0;if(c&&levelOf(c)>=2&&rank>=1)earned=Math.max(earned,2);if(c&&levelOf(c)>=3&&rank>=2)earned=Math.max(earned,3);if(rank>=4)earned=4;if(rank>=5)earned=5;g.chapter=Math.max(clamp(g.chapter||0,0,5),earned);return g.chapter}
+function chapterIndex(){let g=S.progression??={chapter:0,goals:{}};g.goals??={};for(let goal of chapterGoals)if(goal.done()&&!g.goals[goal.id]){g.goals[goal.id]=true;debugLog('quest','Objective completed',{id:goal.id,title:goal.title})}let c=globalCivic(),rank=kingdomState().rank,earned=chapterGoals.every(q=>g.goals[q.id])?1:0;if(c&&levelOf(c)>=2&&rank>=1&&riverStoryComplete())earned=Math.max(earned,2);if(c&&levelOf(c)>=3&&rank>=2&&riverStoryComplete())earned=Math.max(earned,3);if(rank>=4)earned=4;if(rank>=5)earned=5;g.chapter=Math.max(clamp(g.chapter||0,0,5),earned);return g.chapter}
 function progressLimits(){return CHAPTERS[chapterIndex()]}
 function progressLock(type){if(type==='cobblebridge')return progressLock('cobble')||progressLock('bridge');if(type==='quartzbridge')return progressLock('quartz')||progressLock('bridge');let advanced=advancedLock(type);if(advanced)return advanced;if(!specs[type]||['townmove','civic','hall'].includes(type))return '';let c=chapterIndex(),unlock=CHAPTERS.findIndex(ch=>ch.unlocks.includes(type));if(unlock>c)return 'Unlocks in Chapter '+CHAPTERS[unlock].name;if(c===0){if(type==='storage'&&R()==='Overworld'&&storageQuestOffered())return '';let g=S.progression.goals,need=type==='house'?['resources']:['farm','fishdock','mine','storage','lumber','well'].includes(type)?['cottage']:['barracks','tower','wall','gate'].includes(type)?['settler','farm','territory']:['road','bridge','lamp','bench'].includes(type)?['cottage']:[];let missing=need.find(id=>!g[id]);if(missing)return 'Complete: '+chapterGoals.find(q=>q.id===missing).title}return ''}
 function buildLimit(type,count=1){if(R()!=='Overworld')return '';let p=progressLimits(),earlyDepot=type==='storage'&&storageQuestOffered()&&S.progression.chapter===0&&!S.progression.goals.cottage,max=(type==='ironfarm'||earlyDepot)?1:type==='house'?p.homes:specs[type]?.cat==='Production'?p.production:type==='barracks'||type==='tower'||type==='ballista'?p.production:Infinity;if(!Number.isFinite(max))return '';let used=buildings().filter(b=>b.type===type&&b.hp>0).length;return used+count>max?'Chapter limit: '+max+' '+specs[type].name+' buildings':''}
@@ -2293,6 +2293,7 @@ window.openAssistantQuest=()=>{
    '<p>Choose an adult villager to handle routine jobs under the policies you set. You stay in charge, and this quest is not required for the story.</p>'+
    (ready?'<p>At your current rank this role is called <b>'+title+'</b>. Pick a villager and select Appoint.</p><button class="gold" onclick="openAssistantQuestAppointment()">Open '+title+' &amp; policies</button>':
     '<div class="goal-req '+(hall?'good':'')+'">'+(hall?'✓ ':'○ ')+'Complete Town Hall Level 1</div>'+
+    (hall&&!riverStoryComplete()?'<div class="goal-req">○ Complete Across the River</div>':'')+
     '<div class="goal-req '+(village?'good':'')+'">'+(village?'✓ ':'○ ')+'Proclaim Village rank</div>'+
     (R()==='Overworld'?(!hall?'<button class="gold" onclick="questNavigate(&quot;town&quot;)">View Town Square</button>':'<button class="gold" onclick="questNavigate(&quot;rank&quot;)">View Village requirements</button>'):'<p class="muted">Return to the Overworld to appoint someone.</p>')))+
   ' <button onclick="openObjectives()">‹ Quest journal</button>');
@@ -2356,6 +2357,7 @@ function storyQuests(){
  let region=rank>=1?regionalWorld():null,discovered=region&&(region.explored?.length||region.factions.some(f=>f.discovered)),scouts=region?activeRegionalScouts().filter(e=>!e.recalled):[],eta=scouts.length?Math.min(...scouts.map(scoutEta)):0;
  let later=[
  q('hall',1,'Establish your Town Hall',lv>=1,'Civic building · '+lv+'/1','Select Town Square, meet the requirements and commission the upgrade.','town','Town Square'),
+ ...(lv>=1&&!riverStoryState().grandfathered?[riverStoryQuest(q)]:[]),
  q('village',1,'Become a Village',rank>=1,'Kingdom rank','Review the requirements and proclaim Village rank.','rank','View requirements'),
  q('scout',1,scouts.length?'Wait for a scout report':'Send a scout beyond the borders',discovered||!!p.scoutGuideDone,scouts.length?scouts.length+' out scouting · '+scoutEtaLabel(eta):'Exploration',scouts.length?'Keep the game running while your scout explores and returns. Discoveries appear when the scout gets home.':'Dispatch an adult scout. New settlements remain hidden until the scout returns.',scouts.length?'scoutStatus':'scout',scouts.length?'View scouts':'Dispatch scout'),
  q('grand',1,'Upgrade to Grand Town Hall',lv>=2,'Civic level '+lv+'/2','Upgrade the Town Hall to grow the population limit.','town','Town Hall'),
@@ -2381,11 +2383,11 @@ function returnToTownForQuest(){
  if(!player)return;
  playerStop();toast('Back in town view for this quest')
 }
-function questNavigate(action){closeModal();if(action==='town'){returnToTownForQuest();return window.selectTownCore()}if(action==='clearObstacle'){const n=starterObstacle();if(n)onboardingAction({kind:'clearObstacle',node:n});return}if(action==='rank')return window.openKingdom();if(action==='mayor')return window.openGovernance();if(action==='scout'||action==='scoutStatus')return window.openRegionalWorld(action==='scoutStatus');return window.goalAction(action)}
+function questNavigate(action){closeModal();if(action==='town'){returnToTownForQuest();return window.selectTownCore()}if(action==='clearObstacle'){const n=starterObstacle();if(n)onboardingAction({kind:'clearObstacle',node:n});return}if(action==='riverRuin')return window.openRiverRuinQuest();if(action==='riverBank')return window.focusRiverRuinBank();if(action==='riverFind')return window.focusDiscovery(riverRuin()?.id);if(action==='rank')return window.openKingdom();if(action==='mayor')return window.openGovernance();if(action==='scout'||action==='scoutStatus')return window.openRegionalWorld(action==='scoutStatus');return window.goalAction(action)}
 window.questNavigate=questNavigate;
 window.questGuideAction=()=>{let q=activeQuest();if(q)window.openStoryQuest(q.id);else window.openObjectives()};
 window.questQuickAction=()=>{let q=activeQuest();if(onboardingAction(onboardingPlan(q)))return;let w=firstGatherer();if(q?.id==='resources'&&w){closeModal();returnToTownForQuest();return window.focusWorker(w.id)}if(q)questNavigate(q.action);else window.openKingdom()};
-window.openStoryQuest=id=>{let q=storyQuests().find(q=>q.id===id);if(!q)return;if(q.original)return openGoal(id);let reward=q.id==='village'?villageBlueprintReward():'';let req=q.action==='rank'&&kingdomState().rank<5?rankRequirements(kingdomState().rank+1):q.action==='town'?civicRequirements(civicCore()):[];modal('<div class="eyebrow">Chapter '+(q.chapter+1)+' · Quest guide</div><h1>'+escapeText(q.title)+'</h1><div class="goal-progress '+(q.done?'good':'')+'">'+(q.done?'✓ Completed':escapeText(q.detail))+'</div><p>'+escapeText(q.hint)+'</p>'+reward+(!q.done&&req.length?'<h3>Requirements</h3>'+req.map(r=>'<div class="goal-req '+(r.ok?'good':'')+'">'+(r.ok?'✓ ':'○ ')+escapeText(r.text)+'</div>').join(''):'')+(!q.done?'<button class="gold" onclick="questNavigate(\''+q.action+'\')">'+escapeText(q.label)+'</button>':'')+' <button onclick="openObjectives()">Quest journal</button>')};
+window.openStoryQuest=id=>{let q=storyQuests().find(q=>q.id===id);if(!q)return;if(q.original)return openGoal(id);if(q.id==='riverRuin')return window.openRiverRuinQuest();let reward=q.id==='village'?villageBlueprintReward():'';let req=q.action==='rank'&&kingdomState().rank<5?rankRequirements(kingdomState().rank+1):q.action==='town'?civicRequirements(civicCore()):[];modal('<div class="eyebrow">Chapter '+(q.chapter+1)+' · Quest guide</div><h1>'+escapeText(q.title)+'</h1><div class="goal-progress '+(q.done?'good':'')+'">'+(q.done?'✓ Completed':escapeText(q.detail))+'</div><p>'+escapeText(q.hint)+'</p>'+reward+(!q.done&&req.length?'<h3>Requirements</h3>'+req.map(r=>'<div class="goal-req '+(r.ok?'good':'')+'">'+(r.ok?'✓ ':'○ ')+escapeText(r.text)+'</div>').join(''):'')+(!q.done?'<button class="gold" onclick="questNavigate(\''+q.action+'\')">'+escapeText(q.label)+'</button>':'')+' <button onclick="openObjectives()">Quest journal</button>')};
 
 
 
@@ -2479,8 +2481,35 @@ function tutorialClear(){tutorialMark(null);tutorialWorldPoint=null;let marker=$
 function tutorialMobile(){return matchMedia('(pointer:coarse), (max-width:740px)').matches}
 function tutorialPoint(p,label,height=1){if(!p||!Number.isFinite(p.x)||!Number.isFinite(p.z))return;tutorialWorldPoint=[p.x,ground(p.x,p.z)+height,p.z];tutorialWorldLabel=label}
 function tutorialRectOverlaps(a,b,pad=6){return a.left<b.right+pad&&a.right>b.left-pad&&a.top<b.bottom+pad&&a.bottom>b.top-pad}
+let riverBankMarkerUntil=0,riverMarkerState=null,riverLandmarkMarker=null,riverCrossingMarker=null;
+function riverWorldMarkers(){
+ const d=R()==='Overworld'?riverRuin():null,show=d&&!d.dismantled&&!d.restored&&!player&&!$('modal').classList.contains('show')&&!expandMode&&!flattenMode;
+ if(!riverLandmarkMarker&&show){
+  const create=name=>{
+   const el=document.createElement('span');
+   el.className='river-narrative-marker';el.textContent=name;el.hidden=true;document.body.append(el);
+   return el
+  };
+  riverLandmarkMarker=create('Ruined watchtower');
+  riverCrossingMarker=create('Suggested crossing');
+ }
+ if(!riverLandmarkMarker)return;
+ if(!show){riverLandmarkMarker.hidden=riverCrossingMarker.hidden=true;return}
+ if(riverMarkerState!==S){riverMarkerState=S;riverBankMarkerUntil=0}
+ const r=canvas.getBoundingClientRect(),project=projectionOverlay(r.width,r.height);
+ const ui=Array.from(document.querySelectorAll('.top>.panel,#questGuide,#tutorialHint,#mobileNav,#right.show,#left.show,#buildDock.mobile-open,#managementDock.mobile-open,#worldToolBar,#placementControls')).filter(tutorialVisible).map(el=>el.getBoundingClientRect());
+ const place=(el,point,h)=>{
+  if(!point){el.hidden=true;return}
+  const p=project([point.x,ground(point.x,point.z)+h,point.z]);
+  if(!p||p[0]<52||p[0]>r.width-52||p[1]<24||p[1]>r.height-34){el.hidden=true;return}
+  el.style.left=(r.left+p[0])+'px';el.style.top=(r.top+p[1])+'px';el.hidden=false;
+  if(ui.some(b=>tutorialRectOverlaps(el.getBoundingClientRect(),b)))el.hidden=true;
+ };
+ place(riverLandmarkMarker,d,3.85);
+ place(riverCrossingMarker,performance.now()<riverBankMarkerUntil||mode&&isBridge(mode)?d.bridgeHint:null,1);
+}
 function tutorialFrame(t){
- if(t-tutorialFrameAt<55)return;tutorialFrameAt=t;
+ if(t-tutorialFrameAt<55)return;tutorialFrameAt=t;riverWorldMarkers();
  let m=$('tutorialWorldMarker');if(!m)return;
  if(!tutorialWorldPoint||tutorialMobile()&&!m.classList.contains('starter-obstacle')||S.progression?.tutorialDismissed&&!explicitStarterMarker||$('modal').classList.contains('show')){m.hidden=true;return}
  let r=canvas.getBoundingClientRect(),p=projectionOverlay(r.width,r.height)(tutorialWorldPoint);if(!p||p[0]<18||p[0]>r.width-18||p[1]<20||p[1]>r.height-30){m.hidden=true;return}
@@ -2640,7 +2669,7 @@ function renderQuestGuide(){let el=$('questGuide');if(!el)return;el.hidden=quest
  let expand=$('expandTool');if(expand)expand.hidden=c===0&&!S.progression.goals.farm;
  let coverage=$('coverage');if(coverage)coverage.hidden=!!techLocked('barracks');
 }
-function renderGoals(){questRefreshAt=performance.now();syncStorageQuest();syncAssistantQuest();renderQuestGuide();tutorialGuide();let c=chapterIndex(),all=storyQuests(),current=activeQuest(),limits=progressLimits(),rows=all.filter(q=>q.chapter<=c&&!q.done),past=all.filter(q=>q.done),row=q=>'<button class="goal-link '+(q.done?'goal-done':q.id===current?.id?'quest-current':'')+'" onclick="openStoryQuest(\''+q.id+'\')"><span class="goal-status">'+(q.done?'✓':'○')+'</span><span>'+escapeText(q.title)+'</span><span class="goal-arrow">›</span></button>';
+function renderGoals(){queueRiverSurvey();questRefreshAt=performance.now();syncStorageQuest();syncAssistantQuest();renderQuestGuide();tutorialGuide();let c=chapterIndex(),all=storyQuests(),current=activeQuest(),limits=progressLimits(),rows=all.filter(q=>q.chapter<=c&&!q.done),past=all.filter(q=>q.done),row=q=>'<button class="goal-link '+(q.done?'goal-done':q.id===current?.id?'quest-current':'')+'" onclick="openStoryQuest(\''+q.id+'\')"><span class="goal-status">'+(q.done?'✓':'○')+'</span><span>'+escapeText(q.title)+'</span><span class="goal-arrow">›</span></button>';
  let html=rows.map(row).join('')+(past.length?'<details class="quest-history"><summary>Completed quests · '+past.length+'</summary>'+past.map(row).join('')+'</details>':'')+'<p class="muted">Population limit '+limits.population+' · Territory limit '+limits.plots+'</p>';
  let el=$('goals');el.parentElement.querySelector('h3').textContent='CHAPTER '+limits.name.toUpperCase();if(renderGoals.last!==html){el.innerHTML=html;renderGoals.last=html}
 }
@@ -2936,6 +2965,7 @@ function drawMap(){
  g.save();g.strokeStyle='#e5d3a8a8';g.lineWidth=Math.max(1,ww*.07);g.lineCap='round';
  for(const road of S.roads){if(!onrealm(road)||!own(road.x,road.z))continue;const px=sx(road.x),py=sz(road.z);g.beginPath();g.moveTo(px-.15,py);g.lineTo(px+.15,py);g.stroke()}g.restore();
  for(const b of buildings()){g.fillStyle=b.fire?'#f66b33':b.hp>0?'#e3c299':'#696761';g.fillRect(sx(b.x)-1.5,sz(b.z)-1.5,3,3)}
+ const ruin=R()==='Overworld'?riverRuin():null;if(ruin&&!ruin.dismantled){const x=sx(ruin.x),y=sz(ruin.z);g.fillStyle='#dfc474';g.strokeStyle='#413b28';g.lineWidth=1.6;g.beginPath();g.moveTo(x,y-5);g.lineTo(x+5,y);g.lineTo(x,y+5);g.lineTo(x-5,y);g.closePath();g.fill();g.stroke()}
  const town=townPosition();g.fillStyle='#f1deb0';g.strokeStyle='#25362a';g.lineWidth=1.5;g.beginPath();g.arc(sx(town.x),sz(town.z),3.8,0,Math.PI*2);g.fill();g.stroke();
  for(const e of S.events.filter(onrealm)){g.fillStyle='#f96955';g.beginPath();g.arc(sx(e.x),sz(e.z),3,0,Math.PI*2);g.fill()}
  if(traderVisible()){let t=S.trader;g.fillStyle='#67dce6';g.strokeStyle='#122329';g.lineWidth=1.5;g.beginPath();g.arc(sx(t.x),sz(t.z),3.5,0,Math.PI*2);g.fill();g.stroke()}
@@ -2947,7 +2977,7 @@ function drawMap(){
   g.beginPath();g.moveTo(0,2);g.lineTo(-3,7);g.lineTo(3,7);g.closePath();g.fill();g.restore()
  }
 }
-$('map').onclick=e=>{revealInspector();let r=e.target.getBoundingClientRect(),x=MIN-.5+(e.clientX-r.left-e.target.clientLeft)/e.target.clientWidth*(MAX-MIN),z=MIN-.5+(e.clientY-r.top-e.target.clientTop)/e.target.clientHeight*(MAX-MIN);if(!expandMode&&traderVisible()&&dist2({x,z},S.trader)<2){focusTrader();return}let k=tile(Math.round(x),Math.round(z));if(!validPlot(k))return;selected={kind:'territory',key:k};mode=null;if(!expandMode){target=[x,0,z];distance=29}renderUI()};$('recruit').onclick=recruit;$('market').onclick=tradeUI;$('realm').onclick=realmUI;$('help').onclick=helpUI;$('save').onclick=()=>saveGame();$('clear').onclick=()=>{if(window.gameHUD){window.gameHUD.dismiss();return}document.activeElement?.blur?.();selected=null;mode=null;overlayKey='';renderUI();renderSelection(true)};document.querySelectorAll('[data-speed]').forEach(b=>b.onclick=()=>{speed=+b.dataset.speed;document.querySelectorAll('[data-speed]').forEach(a=>a.classList.toggle('active',a===b))});function toggleSide(id){if(window.gameHUD){window.gameHUD.toggle(id==='left'?'people':'inspector');return}let e=$(id);if(compactHUD()){e.classList.remove('folded');let opening=!e.classList.contains('show');if(opening)$(id==='left'?'right':'left').classList.remove('show');e.classList.toggle('show',opening)}else e.classList.toggle('folded')} $('peopleToggle').onclick=()=>toggleSide('left');$('inspectToggle').onclick=()=>toggleSide('right');$('hidePeople').onclick=()=>toggleSide('left');$('hideInfo').onclick=()=>toggleSide('right');for(let [button,dock] of [['foldBuild','buildDock'],['foldMap','mapDock']])$(button).onclick=()=>{if(window.gameHUD){window.gameHUD.dismiss();return}$(dock).classList.toggle('folded');$(button).textContent=$(dock).classList.contains('folded')?'+':'−'};
+$('map').onclick=e=>{revealInspector();let r=e.target.getBoundingClientRect(),x=MIN-.5+(e.clientX-r.left-e.target.clientLeft)/e.target.clientWidth*(MAX-MIN),z=MIN-.5+(e.clientY-r.top-e.target.clientTop)/e.target.clientHeight*(MAX-MIN);const ruin=R()==='Overworld'?riverRuin():null;if(!expandMode&&ruin&&!ruin.dismantled&&dist2({x,z},ruin)<2){window.focusDiscovery(ruin.id);return}if(!expandMode&&traderVisible()&&dist2({x,z},S.trader)<2){focusTrader();return}let k=tile(Math.round(x),Math.round(z));if(!validPlot(k))return;selected={kind:'territory',key:k};mode=null;if(!expandMode){target=[x,0,z];distance=29}renderUI()};$('recruit').onclick=recruit;$('market').onclick=tradeUI;$('realm').onclick=realmUI;$('help').onclick=helpUI;$('save').onclick=()=>saveGame();$('clear').onclick=()=>{if(window.gameHUD){window.gameHUD.dismiss();return}document.activeElement?.blur?.();selected=null;mode=null;overlayKey='';renderUI();renderSelection(true)};document.querySelectorAll('[data-speed]').forEach(b=>b.onclick=()=>{speed=+b.dataset.speed;document.querySelectorAll('[data-speed]').forEach(a=>a.classList.toggle('active',a===b))});function toggleSide(id){if(window.gameHUD){window.gameHUD.toggle(id==='left'?'people':'inspector');return}let e=$(id);if(compactHUD()){e.classList.remove('folded');let opening=!e.classList.contains('show');if(opening)$(id==='left'?'right':'left').classList.remove('show');e.classList.toggle('show',opening)}else e.classList.toggle('folded')} $('peopleToggle').onclick=()=>toggleSide('left');$('inspectToggle').onclick=()=>toggleSide('right');$('hidePeople').onclick=()=>toggleSide('left');$('hideInfo').onclick=()=>toggleSide('right');for(let [button,dock] of [['foldBuild','buildDock'],['foldMap','mapDock']])$(button).onclick=()=>{if(window.gameHUD){window.gameHUD.dismiss();return}$(dock).classList.toggle('folded');$(button).textContent=$(dock).classList.contains('folded')?'+':'−'};
 
 // Geometry adapted from the original Blockshire 3D prototype.
 let v=[], seed=2048;const rng=()=>((seed=Math.imul(seed,1664525)+1013904223|0)>>>0)/4294967296;const pick=a=>a[Math.floor(rng()*a.length)];const stableSeed=(x,z,salt=0)=>{seed=(hash(Math.round(x*100),Math.round(z*100),salt)*4294967296)|0};
@@ -4263,7 +4293,7 @@ function playerTitle(rank=kingdomState().rank){return ['Chief','Village Chief','
 function deputyTitle(rank=kingdomState().rank){return rank<2?'Adviser':rank<4?'Deputy Mayor':'Capital Mayor'}
 function royalMonarch(){return kingdomState().rank>=4?{id:'player',name:'You',player:true}:null}
 function rankRequirements(i){let t=RANKS[i],c=globalCivic(),check=(ok,text)=>({ok:!!ok,text}),count=t=>worldBuildings(t).length,guards=adults().filter(w=>w.realm==='Overworld'&&['Guard','Archer'].includes(w.role)).length,req=[check(S.workers.length>=t.pop,S.workers.length+' / '+t.pop+' population'),check(S.owned.Overworld.length>=t.plots,S.owned.Overworld.length+' / '+t.plots+' claimed plots')];
-if(i===1)req.push(check(chapterIndex()>=1,'Complete Chapter I objectives'),check(c,'Completed Town Hall'));
+if(i===1){req.push(check(chapterIndex()>=1,'Complete Chapter I objectives'),check(c,'Completed Town Hall'));if(c)req.push(check(riverStoryComplete(),'Complete Across the River'));}
 if(i===2)req.push(check(c&&levelOf(c)>=2,'Grand Town Hall'),check(count('market'),'Market'),check(count('forge'),'Blacksmith'));
 if(i===3)req.push(check(c&&levelOf(c)>=3,'Civic Palace'),check(count('barracks'),'Barracks'),check(count('wall')+count('gate')>=8,'8 completed wall or gate sections'));
 if(i===4)req.push(check(count('castle'),'Royal Castle'),check(inhabitedSettlements().length>=2,'2 inhabited settlements'),check(guards>=5,guards+' / 5 defenders'));
@@ -5412,7 +5442,7 @@ function toggleExpansion(force){let next=typeof force==='boolean'?force:!expandM
 function toggleFlatten(){stopFollowing();if(expandMode)toggleExpansion(false);let next=!flattenMode;resetTools();flattenMode=next;inspectTool=false;$('inspectTool').classList.remove('active');$('flattenTool').classList.toggle('active',next);$('inspectTool').setAttribute('aria-pressed','false');selected=null;window.gameHUD?.hidePanels();renderUI();if(next)toast('Pick a reference tile, select an area, then Apply.')}window.toggleFlatten=toggleFlatten;
 let inspectTool=false;function toggleInspect(){if(expandMode)toggleExpansion(false);resetTools();inspectTool=!inspectTool;mode=null;hover=null;selected=null;window.gameHUD?.hidePanels();$('inspectTool').classList.toggle('active',inspectTool);$('inspectTool').setAttribute('aria-pressed',String(inspectTool));renderUI();toast(inspectTool?'Inspect mode · click any block, resource or creature':'Inspect mode off')}window.toggleInspect=toggleInspect;
 function pickWorld(cx,cy,reach=Infinity){let ray=screenRay(cx,cy),hits=[];function test(kind,id,x,z,y,rx,rz,height){if(Math.abs(x-ray.eye[0])>reach+rx||Math.abs(z-ray.eye[2])>reach+rz)return;let d=rayBox(ray,[x-rx,y,z-rz],[x+rx,y+height,z+rz]);if(Number.isFinite(d)&&d<=reach)hits.push({kind,id,d})}
-for(let d of discoveries().filter(d=>d.realm===R()&&!d.dismantled&&(d.landmark||!d.claimed)))test('discovery',d.id,d.x,d.z,ground(d.x,d.z),.55,.55,.9);for(let e of S.events.filter(e=>onrealm(e)&&e.hp>0))test('hostile',e.id,e.x,e.z,e.kind==='dragon'?5:ground(Math.round(e.x),Math.round(e.z)),e.kind==='dragon'?2:.5,e.kind==='dragon'?2:.5,e.kind==='dragon'?3:1.9);for(let w of workers()){if(w.sleepState==='indoors'||w.insideMineId||w.insideMayorHall)continue;if(w.sleepState==='camp'){const b=campSleepBounds(w);test('worker',w.id,b.x,b.z,b.y,b.rx,b.rz,b.h);continue}let tower=w.station&&buildings().find(b=>b.id===w.station&&complete(b));let x=tower?tower.x:w.x,z=tower?tower.z:w.z,y=tower?ground(x,z)+3.9:bridgeAt(x,z)?bridgeDeckHeight(x,z):Math.max(-.35,ground(Math.round(x),Math.round(z)));test('worker',w.id,x,z,y,isChild(w)?.30:.45,isChild(w)?.28:.4,isChild(w)?1.15:1.85)}
+for(let d of discoveries().filter(d=>d.realm===R()&&!d.dismantled&&(d.landmark||!d.claimed)))test('discovery',d.id,d.x,d.z,ground(d.x,d.z),.65,.65,d.riverRuin?3.6:.9);for(let e of S.events.filter(e=>onrealm(e)&&e.hp>0))test('hostile',e.id,e.x,e.z,e.kind==='dragon'?5:ground(Math.round(e.x),Math.round(e.z)),e.kind==='dragon'?2:.5,e.kind==='dragon'?2:.5,e.kind==='dragon'?3:1.9);for(let w of workers()){if(w.sleepState==='indoors'||w.insideMineId||w.insideMayorHall)continue;if(w.sleepState==='camp'){const b=campSleepBounds(w);test('worker',w.id,b.x,b.z,b.y,b.rx,b.rz,b.h);continue}let tower=w.station&&buildings().find(b=>b.id===w.station&&complete(b));let x=tower?tower.x:w.x,z=tower?tower.z:w.z,y=tower?ground(x,z)+3.9:bridgeAt(x,z)?bridgeDeckHeight(x,z):Math.max(-.35,ground(Math.round(x),Math.round(z)));test('worker',w.id,x,z,y,isChild(w)?.30:.45,isChild(w)?.28:.4,isChild(w)?1.15:1.85)}
 if(traderVisible()){let t=S.trader;test('trader',t.id,t.x,t.z,Math.max(-.35,ground(Math.round(t.x),Math.round(t.z))),.43,.38,1.85)}
 {let p=campChest();test('chest','camp',p.x,p.z,townHeight(),.51,.51,.72);if(R()==='Overworld'){let c=townPosition(),y=townHeight(),q=S.townPosition?2:1.48;test('town','core',c.x,c.z,y,q,q,.20);if(!civicCore()){for(let [x,z,rx,height] of [[0,.24,.36,.65],[.7,-.7,.36,.6],[-1.5,.8,.19,2.5]]){let p=townLocal(x,z);test('town','core',p.x,p.z,y,rx,rx,height)}}}for(let a of visiblePenLivestock())test('animal',a.id,a.x,a.z,...renderedAnimalBounds(a));for(let n of makeNodes(R())){if(resourceHidden(n)||blocked(n.x,n.z)||n.type==='animals'||S.depleted[n.id]&&n.type!=='wood'||n.type==='wood'&&growStage(n)===0)continue;let tree=n.type==='wood';test('resource',n.id,n.x,n.z,ground(n.x,n.z),tree?.85:.48,tree?.85:.48,tree?3.8:.9)}}
 for(let b of buildings()){let q=specs[b.type].size/2,height=b.hp<=0?.7:!complete(b)?Math.max(.65,b.progress*3):['farm','melon','pen','road','cobble','quartz','bridge','fishdock','redwire','lever'].includes(b.type)?1.0:['tower','ballista','hall'].includes(b.type)?5.5:b.type==='wall'?2.2:b.type==='lamp'?2.5:b.type==='well'?2.8:4.8;test(b.type==='civic'?'town':'building',b.type==='civic'?'core':b.id,b.x,b.z,b.type==='civic'?townHeight():foundationHeight(b.x,b.z,specs[b.type].size),q,q,['civic','castle','palace'].includes(b.type)?7.5:height+Math.max(0,levelOf(b)-1)*.7)}
@@ -6339,11 +6369,23 @@ function advancedModel(b,stage=12){if(!ADV_BUILD[b.type])return false;let {x,z}=
 
 
 function discoveries(){return S.discoveries??=[]}
-function discoverPlot(k){if(R()!=='Overworld'||k==='0,0'||discoveries().some(d=>d.plot===k&&d.realm===R()))return;let [cx,cz]=tilecenter(k),roll=hash(cx,cz,810),first=!discoveries().length;if(!first&&roll>.55)return;let points=[];for(let x=cx-6;x<=cx+6;x++)for(let z=cz-6;z<=cz+6;z++)if(!wet(x,z)&&!blocked(x,z)&&walkable(x,z))points.push({x,z});if(!points.length)return;let p=points[Math.floor(hash(cx,cz,811)*points.length)],kind=first?'Abandoned supply chest':roll<.18?'Ancient relic cache':roll<.35?'Lost merchant supplies':'Forgotten provisions',reward=first?{wood:12,stone:8,gold:20}:roll<.18?{gold:40,emerald:2}:roll<.35?{wood:15,stone:12,gold:15}:{food:25,gold:10};discoveries().push({id:'cache'+S.seq++,plot:k,realm:R(),...p,name:kind,reward,claimed:false,...(!first&&roll<.35?{landmark:roll<.12?1:roll<.23?2:3}:{})});log('Discovered '+kind.toLowerCase()+' in new territory.');objectsDirty=true}
+function discoverPlot(k){if(R()!=='Overworld'||k==='0,0'||discoveries().some(d=>!d.riverRuin&&d.plot===k&&d.realm===R()))return;let [cx,cz]=tilecenter(k),roll=hash(cx,cz,810),first=!discoveries().some(d=>!d.riverRuin);if(!first&&roll>.55)return;let points=[];for(let x=cx-6;x<=cx+6;x++)for(let z=cz-6;z<=cz+6;z++)if(!wet(x,z)&&!blocked(x,z)&&walkable(x,z)&&!discoveries().some(d=>d.realm===R()&&!d.dismantled&&dist2(d,{x,z})<2))points.push({x,z});if(!points.length)return;let p=points[Math.floor(hash(cx,cz,811)*points.length)],kind=first?'Abandoned supply chest':roll<.18?'Ancient relic cache':roll<.35?'Lost merchant supplies':'Forgotten provisions',reward=first?{wood:12,stone:8,gold:20}:roll<.18?{gold:40,emerald:2}:roll<.35?{wood:15,stone:12,gold:15}:{food:25,gold:10};discoveries().push({id:'cache'+S.seq++,plot:k,realm:R(),...p,name:kind,reward,claimed:false,...(!first&&roll<.35?{landmark:roll<.12?1:roll<.23?2:3}:{})});log('Discovered '+kind.toLowerCase()+' in new territory.');objectsDirty=true}
 function drawRuinedLandmark(d){
  const {x,z,landmark}=d,g=ground(x,z);yOffset=g;
  // The existing quest marker/chest and walkable approach stay in front.
- if(landmark===2){
+ if(d.riverRuin){
+  // Exposed corner and ragged stair-step masonry read at normal play zoom.
+  cube(x,.02,z,1.65,.24,1.5,'#78796f','#a6a591');
+  for(let i=0;i<9;i++){
+   const y=.24+i*.34,shade=['#8c9081','#a0a191','#797f73'][i%3];
+   cube(x-.58,y,z-.47,.45,.32,.43,shade,'#b3af98');
+   if(i<6)cube(x-.11,y,z-.47,.49,.32,.43,shade,'#a3a28b');
+   if(i<4)cube(x+.47,y,z-.47,.63,.32,.43,shade,'#a3a28b');
+   if(i<5)cube(x-.58,y,z+.03,.45,.32,.53,shade,'#b3af98');
+  }
+  cube(x-.57,3.29,z-.47,.48,.30,.45,'#777f75','#c3c2a8');
+  cube(x+.46,.23,z+.36,.58,.18,.45,'#969883','#a5ab91');
+ }else if(landmark===2){
   for(let a of [-1,1]){cube(x+a*.64,.01,z,.25,.16,1.33,'#727e71','#8e9686');cube(x+a*.60,.04,z-.55,.32,.30,.30,'#808b7d')}
   cube(x,.02,z-.65,1.05,.22,.28,'#778376','#99a28f');
   cube(x+.43,.31,z-.55,.26,.11,.20,'#899588');
@@ -7296,7 +7338,7 @@ function initPlayerControls(){
 }
 
 function loadingStage(text,percent){let status=$('loadingStatus'),bar=$('loadingProgress');if(status)status.textContent=text;if(bar)bar.style.width=percent+'%'}
-async function boot(){loadingStage('Reading your saved settlement…',18);await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));initPlayerControls();$('toast').hidden=true;$('toast').textContent='';S.diagnosticLog=Array.isArray(S.diagnosticLog)?S.diagnosticLog.slice(-300):[];migrateMayorSigns();worldBounds();if(S.townPosition)home();for(let w of S.workers){cancelHerd(w);clearLeisure(w);delete w.idleUntil;delete w.buildLastMove;delete w.dropChoice;delete w.dropRetry}hd=qualityMode!=='Low';$('quality').textContent=graphicsLabel();syncHousing();syncJobs();governance();S.workers.forEach(w=>{ensureIdentity(w);clearWorkerRoute(w);delete w.jobFailures;delete w.jobRetryAt;delete w.waitReason;delete w.idleGoal;delete w.idleUntil;delete w.buildApproach;delete w.buildRouteRevision});if(S.trader)ensureIdentity(S.trader);migrateClearing();lifeInit();let returnReport=settleOffline();saveGame(true);loadingStage('Preparing villagers and interface…',48);renderTabs();renderUI();await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));loadingStage('Building terrain and starting graphics…',75);await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));try{const started=await tryGPU(true);if(!started){loadingStage('Starting compatibility graphics…',95);const next=makeSoftware();try{primeRenderer(next);switchRenderer(next)}catch(e){next.surface?.remove();throw e}if(!new URLSearchParams(location.search).has('cpu'))showRenderNotice('Compatibility graphics · click FPS for details')}loadingStage('Your settlement is ready',100)}catch(e){console.error(e);$('fatal').style.display='block';$('fatalText').textContent=e.message;return}last=performance.now();requestAnimationFrame(frame);if(document.hidden)visibilityChanged();S.tutorialIntroduced=true;if(shouldShowOfflineRecap(returnReport))window.openLifeReturn();else if(!S.progression.guideWelcome&&!S.progression.tutorialDismissed&&S.day===1&&S.elapsed<1&&!S.harvest)tutorialWelcome()};
+async function boot(){loadingStage('Reading your saved settlement…',18);await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));initPlayerControls();$('toast').hidden=true;$('toast').textContent='';S.diagnosticLog=Array.isArray(S.diagnosticLog)?S.diagnosticLog.slice(-300):[];migrateMayorSigns();worldBounds();if(S.townPosition)home();for(let w of S.workers){cancelHerd(w);clearLeisure(w);delete w.idleUntil;delete w.buildLastMove;delete w.dropChoice;delete w.dropRetry}hd=qualityMode!=='Low';$('quality').textContent=graphicsLabel();syncHousing();syncJobs();governance();S.workers.forEach(w=>{ensureIdentity(w);clearWorkerRoute(w);delete w.jobFailures;delete w.jobRetryAt;delete w.waitReason;delete w.idleGoal;delete w.idleUntil;delete w.buildApproach;delete w.buildRouteRevision});if(S.trader)ensureIdentity(S.trader);migrateClearing();lifeInit();riverStoryState();queueRiverSurvey();let returnReport=settleOffline();saveGame(true);loadingStage('Preparing villagers and interface…',48);renderTabs();renderUI();await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));loadingStage('Building terrain and starting graphics…',75);await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));try{const started=await tryGPU(true);if(!started){loadingStage('Starting compatibility graphics…',95);const next=makeSoftware();try{primeRenderer(next);switchRenderer(next)}catch(e){next.surface?.remove();throw e}if(!new URLSearchParams(location.search).has('cpu'))showRenderNotice('Compatibility graphics · click FPS for details')}loadingStage('Your settlement is ready',100)}catch(e){console.error(e);$('fatal').style.display='block';$('fatalText').textContent=e.message;return}last=performance.now();requestAnimationFrame(frame);if(document.hidden)visibilityChanged();S.tutorialIntroduced=true;if(shouldShowOfflineRecap(returnReport))window.openLifeReturn();else if(!S.progression.guideWelcome&&!S.progression.tutorialDismissed&&S.day===1&&S.elapsed<1&&!S.harvest)tutorialWelcome()};
 // First two buildings of each type stay affordable; expansion gradually increases marginal cost.
 function constructionMultiplier(count){return Math.min(2.5,1+Math.max(0,count-1)*.10)}
 function baseConstructionCost(type){return specs[type].baseCost||specs[type].cost}
@@ -7403,74 +7445,127 @@ window.openLifeEconomy=()=>modal('<h1>Living economy</h1><p>Market prices respon
 function lifeLandmark(d){return ['','Ancient stone arch','Forgotten sacred well','Ruined watchtower'][d.landmark]||'Ancient ruins'}
 function lifeLandmarkCost(d){return [{},{stone:35,wood:15},{stone:25,wood:10},{stone:50,wood:20,gold:15}][d.landmark]||{}}
 const RUIN_WORK_SECONDS=12;
-let riverRuinPlanner=null,riverRuinSurveySites=null;
+let riverRuinPlanner=null,riverRuinSurveySites=null,riverSurveyTimer=null;
+function riverStoryState(){
+ if(!S.riverStory||S.riverStory.revision!==1)S.riverStory={revision:1,grandfathered:
+  (S.progression?.chapter||0)>1||kingdomState().rank>=1};
+ return S.riverStory
+}
+function riverStoryComplete(){
+ const d=riverRuin(),state=riverStoryState();
+ return !!(d?.restored||d?.dismantled||state.grandfathered||state.terrainRecovery)
+}
+function riverRuin(){return discoveries().find(d=>d.riverRuin===true&&d.realm==='Overworld')}
+function waterCrossed(origin,route){
+ let last=origin;
+ for(const p of route||[]){
+  const n=Math.max(1,Math.ceil(dist2(last,p)*5));
+  for(let i=0;i<=n;i++){
+   const x=Math.round(last.x+(p.x-last.x)*i/n),z=Math.round(last.z+(p.z-last.z)*i/n);
+   if(wet(x,z)&&bridgeAt(x,z))return true
+  }
+  last=p
+ }
+ return false
+}
+function riverTownApproach(){
+ const home=townPosition(),points=[[0,2.6],[-2,2.6],[2,2.6],[0,-2.6],[-2,-2.6],[2,-2.6],[-3.2,0],[3.2,0]];
+ for(const r of [4,5,6])for(let i=0;i<8;i++)points.push([Math.cos(i*Math.PI/4)*r,Math.sin(i*Math.PI/4)*r]);
+ return points.map(([x,z])=>townLocal(x,z,home)).find(p=>own(p.x,p.z)&&walkable(p.x,p.z))||null
+}
 function riverRuinPlan(){
- if(R()!=='Overworld'||!worldBuildings('house').some(complete)||techLocked('bridge'))return null;
+ if(R()!=='Overworld')return null;
  if(riverRuinPlanner?.state===S&&riverRuinPlanner.rev===navRevision)return riverRuinPlanner.plan;
- const home=townPosition(),origin=townLocal(0,2.6);
+ const home=townPosition(),origin=riverTownApproach(),nearTown=tile(home.x,home.z);
+ if(!origin){riverRuinPlanner={state:S,rev:navRevision,plan:null};return null}
  let starts;
  if(riverRuinSurveySites?.state===S&&riverRuinSurveySites.rev===navRevision)starts=riverRuinSurveySites.starts;
  else{
- starts=[];const bounds=20;
- const populated=new Set(makeNodes(R()).filter(n=>n.type!=='animals'&&!resourceHidden(n)).map(n=>n.x+','+n.z));
- const wetAt=(x,z)=>inside(x,z)&&wet(x,z);
- for(let x=Math.floor(home.x)-bounds;x<=home.x+bounds;x++)for(let z=Math.floor(home.z)-bounds;z<=home.z+bounds;z++){
-  if(!inside(x,z)||!own(x,z)||wetAt(x,z)||!walkable(x,z))continue;
-  for(const [dx,dz] of [[0,1],[0,-1],[1,0],[-1,0]]){
-   if(!wetAt(x+dx,z+dz))continue;
-   let len=1;while(len<=7&&wetAt(x+dx*len,z+dz*len))len++;
-   if(len>7||!inside(x+dx*len,z+dz*len)||!walkable(x+dx*len,z+dz*len))continue;
-   if(Math.hypot(x+dx*len-home.x,z+dz*len-home.z)<Math.hypot(x-home.x,z-home.z)+1)continue;
-   const water=[];for(let i=1;i<len;i++)water.push({x:x+i*dx,z:z+i*dz});
-   if(!water.every(p=>own(p.x,p.z)||dist2(p,home)<20))continue;
-   for(const inset of [3,4,2]){
-    const far={x:x+dx*(len+inset),z:z+dz*(len+inset)};
-    if(inside(far.x,far.z)&&!wet(far.x,far.z)&&walkable(far.x,far.z)&&
-       segmentClear(x+dx*len,z+dz*len,far.x,far.z)&&!populated.has(far.x+','+far.z)){
-     starts.push({near:{x,z},far,water,score:dist2({x,z},home)+len*.8});break;
+  starts=[];
+  const bounds=22,resources=makeNodes(R()).filter(n=>n.type!=='animals'&&!resourceHidden(n));
+  const populated=new Set(resources.map(n=>n.x+','+n.z)),trees=new Set(resources.filter(n=>n.type==='wood').map(n=>n.x+','+n.z));
+  const entrances=buildings().filter(b=>b.hp>0&&!NO_FRONT_DOOR.has(b.type)).flatMap(b=>[buildingEntrance(b,.68),...entranceRoadTiles(b)]);
+  const occupied=new Set(discoveries().filter(d=>d.realm==='Overworld'&&!d.dismantled).map(d=>d.x+','+d.z));
+  const plotAvailable=p=>own(p.x,p.z)||[...S.owned.Overworld,nearTown].some(k=>{
+   const [cx,cz]=tilecenter(k),[x,z]=tilecenter(tile(p.x,p.z));return Math.abs(x-cx)+Math.abs(z-cz)===16
+  });
+  const riverSide=(x,z)=>z-river(x)>0?1:-1;
+  for(let x=Math.floor(home.x)-bounds;x<=home.x+bounds;x++)for(let z=Math.floor(home.z)-bounds;z<=home.z+bounds;z++){
+   const near={x,z};
+   if(!inside(x,z)||wet(x,z)||!walkable(x,z)||!plotAvailable(near))continue;
+   for(const [dx,dz] of [[0,1],[0,-1],[1,0],[-1,0]]){
+    if(!inside(x+dx,z+dz)||!wet(x+dx,z+dz))continue;
+    let len=1;while(len<=10&&inside(x+dx*len,z+dz*len)&&wet(x+dx*len,z+dz*len))len++;
+    const bank={x:x+dx*len,z:z+dz*len};
+    if(len>10||!inside(bank.x,bank.z)||!walkable(bank.x,bank.z)||wet(bank.x,bank.z))continue;
+    if(riverSide(x,z)!==riverSide(home.x,home.z)||riverSide(x,z)===riverSide(bank.x,bank.z))continue;
+    const water=[];for(let i=1;i<len;i++)water.push({x:x+i*dx,z:z+i*dz});
+    // Keep the recommended bridge physically available after claiming nearby plots.
+    if(!water.every(p=>plotAvailable(p)&&(!blocked(p.x,p.z)||bridgeAt(p.x,p.z))))continue;
+    for(const inset of [3,2,4,5])for(const side of [0,-1,1]){
+     const far={x:bank.x+dx*inset+dz*side,z:bank.z+dz*inset-dx*side};
+     if(!inside(far.x,far.z)||wet(far.x,far.z)||!walkable(far.x,far.z)||!segmentClear(bank.x,bank.z,far.x,far.z))continue;
+     const footprint=footprintCells(far.x,far.z,1.8);
+     if(footprint.some(p=>{const k=p.x+','+p.z;return wet(p.x,p.z)||blocked(p.x,p.z)||populated.has(k)||occupied.has(k)||pathAt(p.x,p.z)})||
+        discoveries().some(d=>d.realm==='Overworld'&&!d.dismantled&&dist2(d,far)<2)||
+        entrances.some(p=>dist2(p,far)<1.4))continue;
+     const foliage=[...footprintCells(far.x,far.z,5)].filter(p=>trees.has(p.x+','+p.z)).length;
+     const unseen=water.filter(p=>!own(p.x,p.z)).length;
+     starts.push({near,bank,far,water,existing:water.every(p=>bridgeAt(p.x,p.z)),score:dist2(far,home)+len*.55+foliage*.85+unseen*.2});
     }
    }
   }
- }
- starts.sort((a,b)=>a.score-b.score);
- riverRuinSurveySites={state:S,rev:navRevision,starts};
+  starts.sort((a,b)=>Number(b.existing)-Number(a.existing)||a.score-b.score);
+  // Vary crossings before trying multiple footprints on the same bank.
+  const distinct=new Set();
+  starts=starts.filter(p=>{const key=p.near.x+','+p.near.z+'>'+p.bank.x+','+p.bank.z;if(distinct.has(key))return false;distinct.add(key);return true});
+  riverRuinSurveySites={state:S,rev:navRevision,starts,index:0};
  }
  let plan=null;
- function hasWaterEdge(route){
-  let last=origin;for(const p of route||[]){for(let i=1;i<=Math.ceil(dist2(last,p)*4);i++){let t=i/Math.ceil(dist2(last,p)*4);if(wet(Math.round(last.x+(p.x-last.x)*t),Math.round(last.z+(p.z-last.z)*t)))return true}last=p}
-  return false;
+ // Sequential short queue: surveys cannot monopolize the shared route worker.
+ {
+  const survey=riverRuinSurveySites;
+  while(survey.index<starts.length){
+   const p=starts[survey.index],dry=requestLandRoute(origin,p.near);
+   if(!dry?.done)return null;
+   if(!dry.result?.final||waterCrossed(origin,dry.result.route)){survey.index++;continue}
+   const other=requestLandRoute(origin,p.far);
+   if(!other?.done)return null;
+   if(other.result?.final&&!waterCrossed(origin,other.result.route)||p.existing&&!other.result?.final){survey.index++;continue}
+   plan=p;break
+  }
  }
- let pending=false;
- for(const p of starts.slice(0,12)){
-  const dry=requestLandRoute(origin,p.near);
-  if(!dry?.done){pending=true;continue}
-  if(!dry.result?.final||hasWaterEdge(dry.result.route))continue;
-  const other=requestLandRoute(origin,p.far);
-  if(!other?.done){pending=true;continue}
-  // A land route must not already bypass the proposed crossing on the same bank.
-  if(other.result?.final&&!hasWaterEdge(other.result.route))continue;
-  plan=p;break;
- }
- if(plan||!pending)riverRuinPlanner={state:S,rev:navRevision,plan};
- return plan;
+ riverRuinPlanner={state:S,rev:navRevision,plan};
+ return plan
 }
-function riverRuin(){return discoveries().find(d=>d.riverRuin===true&&d.realm==='Overworld')}
-function ruinAccess(d,from=townLocal(0,2.6)){
- if(!d||d.realm!==R()||wet(d.x,d.z)||blocked(d.x,d.z)||!walkable(d.x,d.z))return 'blocked';
+function riverSurveySettled(){return riverRuinPlanner?.state===S&&riverRuinPlanner.rev===navRevision}
+function queueRiverSurvey(){
+ if(R()!=='Overworld'||riverRuin()||riverSurveySettled()||riverSurveyTimer!==null)return;
+ const world=S;
+ function run(){
+  riverSurveyTimer=null;
+  if(R()!=='Overworld'||riverRuin())return;
+  if(S!==world){queueRiverSurvey();return}
+  const plan=riverRuinPlan();
+  if(plan){finishRiverRuinSurvey(plan);renderUI();return}
+  if(!riverSurveySettled())riverSurveyTimer=setTimeout(run,90);
+ }
+ riverSurveyTimer=setTimeout(run,0);
+}
+function riverStoryQuest(q){
+ const d=riverRuin(),done=riverStoryComplete(),access=d&&R()==='Overworld'?ruinAccess(d):'blocked';
+ const stage=done?'Resolved':d?.work?'Builders are on the job':access==='ready'?'Restore or salvage the ruin':d?'Build a bridge to the far bank':'Surveying for a crossing';
+ return q('riverRuin',1,'Across the River',done,stage,
+  'Build a usable bridge to the ruined watchtower, then choose whether Builders restore it or recover its materials.',
+  !d||d.work||R()!=='Overworld'?'riverRuin':access==='ready'?'riverFind':'riverBank',!d||d.work||R()!=='Overworld'?'View river quest':access==='ready'?'Locate ruin':'Locate crossing')
+}
+function ruinAccess(d,from=d?.riverRuin?riverTownApproach():townLocal(0,2.6)){
+ if(!from||!d||d.realm!==R()||wet(d.x,d.z)||blocked(d.x,d.z)||!walkable(d.x,d.z))return 'blocked';
  const to={x:d.x,z:d.z},route=requestLandRoute(from,to);
  if(!route?.done)return 'checking';
  if(!route.result?.final)return 'blocked';
  if(!d.riverRuin||from?.role==='Builder')return 'ready';
- let prev=from,bridge=false;
- for(const p of route.result.route||[]){
-  const n=Math.max(1,Math.ceil(dist2(prev,p)*5));
-  for(let i=0;i<=n;i++){
-   const x=Math.round(prev.x+(p.x-prev.x)*i/n),z=Math.round(prev.z+(p.z-prev.z)*i/n);
-   if(wet(x,z)&&bridgeAt(x,z))bridge=true;
-  }
-  prev=p;
- }
- return bridge?'ready':'blocked';
+ return waterCrossed(from,route.result.route)?'ready':'blocked';
 }
 function ruinWorkCost(d){return d.riverRuin?{wood:6,stone:12}:lifeLandmarkCost(d)}
 function ruinSalvage(d){return d.landmark===3?{stone:12,wood:6}:d.landmark===2?{stone:9,wood:3}:{stone:8,wood:4}}
@@ -7480,6 +7575,7 @@ function actionableRuin(id){return discoveries().find(d=>d.id===id&&d.realm===R(
 function ruinInspect(d){
  const title=lifeLandmark(d),args=escapeText(JSON.stringify(d.id));
  if(d.restored)return '<div class="inspect-kicker">RESTORED LANDMARK</div><b>'+title+'</b><p>Restored by your builders. The old stonework is now a permanent landmark.</p>'+(d.landmark===3?'<button onclick="viewRuinLookout('+args+')">View from the lookout</button>':'');
+ if(d.riverRuin&&!d.work&&!globalCivic())return '<div class="inspect-kicker">RUINED WATCHTOWER</div><b>'+title+'</b><p>A ruined watchtower across the river. Complete your Town Hall to begin this quest.</p>';
  const access=ruinAccess(d);
  if(d.work){
   const active=ruinCrew(d),verb=d.work.kind==='restore'?'Restoration':'Dismantling';
@@ -7498,7 +7594,7 @@ window.viewRuinLookout=id=>{
  target=[d.x,ground(d.x,d.z)+2.2,d.z];distance=13;el=.38;
 };
 window.openRuinCrew=(id,kind)=>{
- const d=actionableRuin(id);kind=d?.work?.kind||kind;if(!d||d.restored||!['restore','dismantle'].includes(kind)||!d.claimed&&!d.riverRuin)return;
+ const d=actionableRuin(id);kind=d?.work?.kind||kind;if(!d||d.restored||!['restore','dismantle'].includes(kind)||!d.claimed&&!d.riverRuin||d.riverRuin&&!d.work&&!globalCivic())return;
  const args=escapeText(JSON.stringify(id)),crew=workers().filter(ruinWorkerAvailable);
  const task=kind==='restore'?'Restore the ruin':'Dismantle the ruin';
  modal('<h1>'+task+'</h1><p>'+ (kind==='restore'?'Cost: '+costText(ruinWorkCost(d))+' · Keep a restored monument and earn 40 gold.':'Removes the landmark · Recover '+costText(ruinSalvage(d))+'.')+'</p><p>Choose up to '+BUILD_CREW_LIMIT+' Builders. If their route closes or they change jobs, work pauses.</p>'+
@@ -7506,7 +7602,7 @@ window.openRuinCrew=(id,kind)=>{
  '<button class="gold" onclick="confirmRuinCrew('+args+',\''+kind+'\')" '+(!crew.length?'disabled':'')+'>'+(d.work?'Save crew':'Assign builders')+'</button> <button onclick="closeModal()">Back</button>');
 };
 window.confirmRuinCrew=(id,kind)=>{
- const d=actionableRuin(id);if(!d||d.restored||!['restore','dismantle'].includes(kind)||!d.claimed&&!d.riverRuin||d.work&&d.work.kind!==kind)return false;
+ const d=actionableRuin(id);if(!d||d.restored||!['restore','dismantle'].includes(kind)||!d.claimed&&!d.riverRuin||d.riverRuin&&!d.work&&!globalCivic()||d.work&&d.work.kind!==kind)return false;
  const requested=[...document.querySelectorAll('input[name="ruinCrew"]:checked')].map(el=>+el.value);
  const valid=workers().filter(w=>requested.includes(w.id)&&ruinWorkerAvailable(w)&&!discoveries().some(q=>q!==d&&q.work?.crew?.includes(w.id)));
  if(!valid.length||valid.length>BUILD_CREW_LIMIT)return toast('Choose '+(valid.length?'at most '+BUILD_CREW_LIMIT:'available')+' Builders.');
@@ -7524,7 +7620,7 @@ window.cancelRuinWork=id=>{
 function ruinBuilderTick(w,dt){
  const d=discoveries().find(d=>d.realm===R()&&d.work?.crew?.includes(w.id));if(!d||!ruinWorkerAvailable(w))return false;
  if(ruinAccess(d)!=='ready'){w.waitReason='Ruin work paused · walking access blocked';return true}
- if(dist2(w,d)>.58){w.waitReason='Walking to the ruin';walk(w,d,dt);return true}
+ if(dist2(w,d)>.58){w.waitReason='Walking to the ruin';walk(w,d,dt, false);return true}
  const order=d.work;w.waitReason=order.kind==='restore'?'Restoring the ruin':'Dismantling the ruin';w.workingAt=S.elapsed;
  order.progress=Math.min(1,order.progress+dt/RUIN_WORK_SECONDS);
  if(order.progress<1)return true;
@@ -7539,44 +7635,63 @@ function ruinBuilderTick(w,dt){
  return true
 }
 function riverRuinQuestLink(){
- if(R()!=='Overworld'||!worldBuildings('house').some(complete)||techLocked('bridge'))return '';
+ if(R()!=='Overworld'||!globalCivic()||!riverStoryState().grandfathered)return '';
  const d=riverRuin(),done=d?.restored||d?.dismantled;
- return '<button type="button" onclick="openRiverRuinQuest()">Across the River · '+(done?'complete':'side quest')+'</button> ';
+ return '<button type="button" onclick="openRiverRuinQuest()">Across the River · '+(done?'complete':'return to the ruin')+'</button> ';
 }
 function finishRiverRuinSurvey(plan){
  const existing=riverRuin();if(existing||!plan)return existing;
- const d={id:'river-ruin-'+S.seq++,realm:'Overworld',plot:tile(plan.far.x,plan.far.z),...plan.far,landmark:3,name:'Ruined watchtower',reward:{},claimed:true,riverRuin:true,bridgeHint:plan.near};
+ const d={id:'river-ruin-'+S.seq++,realm:'Overworld',plot:tile(plan.far.x,plan.far.z),...plan.far,landmark:3,name:'Ruined watchtower',reward:{},claimed:true,riverRuin:true,bridgeHint:plan.near,bridgeBank:plan.bank,bridgeWater:plan.water};
  discoveries().push(d);objectsDirty=true;saveGame(true);return d
 }
 function riverRuinButtons(d){
  const button=(label,call)=>'<button type="button" class="gold" onclick="'+call+'">'+label+'</button>';
- return button('Locate the far-bank ruin','focusDiscovery('+escapeText(JSON.stringify(d.id))+')')+' '+(d.bridgeHint?button('Show suggested bank','focusRiverRuinBank()'):'')
+ const plot=d.bridgeWater?.map(p=>tile(p.x,p.z)).find(k=>!S.owned.Overworld.includes(k));
+ return button('Locate ruin','focusDiscovery('+escapeText(JSON.stringify(d.id))+')')+' '+(d.bridgeHint?button('Locate crossing','focusRiverRuinBank()'):'')+
+  (ruinAccess(d)==='ready'?'':plot?button('Review crossing plot','focusRiverPlot('+escapeText(JSON.stringify(plot))+')'):button('Choose wood bridge',"focusRiverRuinBank(); choose('bridge')"))
 }
 window.openRiverRuinQuest=()=>{
- const story='Reach the ruined watchtower on the far bank. Complete a bridge that gives a real walking route from town, not just any bridge. Existing crossings count. Claim land along the route if the Build tool needs it.';
- const work='Once connected, inspect the ruin and assign Builders to restore it or recover the materials.';
  const panel=()=>document.getElementById('riverRuinSurveyStatus');
- const unavailable='No suitable far-bank ruin has been confirmed yet. Try again after expanding along the river. This optional quest never blocks chapter progress.';
- const pending=()=>R()==='Overworld'&&worldBuildings('house').some(complete)&&!techLocked('bridge')&&
-  !(riverRuinPlanner?.state===S&&riverRuinPlanner.rev===navRevision);
- const d=riverRuin()||finishRiverRuinSurvey(riverRuinPlan());
+ if(!globalCivic()){modal('<h1>Across the River</h1><p>Complete your Town Hall to begin this quest.</p>');return}
+ if(R()!=='Overworld'){modal('<h1>Across the River</h1><p>Return to the Overworld to reach the ruined watchtower.</p>');return}
+ const d=riverRuin();
  if(d?.dismantled||d?.restored){modal('<h1>Across the River · Complete</h1><p>You '+(d.restored?'restored the old watchtower.':'dismantled the old watchtower and recovered its materials.')+'</p>');return}
- if(d){modal('<h1>Across the River</h1><p>'+story+'</p><p>'+work+'</p>'+riverRuinButtons(d));return}
- modal('<h1>Across the River</h1><p id="riverRuinSurveyStatus" role="status">'+(pending()?'Surveying the banks for a walking route…':unavailable)+'</p><p id="riverRuinSurveyWork" hidden>'+work+'</p><div id="riverRuinSurveyActions"></div>');
- const status=panel(),world=S,began=performance.now();
- const showRetry=()=>{const button=document.createElement('button');button.type='button';button.className='gold';button.textContent='Check again';button.onclick=window.openRiverRuinQuest;$('riverRuinSurveyActions').replaceChildren(button)};
- if(!pending()){showRetry();return}
- const refresh=()=>{
-  if(S!==world||R()!=='Overworld'||!status.isConnected||!$('modal').classList.contains('show'))return;
-  const next=riverRuin()||finishRiverRuinSurvey(riverRuinPlan());
-  if(next){status.textContent=story;$('riverRuinSurveyWork').hidden=false;$('riverRuinSurveyActions').innerHTML=riverRuinButtons(next);return}
-  if(!pending()){status.textContent=unavailable;showRetry();return}
-  if(performance.now()-began>10000){status.textContent='The walking-route survey is taking longer than expected. Try checking again.';showRetry();return}
-  setTimeout(refresh,200)
+ if(!d&&riverStoryState().terrainRecovery){modal('<h1>Across the River · Recovered</h1><p>There was no safe site in this settlement’s current layout. Your story can continue, and a ruin can still appear if a suitable crossing becomes available.</p>');return}
+ const steps=d=>{
+  if(!d)return riverSurveySettled()?'No safe river crossing and ruin site in this settlement layout.':'Surveying the riverbanks…';
+  return d.work?'Builders must travel to the ruin before work begins.':ruinAccess(d)==='ready'?'The bridge is usable. Inspect the ruin and assign Builders to restore it or recover the materials.':'Build a bridge that connects town to the ruined watchtower. Existing usable crossings count. Claim the crossing’s plot if it isn’t owned.';
  };
- setTimeout(refresh,200)
+ const acts=d=>d?riverRuinButtons(d):riverSurveySettled()?'<button onclick="openRiverRuinQuest()">Check again</button> <button onclick="recoverRiverQuest()">Continue without a safe site</button>':'';
+ queueRiverSurvey();
+ modal('<h1>Across the River</h1><p id="riverRuinSurveyStatus" role="status">'+steps(d)+'</p><div id="riverRuinSurveyActions">'+acts(d)+'</div>');
+ const status=panel(),world=S;
+ let previous=d,markup=acts(d);
+ function refresh(){
+  if(S!==world||R()!=='Overworld'||!status.isConnected)return;
+  const next=riverRuin(),message=steps(next),buttons=acts(next);
+  if(message!==status.textContent)status.textContent=message;
+  if(next!==previous||buttons!==markup){$('riverRuinSurveyActions').innerHTML=buttons;previous=next;markup=buttons}
+  if(!riverSurveySettled()||next&&ruinAccess(next)==='checking')setTimeout(refresh,200)
+ }
+ if(!d||ruinAccess(d)==='checking')setTimeout(refresh,200)
 };
-window.focusRiverRuinBank=()=>{const d=riverRuin();if(!d?.bridgeHint)return;closeModal();resetTools();stopFollowing();const p=d.bridgeHint;target=[p.x,ground(p.x,p.z),p.z];distance=14;toast('Start a bridge here and continue to dry land.')};
+window.focusRiverPlot=key=>{
+ if(!validPlot(key)||R()!=='Overworld')return;
+ closeModal();resetTools();stopFollowing();
+ if(!expandMode)toggleExpansion(true);
+ selected={kind:'territory',key};revealInspector();renderSelection(true)
+};
+window.recoverRiverQuest=()=>{
+ if(!globalCivic()||R()!=='Overworld'||riverRuin()||!riverSurveySettled())return;
+ riverStoryState().terrainRecovery=true;saveGame(true);renderUI();window.openRiverRuinQuest()
+};
+window.focusRiverRuinBank=()=>{
+ const d=riverRuin();if(!d?.bridgeHint||R()!=='Overworld')return;
+ closeModal();resetTools();stopFollowing();
+ const near=d.bridgeHint,far=d.bridgeBank||d;
+ target=[(near.x+far.x)/2,.35,(near.z+far.z)/2];distance=18;riverMarkerState=S;riverBankMarkerUntil=performance.now()+15000;
+ toast('Build from this bank across the river to dry land.');
+};
 window.lifeRestore=i=>{const d=discoveries()[i];if(d)window.focusDiscovery(d.id)};
 window.openLifeLandmarks=()=>modal('<h1>World landmarks</h1><p>Inspect ruins with walking access, then choose what your Builders should do.</p>'+riverRuinQuestLink()+(discoveries().map((d,i)=>d.landmark&&!d.dismantled?lifeCard(lifeLandmark(d),'<p>Plot '+escapeText(d.plot)+' · '+(d.restored?'Restored':d.work?'Work ordered':d.claimed?'Ready to inspect':'Unexplored cache')+'</p>'+lifeButton('Locate landmark','lifeFocusLandmark('+i+')')):'').join('')||'<p>No landmarks found yet.</p>')+lifeBack());
 window.lifeFocusLandmark=i=>{let d=discoveries()[i];if(d)window.focusDiscovery(d.id)};
