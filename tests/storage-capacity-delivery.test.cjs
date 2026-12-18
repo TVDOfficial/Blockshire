@@ -85,7 +85,12 @@ test('parallel arrivals do not overfill; protected and inaccessible loads are re
   depositCargo(a,null,ra);depositCargo(b,null,rb);
   const w=S.workers.find(w=>w.id===2),p=hallStorageApproaches()[0];delete w.sleepState;S.time=10;
   Object.assign(w,{x:p.x,z:p.z,role:'Farmer',primaryRole:'Farmer',phase:'return',carry:{food:6}});
-  const old=dropPoint;dropPoint=()=>null;try{workerTick(w,.1)}finally{dropPoint=old}
+  const old=checkedSettlementArrival;checkedSettlementArrival=()=>({state:'blocked'});
+  try{
+   for(const k of ['dropChoice','dropRetry','dropFailures','dropChecking','dropAttempted'])delete w[k];
+   dropSearches.delete(w);
+   for(let i=0;i<16&&!/route blocked/.test(w.waitReason||'');i++)workerTick(w,.1);
+  }finally{checkedSettlementArrival=old}
   const protectedWorker={id:103,role:'Miner',deepMineCargo:true,carry:{stone:2,iron:1}},pr={};
   const protectedDone=depositCargo(protectedWorker,null,pr);
   const manual={id:104,role:'Forager',manualOrder:{id:1},carry:{food:3}},manualDone=depositCargo(manual,null,{});

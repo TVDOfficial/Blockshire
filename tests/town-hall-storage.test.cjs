@@ -131,7 +131,7 @@ for(const disable of [false,true]){
    await pause(o.page);
    const end=await read(o.page);
    A.deepEqual(end.payloads.map(w=>[w.id,w.carry,w.reason]),[
-     [2,{food:6},'Storage route blocked · retrying'],[3,{wood:7},'Storage route blocked · retrying']
+     [2,{food:6},'Storage route blocked · clear a path or bridge'],[3,{wood:7},'Storage route blocked · clear a path or bridge']
    ]);
    A.deepEqual(end.drops,[]);
    A.deepEqual([...new Set(end.rejected.map(e=>e.id))].sort(),supplyIds);
@@ -173,7 +173,7 @@ if(!blocked){
   const end=await read(o.page);
   A.deepEqual(end.drops,[]);
   A.deepEqual(end.payloads.map(w=>[w.id,w.carry,w.reason]),[
-    [2,{food:6},'Storage route blocked · retrying'],[3,{wood:7},'Storage route blocked · retrying']
+    [2,{food:6},'Storage route blocked · clear a path or bridge'],[3,{wood:7},'Storage route blocked · clear a path or bridge']
   ]);
   A.deepEqual(end.payloads.map(w=>[w.x,w.z]),start.payloads.map(w=>[w.x,w.z]),'cargo carriers did not cross occupied land or teleport');
   countStock(start,end,{});matchingScene(seal,end);clean(o);

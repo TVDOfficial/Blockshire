@@ -276,7 +276,7 @@ test('X17/Z19 is disabled across water; a completed paid Bridge reopens the orde
   const b=newWorker(2);Object.assign(b,{x:0,z:2.7});S.workers.push(b);setRole(b,'Builder');
   window.gameHUD.hidePanels();window.choose('bridge');
   const water=[];for(let z=9;z<18;z++)if(wet(0,z))water.push({x:0,z});
-  lineDraw={type:'bridge',realm:'Overworld',cells:new Map(water.map(q=>[q.x+','+q.z,q]))};
+  lineDraw={type:'bridge',realm:'Overworld',start:water[0],cells:new Map(water.map(q=>[q.x+','+q.z,q]))};
   confirmLine();return {water,wood:S.r.wood}
  });
  await click(p.getByRole('button',{name:'Build selection'}));
