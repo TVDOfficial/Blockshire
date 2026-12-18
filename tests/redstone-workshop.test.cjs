@@ -48,7 +48,7 @@ for (const mobile of [false,true]) test('redstone workshop on '+(mobile?'touch':
   for(let i=0;i<8;i++)S.workers.push({...newWorker(),id:100+i,realm:R(),ageStage:'adult',hp:100});
   let create=(type,x,z,more={})=>{let b={id:S.seq++,type,x,z,realm:R(),progress:1,hp:100,level:1,rotation:0,...more};S.buildings.push(b);return b.id};
   create('forge',-5,4);
-  const lever=create('lever',3,4,{on:false}),wire=create('redwire',4,4,{progress:0}),lamp=create('redlamp',5,4),direct=create('redlamp',3,3),grind=create('grinder',7,4);
+  const lever=create('lever',3,4,{on:false}),wire=create('redwire',4,4,{progress:0}),lamp=create('redlamp',5,4),direct=create('redlamp',3,3),grind=create('grinder',.5,4);
   for(const k of Object.keys(S.r))S.r[k]=0;
   window.openObjectives();
   return {lever,wire,lamp,direct,grind};
