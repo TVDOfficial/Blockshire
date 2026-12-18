@@ -43,9 +43,9 @@ for(const touch of [false,true])test((touch?'Phone':'Desktop')+' exposes backup,
  const roles=control().locator('select');
  A.equal(await roles.inputValue(),'Builder');A.equal(await roles.locator('option[value=Smith]').count(),0);
  A.equal(await roles.locator('option[value=Forager]').count(),0);
- A.equal(await control().getByRole('checkbox').isChecked(),false);
- await act(control().getByRole('checkbox'));A.equal(await control().getByRole('checkbox').isChecked(),true);
- await act(control().getByRole('checkbox'));A.equal(await control().getByRole('checkbox').isChecked(),false);
+ A.equal(await control().getByRole('checkbox',{name:'Allow Assistant Mayor to manage backup'}).isChecked(),false);
+ await act(control().getByRole('checkbox',{name:'Allow Assistant Mayor to manage backup'}));A.equal(await control().getByRole('checkbox',{name:'Allow Assistant Mayor to manage backup'}).isChecked(),true);
+ await act(control().getByRole('checkbox',{name:'Allow Assistant Mayor to manage backup'}));A.equal(await control().getByRole('checkbox',{name:'Allow Assistant Mayor to manage backup'}).isChecked(),false);
  if(touch)await act(p.locator('.worker-overview-jobs button'));
  await act(p.locator('#inspectorJob [data-profession=Builder]'));
  A.deepEqual(await state(),['Builder','Builder','Forager',false]);

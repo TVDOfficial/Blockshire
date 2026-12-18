@@ -232,7 +232,7 @@ function assignedWorkplace(w){return jobBuildings(jobRole(w),w.realm).find(b=>b.
 function chooseWorkplace(w,role){let sites=jobBuildings(role,w.realm),staff=jobStaff(role,w.realm).filter(v=>v!==w);return nearest(w,sites.filter(b=>staff.filter(v=>(v.backupActive&&v.primaryRole===role?v.primaryWorkplaceId:v.workplaceId)===b.id).length<jobSlots(b,levelOf(b),role)))}
 function syncJobs(){syncMayorProfession();for(let realm of ['Overworld','Nether','End'])for(let role of Object.keys(JOB_RULES)){let sites=jobBuildings(role,realm),staff=jobStaff(role,realm).filter(w=>jobRole(w)===role).sort((a,b)=>Number(!!a.backupActive)-Number(!!b.backupActive)||a.id-b.id),used=new Map();for(let w of S.workers.filter(w=>w.realm===realm&&w.backupActive&&w.primaryRole===role)){let b=sites.find(b=>b.id===w.primaryWorkplaceId);if(b)used.set(b.id,(used.get(b.id)||0)+1)}for(let w of staff){let b=sites.find(b=>b.id===w.workplaceId);if(!b||(used.get(b.id)||0)>=jobSlots(b,levelOf(b),role)){leaveMine(w);w.workplaceId=null;continue}used.set(b.id,(used.get(b.id)||0)+1)}for(let w of staff){if(w.workplaceId!=null)continue;if(role==='Miner'&&realm==='Overworld'&&!sites.length&&staff[0]===w)continue;let b=nearest(w,sites.filter(b=>(used.get(b.id)||0)<jobSlots(b,levelOf(b),role)));if(b){w.workplaceId=b.id;used.set(b.id,(used.get(b.id)||0)+1);if(!w.clearOrder&&!w.manualOrder&&!w.autoBuild){w.target=null;w.timer=0;clearWorkerRoute(w)}continue}if(w.backupRole||w.backupActive){continue}if(w.clearOrder){w.clearOrder.previous='Idle';w.clearOrder.autoBuild=false}else if(w.manualOrder)w.manualOrder.previous='Idle';else if(w.autoBuild)w.previous='Idle';else{let carry=w.carry;setRole(w,'Idle',true);if(carry&&Object.keys(carry).length){w.carry=carry;w.phase='return'}log(w.name+' is available: no '+role.toLowerCase()+' position remains.')}}}}
 function workplaceInfo(b){if(b.type==='mine')return mineInspector(b);let role=Object.keys(JOB_RULES).find(r=>JOB_RULES[r].types.includes(b.type));if(!role)return '';let cap=jobSlots(b),staff=jobStaff(role,b.realm).filter(w=>w.workplaceId===b.id);return advancedInspector(b)+(b.type==='fishdock'?'<div class="upgrade-box"><b>'+ (levelOf(b)>1?'Cold storage':'Fresh catch')+' · '+fishStored(b)+'/'+fishCapacity(levelOf(b))+' fish</b><div class="meter"><i style="width:'+Math.min(100,100*fishStored(b)/fishCapacity(levelOf(b)))+'%"></i></div><p class="muted">6 food per fish · delivered in batches of '+fishCapacity(levelOf(b))+'</p></div>':'')+'<div class="upgrade-box"><b>Workplace · '+staff.length+'/'+cap+' '+role.toLowerCase()+'s</b><p class="muted">'+(staff.length?staff.map(w=>escapeText(w.name)).join(', '):'No workers assigned')+'</p>'+(levelOf(b)<3?'<p class="muted">Next level: '+jobSlots(b,levelOf(b)+1)+' worker positions</p>':'')+'</div>'}
-function setRole(w,role,temporary=false,preservePlan=false){if(w.regionalDuty)return false;if(w.id===governance().mayorId&&role!=='Mayor'||role==='Mayor'&&w.id!==governance().mayorId)return false;if(isChild(w)&&role!=='Idle')return false;if(!temporary&&jobError(w,role))return false;if(w.huntOrder)clearHuntOrder(w);leaveMayorOffice(w);cancelHerd(w);let workplace=!temporary&&JOB_RULES[role]?(jobRole(w)===role&&assignedWorkplace(w)?assignedWorkplace(w):chooseWorkplace(w,role)):null;leaveMine(w);delete w.mineApproach;delete w.mineApproachRevision;delete w.mineRetry;let existingCargo=w.carry;if(!temporary){w.workplaceId=workplace?.id??null;if(!preservePlan){delete w.backupActive;delete w.primaryWorkplaceId;w.primaryRole=role;if(role!=='Idle')delete w.newResidentNeedsRole;delete w.backupBlockedSince;delete w.backupReadySince;if(w.backupRole===role||role==='Mayor')delete w.backupRole}}delete w.clearOrder;delete w.leisureSite;delete w.leisureUntil;delete w.resting;delete w.idleProgress;delete w.idleGoal;delete w.idleUntil;delete w.jobRetryAt;delete w.jobFailures;delete w.waitReason;delete w.buildSite;delete w.buildApproach;delete w.buildRouteRevision;delete w.workingAt;delete w.manualOrder;delete w.sleepState;delete w.sleepHome;delete w.sleepSince;delete w.sleepFallback;delete w.fishStage;delete w.fishDock;delete w.fishBiteAt;w.role=role;if(role==='Miner')w.waitReason=workplace?'Walking to mine entrance':'Collecting surface stone';else if(role==='Hauler')w.waitReason='Walking to minecart';w.station=null;w.routeKey=null;w.route=null;w.phase='seek';w.target=null;w.timer=0;w.carry=existingCargo&&Object.keys(existingCargo).length?existingCargo:null;if(w.carry)w.phase='return';w.autoBuild=false;if((role==='Guard'||role==='Archer')&&!w.equip&&S.r.gear>0){S.r.gear--;w.equip=true}uiDirty=true;return true}
+function setRole(w,role,temporary=false,preservePlan=false){if(w.regionalDuty)return false;if(w.id===governance().mayorId&&role!=='Mayor'||role==='Mayor'&&w.id!==governance().mayorId)return false;if(isChild(w)&&role!=='Idle')return false;if(!temporary&&jobError(w,role))return false;if(w.huntOrder)clearHuntOrder(w);leaveMayorOffice(w);cancelHerd(w);let workplace=!temporary&&JOB_RULES[role]?(jobRole(w)===role&&assignedWorkplace(w)?assignedWorkplace(w):chooseWorkplace(w,role)):null;leaveMine(w);delete w.mineApproach;delete w.mineApproachRevision;delete w.mineRetry;let existingCargo=w.carry;if(!temporary){w.workplaceId=workplace?.id??null;if(!preservePlan){delete w.backupActive;delete w.primaryWorkplaceId;w.primaryRole=role;if(role!=='Idle')delete w.newResidentNeedsRole;delete w.backupBlockedSince;delete w.backupReadySince;if(w.backupRole===role||role==='Mayor')delete w.backupRole}}delete w.clearOrder;delete w.leisureSite;delete w.leisureUntil;delete w.resting;delete w.idleProgress;delete w.idleGoal;delete w.idleUntil;delete w.jobRetryAt;delete w.jobFailures;gatheringScans.delete(w);delete w.waitReason;delete w.buildSite;delete w.buildApproach;delete w.buildRouteRevision;delete w.workingAt;delete w.manualOrder;delete w.sleepState;delete w.sleepHome;delete w.sleepSince;delete w.sleepFallback;delete w.fishStage;delete w.fishDock;delete w.fishBiteAt;w.role=role;if(role==='Miner')w.waitReason=workplace?'Walking to mine entrance':'Collecting surface stone';else if(role==='Hauler')w.waitReason='Walking to minecart';w.station=null;w.routeKey=null;w.route=null;w.phase='seek';w.target=null;w.timer=0;w.carry=existingCargo&&Object.keys(existingCargo).length?existingCargo:null;if(w.carry)w.phase='return';w.autoBuild=false;if((role==='Guard'||role==='Archer')&&!w.equip&&S.r.gear>0){S.r.gear--;w.equip=true}uiDirty=true;return true}
 function recruit(){window.openFamilies()}
 function loc(o){return {x:o.x,z:o.z}}
 function isBridge(t){return ['bridge','cobblebridge','quartzbridge'].includes(t)}
@@ -958,10 +958,96 @@ function gatheringApproaches(w,n){
 function gatherKey(n,p){return n.id+'|'+Math.round(p.x*20)+','+Math.round(p.z*20)}
 function resetGatherRoute(w,reason,avoid=true){
  let t=w.target,p=t?.approach;if(avoid&&t&&p){w.jobFailures??={};w.jobFailures[gatherKey(t,p)]=S.elapsed+(w.manualOrder?120:20)}
+ if(w.jobFailures)for(const [k,until] of Object.entries(w.jobFailures))if(until<=S.elapsed)delete w.jobFailures[k];
  w.target=null;w.timer=0;w.phase=w.carry?'return':'seek';w.jobRetryAt=S.elapsed+.5;delete w.gatherWatch;clearWorkerRoute(w);w.waitReason=reason;uiDirty=true;
+}
+const gatheringScans=new WeakMap();
+const WILD_ROLES=['Woodcutter','Miner','Forager'];
+// Ordinary wild jobs must establish a path before committing. Keep each
+// scan cursor across routine road completions so the nearest blocked tree
+// cannot win every update. Manual and ferry journeys keep their old rules.
+function routedWildJob(w,role=w.role){
+ return WILD_ROLES.includes(role)&&!w.manualOrder&&!(role==='Miner'&&backupSite(w,role))&&!(R()==='Overworld'&&harbors().length>=2)
+}
+function gatheringCandidates(w,role){
+ const type={Woodcutter:'wood',Miner:'stone',Forager:'food',Herder:'animals',Farmer:'food'}[role];
+ if(!type)return [];
+ const range=!w.manualOrder&&WILD_ROLES.includes(role)?wildHarvestRange(w):null;
+ let choices=makeNodes(R()).filter(n=>(!w.manualOrder||n.id===w.manualOrder.id)&&validNode(n,!!w.manualOrder,range)&&(n.type===type||(role==='Miner'&&['ore','quartz','gems','redstone'].includes(n.type))));
+ if(role==='Woodcutter')choices.push(...buildings().filter(b=>b.type==='treefarm'&&complete(b)&&S.elapsed>=(b.timberReady??0)).map(b=>({x:b.x,z:b.z+specs[b.type].size/2+.6,type:'wood',id:'b'+b.id,building:'treefarm'})));
+ if(role==='Farmer')choices=[assignedWorkplace(w)].filter(Boolean).map(b=>({...buildingEntrance(b,.7),type:'food',id:'b'+b.id,building:b.type}));
+ if(role==='Miner'&&!w.manualOrder&&w.role==='Miner'&&assignedWorkplace(w))choices=[assignedWorkplace(w)].map(b=>({...buildingEntrance(b,.7),type:R()==='Nether'?'quartz':R()==='End'?'gems':'stone',id:'b'+b.id,building:'mine'}));
+ if(role==='Herder')choices=choices.map(n=>{let a=animalStates.get(n.id);return a?{...n,x:a.x,z:a.z}:n});
+ if(!w.manualOrder)choices=choices.filter(n=>!workers().some(other=>other!==w&&(other.manualOrder?.id===n.id||other.clearOrder?.targetId===n.id)));
+ return choices
+}
+function usefulGatherRoute(t,p,from){
+ if(!t?.result)return false;
+ const end=t.result.route.at(-1)||from;
+ return t.result.final?dist2(end,p)<.22:dist2(end,from)>.2
+}
+function probeGatheringJob(w,candidates,role=w.role){
+ if(!candidates.length)return {status:'empty'};
+ let byRole=gatheringScans.get(w);
+ if(!byRole){byRole=new Map();gatheringScans.set(w,byRole)}
+ let scan=byRole.get(role),signature=candidates.map(n=>n.id).join('|');
+ const same=scan&&scan.state===S&&scan.realm===R()&&scan.signature===signature&&dist2(w,scan.origin)<=.38;
+ if(!same||scan.blocked&&S.elapsed>=scan.retry){
+  scan={state:S,realm:R(),signature,origin:{x:w.x,z:w.z},order:candidates.slice().sort((a,b)=>dist2(w,a)-dist2(w,b)).map(n=>({n})),index:0,round:0,pending:[],checked:0,rechecking:!!same};
+  byRole.set(role,scan)
+ }
+ const usable=(n,p)=>walkable(p.x,p.z)&&gatheringLine(p,n)&&(w.jobFailures?.[gatherKey(n,p)]||0)<=S.elapsed;
+ if(scan.found?.rev===navRevision&&usable(scan.found.n,scan.found.p))return {status:'ready',target:{...scan.found.n,approach:scan.found.p}};
+ if(scan.found){scan.found=null;scan.done=false;scan.round=0;scan.index=0}
+ if(scan.blocked)return {status:'blocked'};
+ const ready=(n,p)=>{scan.rechecking=false;scan.found={n,p,rev:navRevision};return {status:'ready',target:{...n,approach:p}}};
+ for(let i=scan.pending.length-1;i>=0;i--){
+  const q=scan.pending[i],t=q.task;
+  if(t.nav.revision!==navRevision||!usable(q.n,q.p)){scan.pending.splice(i,1);continue}
+  if(!t.done)continue;
+  scan.checked++;scan.pending.splice(i,1);
+  if(!usefulGatherRoute(t,q.p,q.from))continue;
+  if(t.result.final)return ready(q.n,q.p);
+  // Verify the far end as well; a first leg alone could end at a river bank.
+  const end=t.result.route.at(-1);
+  const next=requestLandRoute({...end,id:w.id,kind:w.kind,role},q.p);
+  if(next&&q.parts<10)scan.pending.push({...q,task:next,from:end,parts:q.parts+1});
+ }
+ let budget=6;
+ while(!scan.done&&scan.pending.length<4&&budget-->0){
+  const e=scan.order[scan.index];
+  if(e.rev!==navRevision){e.rev=navRevision;e.points=gatheringApproaches(w,e.n)}
+  const p=e.points[scan.round];
+  if(p&&usable(e.n,p)){
+   const task=requestLandRoute(w.role===role?w:{...w,role,buildSite:null},p);
+   if(!task)break;
+   if(task.done)scan.checked++;
+   if(task.done&&task.result?.final&&usefulGatherRoute(task,p,w))return ready(e.n,p);
+   if(!task.done||usefulGatherRoute(task,p,w))scan.pending.push({n:e.n,p,task,from:scan.origin,parts:0})
+  }else if(scan.round===0&&!p)scan.checked++;
+  if(++scan.index>=scan.order.length){scan.index=0;if(++scan.round>=16)scan.done=true}
+ }
+ if(scan.done&&!scan.pending.length){
+  if(!scan.checked&&!scan.rechecking){scan.done=false;scan.round=0;scan.index=0;return {status:'checking'}}
+  scan.blocked=true;scan.retry=S.elapsed+6;return {status:'blocked'}
+ }
+ return {status:scan.rechecking?'blocked':'checking'}
+}
+function wildJobStatus(w,role){
+ if(!routedWildJob(w,role))return null;
+ if(w.role===role&&w.target?.approach)return 'ready';
+ return probeGatheringJob(w,gatheringCandidates(w,role),role).status
 }
 function nextGatheringJob(w,candidates){
  if(S.elapsed<(w.jobRetryAt||0))return null;
+ if(routedWildJob(w)){
+  const access=probeGatheringJob(w,candidates);
+  const reason={empty:'No available resources within gathering range',blocked:'No safe route to an in-range resource · check roads or bridges',checking:'Checking routes to nearby resources'}[access.status];
+  if(reason){w.waitReason=reason;return null}
+  clearLeisure(w);delete w.gatherWatch;w.waitReason=null;
+  debugLog('worker','Gathering target selected',{worker:w.id,name:w.name,role:w.role,target:access.target.id,resource:access.target.type,approach:access.target.approach},'gather-target-'+w.id,3);
+  return access.target
+ }
  if(w.failureRevision!==navRevision){w.jobFailures={};w.failureRevision=navRevision}
  let options=candidates.slice().sort((a,b)=>dist2(w,a)-dist2(w,b));
  for(let n of options.slice(0,12)){
@@ -1196,14 +1282,16 @@ if((w.role==='Guard'||w.role==='Archer')&&(w.phase!=='return'||S.events.some(e=>
 if(w.role==='Firefighter'&&w.phase!=='return'){let b=nearest(w,buildings().filter(b=>b.fire>0&&b.hp>0));if(b&&walk(w,{x:b.x,z:b.z+specs[b.type].size/2},dt))b.fire=Math.max(0,b.fire-dt*.55);else if(!b)walk(w,dropPoint(w),dt);return}
 if(w.role==='Smith'&&w.phase!=='return'){let b=assignedWorkplace(w);if(!b)return;if(!smithNeedsProduction()){w.waitReason='Armour and arrow reserves sufficient or storage full';w.timer=0;return} if(walk(w,buildingEntrance(b,.7),dt)){w.timer+=dt;if(w.timer>7){w.timer=0;if(smithGearNeeded()&&can({ore:2,wood:1})&&storageFree()>=levelOf(b)){pay({ore:2,wood:1});add('gear',levelOf(b));log('Blacksmith crafted armour.')}else if(smithArrowsNeeded()&&can({wood:2})&&storageFree()>=5+3*(levelOf(b)-1)){pay({wood:2});add('arrows',5+3*(levelOf(b)-1));log('Blacksmith crafted arrows.')}}}return}
 if(w.phase==='return'){let p=dropPoint(w);if(!p){w.waitReason='Storage route blocked · retrying';debugLog('worker','No accessible drop-off',{worker:w.id,name:w.name,cargo:w.carry},'drop-blocked-'+w.id,10);return}w.waitReason='Delivering to '+deliveryLabel(p);w.dropAttempted=true;let watch=w.deliveryWatch;if(!watch||dist2(w,watch)>.35||watch.key!==routeKeyFor(p))watch=w.deliveryWatch={x:w.x,z:w.z,key:routeKeyFor(p),since:S.elapsed};if(S.elapsed-watch.since>12){w.dropFailures??={};w.dropFailures[[p.depot||'camp',p.x,p.z].join('|')]=S.elapsed+20;delete w.dropChoice;delete w.deliveryWatch;clearWorkerRoute(w);w.waitReason='Storage route stalled · finding another entrance';debugLog('worker','Delivery approach timed out',{worker:w.id,name:w.name,drop:p},'delivery-retry-'+w.id,5);return}if(walk(w,p,dt)&&dist2(w,p)<.4){delete w.deliveryWatch;if(w.carry){if(p.chest){S.chestOpenedAt=S.elapsed;objectsDirty=true}let depot=buildings().find(b=>b.id===p.depot&&complete(b));if(p.front&&depot)w.angle=Math.atan2(depot.x-w.x,depot.z-w.z);let receipt={},unloaded=depositCargo(w,depot,receipt);if(Object.keys(receipt.gains).length){debugLog('worker','Delivery completed',{worker:w.id,name:w.name,cargo:receipt.gains,storage:deliveryLabel(p)});w.lastDeliveryAt=S.elapsed;S.harvest++;worldSound('deposit',w,.6)}if(!unloaded)return;if(receipt.gains.animals){let pen=assignedWorkplace(w);if(pen){pen.animals=Math.min(5+5*levelOf(pen),(pen.animals||0)+1);objectsDirty=true}}}w.carry=null;delete w.fishCargo;w.phase='seek';w.target=null;w.timer=0;w.waitReason=null;delete w.dropChoice;delete w.dropRetry;delete w.dropFailures;delete w.dropAttempted;uiDirty=true;finishManual(w)}return}
-let role=w.role, type={Woodcutter:'wood',Miner:'stone',Forager:'food',Herder:'animals',Farmer:'food'}[role];if(!type)return;const range=!w.manualOrder&&['Woodcutter','Miner','Forager'].includes(role)?wildHarvestRange(w):null;let candidates=makeNodes(R()).filter(n=>(!w.manualOrder||n.id===w.manualOrder.id)&&validNode(n,!!w.manualOrder,range)&&(n.type===type||(role==='Miner'&&['ore','quartz','gems','redstone'].includes(n.type))));if(role==='Woodcutter')candidates.push(...buildings().filter(b=>b.type==='treefarm'&&complete(b)&&S.elapsed>=(b.timberReady??0)).map(b=>({x:b.x,z:b.z+specs[b.type].size/2+.6,type:'wood',id:'b'+b.id,building:'treefarm'})));if(role==='Farmer')candidates=[assignedWorkplace(w)].filter(Boolean).map(b=>({...buildingEntrance(b,.7),type:'food',id:'b'+b.id,building:b.type}));if(role==='Miner'&&!w.manualOrder&&assignedWorkplace(w)){candidates=[assignedWorkplace(w)].filter(Boolean).map(b=>({...buildingEntrance(b,.7),type:R()==='Nether'?'quartz':R()==='End'?'gems':'stone',id:'b'+b.id,building:'mine'}))}if(role==='Herder'){let pen=assignedWorkplace(w);if(!pen||(pen.animals||0)>=5+5*levelOf(pen))return;candidates=candidates.map(n=>{let a=animalStates.get(n.id);return a?{...n,x:a.x,z:a.z}:n})}
-if(w.manualOrder){let target=candidates.find(n=>n.id===w.manualOrder.id);if(!target){finishManual(w);return}candidates=[target]}else candidates=candidates.filter(n=>!workers().some(other=>other!==w&&(other.manualOrder?.id===n.id||other.clearOrder?.targetId===n.id)));if(!w.target?.approach||!candidates.find(n=>n.id===w.target.id)){w.target=nextGatheringJob(w,candidates);w.timer=0;w.phase='seek'}if(!w.target){if(w.manualOrder&&!nightHours()){
+let role=w.role;if(![...WILD_ROLES,'Herder','Farmer'].includes(role))return;if(role==='Herder'){let pen=assignedWorkplace(w);if(!pen||(pen.animals||0)>=5+5*levelOf(pen))return;}
+let candidates=gatheringCandidates(w,role);
+if(w.manualOrder&&!candidates.length){finishManual(w);return}
+if(!w.target?.approach||!candidates.find(n=>n.id===w.target.id)){w.target=nextGatheringJob(w,candidates);w.timer=0;w.phase='seek'}if(!w.target){if(w.manualOrder&&!nightHours()){
  w.manualBlockedSince??=S.elapsed;
  if(S.elapsed-w.manualBlockedSince>20){
   harvestRouteWarning={id:w.manualOrder.id,state:S,rev:navRevision,until:performance.now()+12000};
   delete w.manualBlockedSince;finishManual(w);toast('No safe gathering route. Clear a path or try another worker.');uiDirty=true;return
  }
-}w.waitReason=candidates.length?'Searching for a reachable resource · retrying':'No available resources for this job';debugLog('worker',w.waitReason,{worker:w.id,name:w.name,role:w.role,candidates:candidates.length},'gather-wait-'+w.id,12);return}w.waitReason=null;w.idleGoal=null;if(role==='Herder'){let p=candidates.find(n=>n.id===w.target.id);if(p)w.target=p}let arrived=gatherTravel(w,dt);if(arrived){delete w.manualBlockedSince;w.phase='work';w.waitReason=w.target.type==='wood'?'Chopping timber':w.target.type==='food'?'Gathering food':'Mining surface deposit';w.timer+=dt*(role==='Farmer'?cropRate():1);if(w.timer>=((role==='Farmer'&&w.target.building)?2.4/(1+.20*(levelOf(assignedWorkplace(w)||{level:1})-1)):2.4)){let t=w.target;w.carry=t.type==='wood'?{wood:7}:t.type==='stone'?{stone:6,ore:t.building?3:1}:t.type==='redstone'?{redstone:5,stone:2}:t.type==='ore'?{ore:5}:t.type==='food'?{food:t.building==='melon'?9:6}:t.type==='animals'?{animals:1,food:3}:t.type==='quartz'?{quartz:4,ore:1}:{gems:2,ore:1};if(t.building){let b=buildings().find(b=>'b'+b.id===t.id);for(let k of Object.keys(w.carry))w.carry[k]+=Math.ceil(w.carry[k]*(levelOf(b)-1)*.35);if(b?.type==='mine'&&R()==='Overworld')w.carry.redstone=2;if(b?.type==='treefarm'){w.carry.wood+=7;b.timberReady=S.elapsed+3*DAY_SECONDS;objectsDirty=true}}else{depleteNode(t,!!w.manualOrder)}markCarriedSource(w.carry,t.type==='food'&&!t.building?(w.manualOrder?'brush':'berries'):t.type);debugLog('worker','Resource gathered',{worker:w.id,name:w.name,cargo:{...w.carry},target:t.id});delete w.gatherWatch;w.phase='return';w.timer=0;w.target=null}}}
+}if(!routedWildJob(w))w.waitReason=candidates.length?'Searching for a reachable resource · retrying':'No available resources for this job';debugLog('worker',w.waitReason,{worker:w.id,name:w.name,role:w.role,candidates:candidates.length},'gather-wait-'+w.id,12);return}w.waitReason=null;w.idleGoal=null;if(role==='Herder'){let p=candidates.find(n=>n.id===w.target.id);if(p)w.target=p}let arrived=gatherTravel(w,dt);if(arrived){delete w.manualBlockedSince;w.phase='work';w.waitReason=w.target.type==='wood'?'Chopping timber':w.target.type==='food'?'Gathering food':'Mining surface deposit';w.timer+=dt*(role==='Farmer'?cropRate():1);if(w.timer>=((role==='Farmer'&&w.target.building)?2.4/(1+.20*(levelOf(assignedWorkplace(w)||{level:1})-1)):2.4)){let t=w.target;w.carry=t.type==='wood'?{wood:7}:t.type==='stone'?{stone:6,ore:t.building?3:1}:t.type==='redstone'?{redstone:5,stone:2}:t.type==='ore'?{ore:5}:t.type==='food'?{food:t.building==='melon'?9:6}:t.type==='animals'?{animals:1,food:3}:t.type==='quartz'?{quartz:4,ore:1}:{gems:2,ore:1};if(t.building){let b=buildings().find(b=>'b'+b.id===t.id);for(let k of Object.keys(w.carry))w.carry[k]+=Math.ceil(w.carry[k]*(levelOf(b)-1)*.35);if(b?.type==='mine'&&R()==='Overworld')w.carry.redstone=2;if(b?.type==='treefarm'){w.carry.wood+=7;b.timberReady=S.elapsed+3*DAY_SECONDS;objectsDirty=true}}else{depleteNode(t,!!w.manualOrder)}markCarriedSource(w.carry,t.type==='food'&&!t.building?(w.manualOrder?'brush':'berries'):t.type);debugLog('worker','Resource gathered',{worker:w.id,name:w.name,cargo:{...w.carry},target:t.id});delete w.gatherWatch;w.phase='return';w.timer=0;w.target=null}}}
 const NEXT_WANDER_MIN=1.8,NEXT_WANDER_SPREAD=1.4,FIRST_HOSTILE_WAIT=.14;
 function readyDefence(){
  if(R()!=='Overworld')return null;
@@ -2430,7 +2518,7 @@ function tutorialGuide(){
   const msg=inline.querySelector('p');
   if(msg&&msg.textContent!==tip)msg.textContent=tip;
  }
- const fallback=!tutorialVisible(inline)&&!touchPlacement()&&!right&&!left&&!build.classList.contains('mobile-open')&&!expandMode&&(!document.body.dataset.hudPanel||document.body.dataset.hudPanel==='none');
+ const fallback=!tutorialVisible(inline)&&!tutorialVisible($('questGuide')?.querySelector('.quest-short-summary'))&&!touchPlacement()&&!right&&!left&&!build.classList.contains('mobile-open')&&!expandMode&&(!document.body.dataset.hudPanel||document.body.dataset.hudPanel==='none');
  el.hidden=!fallback;
  if(fallback){
   // On compact layouts the old floating hint is deliberately hidden by CSS.
@@ -2446,6 +2534,9 @@ window.dismissTutorial=()=>{S.progression.tutorialDismissed=true;$('tutorialHint
 window.restartTutorial=()=>{if(chapterIndex()>0){toast('Chapter I is complete. Use the quest journal for optional instructions.');return}S.progression.tutorialDismissed=false;S.progression.guideSeen={};questCollapsed=false;saveGame(true);renderQuestGuide();tutorialGuide()};
 
 let questRefreshAt=0,questCollapsed=false;try{let stored=localStorage.getItem(KEY+'-quest-compact');questCollapsed=stored===null?touchGame():stored==='1'}catch(_){}
+const questShortViewport=matchMedia('(max-height:480px)');
+let questShortExpanded=false;
+questShortViewport.addEventListener('change',()=>{questShortExpanded=false;renderQuestGuide();tutorialGuide()});
 let questTrackerHidden=false;try{questTrackerHidden=localStorage.getItem(KEY+'-quest-hidden')==='1'}catch(_){}
 function syncQuestTrackerButton(){
  const button=$('questTrackerToggle'),widget=$('questGuide');
@@ -2466,7 +2557,7 @@ window.toggleQuestTracker=()=>{
  if(!showing&&panel&&panel!=='none')window.gameHUD?.hidePanels();
  renderQuestGuide();tutorialGuide();window.gameHUD?.sync();
 };
-window.toggleQuestWidget=()=>{questCollapsed=!questCollapsed;try{localStorage.setItem(KEY+'-quest-compact',questCollapsed?'1':'0')}catch(_){};renderQuestGuide();tutorialGuide()};
+window.toggleQuestWidget=()=>{if(questShortViewport.matches)questShortExpanded=!questShortExpanded;else{questCollapsed=!questCollapsed;try{localStorage.setItem(KEY+'-quest-compact',questCollapsed?'1':'0')}catch(_){}}renderQuestGuide();tutorialGuide()};
 function touchQuestActionLabel(plan,q){
  if(plan?.kind==='role')return 'Choose job';
  if(plan?.kind==='build')return 'Blueprint';
@@ -2475,10 +2566,11 @@ function touchQuestActionLabel(plan,q){
  return plan?.label||q?.label||'Kingdom';
 }
 function renderQuestGuide(){let el=$('questGuide');if(!el)return;el.hidden=questTrackerHidden;syncQuestTrackerButton();let q=activeQuest(),c=chapterIndex(),all=storyQuests(),current=all.filter(v=>v.chapter===c),done=current.filter(v=>v.done).length;
- el.classList.toggle('quest-collapsed',questCollapsed);let gather=q?.id==='resources'?firstGatherer():null,plan=onboardingPlan(q),html=questCollapsed&&touchGame()?'<div class="touch-quest-summary"><button class="quest-summary" onclick="toggleQuestWidget()" aria-expanded="false" aria-label="Expand current quest" title="'+escapeText(q?.title||'Kingdom established')+'"><span><small>Chapter '+(c+1)+' · '+done+'/'+current.length+'</small><b>'+escapeText(q?.title||'Kingdom established')+'</b></span><span class="quest-expand" aria-hidden="true">＋</span></button><button class="gold quest-go" onclick="questQuickAction()" aria-label="'+escapeText(plan?.label||q?.label||'Kingdom')+'">'+escapeText(touchQuestActionLabel(plan,q))+'</button></div>':questCollapsed?'<button class="quest-summary" onclick="toggleQuestWidget()" aria-expanded="false" aria-label="Expand current quest"><span class="quest-summary-icon">◆</span><span><small>Chapter '+(c+1)+' · '+done+'/'+current.length+'</small><b>'+escapeText(q?.title||'Kingdom established')+'</b></span><span class="quest-expand">＋</span></button>':'<div class="quest-topline"><small>Chapter '+(c+1)+' <span>· '+done+'/'+current.length+'</span></small><button class="quest-journal" onclick="openObjectives()" aria-label="Open quest journal">Journal ›</button><button class="quest-minimize" onclick="toggleQuestWidget()" aria-label="Minimize current quest" aria-expanded="true">−</button></div><div class="quest-copy"><b>'+escapeText(q?.title||'Your empire is established')+'</b><span>'+escapeText(q?.detail||'Continue developing your kingdom')+'</span><div class="quest-meter"><i style="width:'+(current.length?done/current.length*100:100)+'%"></i></div></div>'+onboardingCard(plan)+'<div class="quest-buttons"><button class="gold quest-go" onclick="questQuickAction()">'+escapeText(plan?.label||(gather?'Focus '+gather.name:q?.label||'Kingdom'))+' <span aria-hidden="true">›</span></button><button class="quest-all" onclick="questGuideAction()" aria-label="Quest instructions">?</button></div>'+(gather?'<div class="quest-help-actions"><button onclick="openQuestHelp()">Why is this stalled?</button><button onclick="openDebugLogs(\'worker\')">Logs</button></div>':'');
- if(plan){
+ const short=questShortViewport.matches,collapsed=short?!questShortExpanded:questCollapsed;
+ el.classList.toggle('quest-short',short);el.classList.toggle('quest-collapsed',collapsed);let gather=q?.id==='resources'?firstGatherer():null,plan=onboardingPlan(q),html=collapsed&&short?'<div class="quest-short-summary"><button type="button" class="quest-summary" onclick="toggleQuestWidget()" aria-expanded="false" aria-label="Expand current quest" title="'+escapeText(q?.title||'Kingdom established')+'"><span class="quest-short-copy"><small>Chapter '+(c+1)+' · '+done+'/'+current.length+'</small><b>'+escapeText(q?.title||'Kingdom established')+'</b></span><span class="quest-expand" aria-hidden="true">＋</span></button><button type="button" class="gold quest-go" onclick="questQuickAction()" title="'+escapeText(plan?.label||q?.label||'Kingdom')+'" aria-label="'+escapeText(plan?.label||q?.label||'Kingdom')+'"><span>'+escapeText(touchQuestActionLabel(plan,q))+'</span></button><button type="button" class="quest-journal" onclick="openObjectives()" aria-label="Open quest journal">Journal</button></div>':collapsed&&touchGame()?'<div class="touch-quest-summary"><button class="quest-summary" onclick="toggleQuestWidget()" aria-expanded="false" aria-label="Expand current quest" title="'+escapeText(q?.title||'Kingdom established')+'"><span><small>Chapter '+(c+1)+' · '+done+'/'+current.length+'</small><b>'+escapeText(q?.title||'Kingdom established')+'</b></span><span class="quest-expand" aria-hidden="true">＋</span></button><button class="gold quest-go" onclick="questQuickAction()" aria-label="'+escapeText(plan?.label||q?.label||'Kingdom')+'">'+escapeText(touchQuestActionLabel(plan,q))+'</button></div>':collapsed?'<button class="quest-summary" onclick="toggleQuestWidget()" aria-expanded="false" aria-label="Expand current quest"><span class="quest-summary-icon">◆</span><span><small>Chapter '+(c+1)+' · '+done+'/'+current.length+'</small><b>'+escapeText(q?.title||'Kingdom established')+'</b></span><span class="quest-expand">＋</span></button>':'<div class="quest-topline"><small>Chapter '+(c+1)+' <span>· '+done+'/'+current.length+'</span></small><button class="quest-journal" onclick="openObjectives()" aria-label="Open quest journal">Journal ›</button><button class="quest-minimize" onclick="toggleQuestWidget()" aria-label="Minimize current quest" aria-expanded="true">−</button></div><div class="quest-copy"><b>'+escapeText(q?.title||'Your empire is established')+'</b><span>'+escapeText(q?.detail||'Continue developing your kingdom')+'</span><div class="quest-meter"><i style="width:'+(current.length?done/current.length*100:100)+'%"></i></div></div>'+onboardingCard(plan)+'<div class="quest-buttons"><button class="gold quest-go" onclick="questQuickAction()">'+escapeText(plan?.label||(gather?'Focus '+gather.name:q?.label||'Kingdom'))+' <span aria-hidden="true">›</span></button><button class="quest-all" onclick="questGuideAction()" aria-label="Quest instructions">?</button></div>'+(gather?'<div class="quest-help-actions"><button onclick="openQuestHelp()">Why is this stalled?</button><button onclick="openDebugLogs(\'worker\')">Logs</button></div>':'');
+ if(plan&&(!short||!collapsed)){
   const skip='<button type="button" aria-label="Turn off guided tips" onclick="dismissTutorial()">Skip tips</button>';
-  if(questCollapsed)html+='<div id="questInlineHint" class="onboard-next"><p>'+escapeText(plan.tip)+'</p>'+skip+'</div>';
+  if(collapsed)html+='<div id="questInlineHint" class="onboard-next"><p>'+escapeText(plan.tip)+'</p>'+skip+'</div>';
   else html=html.replace('<div class="onboard-next">','<div id="questInlineHint" class="onboard-next">').replace('</div><div class="quest-buttons">',skip+'</div><div class="quest-buttons">');
  }
  if(storageQuestPending()&&!S.progression.journal.villagePractice_storageSeen)html=storageQuestButton('tracker')+html;
@@ -6292,7 +6384,33 @@ function defenceApproach(w,e,range,dt){let d=w.defenceApproach;if(!d||d.id!==e.i
 function guardPatrolSafe(p){return !wet(p.x,p.z)&&walkable(p.x,p.z)&&!buildings().some(b=>b.hp>0&&['fishdock','harbor'].includes(b.type)&&Math.hypot(b.x-p.x,b.z-p.z)<specs[b.type].size/2+3.5)&&[[1,0],[-1,0],[0,1],[0,-1]].filter(([x,z])=>segmentClear(p.x,p.z,p.x+x*.85,p.z+z*.85)).length>=2}function guardPost(w){return w.role==='Guard'?(assignedWorkplace(w)||nearest(w,buildings().filter(b=>b.type==='barracks'&&complete(b)))):null}
 function guardPatrolRadius(b){return b?12+4*(levelOf(b)-1):16}
 let defencePatrolCache=new Map(),defencePatrolState=null,defencePatrolRev=null;
-function defaultDefencePatrol(w){let post=guardPost(w),center=post||townPosition(),radius=guardPatrolRadius(post),key=R()+'|'+(post?.id??'town')+'|'+center.x+','+center.z+'|'+radius;if(defencePatrolState!==S||defencePatrolRev!==navRevision){defencePatrolCache.clear();defencePatrolState=S;defencePatrolRev=navRevision}if(defencePatrolCache.has(key))return defencePatrolCache.get(key).slice();let roads=mayorRoads(),connected=mayorConnectedRoads(roads),p=roads.filter(r=>r.type!=='bridge'&&connected.has(r.x+','+r.z)&&dist2(r,center)<=radius&&guardPatrolSafe(r));let points=[];for(let i=0;i<8;i++){let a=i*Math.PI/4,goal={x:center.x+Math.sin(a)*radius*.7,z:center.z+Math.cos(a)*radius*.7},q=nearest(goal,p);if(q&&!points.includes(q))points.push(q)}if(points.length<2){for(let i=0;i<8;i++){let a=i*Math.PI/4,q={x:center.x+Math.sin(a)*5,z:center.z+Math.cos(a)*5};if(guardPatrolSafe(q))points.push(q)}}defencePatrolCache.set(key,points);return points.slice()}
+function defaultDefencePatrol(w){
+ const post=guardPost(w),center=post||townPosition(),radius=guardPatrolRadius(post);
+ const key=R()+'|'+(post?.id??'town')+'|'+center.x+','+center.z+'|'+radius;
+ if(defencePatrolState!==S||defencePatrolRev!==navRevision){defencePatrolCache.clear();defencePatrolState=S;defencePatrolRev=navRevision}
+ if(defencePatrolCache.has(key))return defencePatrolCache.get(key).slice();
+ const allowed=p=>own(p.x,p.z)&&dist2(p,center)<=radius&&guardPatrolSafe(p);
+ const roads=mayorRoads(),connected=mayorConnectedRoads(roads);
+ const streets=roads.filter(r=>r.type!=='bridge'&&connected.has(r.x+','+r.z)&&allowed(r));
+ const points=[],separated=p=>points.every(q=>dist2(p,q)>=2.5);
+ // Prefer a nearby street per sector; don't let one street collapse the whole circuit.
+ for(let i=0;i<8;i++){
+  const angle=i*Math.PI/4,outer=radius*.72;
+  const offset=(d,a=angle)=>({x:center.x+Math.sin(a)*d,z:center.z+Math.cos(a)*d});
+  const goal=offset(outer),street=nearest(goal,streets.filter(p=>separated(p)&&dist2(p,goal)<=radius*.24));
+  if(street){points.push(street);continue}
+  let point=null;
+  for(const distance of [outer,radius*.56,radius*.42]){
+   for(const turn of [0,-Math.PI/12,Math.PI/12]){
+    const p=offset(distance,angle+turn);
+    if(separated(p)&&allowed(p)){point=p;break}
+   }
+   if(point)break
+  }
+  if(point)points.push(point)
+ }
+ defencePatrolCache.set(key,points);return points.slice()
+}
 
 
 function debugLog(category,message,data=null,key=null,interval=0){try{if(!S)return;let logs=S.diagnosticLog??=[];if(key){let recent=logs.slice(-40).findLast(e=>e.key===key);if(recent&&recent.message===message&&S.elapsed-recent.elapsed<interval)return}logs.push({day:S.day,time:S.time,elapsed:Math.round(S.elapsed*100)/100,realm:S.realm,category,message:String(message),...(data?{data}:{}),...(key?{key}:{})});if(logs.length>300)logs.splice(0,logs.length-300)}catch(_){}}
@@ -6507,7 +6625,7 @@ function backupControls(w){
  '<select aria-label="Backup profession" onchange="setBackupRole('+w.id+',this.value)"><option value="">None</option>'+
  options.map(r=>'<option value="'+r+'" '+(w.backupRole===r?'selected':'')+'>'+r+'</option>').join('')+'</select>'+
  (unavailable?'<p class="muted">Saved backup unavailable: '+escapeText(w.backupRole)+'</p>':'')+
- '<p><label><input type="checkbox" '+(w.mayorBackup!==false?'checked':'')+' onchange="setBackupPermission('+w.id+',this.checked)"> Allow Mayor to manage backup</label></p></section>';
+ '<p><label><input type="checkbox" '+(w.mayorBackup!==false?'checked':'')+' onchange="setBackupPermission('+w.id+',this.checked)"> Allow Assistant Mayor to manage backup</label></p></section>';
 }
 window.setBackupRole=(id,role)=>{
  const w=workers().find(w=>w.id===id);
@@ -6516,7 +6634,7 @@ window.setBackupRole=(id,role)=>{
 };
 window.setBackupPermission=(id,allowed)=>{let w=S.workers.find(w=>w.id===id);if(w){w.mayorBackup=!!allowed;if(allowed)delete w.backupManual;saveGame(true);renderUI()}};
 function backupSite(w,role){if(!JOB_RULES[role])return null;if(w.backupActive&&role===w.primaryRole){let b=jobBuildings(role,w.realm).find(b=>b.id===w.primaryWorkplaceId&&complete(b));if(b)return b}if(role===jobRole(w)&&assignedWorkplace(w))return assignedWorkplace(w);return chooseWorkplace(w,role)}
-function professionReady(w,role){if(!role||role==='Idle'||role==='Mayor')return false;let b=backupSite(w,role);if(JOB_RULES[role]&&!b&&!(role==='Miner'&&w.realm==='Overworld'&&!jobBuildings('Miner',w.realm).length))return false;if(role==='Miner'&&!b)return storageFree()>0&&hasWildGathering(w,['stone','ore','redstone']);if(['Woodcutter','Miner','Hauler','Forager','Farmer','Fisher','Herder','Carrier'].includes(role)&&storageFree()<1)return false;if(role==='Builder'){let g=governance(),crew=localAdults(),cap=Math.max(1,Math.ceil(crew.length*.15));if(g.policies.roles&&w.role!=='Builder'&&crew.filter(q=>q.role==='Builder').length>=cap)return false;if(g.policies.roles&&w.role==='Woodcutter'&&S.r.wood<mayorTimberReserve(crew))return false;return buildings().some(b=>buildJob(b)&&!workers().some(q=>q!==w&&q.role==='Builder'&&q.buildSite===b.id)&&(w.buildFailures?.[b.id]||0)<=S.elapsed)}if(role==='Woodcutter')return makeNodes(R()).some(n=>n.type==='wood'&&validNode(n))||buildings().some(b=>b.type==='treefarm'&&complete(b)&&farmTreeStage(b)===3);if(role==='Forager')return makeNodes(R()).some(n=>n.type==='food'&&validNode(n));if(role==='Hauler')return b&&mineCart(b).state==='ready';if(role==='Smith')return smithNeedsProduction()&&(can({wood:2})||can({ore:2,wood:1}));if(role==='Firefighter')return buildings().some(b=>b.hp>0&&b.fire>0);if(['Guard','Archer'].includes(role))return activeHostiles(w.realm);if(RECIPES[role])return can(RECIPES[role].input);return true}
+function professionReady(w,role){if(!role||role==='Idle'||role==='Mayor')return false;let b=backupSite(w,role);if(JOB_RULES[role]&&!b&&!(role==='Miner'&&w.realm==='Overworld'&&!jobBuildings('Miner',w.realm).length))return false;if(role==='Miner'&&!b){let status=wildJobStatus(w,role);return storageFree()>0&&(status?status==='ready'||status==='checking'&&w.role===role:hasWildGathering(w,['stone','ore','redstone']))}if(['Woodcutter','Miner','Hauler','Forager','Farmer','Fisher','Herder','Carrier'].includes(role)&&storageFree()<1)return false;if(role==='Builder'){let g=governance(),crew=localAdults(),cap=Math.max(1,Math.ceil(crew.length*.15));if(g.policies.roles&&w.role!=='Builder'&&crew.filter(q=>q.role==='Builder').length>=cap)return false;if(g.policies.roles&&w.role==='Woodcutter'&&S.r.wood<mayorTimberReserve(crew))return false;return buildings().some(b=>buildJob(b)&&!workers().some(q=>q!==w&&q.role==='Builder'&&q.buildSite===b.id)&&(w.buildFailures?.[b.id]||0)<=S.elapsed)}if(role==='Woodcutter'||role==='Forager'){let status=wildJobStatus(w,role);if(status)return status==='ready'||status==='checking'&&w.role===role;return role==='Woodcutter'?makeNodes(R()).some(n=>n.type==='wood'&&validNode(n))||buildings().some(b=>b.type==='treefarm'&&complete(b)&&farmTreeStage(b)===3):makeNodes(R()).some(n=>n.type==='food'&&validNode(n))}if(role==='Hauler')return b&&mineCart(b).state==='ready';if(role==='Smith')return smithNeedsProduction()&&(can({wood:2})||can({ore:2,wood:1}));if(role==='Firefighter')return buildings().some(b=>b.hp>0&&b.fire>0);if(['Guard','Archer'].includes(role))return activeHostiles(w.realm);if(RECIPES[role])return can(RECIPES[role].input);return true}
 function switchBackup(w,role,returning=false){let old=w.role,primary=w.primaryRole||jobRole(w),reserved=w.primaryWorkplaceId??w.workplaceId,site=backupSite(w,role);if(JOB_RULES[role]&&!site&&!returning&&!(role==='Miner'&&w.realm==='Overworld'&&!jobBuildings('Miner',w.realm).length))return false;if(!setRole(w,role,true,true))return false;w.primaryRole=primary;w.workplaceId=site?.id??null;w.backupActive=!returning;w.primaryWorkplaceId=returning?null:reserved;w.backupNext=S.elapsed+18;delete w.backupBlockedSince;delete w.backupReadySince;clearWorkerRoute(w);debugLog('game',w.name+' switched '+old+' → '+role,{worker:w.id,primary,backup:w.backupRole,returning});return true}
 function backupProfessionTick(w){if(isChild(w)||w.role==='Mayor'||w.autoBuild||w.clearOrder||w.manualOrder||w.storageSale||w.boatTrip||w.ferryOrder||w.herd||w.sleepState)return;let primary=w.primaryRole||jobRole(w);if(w.backupActive&&['Guard','Archer'].includes(primary)&&activeHostiles(w.realm)){switchBackup(w,primary,true);return}if(w.carry)return;if(!w.backupRole&&!w.backupActive)return;if(S.elapsed<(w.backupCheck||0))return;w.backupCheck=S.elapsed+2;let ready=professionReady(w,primary);if(w.backupActive){if(!w.backupRole||w.role!==w.backupRole){switchBackup(w,primary,true);return}if(!ready){delete w.backupReadySince;return}w.backupReadySince??=S.elapsed;if(S.elapsed>=(w.backupNext||0)&&S.elapsed-w.backupReadySince>=4)switchBackup(w,primary,true);return}if(ready){delete w.backupBlockedSince;return}w.backupBlockedSince??=S.elapsed;if(S.elapsed-w.backupBlockedSince>=18&&S.elapsed>=(w.backupNext||0)&&professionReady(w,w.backupRole)){w.primaryRole=primary;w.primaryWorkplaceId=w.workplaceId;switchBackup(w,w.backupRole)}}
 function mayorBackupReview(g,people,available){if(S.elapsed<(g.nextBackupReview||0))return;g.nextBackupReview=S.elapsed+12;let w=people.find(w=>w.role!=='Mayor'&&!w.backupRole&&!w.backupManual&&w.mayorBackup!==false&&available(w)&&!w.backupActive);if(!w)return;let primary=w.primaryRole||jobRole(w),choice=primary==='Builder'?mayorWorkforce(people,w)?.role:primary==='Woodcutter'&&S.r.wood<mayorTimberReserve(people)?null:people.filter(q=>q.backupRole==='Builder').length<Math.max(1,Math.ceil(people.length*.15))?'Builder':mayorWorkforce(people,w)?.role;if(!choice||choice===primary)return;w.primaryRole=primary;w.backupRole=choice;mayorLog('Assigned '+choice+' as backup profession for '+w.name)}
@@ -7395,7 +7513,7 @@ function workerTask(w){let t=w.target,cargo=Object.keys(w.carry||{}).length?cost
 function workerTaskHtml(w){let t=workerTask(w);return '<div class="task-status '+(t.blocked?'task-blocked':'')+'"><small>CURRENT ACTIVITY · '+escapeText(t.stage)+'</small><b>'+escapeText(t.status)+'</b><div class="task-grid"><span>Target</span><span>'+escapeText(t.name)+'</span><span>Carrying</span><span>'+escapeText(t.cargo)+'</span><span>Drop-off</span><span>'+escapeText(t.drop)+'</span></div></div>'}
 function deliveryQuestDetail(){let w=firstGatherer();return S.harvest?'Delivered':!w?'Assign a Woodcutter, Miner or Forager':w.name+' · '+workerStatus(w)}
 window.openWorkerHelp=id=>{let w=S.workers.find(w=>w.id===id);if(!w)return;let t=workerTask(w),tip=w.sleepState||nightHours()?'Villagers rest at night. Let the game run until daylight.':storageFree()<=0?'Storage is full. Free some space so deliveries can continue.':/storage route/i.test(t.status)?'Clear an accessible route to the supply chest or depot.':/no available/i.test(t.status)?'No eligible resources remain in range. Try another profession or expand when available.':t.blocked?'The worker is retrying accessible positions. Inspect the terrain and clear obstacles or build a bridge if necessary.':'No specific access problem is currently reported. Gathering and delivery require travel time.';modal('<div class="eyebrow">Worker diagnostics</div><h1>'+escapeText(w.name)+' · Work status</h1>'+workerTaskHtml(w)+'<p>'+escapeText(tip)+'</p><div class="diagnostic-actions"><button class="gold" onclick="closeModal();focusWorker('+id+')">Focus villager</button><button onclick="retryWorkerJob('+id+')">Retry gathering route</button><button onclick="openDebugLogs(\'worker\')">Worker logs</button></div><p class="muted">Retry preserves cargo and the assigned profession.</p>')};
-window.retryWorkerJob=id=>{let w=workers().find(w=>w.id===id);if(!w||!gatheringRoles.includes(w.role)||w.manualOrder||w.clearOrder||w.boatTrip||w.ferryOrder||w.insideMineId||w.mineEntry)return toast('This job cannot safely be restarted.');delete w.jobFailures;delete w.dropFailures;delete w.dropChoice;delete w.dropRetry;resetGatherRoute(w,'Retry requested',false);w.jobRetryAt=0;debugLog('worker','Player requested route retry',{worker:w.id,name:w.name});saveGame(true);window.openWorkerHelp(id)};
+window.retryWorkerJob=id=>{let w=workers().find(w=>w.id===id);if(!w||!gatheringRoles.includes(w.role)||w.manualOrder||w.clearOrder||w.boatTrip||w.ferryOrder||w.insideMineId||w.mineEntry)return toast('This job cannot safely be restarted.');delete w.jobFailures;gatheringScans.delete(w);delete w.dropFailures;delete w.dropChoice;delete w.dropRetry;resetGatherRoute(w,'Retry requested',false);w.jobRetryAt=0;debugLog('worker','Player requested route retry',{worker:w.id,name:w.name});saveGame(true);window.openWorkerHelp(id)};
 window.openQuestHelp=()=>{let w=firstGatherer();if(w&&activeQuest()?.id==='resources')return window.openWorkerHelp(w.id);window.questGuideAction()};
 window.openDiagnostics=()=>{let blocked=workers().filter(w=>/blocked|unreachable|no available|searching for a reachable/i.test(workerStatus(w)));modal('<div class="eyebrow">Support & troubleshooting</div><h1>Diagnostics</h1><div class="game-metrics"><div><small>FPS</small><b>'+perfFPS+'</b></div><div><small>Route failures</small><b>'+routeMetrics.failed+'</b></div><div><small>Workers needing access</small><b>'+blocked.length+'</b></div></div>'+menuRow('≡','Game logs','Filter worker, pathfinding, quest, mayor and error events','openDebugLogs()')+menuRow('▣','Graphics & performance','Renderer, GPU and performance information','showGraphicsInfo()')+menuRow('♟','Worker status','See live job and access information','openWorkerDiagnostics()')+menuRow('↓','Download diagnostics','Export a JSON report for troubleshooting','exportDebugLogs()')+menuRow('▤','Copy diagnostics','Copy the full report to your clipboard','copyDebugLogs()')+'<button onclick="gameMenu()">‹ Settings</button>')};
 window.openWorkerDiagnostics=()=>modal('<h1>Worker diagnostics</h1>'+workers().map(w=>'<div class="life-card"><b>'+escapeText(w.name)+' · '+escapeText(w.role)+'</b>'+workerTaskHtml(w)+'<button onclick="openWorkerHelp('+w.id+')">Inspect job</button></div>').join('')+'<button onclick="openDiagnostics()">‹ Diagnostics</button>');

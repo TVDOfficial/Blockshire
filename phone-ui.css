@@ -262,3 +262,27 @@ html.unified-hud.phone-shell{
 
 #questTrackerToggle.storage-quest-unread{position:relative}
 #questTrackerToggle.storage-quest-unread::after{content:"";position:absolute;top:6px;right:8px;width:7px;height:7px;border-radius:50%;background:#e1b96d;pointer-events:none}
+
+/* Keep the map usable when a desktop window or touch viewport is short. */
+.unified-hud #questGuide.quest-short.quest-collapsed{
+ width:min(334px,calc(100vw - var(--safe-left,8px) - var(--safe-right,8px)));min-height:0;gap:0;padding:0;
+}
+.unified-hud #questGuide.quest-short:not(.quest-collapsed){
+ max-height:max(100px,calc(100dvh - var(--mobile-top,56px) - var(--mobile-bottom,52px) - 25px));overflow:auto;
+}
+#questGuide .quest-short-summary{
+ display:grid;grid-template-columns:minmax(0,1fr) minmax(0,104px) auto;align-items:stretch;gap:3px;padding:3px;
+}
+.unified-hud #questGuide .quest-short-summary .quest-summary{
+ display:grid;grid-template-columns:minmax(0,1fr) auto;gap:3px;min-width:0;max-width:none;min-height:44px;padding:3px 4px;
+}
+#questGuide .quest-short-copy{display:grid;min-width:0;gap:2px}
+#questGuide .quest-short-copy b,.quest-short-summary .quest-go span{display:block;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.unified-hud #questGuide .quest-short-summary :is(.quest-go,.quest-journal){
+ display:flex;justify-content:center;align-items:center;min-width:0;min-height:44px;padding:4px 6px;margin:0;font-size:11px;line-height:1.15;
+}
+.unified-hud #questGuide .quest-short-summary .quest-go{width:auto}
+#questGuide.quest-short.quest-collapsed .quest-storage-offer{min-height:44px;margin-bottom:0;padding-block:3px;font-size:11px}
+@media(max-width:360px){
+ #questGuide .quest-short-summary{grid-template-columns:minmax(0,1fr) minmax(0,82px) auto}
+}
