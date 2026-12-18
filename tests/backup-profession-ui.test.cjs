@@ -16,14 +16,14 @@ before(async()=>{
 });
 after(async()=>{await browser?.close();if(server)await new Promise(r=>server.close(r))});
 
-async function boot(t,touch){
+async function boot(t,touch,configure=()=>{}){
  const ctx=await browser.newContext({viewport:touch?{width:390,height:844}:{width:1280,height:800},isMobile:touch,hasTouch:touch,deviceScaleFactor:1});
  t.after(()=>ctx.close());
  const save=structuredClone(save0),base=save.workers[0];
  const person=(id,name,role,extra={})=>({...structuredClone(base),id,name,role,primaryRole:role,homeId:90,ageStage:'adult',phase:'seek',waitReason:null,clearOrder:null,manualOrder:null,autoBuild:false,backupActive:false,sleepState:null,...extra});
  save.buildings.push({id:90,type:'house',x:4.5,z:-2.5,realm:'Overworld',hp:100,progress:1,level:3});
  save.workers=[person(81,'New settler','Forager',{backupRole:'Builder',mayorBackup:false}),person(82,'Resting miner','Miner',{sleepState:'indoors'}),person(83,'Child resident','Idle',{ageStage:'child',bornOn:save.day}),person(84,'Temporary builder','Builder',{autoBuild:true,previous:'Woodcutter'})];
- save.events=[];save.incoming=null;save.offlineEligible=false;save.progression.tutorialDismissed=true;save.seq=99;
+ save.events=[];save.incoming=null;save.offlineEligible=false;save.progression.tutorialDismissed=true;save.seq=99;configure(save);
  await ctx.route('**/*',r=>new URL(r.request().url()).origin===origin?r.continue():r.abort());
  await ctx.addInitScript(f=>{const k='blockshire-save-v2';if(!localStorage.getItem(k))localStorage.setItem(k,JSON.stringify(f));localStorage.setItem(k+'-graphics','{"preset":"Low"}');},save);
  const p=await ctx.newPage(),errors=[];p.on('pageerror',e=>errors.push(e.message));await p.goto(origin+'/?cpu=1&offline=1');
@@ -76,4 +76,50 @@ test('promoting a currently active backup swaps with the assigned primary, not t
   return [w.role,w.primaryRole,w.backupRole,!!w.backupActive];
  });
  A.deepEqual(result,['Builder','Builder','Forager',false]);
+});
+
+function addGuardPosts(save){
+ save.buildings.push({id:91,type:'barracks',x:6,z:4,realm:'Overworld',hp:100,progress:1,level:1,rotation:0});
+ save.buildings.push({id:92,type:'tower',x:-5,z:4,realm:'Overworld',hp:100,progress:1,level:1,rotation:0});
+}
+
+for(const touch of [false,true])test((touch?'Phone':'Desktop')+' Guard stays a dedicated primary assignment; ordinary civilian and Archer backups remain',async t=>{
+ const {p,errors}=await boot(t,touch,addGuardPosts),act=e=>touch?e.tap():e.click();
+ const read=()=>p.evaluate(()=>{const w=S.workers.find(w=>w.id===81);return [w.role,w.primaryRole,w.backupRole||null]});
+ await act(p.locator('#mobileNav [data-mobile-tab=people]'));
+ await act(p.locator('[data-person="81"] .worker-name'));
+ const sel=p.locator('#selection'),backup=sel.locator('.backup-profession select');
+ A.equal(await backup.inputValue(),'Builder');
+ A.equal(await backup.locator('option[value=Guard]').count(),0);
+ A.equal(await backup.locator('option[value=Archer]').count(),1);
+ if(touch)await act(p.locator('.worker-overview-jobs button'));
+ await act(p.locator('#inspectorJob [data-profession=Guard]'));
+ A.deepEqual(await read(),['Guard','Guard',null]);
+ A.equal(await backup.count(),0);
+ A.equal(await sel.getByRole('button',{name:'Clear village',exact:true}).count(),0);
+ A.deepEqual(await p.evaluate(()=>{
+  const w=S.workers.find(w=>w.id===81);setBackupRole(w.id,'Forager');
+  return [switchBackup(w,'Builder'),startVillageClear(w.id),w.backupRole||null];
+ }),[false,false,null]);
+ let roles=p.locator('#inspectorJob [data-profession=Forager]');
+ if(touch&&!await roles.isVisible())await act(p.locator('.worker-overview-jobs button'));
+ await act(roles);
+ A.deepEqual(await read(),['Forager','Forager',null]);
+ A.equal(await backup.locator('option[value=Guard]').count(),0);
+ A.deepEqual(errors,[]);
+});
+
+test('Legacy reciprocal Guard plans normalize at load without losing cargo, sleep, health or other backups',async t=>{
+ const {p,errors}=await boot(t,false,save=>{
+  addGuardPosts(save);
+  const [a,b,,d]=save.workers;
+  Object.assign(a,{role:'Builder',primaryRole:'Guard',backupRole:'Builder',backupActive:true,primaryWorkplaceId:91,buildSite:90,priorityBuildId:90,carry:{wood:3},hp:71,sleepState:null});
+  Object.assign(b,{role:'Guard',primaryRole:'Forager',backupRole:'Guard',backupActive:true,workplaceId:91,carry:{food:2},hp:82,sleepState:'indoors'});
+  Object.assign(d,{role:'Builder',primaryRole:'Builder',backupRole:'Woodcutter',autoBuild:false,previous:null});
+ });
+ const state=await p.evaluate(()=>S.workers.filter(w=>[81,82,84].includes(w.id)).map(w=>[w.id,w.role,w.primaryRole,w.backupRole??null,!!w.backupActive,w.carry,w.hp,w.sleepState??null,w.buildSite??null,w.priorityBuildId??null]));
+ A.deepEqual(state[0],[81,'Guard','Guard',null,false,{wood:3},71,null,null,null]);
+ A.deepEqual(state[1],[82,'Forager','Forager',null,false,{food:2},82,'indoors',null,null]);
+ A.deepEqual(state[2].slice(0,5),[84,'Builder','Builder','Woodcutter',false]);
+ A.deepEqual(errors,[]);
 });
