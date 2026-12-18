@@ -420,6 +420,32 @@ function pathWorkCrosses(nav,w,p){
 }
 function walkable(x,z,goalBuilding=null,raider=false,r=ACTOR_RADIUS){if(x<MIN-.5+r||x>MAX-.5-r||z<MIN-.5+r||z>MAX-.5-r)return false;let n=navData();for(let a of [-r,r])for(let b of [-r,r]){let X=Math.round(x+a),Z=Math.round(z+b);if(wet(X,Z)&&n.roads.get(X+','+Z)!=='bridge')return false}for(let o of n.buckets.get(Math.floor(x)+','+Math.floor(z))||[]){if(o.gate&&!raider){let dx=x-o.x,dz=z-o.z;if(o.rotation%2)[dx,dz]=[dz,dx];if(Math.abs(dx-.85)<.275+r&&Math.abs(dz)<.35+r||Math.abs(dx+.85)<.275+r&&Math.abs(dz)<.35+r)return false;continue}if(Math.abs(x-o.x)<o.rx+r&&Math.abs(z-o.z)<o.rz+r)return false}return true}
 function segmentClear(x,z,X,Z,raider=false){let d=Math.hypot(X-x,Z-z),n=Math.max(1,Math.ceil(d/.15));for(let i=1;i<=n;i++)if(!walkable(x+(X-x)*i/n,z+(Z-z)*i/n,null,raider))return false;return true}
+// A sampled segment can miss a thin box corner, then per-frame walking
+// repeatedly rejects that same supposedly clear route. Sweep actor clearance
+// exactly on fractional grid connectors; leave cached grid edges unchanged.
+function routeConnectorClear(x,z,X,Z,raid=false){
+ if(!segmentClear(x,z,X,Z,raid))return false;
+ const dx=X-x,dz=Z-z,r=ACTOR_RADIUS,seen=new Set(),{buckets}=navData();
+ function crosses(cx,cz,rx,rz){
+  const sx=x-cx,sz=z-cz;
+  let lo=0,hi=1;
+  if(dx){const a=(-rx-sx)/dx,b=(rx-sx)/dx;lo=Math.max(lo,Math.min(a,b));hi=Math.min(hi,Math.max(a,b))}
+  else if(Math.abs(sx)>=rx)return false;
+  if(dz){const a=(-rz-sz)/dz,b=(rz-sz)/dz;lo=Math.max(lo,Math.min(a,b));hi=Math.min(hi,Math.max(a,b))}
+  else if(Math.abs(sz)>=rz)return false;
+  return hi-lo>1e-9
+ }
+ for(let i=Math.floor(Math.min(x,X));i<=Math.floor(Math.max(x,X));i++)
+  for(let j=Math.floor(Math.min(z,Z));j<=Math.floor(Math.max(z,Z));j++)
+   for(const o of buckets.get(i+','+j)||[]){
+    if(seen.has(o))continue;seen.add(o);
+    if(o.gate&&!raid){
+     const rotated=o.rotation%2,px=rotated?0:.85,pz=rotated?.85:0,rx=(rotated?.35:.275)+r,rz=(rotated?.275:.35)+r;
+     if(crosses(o.x-px,o.z-pz,rx,rz)||crosses(o.x+px,o.z+pz,rx,rz))return false
+    }else if(crosses(o.x,o.z,o.rx+r,o.rz+r))return false
+   }
+ return true
+}
 const routeMetrics={searches:0,expanded:0,failed:0,cacheHits:0,maxMs:0};
 class RouteHeap{constructor(){this.a=[]}get length(){return this.a.length}push(q){let a=this.a,i=a.length;a.push(q);while(i){let p=(i-1)>>1;if(a[p].f<=q.f)break;a[i]=a[p];i=p}a[i]=q}pop(){let a=this.a,q=a[0],tail=a.pop();if(a.length){let i=0;while(i*2+1<a.length){let c=i*2+1;if(c+1<a.length&&a[c+1].f<a[c].f)c++;if(a[c].f>=tail.f)break;a[i]=a[c];i=c}a[i]=tail}return q}}
 const LAND_DIRS=[[1,0],[-1,0],[0,1],[0,-1],[1,1],[-1,1],[1,-1],[-1,-1]];
@@ -439,7 +465,7 @@ function* fallbackLandSearch(t){
  const {from,to,nav}=t,dist=dist2(from,to),raid=from.kind==='raid';
  if(dist>20){
   const f=20/dist,p={x:from.x+(to.x-from.x)*f,z:from.z+(to.z-from.z)*f};
-  if(!pathWorkCrosses(nav,from,p)&&walkable(p.x,p.z,null,raid)&&segmentClear(from.x,from.z,p.x,p.z,raid))return {route:[p],final:false}
+  if(!pathWorkCrosses(nav,from,p)&&walkable(p.x,p.z,null,raid)&&routeConnectorClear(from.x,from.z,p.x,p.z,raid))return {route:[p],final:false}
  }
  const route=yield* searchLandPath(from,to,nav);
  return route?{route,final:true}:null
@@ -498,7 +524,7 @@ function requestLandRoute(w,p){
  // Legacy selection probes are optimistic while the worker verifies the candidate. Actual movement never consumes a speculative route.
  function landPath(w,p){let t=requestLandRoute(w,p);if(!t||!t.done)return [{x:p.x,z:p.z}];if(!t.result)return null;return t.result.final?t.result.route:[...t.result.route,{x:p.x,z:p.z}]}
 
-function* searchLandPath(w,p,nav){let raid=w.kind==='raid',direct=dist2(w,p),directRoute=null;if(direct<7&&!pathWorkCrosses(nav,w,p)&&walkable(p.x,p.z,null,raid)&&segmentClear(w.x,w.z,p.x,p.z,raid)){let count=Math.max(1,Math.ceil(direct*2)),ok=true,previous=ground(Math.round(w.x),Math.round(w.z));for(let i=1;i<=count;i++){let x=Math.round(w.x+(p.x-w.x)*i/count),z=Math.round(w.z+(p.z-w.z)*i/count),g=ground(x,z);if(Math.abs(g-previous)>1.05&&nav.roads.get(x+','+z)!=='bridge'){ok=false;break}previous=g}if(ok){directRoute=direct<.02?[]:[{x:p.x,z:p.z}];let nearby=false;if(!raid&&direct>1.5&&nav.roads.size&&optionalRoadBudget>0){for(let i=0;i<=count&&!nearby;i++){let x=Math.round(w.x+(p.x-w.x)*i/count),z=Math.round(w.z+(p.z-w.z)*i/count);for(let dx=-2;dx<=2&&!nearby;dx++)for(let dz=-2;dz<=2;dz++)if(nav.roads.has((x+dx)+','+(z+dz))){nearby=true;break}}}if(!nearby)return directRoute;optionalRoadBudget--}}let sx=clamp(Math.round(w.x),MIN,MAX-1),sz=clamp(Math.round(w.z),MIN,MAX-1),gx=clamp(Math.round(p.x),MIN,MAX-1),gz=clamp(Math.round(p.z),MIN,MAX-1),key=(x,z)=>(x-MIN)*WORLD_SIZE+z-MIN,start=key(sx,sz),goals=[];let startOptions=[];for(let x=sx-1;x<=sx+1;x++)for(let z=sz-1;z<=sz+1;z++)if(inside(x,z)&&segmentClear(w.x,w.z,x,z,raid))startOptions.push({x,z});startOptions.sort((a,b)=>dist2(w,a)-dist2(w,b));if(!startOptions.length)return directRoute;sx=startOptions[0].x;sz=startOptions[0].z;start=key(sx,sz);if(walkable(gx,gz,null,raid))goals.push({x:gx,z:gz});else{for(let radius=1;radius<=5&&!goals.length;radius++){for(let x=gx-radius;x<=gx+radius;x++)for(let z=gz-radius;z<=gz+radius;z++)if(Math.max(Math.abs(x-gx),Math.abs(z-gz))===radius&&walkable(x,z,null,raid))goals.push({x,z})}}if(!goals.length)return directRoute;let goalSet=new Set(goals.map(a=>key(a.x,a.z))),heur=(x,z)=>{let best=Infinity;for(let g of goals)best=Math.min(best,Math.hypot(x-g.x,z-g.z));return best*.72};let open=new RouteHeap();open.push({x:sx,z:sz,k:start,g:0,f:heur(sx,sz)});let prev=new Map(),scores=new Map([[start,0]]),tries=0,roads=nav.roads;while(open.length&&tries++<(directRoute?96:12000)){if(tries%24===0)yield;let q=open.pop();routeMetrics.expanded++;if(q.g!==scores.get(q.k))continue;if(goalSet.has(q.k)){let route=[],at=q.k;while(at!==start){route.unshift({x:Math.floor(at/WORLD_SIZE)+MIN,z:at%WORLD_SIZE+MIN});at=prev.get(at);if(at===undefined)return null}if(Math.hypot(w.x-sx,w.z-sz)>.08)route.unshift({x:sx,z:sz});if(walkable(p.x,p.z,null,raid)&&segmentClear(q.x,q.z,p.x,p.z,raid)&&Math.hypot(q.x-p.x,q.z-p.z)>.02)route.push({x:p.x,z:p.z});if(directRoute){let length=0,prev=w;for(let step of route){length+=dist2(prev,step);prev=step}if(dist2(prev,p)>.22||length>direct*1.45+.35)return directRoute}return route}for(let dir=0;dir<8;dir++){let [dx,dz]=LAND_DIRS[dir],x=q.x+dx,z=q.z+dz,k=key(x,z);if(directRoute&&Math.hypot(x-w.x,z-w.z)+Math.hypot(x-p.x,z-p.z)>direct*1.45+.35)continue;if(!landEdge(nav,q.x,q.z,dir,raid))continue;let cost=q.g+Math.hypot(dx,dz)*(roads.has(x+','+z)?.72:1)+Math.abs(ground(x,z)-ground(q.x,q.z))*.28+(!w.workExempt&&nav.work.has(x+','+z)?40000:0);if(cost>=(scores.get(k)??Infinity))continue;scores.set(k,cost);prev.set(k,q.k);open.push({x,z,k,g:cost,f:cost+heur(x,z)})}}return directRoute}
+function* searchLandPath(w,p,nav){let raid=w.kind==='raid',direct=dist2(w,p),directRoute=null;if(direct<7&&!pathWorkCrosses(nav,w,p)&&walkable(p.x,p.z,null,raid)&&routeConnectorClear(w.x,w.z,p.x,p.z,raid)){let count=Math.max(1,Math.ceil(direct*2)),ok=true,previous=ground(Math.round(w.x),Math.round(w.z));for(let i=1;i<=count;i++){let x=Math.round(w.x+(p.x-w.x)*i/count),z=Math.round(w.z+(p.z-w.z)*i/count),g=ground(x,z);if(Math.abs(g-previous)>1.05&&nav.roads.get(x+','+z)!=='bridge'){ok=false;break}previous=g}if(ok){directRoute=direct<.02?[]:[{x:p.x,z:p.z}];let nearby=false;if(!raid&&direct>1.5&&nav.roads.size&&optionalRoadBudget>0){for(let i=0;i<=count&&!nearby;i++){let x=Math.round(w.x+(p.x-w.x)*i/count),z=Math.round(w.z+(p.z-w.z)*i/count);for(let dx=-2;dx<=2&&!nearby;dx++)for(let dz=-2;dz<=2;dz++)if(nav.roads.has((x+dx)+','+(z+dz))){nearby=true;break}}}if(!nearby)return directRoute;optionalRoadBudget--}}let sx=clamp(Math.round(w.x),MIN,MAX-1),sz=clamp(Math.round(w.z),MIN,MAX-1),gx=clamp(Math.round(p.x),MIN,MAX-1),gz=clamp(Math.round(p.z),MIN,MAX-1),key=(x,z)=>(x-MIN)*WORLD_SIZE+z-MIN,start=key(sx,sz),goals=[];let startOptions=[];for(let x=sx-1;x<=sx+1;x++)for(let z=sz-1;z<=sz+1;z++)if(inside(x,z)&&routeConnectorClear(w.x,w.z,x,z,raid))startOptions.push({x,z});startOptions.sort((a,b)=>dist2(w,a)-dist2(w,b));if(!startOptions.length)return directRoute;sx=startOptions[0].x;sz=startOptions[0].z;start=key(sx,sz);if(walkable(gx,gz,null,raid))goals.push({x:gx,z:gz});else{for(let radius=1;radius<=5&&!goals.length;radius++){for(let x=gx-radius;x<=gx+radius;x++)for(let z=gz-radius;z<=gz+radius;z++)if(Math.max(Math.abs(x-gx),Math.abs(z-gz))===radius&&walkable(x,z,null,raid))goals.push({x,z})}}if(!goals.length)return directRoute;let goalSet=new Set(goals.map(a=>key(a.x,a.z))),heur=(x,z)=>{let best=Infinity;for(let g of goals)best=Math.min(best,Math.hypot(x-g.x,z-g.z));return best*.72};let open=new RouteHeap();open.push({x:sx,z:sz,k:start,g:0,f:heur(sx,sz)});let prev=new Map(),scores=new Map([[start,0]]),tries=0,roads=nav.roads;while(open.length&&tries++<(directRoute?96:12000)){if(tries%24===0)yield;let q=open.pop();routeMetrics.expanded++;if(q.g!==scores.get(q.k))continue;if(goalSet.has(q.k)){let route=[],at=q.k;while(at!==start){route.unshift({x:Math.floor(at/WORLD_SIZE)+MIN,z:at%WORLD_SIZE+MIN});at=prev.get(at);if(at===undefined)return null}if(Math.hypot(w.x-sx,w.z-sz)>.08)route.unshift({x:sx,z:sz});if(walkable(p.x,p.z,null,raid)&&routeConnectorClear(q.x,q.z,p.x,p.z,raid)&&Math.hypot(q.x-p.x,q.z-p.z)>.02)route.push({x:p.x,z:p.z});if(directRoute){let length=0,prev=w;for(let step of route){length+=dist2(prev,step);prev=step}if(dist2(prev,p)>.22||length>direct*1.45+.35)return directRoute}return route}for(let dir=0;dir<8;dir++){let [dx,dz]=LAND_DIRS[dir],x=q.x+dx,z=q.z+dz,k=key(x,z);if(directRoute&&Math.hypot(x-w.x,z-w.z)+Math.hypot(x-p.x,z-p.z)>direct*1.45+.35)continue;if(!landEdge(nav,q.x,q.z,dir,raid))continue;let cost=q.g+Math.hypot(dx,dz)*(roads.has(x+','+z)?.72:1)+Math.abs(ground(x,z)-ground(q.x,q.z))*.28+(!w.workExempt&&nav.work.has(x+','+z)?40000:0);if(cost>=(scores.get(k)??Infinity))continue;scores.set(k,cost);prev.set(k,q.k);open.push({x,z,k,g:cost,f:cost+heur(x,z)})}}return directRoute}
 // A completed harbour is a land-side boarding point with a water-only connection.
 function harbors(){return buildings().filter(b=>b.type==='harbor'&&complete(b))}
 function harborAccess(b){let dir=shoreDirection(b.x,b.z);if(!dir)return null;let [dx,dz]=dir,water={x:b.x+dx,z:b.z+dz};let land=[{x:b.x-dx,z:b.z-dz},{x:b.x+dz,z:b.z-dx},{x:b.x-dz,z:b.z+dx}].find(p=>walkable(p.x,p.z)&&!wet(p.x,p.z));return land?{water,land}:null}
@@ -1290,9 +1316,9 @@ function eventTick(dt,guard){let lostProtection=false;for(let e of S.events.filt
 function separateWorkers(dt){let list=workers().filter(w=>!portalDuty(w)&&!w.insideMineId&&!w.boatTrip&&!w.station&&!['indoors','camp'].includes(w.sleepState));if(traderVisible())list.push(S.trader);let bins=new Map();for(let i=0;i<list.length;i++){let w=list[i],k=Math.floor(w.x/2)+','+Math.floor(w.z/2);if(!bins.has(k))bins.set(k,[]);bins.get(k).push(i)}for(let i=0;i<list.length;i++){let a=list[i],cx=Math.floor(a.x/2),cz=Math.floor(a.z/2),near=[];for(let x=cx-1;x<=cx+1;x++)for(let z=cz-1;z<=cz+1;z++)for(let j of bins.get(x+','+z)||[])if(j>i)near.push(j);near.sort((a,b)=>a-b);for(let j of near){let b=list[j],dx=b.x-a.x,dz=b.z-a.z,d=Math.hypot(dx,dz);if(d>=.53)continue;let moving=w=>S.elapsed-(w.movedAt??-99)<.1&&!!w.route?.length;for(let [w,other,sign] of [[a,b,-1],[b,a,1]]){if(w.kind==='trader'&&w.phase==='trading')continue;if(w.herd||w.leisureUntil>S.elapsed||w.idleGoal&&!moving(w)||w.role==='Builder'&&(w.buildProbe||S.elapsed-(w.workingAt??-99)<.15))continue;let active=moving(w),push=Math.min(dt*.8,Math.max(0,(.53-d)*.22)),vx=d>.001?dx/d*sign:Math.cos((a.id+b.id)*2.4)*sign,vz=d>.001?dz/d*sign:Math.sin((a.id+b.id)*2.4)*sign;if(active){let next=w.route[0],mx=next.x-w.x,mz=next.z-w.z,mag=Math.hypot(mx,mz);if(mag<.001)continue;mx/=mag;mz/=mag;let side=vx*mz-vz*mx;if(Math.abs(side)<.05)side=1;vx=mz*Math.sign(side);vz=-mx*Math.sign(side);push=Math.min(push,dt*.4)}let x=w.x+vx*push,z=w.z+vz*push;if(segmentClear(w.x,w.z,x,z)){w.x=x;w.z=z}}}}}
 // On narrow bridges agents can pass through each other briefly rather than mutually blocking.
 // The merchant is not a villager: no housing, rations or worker assignment.
-function traderHere(){return R()==='Overworld'&&S.trader?.phase==='trading'&&S.trader.realm===R()}
+function traderHere(){return R()==='Overworld'&&!nightHours()&&S.trader?.phase==='trading'&&S.trader.realm===R()}
 function traderVisible(){return R()==='Overworld'&&S.trader?.realm===R()}
-function traderLabel(){if(R()!=='Overworld')return 'Visits the Overworld only';let t=S.trader;if(!t)return S.nextMerchant<=S.elapsed?'Searching for a safe road':'Next visit expected in '+Math.max(1,Math.ceil((S.nextMerchant-S.elapsed)/DAY_SECONDS))+' game day(s)';return t.phase==='arriving'?'Walking into town':t.phase==='trading'?(t.specialist?t.specialist+' visiting · available to trade':t.roamGoal?'Exploring the village · available to trade':'Trading in town'):t.phase==='leaving'?'Departing the village':'Waiting for a clear route'}
+function traderLabel(){if(R()!=='Overworld')return 'Visits the Overworld only';let t=S.trader;if(t?.phase==='camping')return 'Camping outside town · trade resumes after sunrise';if(t?.phase==='campWalk')return 'Heading to camp · trade closed';if(t?.phase==='waitingDawn')return 'Sheltering until daylight · trade closed';if(t?.phase==='campReturn')return 'Returning from camp · walking to the trading spot';if(!t&&nightHours())return 'No visits after bedtime';if(!t)return S.nextMerchant<=S.elapsed?'Searching for a safe road':'Next visit expected in '+Math.max(1,Math.ceil((S.nextMerchant-S.elapsed)/DAY_SECONDS))+' game day(s)';return t.phase==='arriving'?'Walking into town':t.phase==='trading'?(t.specialist?t.specialist+' visiting · available to trade':t.roamGoal?'Exploring the village · available to trade':'Trading in town'):t.phase==='leaving'?'Departing the village':'Waiting for a clear route'}
 function traderStops(){let markets=buildings().filter(b=>b.type==='market'&&complete(b));let p=[];for(let b of markets){let d=specs[b.type].size/2+1;for(let [dx,dz] of [[0,d],[d,0],[-d,0],[0,-d]])p.push({x:b.x+dx,z:b.z+dz})}p.push(...[[0,2.6],[2.6,0],[-2.6,0],[0,-2.6]].map(([x,z])=>townLocal(x,z)));return p.filter(p=>own(p.x,p.z)&&walkable(p.x,p.z))}
 function traderEntrances(){let p=[];for(let x of [0,-6,6,-14,14,-22,22,-32,32])p.push({x,z:MIN+2});for(let z of [-8,-18,-28,0])p.push({x:MAX-2,z},{x:MIN+2,z});return p.filter(p=>walkable(p.x,p.z))}
 const CLAIM_TRADER_DELAY=8;
@@ -1317,8 +1343,72 @@ function syncClaimTrader(){
 function beginVisit(){if(R()!=='Overworld'||S.trader)return false;let stops=traderStops(),entries=traderEntrances();for(let stop of stops){let candidates=entries.slice().sort((a,b)=>dist2(a,stop)-dist2(b,stop));for(let entry of candidates){let t={id:S.seq,kind:'trader',role:'Trader',...identity(),realm:'Overworld',phase:'arriving',x:entry.x,z:entry.z,entry:{...entry},stop:{...stop},angle:0,walkDistance:0,arrivalStart:S.elapsed,routeKey:null,route:null};let route=pathfind(t,stop);if(!route||!route.length)continue;S.seq++;t.route=route;t.routeKey=null;S.trader=t;S.tutorialTraderUsed=true;log('A wandering trader is approaching the village.');if(!S.progression?.claimTrader)toast('A trader is on the road. Select the merchant marker to follow.');return true}}S.nextMerchant=S.elapsed+DAY_SECONDS*.5;log('The trader could not find a safe route. Open a gate or clear a path.');return false}
 function endVisit(){S.trader=null;S.nextMerchant=S.elapsed+visitDelay(2,3);log('The wandering trader left the region.');if(selected?.kind==='trader')selected=null;uiDirty=true}
 function traderRoam(t,dt){if(t.roamGoal){if(walk(t,t.roamGoal,dt*.63)||S.elapsed>(t.roamDeadline??0)){t.roamGoal=null;t.routeKey=null;t.roamNext=S.elapsed+5+Math.random()*7}return}if(S.elapsed<(t.roamNext??0))return;let choices=[];for(let b of buildings().filter(complete)){let q=specs[b.type].size/2+1.15;for(let [dx,dz] of [[q,0],[-q,0],[0,q],[0,-q]])choices.push({x:b.x+dx,z:b.z+dz})}for(let i=0;i<16;i++){let a=Math.random()*Math.PI*2,d=3+Math.random()*6;choices.push({x:Math.round(t.stop.x+Math.sin(a)*d),z:Math.round(t.stop.z+Math.cos(a)*d)})}choices=choices.filter(p=>own(p.x,p.z)&&walkable(p.x,p.z)&&dist2(t,p)>1.8&&dist2(t,p)<18).sort(()=>Math.random()-.5);for(let p of choices.slice(0,10)){let route=pathfind(t,p);if(route?.length){t.roamGoal=p;t.route=route;t.routeKey=null;t.roamDeadline=S.elapsed+35;return}}t.roamNext=S.elapsed+5}
-function traderTick(dt){if(R()!=='Overworld'){S.nextMerchant+=dt;if(S.trader){let t=S.trader;for(let k of ['leaveAt','arrivalStart','retryAt','departureStart','roamNext','roamDeadline'])if(Number.isFinite(t[k]))t[k]+=dt}return}const holding=syncClaimTrader();let t=S.trader;if(!t){if(S.elapsed>=S.nextMerchant)beginVisit();return}
- if(holding&&t.phase==='leaving'&&!t.claimTriedReturn){
+function merchantCampSafe(p){
+ if(!p||activeHostiles('Overworld')||S.buildings.some(b=>b.hp>0&&b.realm==='Overworld'&&b.fire>0&&dist2(p,b)<10))return false;
+ const y=ground(p.x,p.z);
+ return [[0,0],[-1,-1],[-1,1],[1,-1],[1,1],[-1,0],[1,0],[0,-1],[0,1]].every(([dx,dz])=>{
+  const x=p.x+dx,z=p.z+dz;
+  return inside(x,z)&&!own(x,z)&&!wet(x,z)&&walkable(x,z)&&Math.abs(ground(x,z)-y)<.42&&!pathAt(x,z)
+ })
+}
+function merchantCampSite(t){
+ const c=townPosition(),spots=[];
+ for(let r=9;r<=23;r+=2)for(let i=0;i<16;i++){
+  const p={x:Math.round(c.x+Math.sin(i*Math.PI/8)*r),z:Math.round(c.z+Math.cos(i*Math.PI/8)*r)};
+  if(merchantCampSafe(p))spots.push(p)
+ }
+ spots.sort((a,b)=>dist2(t,a)-dist2(t,b)||a.x-b.x||a.z-b.z);
+ return spots.slice(0,8).find(p=>exactRoute(t,p))||null
+}
+function merchantBeginCamp(t,holding){
+ t.roamGoal=null;clearWorkerRoute(t);t.campPoint=merchantCampSite(t);
+ t.campClock=S.elapsed;t.phase=t.campPoint?'campWalk':holding?'waitingDawn':'leaving';
+ if(t.phase==='leaving')t.departureStart=S.elapsed;
+ uiDirty=true
+}
+function merchantNightTick(t,holding,dt){
+ const sleeping=nightHours(),camp=['campWalk','camping','waitingDawn','campReturn'].includes(t.phase);
+ if(sleeping&&Number.isFinite(t.leaveAt)&&(camp||t.phase==='trading'))t.leaveAt+=dt;
+ if(!camp&&!(sleeping&&['arriving','trading'].includes(t.phase)))return false;
+ if(sleeping){
+  if(!camp||t.phase==='campReturn')merchantBeginCamp(t,holding);
+  if(t.phase==='camping'&&!merchantCampSafe(t.campPoint)){delete t.campPoint;t.phase=holding?'waitingDawn':'leaving';t.departureStart=S.elapsed}
+  if(t.phase==='campWalk'){
+   if(!merchantCampSafe(t.campPoint)||S.elapsed-t.campClock>35){t.phase=holding?'waitingDawn':'leaving';t.departureStart=S.elapsed;delete t.campPoint;clearWorkerRoute(t)}
+   else if(walk(t,t.campPoint,dt*.82,false)&&dist2(t,t.campPoint)<.45){t.phase='camping';uiDirty=true;log('The trader pitched a tent outside town.')}
+  }
+  return true
+ }
+ if(t.phase!=='campReturn'){
+  delete t.campPoint;t.phase='campReturn';t.campClock=S.elapsed;t.campRetryAt=0;t.campDestination=null;clearWorkerRoute(t);uiDirty=true
+ }
+ if(!t.campDestination||S.elapsed-t.campClock>35){
+  if(S.elapsed<(t.campRetryAt||0))return true;
+  const stops=traderStops();if(stops.some(p=>dist2(p,t.stop)<.1))stops.unshift(t.stop);
+  t.campDestination=stops.find(p=>exactRoute(t,p))||null;t.campClock=S.elapsed;t.campRetryAt=S.elapsed+6;clearWorkerRoute(t);
+  if(!t.campDestination&&!holding){t.phase='leaving';t.departureStart=S.elapsed;return true}
+ }
+ if(t.campDestination&&walk(t,t.campDestination,dt*.82,false)&&dist2(t,t.campDestination)<.45){
+  t.stop=t.campDestination;delete t.campDestination;delete t.campClock;delete t.campRetryAt;
+  t.phase='trading';t.roamNext=S.elapsed+5;clearWorkerRoute(t);
+  if(!Number.isFinite(t.leaveAt)){lifeVisit(t);t.leaveAt=S.elapsed+visitDelay(.75,1.25)}
+  log('The wandering trader returned at daylight and reopened for trade.');toast('Trader back in town · open Trading.');uiDirty=true
+ }
+ return true
+}
+function drawMerchantTent(){
+ const t=S.trader,p=t?.campPoint;if(R()!=='Overworld'||t?.phase!=='camping'||!p||!dynamicVisible(p.x,p.z,2))return;
+ const start=v.length;yOffset=0;
+ cube(0,.025,0,1.72,.065,1.42,'#715b3e');
+ // An A-frame canvas ridge, built with a few stepped voxel folds.
+ for(let j=0;j<5;j++)for(let side of [-1,1])cube(side*(.72-j*.145),.12+j*.18,0,.235,.21,1.50,j%2?'#987960':'#b19375');
+ cube(0,.05,-.66,.67,.65,.08,'#785c47');cube(0,.06,.65,.40,.48,.08,'#3b332e');
+ cube(0,1.025,0,.085,.088,1.61,'#594332');cube(.80,.04,.49,.21,.18,.25,'#72563b');
+ transformGeometry(start,p.x,ground(p.x,p.z),p.z,0);yOffset=0
+}
+function traderTick(dt){if(R()!=='Overworld'){S.nextMerchant+=dt;if(S.trader){let t=S.trader;for(let k of ['leaveAt','arrivalStart','retryAt','departureStart','roamNext','roamDeadline','campClock','campRetryAt'])if(Number.isFinite(t[k]))t[k]+=dt}return}const holding=syncClaimTrader();let t=S.trader;if(!t){if(!nightHours()&&S.elapsed>=S.nextMerchant)beginVisit();return}
+ if(merchantNightTick(t,holding,dt))return;
+ if(holding&&!nightHours()&&t.phase==='leaving'&&!t.claimTriedReturn){
   t.claimTriedReturn=true;t.phase='arriving';t.arrivalStart=S.elapsed;t.routeKey=null;t.roamGoal=null;
  }
  if(t.phase==='arriving'){if(walk(t,t.stop,dt*.82)&&dist2(t,t.stop)<.45){t.phase='trading';if(!t.claimTriedReturn)lifeVisit(t);t.leaveAt=S.elapsed+visitDelay(.75,1.25);t.roamNext=S.elapsed+5;t.routeKey=null;log('The wandering trader has arrived and opened for trade.');toast('Trader in town — select the blue merchant or open Trading.');return}if(S.elapsed-t.arrivalStart>DAY_SECONDS*1.5){t.phase='leaving';t.departureStart=S.elapsed;t.routeKey=null;log('The trader could not reach the trading spot and is turning back.')}return}if(t.phase==='trading'){if(!holding&&S.elapsed>=t.leaveAt){t.phase='leaving';t.departureStart=S.elapsed;t.routeKey=null;t.roamGoal=null;log('The trader packed up and is heading out.')}else traderRoam(t,dt);return}if(t.phase==='leaving'){if(S.elapsed-(t.departureStart??S.elapsed)>180&&S.elapsed-(t.movedAt??t.departureStart??S.elapsed)>45){debugLog('navigation','Stuck merchant departed after timeout',{id:t.id,x:t.x,z:t.z});endVisit();if(holding)S.nextMerchant=S.elapsed+60;return}if(walk(t,t.entry,dt*.82)&&dist2(t,t.entry)<.45){endVisit();return}if(S.elapsed-t.departureStart>DAY_SECONDS&&S.elapsed>=(t.retryAt||0)){t.retryAt=S.elapsed+12;for(let p of traderEntrances().sort((a,b)=>dist2(a,t)-dist2(b,t))){let route=pathfind(t,p);if(route){t.entry={...p};t.routeKey=null;break}}}}}
@@ -4449,7 +4539,7 @@ function distantWorker(w){
  // This only adds hysteresis to distance. The adaptive render budget is still a hard limit.
  return far||dynamicCounts.full>=adaptiveActorBudget
 }
-function dynamicGeometry(now){prepareDynamicView();weatherProps=sampleWeatherProps();return batches(()=>{drawFogLanternGlass();drawSnowTraces();campFlame(now);drawWalkTorches(now);for(let b of buildings())if(b.id!==moveId&&b.type==='mine'&&complete(b)&&levelOf(b)>=2)mineCartModel(b);drawJumpingFish();drawJumpingDolphin();for(let b of buildings())if(b.id!==moveId&&complete(b)&&['pen','farm','melon'].includes(b.type)){let o=workers().find(w=>w.herd?.pen===b.id&&['enter','exit'].includes(w.herd.stage))?.herd,open=o?(o.stage==='enter'?Math.min(1,o.progress*5):Math.min(1,(1-o.progress)*4)):0;gateLeaves(b,open)}if(player&&!player.firstPerson)actor(player,now);if(R()==='Overworld'&&S.incoming)actor(S.incoming,now);if(traderVisible())actor(S.trader,now);for(let w of workers()){if(w.regionalDuty&&!portalDuty(w)&&!regionalWorld().expeditions.some(e=>e.kind==='scout'&&e.units.includes(w.id)&&e.phase!=='survey'))continue;if(w.boatTrip){boatModel(w);continue}if(w.sleepState==='indoors'||w.insideMineId||w.insideMayorHall){campRestCache.delete(w);continue}if(!w.station&&!w.herd&&!dynamicVisible(w.x,w.z)){dynamicCounts.culled++;continue}const rest=campRestPose(w,now);if(rest){const lod=rest.p>.99&&selected?.id!==w.id&&distantWorker(w);campSleeper(w,now,rest,lod);dynamicCounts[lod?'lod':'full']++;continue}let t=w.role==='Archer'&&assignedWorkplace(w);if(!t&&!w.herd&&selected?.id!==w.id&&distantWorker(w)){farWorker(w);dynamicCounts.lod++}else{actor(w,now,t&&w.station===t.id?t:null);dynamicCounts.full++}if(w.herd)leashModel(w)}animateAnimals(now);for(let e of S.events.filter(onrealm)){if(e.kind==='dragon')dragonModel(e,now);else if(e.mobType==='spider')spiderModel(e,now);else actor({...e,role:e.mobType==='skeleton'?'Archer':'Guard',equip:false,id:e.id},now)}for(let b of buildings())if(b.fire>0&&b.hp>0){yOffset=ground(b.x,b.z);for(let i=0;i<7;i++){let a=hash(i,b.id,1)*2-1,c=hash(i,b.id,2)*2-1,h=.5+Math.sin(now*9+i)*.25;cube(b.x+a*specs[b.type].size*.35,.8+hash(i,b.id,3)*2.6,b.z+c*specs[b.type].size*.35,.24,h,.23,i%2?'#ffb534':'#ed6332');cube(b.x+a*.6+Math.sin(now+i)*.3,2.8+(now*.7+i*.7)%3,b.z+c*.6,.37,.32,.38,'#89857c')}yOffset=0}for(let f of fx){let a=1-f.ttl/f.max,x=f.x+(f.tx-f.x)*a,z=f.z+(f.tz-f.z)*a,y=f.y+(f.ty-f.y)*a;cube(x,y,z,f.kind==='fire'?.6:.10,f.kind==='fire'?.5:.1,f.kind==='fire'?.6:.35,f.kind==='fire'?'#ff9033':'#e6d5a1')}if(cover){for(let b of buildings().filter(b=>complete(b)&&specs[b.type].range)){let range=defenceRange(b);for(let i=0;i<64;i++){let a=i*Math.PI/32,x=b.x+Math.cos(a)*range,z=b.z+Math.sin(a)*range;if(inside(x,z))cube(x,ground(x,z)+.05,z,.27,.045,.27,'#bce789')}}for(let p of S.patrol.filter(onrealm))cube(p.x,ground(p.x,p.z)+.09,p.z,.4,.09,.4,'#e6cc6b')}})}
+function dynamicGeometry(now){prepareDynamicView();weatherProps=sampleWeatherProps();return batches(()=>{drawFogLanternGlass();drawSnowTraces();drawMerchantTent();campFlame(now);drawWalkTorches(now);for(let b of buildings())if(b.id!==moveId&&b.type==='mine'&&complete(b)&&levelOf(b)>=2)mineCartModel(b);drawJumpingFish();drawJumpingDolphin();for(let b of buildings())if(b.id!==moveId&&complete(b)&&['pen','farm','melon'].includes(b.type)){let o=workers().find(w=>w.herd?.pen===b.id&&['enter','exit'].includes(w.herd.stage))?.herd,open=o?(o.stage==='enter'?Math.min(1,o.progress*5):Math.min(1,(1-o.progress)*4)):0;gateLeaves(b,open)}if(player&&!player.firstPerson)actor(player,now);if(R()==='Overworld'&&S.incoming)actor(S.incoming,now);if(traderVisible()&&S.trader.phase!=='camping')actor(S.trader,now);for(let w of workers()){if(w.regionalDuty&&!portalDuty(w)&&!regionalWorld().expeditions.some(e=>e.kind==='scout'&&e.units.includes(w.id)&&e.phase!=='survey'))continue;if(w.boatTrip){boatModel(w);continue}if(w.sleepState==='indoors'||w.insideMineId||w.insideMayorHall){campRestCache.delete(w);continue}if(!w.station&&!w.herd&&!dynamicVisible(w.x,w.z)){dynamicCounts.culled++;continue}const rest=campRestPose(w,now);if(rest){const lod=rest.p>.99&&selected?.id!==w.id&&distantWorker(w);campSleeper(w,now,rest,lod);dynamicCounts[lod?'lod':'full']++;continue}let t=w.role==='Archer'&&assignedWorkplace(w);if(!t&&!w.herd&&selected?.id!==w.id&&distantWorker(w)){farWorker(w);dynamicCounts.lod++}else{actor(w,now,t&&w.station===t.id?t:null);dynamicCounts.full++}if(w.herd)leashModel(w)}animateAnimals(now);for(let e of S.events.filter(onrealm)){if(e.kind==='dragon')dragonModel(e,now);else if(e.mobType==='spider')spiderModel(e,now);else actor({...e,role:e.mobType==='skeleton'?'Archer':'Guard',equip:false,id:e.id},now)}for(let b of buildings())if(b.fire>0&&b.hp>0){yOffset=ground(b.x,b.z);for(let i=0;i<7;i++){let a=hash(i,b.id,1)*2-1,c=hash(i,b.id,2)*2-1,h=.5+Math.sin(now*9+i)*.25;cube(b.x+a*specs[b.type].size*.35,.8+hash(i,b.id,3)*2.6,b.z+c*specs[b.type].size*.35,.24,h,.23,i%2?'#ffb534':'#ed6332');cube(b.x+a*.6+Math.sin(now+i)*.3,2.8+(now*.7+i*.7)%3,b.z+c*.6,.37,.32,.38,'#89857c')}yOffset=0}for(let f of fx){let a=1-f.ttl/f.max,x=f.x+(f.tx-f.x)*a,z=f.z+(f.tz-f.z)*a,y=f.y+(f.ty-f.y)*a;cube(x,y,z,f.kind==='fire'?.6:.10,f.kind==='fire'?.5:.1,f.kind==='fire'?.6:.35,f.kind==='fire'?'#ff9033':'#e6d5a1')}if(cover){for(let b of buildings().filter(b=>complete(b)&&specs[b.type].range)){let range=defenceRange(b);for(let i=0;i<64;i++){let a=i*Math.PI/32,x=b.x+Math.cos(a)*range,z=b.z+Math.sin(a)*range;if(inside(x,z))cube(x,ground(x,z)+.05,z,.27,.045,.27,'#bce789')}}for(let p of S.patrol.filter(onrealm))cube(p.x,ground(p.x,p.z)+.09,p.z,.4,.09,.4,'#e6cc6b')}})}
 // Shared geometry is rendered by Three.js where available, with an offline WebGL2 renderer.
 const DEFAULT_CAMERA_PITCH=.86;
 let touchTiltUsed=false;
