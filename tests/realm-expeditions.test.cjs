@@ -383,3 +383,18 @@ test('Nether placement accepts its landing with a walkable side or rear in all f
  assert.deepEqual(result[0].geom.slice(1),[true,0]);
  check();
 });
+
+for(const mobile of [false,true])test('Back home is directly reachable from a Nether view without a working portal '+(mobile?'on touch':'on desktop'),{timeout:70000},async t=>{
+ const {p,click,check}=await launch(t,mobile);
+ const back=p.getByRole('button',{name:'Back home',exact:true});
+ await back.waitFor({state:'hidden'});
+ const residents=await p.evaluate(()=>{
+  S.realm='Nether';S.buildings=S.buildings.filter(b=>b.type!=='nether');renderClock();saveGame(true);
+  return S.workers.map(w=>[w.id,w.realm]);
+ });
+ await back.waitFor({state:'visible'});
+ assert.ok(await back.evaluate(el=>{const r=el.getBoundingClientRect();return r.top>=0&&r.right<=innerWidth+1&&r.height>=44&&el.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2))}));
+ await click(back);
+ assert.deepEqual(await p.evaluate(()=>({view:R(),saved:JSON.parse(localStorage.getItem('blockshire-save-v2')).realm,residents:S.workers.map(w=>[w.id,w.realm])})),{view:'Overworld',saved:'Overworld',residents});
+ await back.waitFor({state:'hidden'});check();
+});
