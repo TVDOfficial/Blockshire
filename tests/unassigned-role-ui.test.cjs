@@ -27,7 +27,7 @@ async function boot(t,touch){
  await ctx.route('**/*',r=>new URL(r.request().url()).origin===origin?r.continue():r.abort());
  await ctx.addInitScript(f=>{const k='blockshire-save-v2';if(!localStorage.getItem(k))localStorage.setItem(k,JSON.stringify(f));localStorage.setItem(k+'-graphics','{"preset":"Low"}');},save);
  const p=await ctx.newPage(),errors=[];p.on('pageerror',e=>errors.push(e.message));await p.goto(origin+'/?cpu=1&offline=1');
- await p.locator('#loading.hidden').waitFor({state:'attached'});await p.evaluate(()=>{speed=0;closeModal();S.time=23;S.workers.find(w=>w.id===82).sleepState='indoors';renderUI()});
+ await p.locator('#loading.hidden').waitFor({state:'attached'});await p.evaluate(()=>{speed=0;closeModal();S.time=23;S.workers.find(w=>w.id===82).sleepState='indoors';Object.assign(S.workers.find(w=>w.id===84),{role:'Builder',autoBuild:true,previous:'Woodcutter',primaryRole:'Woodcutter'});renderUI()});
  return {p,errors};
 }
 for(const touch of [false,true])test((touch?'Phone':'Desktop')+' People count, no-role inspector and real assignment',async t=>{
