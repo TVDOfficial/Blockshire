@@ -17,7 +17,7 @@ test('Nether pools render on fresh terrain, stay out of spawn, and are respected
    await c.route('**/*',r=>r.request().url().startsWith(url+'/')?r.continue():r.abort());const page=await c.newPage(),errors=[];
    page.on('pageerror',e=>errors.push(e.message));await page.goto(url+'/?cpu=1&offline=1');
    await page.locator('#loading.hidden').waitFor({state:'attached'});await page.locator('#beginGuided').press('Enter');
-   await page.evaluate(()=>{speed=0;S.unlocks.push('Nether');realmUI()});
+   await page.evaluate(()=>{speed=0;S.unlocks.push('Nether');const gate={id:S.seq++,type:'nether',realm:'Overworld',x:-4,z:3.5,rotation:0,hp:100,progress:.99,level:1};S.buildings.push(gate);finishBuilding(gate);realmUI()});
    const enter=page.locator('button[onclick="travel(\'Nether\')"]');if(phone)await enter.tap();else await enter.click();
    assert.equal(await page.evaluate(()=>R()),'Nether');
    const result=await page.evaluate(async()=>{
@@ -72,5 +72,93 @@ test('Nether pools render on fresh terrain, stay out of spawn, and are respected
    assert.deepEqual(legacy,{flag:0,wet:false,building:'house',height:.5,worker:'Dahlia'});
    assert.deepEqual(errors,[]);await c.close();
   }
+ }finally{await browser?.close();await new Promise(r=>server.close(r))}
+});
+
+test('Nether timber spans burn only after ten active seconds and never collapse under or strand a resident',async()=>{
+ const root=path.join(__dirname,'..'),files=new Set(fs.readdirSync(root).filter(n=>/^[a-z0-9.-]+\.(?:html|js|css|svg)$/.test(n))),types={html:'text/html',js:'text/javascript',css:'text/css',svg:'image/svg+xml'};
+ const server=http.createServer((req,res)=>{const name=new URL(req.url,'http://localhost').pathname.slice(1)||'index.html';if(!files.has(name))return res.writeHead(404).end();res.writeHead(200,{'Content-Type':types[name.split('.').at(-1)]}).end(fs.readFileSync(path.join(root,name)))});
+ await new Promise(r=>server.listen(0,'127.0.0.1',r));const url='http://127.0.0.1:'+server.address().port;
+ let browser;try{
+  browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH,args:['--disable-dev-shm-usage','--disable-background-networking','--disable-gpu']});
+  const page=await browser.newPage({viewport:{width:1200,height:800}}),errors=[];
+  await page.route('**/*',r=>r.request().url().startsWith(url+'/')?r.continue():r.abort());page.on('pageerror',e=>errors.push(e.message));
+  await page.goto(url+'/?cpu=1&offline=1',{waitUntil:'domcontentloaded'});
+  await page.locator('#loading.hidden').waitFor({state:'attached',timeout:30000});await page.locator('#beginGuided').click();
+  const start=await page.evaluate(()=>{
+   speed=0;closeModal();S.realm='Nether';S.unlocks=['Overworld','Nether'];S.progression.chapter=2;S.owned.Nether=['0,0','0,1'];
+   const build=(x,z,material='bridge',realm='Nether')=>({type:'bridge',x,z,material,realm});
+   S.roads=[build(15,13,'cobblebridge'),build(-15,12,'quartzbridge'),build(0,13,'bridge','Overworld')];
+   for(const x of [0,3])for(let z=8;z<=20;z++)if(wet(x,z))S.roads.push(build(x,z));
+   for(let x=-7;x<=7;x++)for(let z=-2;z<=22;z++){S.cleared['Nether:'+x+','+z]=true;S.terrainEdits['Nether:'+x+','+z]=0;}
+   S.workers=[Object.assign(newWorker(1),{realm:'Nether',x:0,z:18,carry:{stone:4},phase:'return',role:'Woodcutter',primaryRole:'Woodcutter'}),Object.assign(newWorker(2),{realm:'Nether',x:3,z:14,carry:{wood:3},phase:'return',role:'Builder',primaryRole:'Builder'})];
+   navRevision++;terrainDirty=objectsDirty=true;
+   const old=S.roads.every(r=>r.heatAge===undefined);
+   netherBridgeTick(9.9);
+   const passBefore=walkable(3,14),notBurnt=S.roads.every(r=>!r.burning);
+   netherBridgeTick(.11);
+   const count=S.roads.filter(r=>r.burning).length,blocked=!walkable(3,14),deck=withTimberDeck(()=>walkable(3,14)),other=S.roads.filter(r=>!netherTimberBridge(r)).every(r=>!r.burning);
+   saveGame(true);return {old,passBefore,notBurnt,count,blocked,deck,other,warn:netherBuildWarning('bridge'),stone:netherBuildWarning('cobblebridge')};
+  });
+  assert.equal(start.old&&start.passBefore&&start.notBurnt&&start.blocked&&start.deck&&start.other,true);
+  assert.ok(start.count>=8);assert.match(start.warn,/wood bridges catch fire/i);assert.equal(start.stone,'');
+  await page.reload({waitUntil:'domcontentloaded'});await page.locator('#loading.hidden').waitFor({state:'attached',timeout:30000});
+  const end=await page.evaluate(()=>{
+   speed=0;closeModal();if(R()!=='Nether')throw Error('save lost active Nether');
+   const w=S.workers[0],v=S.workers[1];const sameCargo=w.carry?.stone===4&&v.carry?.wood===3;
+   const stranded=Object.assign(newWorker(9),{realm:'Nether',x:13,z:-6,hp:100,role:'Idle'});
+   S.workers.push(stranded);
+   const start=[w.z,v.z],position=[stranded.x,stranded.z],kept=S.roads.filter(r=>netherTimberBridge(r)&&r.burning).length;let maxStep=0,first=false;
+   for(let i=0;i<360;i++){netherBridgeTick(.05);for(const a of [w,v,stranded]){const x=a.x,z=a.z;if(netherEvacuate(a,.05))first=true;maxStep=Math.max(maxStep,Math.hypot(a.x-x,a.z-z))}}
+   const safe=[w,v].map(a=>netherWorkerSafe(a,netherBridgeProof)&&!wet(Math.round(a.x),Math.round(a.z)));
+   const deferred=S.roads.filter(r=>netherTimberBridge(r)&&r.burning).length===kept&&stranded.x===position[0]&&stranded.z===position[1]&&stranded.hp===100&&$('netherFireNotice').textContent.includes('safe return');
+   S.workers=S.workers.filter(q=>q!==stranded);
+   netherBridgeTick(.05);
+   return {sameCargo,start,maxStep,first,safe,deferred,left:S.roads.map(r=>[r.realm,r.material]),w:{cargo:w.carry,role:w.role,hp:w.hp},v:{cargo:v.carry,role:v.role,hp:v.hp},log:S.log};
+  });
+  assert.equal(end.sameCargo&&end.first&&end.deferred,true,JSON.stringify(end));
+  assert.deepEqual(end.safe,[true,true],JSON.stringify(end));
+  assert.ok(end.maxStep>0&&end.maxStep<=.13+1e-8,JSON.stringify(end));
+  assert.deepEqual(end.left,[['Nether','cobblebridge'],['Nether','quartzbridge'],['Overworld','bridge']]);
+  assert.deepEqual(end.w,{cargo:{stone:4},role:'Woodcutter',hp:100});
+  assert.deepEqual(end.v,{cargo:{wood:3},role:'Builder',hp:100});
+  assert.ok(end.log.some(msg=>msg.includes('everyone reached safe land')));
+  const alternate=await page.evaluate(()=>{
+   S.roads=S.roads.filter(r=>r.realm!=='Nether');
+   for(const x of [0,6])for(let z=8;z<=21;z++)if(wet(x,z))S.roads.push({realm:'Nether',x,z,type:'bridge',material:x?'cobblebridge':'bridge'});
+   S.workers=[Object.assign(newWorker(12),{realm:'Nether',x:0,z:20,role:'Woodcutter',primaryRole:'Woodcutter',carry:{wood:5}})];
+   const w=S.workers[0];navRevision++;netherBridgeTick(10.01);
+   const stayed=Array.from({length:65},()=>{netherBridgeTick(.05);return !netherEvacuate(w,.05)}).every(Boolean);
+   return {stayed,position:[w.x,w.z],cargo:w.carry,woodRemoved:!S.roads.some(netherTimberBridge),stone:S.roads.some(r=>r.realm==='Nether'&&r.material==='cobblebridge')};
+  });
+  assert.deepEqual(alternate,{stayed:true,position:[0,20],cargo:{wood:5},woodRemoved:true,stone:true},'a proven alternate claimed crossing does not divert a worker');
+  const split=await page.evaluate(()=>{
+   const origin={id:S.seq++,type:'nether',realm:'Overworld',x:-4.5,z:2.5,rotation:0,hp:100,level:1,progress:1};
+   S.buildings.push(origin);syncNetherPortalLinks();
+   const landing=portalLand('Nether',origin);
+   const depot={id:S.seq++,type:'storage',realm:'Nether',x:3.5,z:20.5,rotation:1,hp:100,level:1,progress:1};
+   S.buildings.push(depot);navRevision++;
+   const berth=depotFrontApproaches(depot).find(p=>!wet(Math.round(p.x),Math.round(p.z)));
+   if(!landing||!berth)throw Error('Fixture needs real partner and depot approaches');
+   S.roads=S.roads.filter(r=>r.realm!=='Nether');
+   for(let z=8;z<=21;z++)if(wet(0,z))S.roads.push({realm:'Nether',x:0,z,type:'bridge',material:'bridge'});
+   S.workers=[
+    Object.assign(newWorker(1),{realm:'Nether',...landing,role:'Idle'}),
+    Object.assign(newWorker(2),{realm:'Nether',...berth,role:'Idle',carry:{quartz:3}})
+   ];
+   navRevision++;
+   netherBridgeTick(10.01);
+   const homes=netherBridgeProof.homes;
+   const points=S.workers.map(w=>[w.x,w.z]);
+   const depots=homes.some(p=>dist2(p,berth)<1),portals=homes.some(p=>dist2(p,landing)<.1);
+   const safe=netherBridgeProof.safe.has(Math.round(berth.x)+','+Math.round(berth.z));
+   const moved=Array.from({length:66},()=>{netherBridgeTick(.05);return S.workers.some(w=>netherEvacuate(w,.05))}).some(Boolean);
+   return {depots,portals,safe,moved,still:S.workers.map(w=>[w.x,w.z]),points,cargo:S.workers[1].carry,woodRemoved:!S.roads.some(netherTimberBridge),noPhantomCamp:campObstacles().length===0,rails:!!document.querySelector('#backHomeRealm')};
+  });
+  assert.ok(split.depots&&split.portals&&split.safe&&split.woodRemoved&&split.noPhantomCamp&&split.rails,JSON.stringify(split));
+  assert.equal(split.moved,false,'each claimed bank has an independently safe real anchor');
+  assert.deepEqual(split.still,split.points);assert.deepEqual(split.cargo,{quartz:3});
+
+  assert.deepEqual(errors,[]);
  }finally{await browser?.close();await new Promise(r=>server.close(r))}
 });
