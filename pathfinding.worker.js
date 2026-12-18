@@ -20,12 +20,12 @@ function search(w,p){
  if(near){let gx=Math.round(p.x),gz=Math.round(p.z);for(let r=0;r<=5&&!goals.length;r++)for(let x=gx-r;x<=gx+r;x++)for(let z=gz-r;z<=gz+r;z++)if(Math.max(Math.abs(x-gx),Math.abs(z-gz))===r&&local(x,z)&&walkable(x,z,null,raid)&&(!exact||segmentClear(x,z,p.x,p.z,raid)))goals.push({x,z});}
  const goalKeys=new Set(goals.map(g=>key(g.x,g.z))),heur=(x,z)=>{let d=Math.hypot(x-p.x,z-p.z);if(goals.length){d=Infinity;for(let g of goals)d=Math.min(d,Math.hypot(x-g.x,z-g.z));}return d*.72};
  const heap=new RouteHeap(),prev=new Map(),scores=new Map(),points=new Map();let best=null,bestScore=Infinity;
- for(let q of starts){let k=key(q.x,q.z),g=dist2(w,q);scores.set(k,g);points.set(k,q);heap.push({...q,k,g,f:g+heur(q.x,q.z)});}
+ for(let q of starts){let k=key(q.x,q.z),g=dist2(w,q)+(!w.workExempt&&nav.work?.has(q.x+','+q.z)?40000:0);scores.set(k,g);points.set(k,q);heap.push({...q,k,g,f:g+heur(q.x,q.z)});}
  function result(q,final){let route=[];for(let k=q.k;k!==undefined;k=prev.get(k)){let a=points.get(k);route.unshift({x:a.x,z:a.z});}if(route.length&&dist2(w,route[0])<.08)route.shift();if(final&&exact&&segmentClear(q.x,q.z,p.x,p.z,raid)&&dist2(q,p)>.02)route.push({x:p.x,z:p.z});return {route,final};}
  while(heap.length){let q=heap.pop();if(q.g!==scores.get(q.k))continue;
  if(goalKeys.has(q.k))return result(q,true);
  let remaining=dist2(q,p),travel=dist2(q,w),score=remaining+q.g*.12;if(!near&&travel>2&&remaining<dist-1&&score<bestScore){best=q;bestScore=score;}
- for(let i=0;i<8;i++){let [dx,dz]=LAND_DIRS[i],x=q.x+dx,z=q.z+dz;if(!local(x,z)||!landEdge(nav,q.x,q.z,i,raid))continue;let k=key(x,z),g=q.g+Math.hypot(dx,dz)*(roads.has(x+','+z)?.72:1)+Math.abs(ground(x,z)-ground(q.x,q.z))*.28;if(g>=(scores.get(k)??Infinity))continue;scores.set(k,g);prev.set(k,q.k);points.set(k,{x,z});heap.push({x,z,k,g,f:g+heur(x,z)});}
+ for(let i=0;i<8;i++){let [dx,dz]=LAND_DIRS[i],x=q.x+dx,z=q.z+dz;if(!local(x,z)||!landEdge(nav,q.x,q.z,i,raid))continue;let k=key(x,z),g=q.g+Math.hypot(dx,dz)*(roads.has(x+','+z)?.72:1)+Math.abs(ground(x,z)-ground(q.x,q.z))*.28+(!w.workExempt&&nav.work?.has(x+','+z)?40000:0);if(g>=(scores.get(k)??Infinity))continue;scores.set(k,g);prev.set(k,q.k);points.set(k,{x,z});heap.push({x,z,k,g,f:g+heur(x,z)});}
  }
  return best?result(best,false):null;
 }

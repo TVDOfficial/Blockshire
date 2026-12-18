@@ -308,7 +308,54 @@ function bridgeSurface(r){
 }
 // Collision-aware navigation: physical clearance, reachable approach cells, no centre-of-building targets.
 const ACTOR_RADIUS=.29;let navCache=null;
-function navData(){if(navCache?.revision===navRevision&&navCache.realm===R()&&navCache.state===S)return navCache;let obs=buildings().filter(b=>b.hp>0&&!(b.type==='redwire'&&complete(b))).map(b=>({x:b.x,z:b.z,rx:specs[b.type].size*.5,rz:specs[b.type].size*.5,gate:b.type==='gate'&&complete(b),rotation:b.rotation||0}));let roads=new Map(S.roads.filter(onrealm).map(r=>[r.x+','+r.z,r.type]));let resource=new Map();for(let n of makeNodes(R()))if(!resourceHidden(n)&&(!S.depleted[n.id]||n.type==='wood'&&growStage(n)>=2)&&!blocked(n.x,n.z)&&!roads.has(n.x+','+n.z)&&['wood','food','stone','ore','quartz','gems','redstone'].includes(n.type)){const radius=n.type==='wood'?.24:n.type==='food'?.41:.46;resource.set(n.x+','+n.z,{x:n.x,z:n.z,rx:radius,rz:radius})}let buckets=new Map();for(let o of [...obs,...campObstacles(),...resource.values()])for(let x=Math.floor(o.x-o.rx-1);x<=Math.ceil(o.x+o.rx+1);x++)for(let z=Math.floor(o.z-o.rz-1);z<=Math.ceil(o.z+o.rz+1);z++){let k=x+','+z;if(!buckets.has(k))buckets.set(k,[]);buckets.get(k).push(o)}return navCache={revision:navRevision,realm:R(),state:S,roads,buckets}}
+function navData(){if(navCache?.revision===navRevision&&navCache.realm===R()&&navCache.state===S)return navCache;let obs=buildings().filter(b=>b.hp>0&&!ROAD_TYPES.has(b.type)&&!(b.type==='redwire'&&complete(b))).map(b=>({x:b.x,z:b.z,rx:specs[b.type].size*.5,rz:specs[b.type].size*.5,gate:b.type==='gate'&&complete(b),rotation:b.rotation||0}));let roads=new Map(S.roads.filter(onrealm).map(r=>[r.x+','+r.z,r.type]));let resource=new Map();for(let n of makeNodes(R()))if(!resourceHidden(n)&&(!S.depleted[n.id]||n.type==='wood'&&growStage(n)>=2)&&!blocked(n.x,n.z)&&!roads.has(n.x+','+n.z)&&['wood','food','stone','ore','quartz','gems','redstone'].includes(n.type)){const radius=n.type==='wood'?.24:n.type==='food'?.41:.46;resource.set(n.x+','+n.z,{x:n.x,z:n.z,rx:radius,rz:radius})}let buckets=new Map();for(let o of [...obs,...campObstacles(),...resource.values()])for(let x=Math.floor(o.x-o.rx-1);x<=Math.ceil(o.x+o.rx+1);x++)for(let z=Math.floor(o.z-o.rz-1);z<=Math.ceil(o.z+o.rz+1);z++){let k=x+','+z;if(!buckets.has(k))buckets.set(k,[]);buckets.get(k).push(o)}navCache={revision:navRevision,realm:R(),state:S,roads,buckets,work:new Set()};navCache.work=pathWorkBypasses();return navCache}
+// Only tape off a component whose entire exterior ring is dry, walkable and grade-connected.
+const PATH_WORK_STEPS=[[1,0],[-1,0],[0,1],[0,-1]];
+function pathWorkBypasses(){
+ const cells=new Map([...roadLookup().pending].filter(([,b])=>b.progress<1&&!wet(b.x,b.z)));
+ const work=new Set(),seen=new Set(),key=(x,z)=>x+','+z;
+ for(const [k,b] of cells){
+  if(seen.has(k))continue;
+  const group=[b];seen.add(k);
+  for(let i=0;i<group.length;i++)for(const [dx,dz] of PATH_WORK_STEPS){
+   const p=group[i],kk=key(p.x+dx,p.z+dz);
+   if(cells.has(kk)&&!seen.has(kk)){seen.add(kk);group.push(cells.get(kk))}
+  }
+  // Defer visibly closing large or constrained corridors rather than pretend they have a diversion.
+  if(group.length>64||work.size+group.length>96)continue;
+  const ring=new Map();for(const p of group)for(let dx=-1;dx<=1;dx++)for(let dz=-1;dz<=1;dz++){
+   const x=p.x+dx,z=p.z+dz,k=key(x,z);if(!cells.has(k))ring.set(k,{x,z});
+  }
+  if(!ring.size||[...ring.values()].some(p=>wet(p.x,p.z)||!walkable(p.x,p.z)))continue;
+  const q=[[...ring.values()][0]],done=new Set([key(q[0].x,q[0].z)]);
+  for(let i=0;i<q.length;i++)for(const [dx,dz] of PATH_WORK_STEPS){
+   const p=q[i],x=p.x+dx,z=p.z+dz,k=key(x,z);
+   if(!ring.has(k)||done.has(k)||Math.abs(ground(p.x,p.z)-ground(x,z))>1.05||!segmentClear(p.x,p.z,x,z))continue;
+   done.add(k);q.push(ring.get(k));
+  }
+  if(done.size===ring.size)for(const p of group)work.add(key(p.x,p.z));
+ }
+ return work
+}
+function drawPathWorkTape(){
+ const work=navData().work;
+ for(const k of work){
+  const [x,z]=k.split(',').map(Number);
+  yOffset=0;const y=ground(x,z);
+  for(const [dx,dz] of PATH_WORK_STEPS){
+   if(work.has((x+dx)+','+(z+dz)))continue;
+   const xx=x+dx*.5,zz=z+dz*.5;
+   cube(xx-dz*.5,y,zz-dx*.5,.036,.38,.036,'#6a5845');
+   for(let i=0;i<8;i++){const m=(i+.5)/8-.5;cube(xx+dz*m,y+.31,zz+dx*m,dx?.025:.125,.075,dz?.025:.125,i%2?'#483c2c':'#eacd63')}
+  }
+ }
+}
+function pathWorkCrosses(nav,w,p){
+ if(!nav.work.size||w.workExempt)return false;
+ const n=Math.max(1,Math.ceil(dist2(w,p)*4));
+ for(let i=1;i<=n;i++)if(nav.work.has(Math.round(w.x+(p.x-w.x)*i/n)+','+Math.round(w.z+(p.z-w.z)*i/n)))return true;
+ return false
+}
 function walkable(x,z,goalBuilding=null,raider=false,r=ACTOR_RADIUS){if(x<MIN-.5+r||x>MAX-.5-r||z<MIN-.5+r||z>MAX-.5-r)return false;let n=navData();for(let a of [-r,r])for(let b of [-r,r]){let X=Math.round(x+a),Z=Math.round(z+b);if(wet(X,Z)&&n.roads.get(X+','+Z)!=='bridge')return false}for(let o of n.buckets.get(Math.floor(x)+','+Math.floor(z))||[]){if(o.gate&&!raider){let dx=x-o.x,dz=z-o.z;if(o.rotation%2)[dx,dz]=[dz,dx];if(Math.abs(dx-.85)<.275+r&&Math.abs(dz)<.35+r||Math.abs(dx+.85)<.275+r&&Math.abs(dz)<.35+r)return false;continue}if(Math.abs(x-o.x)<o.rx+r&&Math.abs(z-o.z)<o.rz+r)return false}return true}
 function segmentClear(x,z,X,Z,raider=false){let d=Math.hypot(X-x,Z-z),n=Math.max(1,Math.ceil(d/.15));for(let i=1;i<=n;i++)if(!walkable(x+(X-x)*i/n,z+(Z-z)*i/n,null,raider))return false;return true}
 const routeMetrics={searches:0,expanded:0,failed:0,cacheHits:0,maxMs:0};
@@ -330,7 +377,7 @@ function* fallbackLandSearch(t){
  const {from,to,nav}=t,dist=dist2(from,to),raid=from.kind==='raid';
  if(dist>20){
   const f=20/dist,p={x:from.x+(to.x-from.x)*f,z:from.z+(to.z-from.z)*f};
-  if(walkable(p.x,p.z,null,raid)&&segmentClear(from.x,from.z,p.x,p.z,raid))return {route:[p],final:false}
+  if(!pathWorkCrosses(nav,from,p)&&walkable(p.x,p.z,null,raid)&&segmentClear(from.x,from.z,p.x,p.z,raid))return {route:[p],final:false}
  }
  const route=yield* searchLandPath(from,to,nav);
  return route?{route,final:true}:null
@@ -361,7 +408,7 @@ function failRouteWorker(){
 }
 function requestLandRoute(w,p){
  const nav=navData();
- const snapshot=()=>({type:'snapshot',nav:{realm:nav.realm,roads:nav.roads,buckets:nav.buckets},edits:S.terrainEdits||{},terrainVersion:S.terrainVersion,netherPools:nav.realm==='Nether'&&S.netherPoolsVersion===1?netherPoolRows:null,min:MIN,max:MAX});
+ const snapshot=()=>({type:'snapshot',nav:{realm:nav.realm,roads:nav.roads,buckets:nav.buckets,work:nav.work},edits:S.terrainEdits||{},terrainVersion:S.terrainVersion,netherPools:nav.realm==='Nether'&&S.netherPoolsVersion===1?netherPoolRows:null,min:MIN,max:MAX});
  if(routeSnapshot!==nav){
   routeSnapshot=nav;routeResults.clear();
   for(const t of routePending.values()){t.done=true;t.result=null}
@@ -373,10 +420,11 @@ function requestLandRoute(w,p){
   routeWorker.onmessage=e=>{const t=routePending.get(e.data.id);if(t)finishLandRoute(t,e.data.result)};
   routeWorker.onerror=failRouteWorker;routeWorker.postMessage(snapshot())
  }catch(e){failRouteWorker()}
- const k=[w.kind==='raid'?'r':'w',Math.round(w.x*20),Math.round(w.z*20),Math.round(p.x*20),Math.round(p.z*20)].join('|'),cached=routeResults.get(k);
+ const workExempt=w.role==='Builder'&&w.buildSite!=null;
+ const k=[w.kind==='raid'?'r':workExempt?'b':'w',Math.round(w.x*20),Math.round(w.z*20),Math.round(p.x*20),Math.round(p.z*20)].join('|'),cached=routeResults.get(k);
  if(cached){routeMetrics.cacheHits++;return cached}
  if(routePending.size>=32)return null;
- const from={x:w.x,z:w.z,kind:w.kind},to={x:p.x,z:p.z};
+ const from={x:w.x,z:w.z,kind:w.kind,workExempt},to={x:p.x,z:p.z};
  const t={done:false,result:null,started:performance.now(),nav,id:++routeSerial,from,to,context:{from:{x:w.x,z:w.z},to,actor:w.id,role:w.role||w.kind}};
  routePending.set(t.id,t);routeResults.set(k,t);
  if(routeResults.size>512){for(const [key,v] of routeResults){if(v.done){routeResults.delete(key);break}}}
@@ -388,7 +436,7 @@ function requestLandRoute(w,p){
  // Legacy selection probes are optimistic while the worker verifies the candidate. Actual movement never consumes a speculative route.
  function landPath(w,p){let t=requestLandRoute(w,p);if(!t||!t.done)return [{x:p.x,z:p.z}];if(!t.result)return null;return t.result.final?t.result.route:[...t.result.route,{x:p.x,z:p.z}]}
 
-function* searchLandPath(w,p,nav){let raid=w.kind==='raid',direct=dist2(w,p),directRoute=null;if(direct<7&&walkable(p.x,p.z,null,raid)&&segmentClear(w.x,w.z,p.x,p.z,raid)){let count=Math.max(1,Math.ceil(direct*2)),ok=true,previous=ground(Math.round(w.x),Math.round(w.z));for(let i=1;i<=count;i++){let x=Math.round(w.x+(p.x-w.x)*i/count),z=Math.round(w.z+(p.z-w.z)*i/count),g=ground(x,z);if(Math.abs(g-previous)>1.05&&nav.roads.get(x+','+z)!=='bridge'){ok=false;break}previous=g}if(ok){directRoute=direct<.02?[]:[{x:p.x,z:p.z}];let nearby=false;if(!raid&&direct>1.5&&nav.roads.size&&optionalRoadBudget>0){for(let i=0;i<=count&&!nearby;i++){let x=Math.round(w.x+(p.x-w.x)*i/count),z=Math.round(w.z+(p.z-w.z)*i/count);for(let dx=-2;dx<=2&&!nearby;dx++)for(let dz=-2;dz<=2;dz++)if(nav.roads.has((x+dx)+','+(z+dz))){nearby=true;break}}}if(!nearby)return directRoute;optionalRoadBudget--}}let sx=clamp(Math.round(w.x),MIN,MAX-1),sz=clamp(Math.round(w.z),MIN,MAX-1),gx=clamp(Math.round(p.x),MIN,MAX-1),gz=clamp(Math.round(p.z),MIN,MAX-1),key=(x,z)=>(x-MIN)*WORLD_SIZE+z-MIN,start=key(sx,sz),goals=[];let startOptions=[];for(let x=sx-1;x<=sx+1;x++)for(let z=sz-1;z<=sz+1;z++)if(inside(x,z)&&segmentClear(w.x,w.z,x,z,raid))startOptions.push({x,z});startOptions.sort((a,b)=>dist2(w,a)-dist2(w,b));if(!startOptions.length)return directRoute;sx=startOptions[0].x;sz=startOptions[0].z;start=key(sx,sz);if(walkable(gx,gz,null,raid))goals.push({x:gx,z:gz});else{for(let radius=1;radius<=5&&!goals.length;radius++){for(let x=gx-radius;x<=gx+radius;x++)for(let z=gz-radius;z<=gz+radius;z++)if(Math.max(Math.abs(x-gx),Math.abs(z-gz))===radius&&walkable(x,z,null,raid))goals.push({x,z})}}if(!goals.length)return directRoute;let goalSet=new Set(goals.map(a=>key(a.x,a.z))),heur=(x,z)=>{let best=Infinity;for(let g of goals)best=Math.min(best,Math.hypot(x-g.x,z-g.z));return best*.72};let open=new RouteHeap();open.push({x:sx,z:sz,k:start,g:0,f:heur(sx,sz)});let prev=new Map(),scores=new Map([[start,0]]),tries=0,roads=nav.roads;while(open.length&&tries++<(directRoute?96:12000)){if(tries%24===0)yield;let q=open.pop();routeMetrics.expanded++;if(q.g!==scores.get(q.k))continue;if(goalSet.has(q.k)){let route=[],at=q.k;while(at!==start){route.unshift({x:Math.floor(at/WORLD_SIZE)+MIN,z:at%WORLD_SIZE+MIN});at=prev.get(at);if(at===undefined)return null}if(Math.hypot(w.x-sx,w.z-sz)>.08)route.unshift({x:sx,z:sz});if(walkable(p.x,p.z,null,raid)&&segmentClear(q.x,q.z,p.x,p.z,raid)&&Math.hypot(q.x-p.x,q.z-p.z)>.02)route.push({x:p.x,z:p.z});if(directRoute){let length=0,prev=w;for(let step of route){length+=dist2(prev,step);prev=step}if(dist2(prev,p)>.22||length>direct*1.45+.35)return directRoute}return route}for(let dir=0;dir<8;dir++){let [dx,dz]=LAND_DIRS[dir],x=q.x+dx,z=q.z+dz,k=key(x,z);if(directRoute&&Math.hypot(x-w.x,z-w.z)+Math.hypot(x-p.x,z-p.z)>direct*1.45+.35)continue;if(!landEdge(nav,q.x,q.z,dir,raid))continue;let cost=q.g+Math.hypot(dx,dz)*(roads.has(x+','+z)?.72:1)+Math.abs(ground(x,z)-ground(q.x,q.z))*.28;if(cost>=(scores.get(k)??Infinity))continue;scores.set(k,cost);prev.set(k,q.k);open.push({x,z,k,g:cost,f:cost+heur(x,z)})}}return directRoute}
+function* searchLandPath(w,p,nav){let raid=w.kind==='raid',direct=dist2(w,p),directRoute=null;if(direct<7&&!pathWorkCrosses(nav,w,p)&&walkable(p.x,p.z,null,raid)&&segmentClear(w.x,w.z,p.x,p.z,raid)){let count=Math.max(1,Math.ceil(direct*2)),ok=true,previous=ground(Math.round(w.x),Math.round(w.z));for(let i=1;i<=count;i++){let x=Math.round(w.x+(p.x-w.x)*i/count),z=Math.round(w.z+(p.z-w.z)*i/count),g=ground(x,z);if(Math.abs(g-previous)>1.05&&nav.roads.get(x+','+z)!=='bridge'){ok=false;break}previous=g}if(ok){directRoute=direct<.02?[]:[{x:p.x,z:p.z}];let nearby=false;if(!raid&&direct>1.5&&nav.roads.size&&optionalRoadBudget>0){for(let i=0;i<=count&&!nearby;i++){let x=Math.round(w.x+(p.x-w.x)*i/count),z=Math.round(w.z+(p.z-w.z)*i/count);for(let dx=-2;dx<=2&&!nearby;dx++)for(let dz=-2;dz<=2;dz++)if(nav.roads.has((x+dx)+','+(z+dz))){nearby=true;break}}}if(!nearby)return directRoute;optionalRoadBudget--}}let sx=clamp(Math.round(w.x),MIN,MAX-1),sz=clamp(Math.round(w.z),MIN,MAX-1),gx=clamp(Math.round(p.x),MIN,MAX-1),gz=clamp(Math.round(p.z),MIN,MAX-1),key=(x,z)=>(x-MIN)*WORLD_SIZE+z-MIN,start=key(sx,sz),goals=[];let startOptions=[];for(let x=sx-1;x<=sx+1;x++)for(let z=sz-1;z<=sz+1;z++)if(inside(x,z)&&segmentClear(w.x,w.z,x,z,raid))startOptions.push({x,z});startOptions.sort((a,b)=>dist2(w,a)-dist2(w,b));if(!startOptions.length)return directRoute;sx=startOptions[0].x;sz=startOptions[0].z;start=key(sx,sz);if(walkable(gx,gz,null,raid))goals.push({x:gx,z:gz});else{for(let radius=1;radius<=5&&!goals.length;radius++){for(let x=gx-radius;x<=gx+radius;x++)for(let z=gz-radius;z<=gz+radius;z++)if(Math.max(Math.abs(x-gx),Math.abs(z-gz))===radius&&walkable(x,z,null,raid))goals.push({x,z})}}if(!goals.length)return directRoute;let goalSet=new Set(goals.map(a=>key(a.x,a.z))),heur=(x,z)=>{let best=Infinity;for(let g of goals)best=Math.min(best,Math.hypot(x-g.x,z-g.z));return best*.72};let open=new RouteHeap();open.push({x:sx,z:sz,k:start,g:0,f:heur(sx,sz)});let prev=new Map(),scores=new Map([[start,0]]),tries=0,roads=nav.roads;while(open.length&&tries++<(directRoute?96:12000)){if(tries%24===0)yield;let q=open.pop();routeMetrics.expanded++;if(q.g!==scores.get(q.k))continue;if(goalSet.has(q.k)){let route=[],at=q.k;while(at!==start){route.unshift({x:Math.floor(at/WORLD_SIZE)+MIN,z:at%WORLD_SIZE+MIN});at=prev.get(at);if(at===undefined)return null}if(Math.hypot(w.x-sx,w.z-sz)>.08)route.unshift({x:sx,z:sz});if(walkable(p.x,p.z,null,raid)&&segmentClear(q.x,q.z,p.x,p.z,raid)&&Math.hypot(q.x-p.x,q.z-p.z)>.02)route.push({x:p.x,z:p.z});if(directRoute){let length=0,prev=w;for(let step of route){length+=dist2(prev,step);prev=step}if(dist2(prev,p)>.22||length>direct*1.45+.35)return directRoute}return route}for(let dir=0;dir<8;dir++){let [dx,dz]=LAND_DIRS[dir],x=q.x+dx,z=q.z+dz,k=key(x,z);if(directRoute&&Math.hypot(x-w.x,z-w.z)+Math.hypot(x-p.x,z-p.z)>direct*1.45+.35)continue;if(!landEdge(nav,q.x,q.z,dir,raid))continue;let cost=q.g+Math.hypot(dx,dz)*(roads.has(x+','+z)?.72:1)+Math.abs(ground(x,z)-ground(q.x,q.z))*.28+(!w.workExempt&&nav.work.has(x+','+z)?40000:0);if(cost>=(scores.get(k)??Infinity))continue;scores.set(k,cost);prev.set(k,q.k);open.push({x,z,k,g:cost,f:cost+heur(x,z)})}}return directRoute}
 // A completed harbour is a land-side boarding point with a water-only connection.
 function harbors(){return buildings().filter(b=>b.type==='harbor'&&complete(b))}
 function harborAccess(b){let dir=shoreDirection(b.x,b.z);if(!dir)return null;let [dx,dz]=dir,water={x:b.x+dx,z:b.z+dz};let land=[{x:b.x-dx,z:b.z-dz},{x:b.x+dz,z:b.z-dx},{x:b.x-dz,z:b.z+dx}].find(p=>walkable(p.x,p.z)&&!wet(p.x,p.z));return land?{water,land}:null}
@@ -985,7 +1033,7 @@ if((w.role==='Guard'||w.role==='Archer')&&(w.phase!=='return'||S.events.some(e=>
  if(e&&dist2(tower||w,e)<=range&&w.timer<=0){if(w.role==='Archer'&&S.r.arrows<=0){w.waitReason='Defending · out of arrows';return;}w.waitReason='Engaging '+(hostileName(e));let power=w.role==='Archer'?(tower?.type==='ballista'?19:8):10;power+=w.equip?5:0;power+=bestLevel('barracks')?2+bestLevel('barracks'):0;power+=tower?3*(levelOf(tower)-1):0;e.hp-=power;debugLog('combat','Defender hit enemy',{worker:w.id,enemy:e.id,damage:power,enemyHP:Math.max(0,e.hp)});worldSound('attack',w,.85);w.attackAt=S.elapsed;w.attackAngle=Math.atan2(e.x-(tower||w).x,e.z-(tower||w).z);w.timer=w.role==='Archer'?1.8:1.1;if(w.role==='Archer'){S.r.arrows--;fx.push({kind:'arrow',x:tower?tower.x:w.x,z:tower?tower.z:w.z,y:tower?ground(tower.x,tower.z)+5:1.5,tx:e.x,tz:e.z,ty:e.kind==='dragon'?6:1,ttl:.42,max:.42})}else if(Math.random()<.15&&e.encounter!=='wanderer')w.hp-=5;if(e.hp<=0){S.kills++;if(e.encounter!=='wanderer')add('gold',e.kind==='dragon'?100:12);if(e.kind==='dragon')add('gems',2);log(e.kind==='dragon'?'Dragon defeated! 100 gold and 2 gems recovered.':'A '+hostileName(e)+' was defeated.');uiDirty=true}}return}
 if(w.role==='Firefighter'&&w.phase!=='return'){let b=nearest(w,buildings().filter(b=>b.fire>0&&b.hp>0));if(b&&walk(w,{x:b.x,z:b.z+specs[b.type].size/2},dt))b.fire=Math.max(0,b.fire-dt*.55);else if(!b)walk(w,dropPoint(w),dt);return}
 if(w.role==='Smith'&&w.phase!=='return'){let b=assignedWorkplace(w);if(!b)return;if(!smithNeedsProduction()){w.waitReason='Armour and arrow reserves sufficient or storage full';w.timer=0;return} if(walk(w,buildingEntrance(b,.7),dt)){w.timer+=dt;if(w.timer>7){w.timer=0;if(smithGearNeeded()&&can({ore:2,wood:1})&&storageFree()>=levelOf(b)){pay({ore:2,wood:1});add('gear',levelOf(b));log('Blacksmith crafted armour.')}else if(smithArrowsNeeded()&&can({wood:2})&&storageFree()>=5+3*(levelOf(b)-1)){pay({wood:2});add('arrows',5+3*(levelOf(b)-1));log('Blacksmith crafted arrows.')}}}return}
-if(w.phase==='return'){let p=dropPoint(w);if(!p){w.waitReason='Storage route blocked · retrying';debugLog('worker','No accessible drop-off',{worker:w.id,name:w.name,cargo:w.carry},'drop-blocked-'+w.id,10);return}w.waitReason='Delivering to '+deliveryLabel(p);w.dropAttempted=true;let watch=w.deliveryWatch;if(!watch||dist2(w,watch)>.35||watch.key!==routeKeyFor(p))watch=w.deliveryWatch={x:w.x,z:w.z,key:routeKeyFor(p),since:S.elapsed};if(S.elapsed-watch.since>12){w.dropFailures??={};w.dropFailures[[p.depot||'camp',p.x,p.z].join('|')]=S.elapsed+20;delete w.dropChoice;delete w.deliveryWatch;clearWorkerRoute(w);w.waitReason='Storage route stalled · finding another entrance';debugLog('worker','Delivery approach timed out',{worker:w.id,name:w.name,drop:p},'delivery-retry-'+w.id,5);return}if(walk(w,p,dt)&&dist2(w,p)<.4){delete w.deliveryWatch;if(w.carry){if(p.chest){S.chestOpenedAt=S.elapsed;objectsDirty=true}let depot=buildings().find(b=>b.id===p.depot&&complete(b));if(!depositCargo(w,depot))return;debugLog('worker','Delivery completed',{worker:w.id,name:w.name,cargo:w.carry,storage:deliveryLabel(p)});w.lastDeliveryAt=S.elapsed;S.harvest++;worldSound('deposit',w,.6);if(w.carry.animals){let pen=assignedWorkplace(w);if(pen){pen.animals=Math.min(5+5*levelOf(pen),(pen.animals||0)+1);objectsDirty=true}}}w.carry=null;delete w.fishCargo;w.phase='seek';w.target=null;w.timer=0;w.waitReason=null;delete w.dropChoice;delete w.dropRetry;delete w.dropFailures;delete w.dropAttempted;uiDirty=true;finishManual(w)}return}
+if(w.phase==='return'){let p=dropPoint(w);if(!p){w.waitReason='Storage route blocked · retrying';debugLog('worker','No accessible drop-off',{worker:w.id,name:w.name,cargo:w.carry},'drop-blocked-'+w.id,10);return}w.waitReason='Delivering to '+deliveryLabel(p);w.dropAttempted=true;let watch=w.deliveryWatch;if(!watch||dist2(w,watch)>.35||watch.key!==routeKeyFor(p))watch=w.deliveryWatch={x:w.x,z:w.z,key:routeKeyFor(p),since:S.elapsed};if(S.elapsed-watch.since>12){w.dropFailures??={};w.dropFailures[[p.depot||'camp',p.x,p.z].join('|')]=S.elapsed+20;delete w.dropChoice;delete w.deliveryWatch;clearWorkerRoute(w);w.waitReason='Storage route stalled · finding another entrance';debugLog('worker','Delivery approach timed out',{worker:w.id,name:w.name,drop:p},'delivery-retry-'+w.id,5);return}if(walk(w,p,dt)&&dist2(w,p)<.4){delete w.deliveryWatch;if(w.carry){if(p.chest){S.chestOpenedAt=S.elapsed;objectsDirty=true}let depot=buildings().find(b=>b.id===p.depot&&complete(b));let receipt={},unloaded=depositCargo(w,depot,receipt);if(Object.keys(receipt.gains).length){debugLog('worker','Delivery completed',{worker:w.id,name:w.name,cargo:receipt.gains,storage:deliveryLabel(p)});w.lastDeliveryAt=S.elapsed;S.harvest++;worldSound('deposit',w,.6)}if(!unloaded)return;if(receipt.gains.animals){let pen=assignedWorkplace(w);if(pen){pen.animals=Math.min(5+5*levelOf(pen),(pen.animals||0)+1);objectsDirty=true}}}w.carry=null;delete w.fishCargo;w.phase='seek';w.target=null;w.timer=0;w.waitReason=null;delete w.dropChoice;delete w.dropRetry;delete w.dropFailures;delete w.dropAttempted;uiDirty=true;finishManual(w)}return}
 let role=w.role, type={Woodcutter:'wood',Miner:'stone',Forager:'food',Herder:'animals',Farmer:'food'}[role];if(!type)return;let candidates=makeNodes(R()).filter(n=>(!w.manualOrder||n.id===w.manualOrder.id)&&validNode(n,!!w.manualOrder)&&(n.type===type||(role==='Miner'&&['ore','quartz','gems','redstone'].includes(n.type))));if(role==='Woodcutter')candidates.push(...buildings().filter(b=>b.type==='treefarm'&&complete(b)&&S.elapsed>=(b.timberReady??0)).map(b=>({x:b.x,z:b.z+specs[b.type].size/2+.6,type:'wood',id:'b'+b.id,building:'treefarm'})));if(role==='Farmer')candidates=[assignedWorkplace(w)].filter(Boolean).map(b=>({...buildingEntrance(b,.7),type:'food',id:'b'+b.id,building:b.type}));if(role==='Miner'&&!w.manualOrder&&assignedWorkplace(w)){candidates=[assignedWorkplace(w)].filter(Boolean).map(b=>({...buildingEntrance(b,.7),type:R()==='Nether'?'quartz':R()==='End'?'gems':'stone',id:'b'+b.id,building:'mine'}))}if(role==='Herder'){let pen=assignedWorkplace(w);if(!pen||(pen.animals||0)>=5+5*levelOf(pen))return;candidates=candidates.map(n=>{let a=animalStates.get(n.id);return a?{...n,x:a.x,z:a.z}:n})}
 if(w.manualOrder){let target=candidates.find(n=>n.id===w.manualOrder.id);if(!target){finishManual(w);return}candidates=[target]}else candidates=candidates.filter(n=>!workers().some(other=>other!==w&&(other.manualOrder?.id===n.id||other.clearOrder?.targetId===n.id)));if(!w.target?.approach||!candidates.find(n=>n.id===w.target.id)){w.target=nextGatheringJob(w,candidates);w.timer=0;w.phase='seek'}if(!w.target){if(w.manualOrder&&!nightHours()){
  w.manualBlockedSince??=S.elapsed;
@@ -1990,6 +2038,24 @@ window.dismissTutorial=()=>{S.progression.tutorialDismissed=true;$('tutorialHint
 window.restartTutorial=()=>{if(chapterIndex()>0){toast('Chapter I is complete. Use the quest journal for optional instructions.');return}S.progression.tutorialDismissed=false;S.progression.guideSeen={};questCollapsed=false;saveGame(true);renderQuestGuide();tutorialGuide()};
 
 let questRefreshAt=0,questCollapsed=false;try{let stored=localStorage.getItem(KEY+'-quest-compact');questCollapsed=stored===null?touchGame():stored==='1'}catch(_){}
+let questTrackerHidden=false;try{questTrackerHidden=localStorage.getItem(KEY+'-quest-hidden')==='1'}catch(_){}
+function syncQuestTrackerButton(){
+ const button=$('questTrackerToggle'),widget=$('questGuide');
+ if(!button||!widget)return;
+ const showing=widget.getClientRects().length>0;
+ button.setAttribute('aria-pressed',String(showing));
+ button.classList.toggle('active',showing);
+ button.title=showing?'Hide quest tracker':'Show quest tracker';
+}
+window.toggleQuestTracker=()=>{
+ const widget=$('questGuide'),panel=document.body.dataset.hudPanel;
+ if(!widget||panel==='placement'||panel==='world-tool'||panel==='modal')return;
+ const showing=widget.getClientRects().length>0;
+ questTrackerHidden=showing;
+ try{localStorage.setItem(KEY+'-quest-hidden',showing?'1':'0')}catch(_){}
+ if(!showing&&panel&&panel!=='none')window.gameHUD?.hidePanels();
+ renderQuestGuide();tutorialGuide();window.gameHUD?.sync();
+};
 window.toggleQuestWidget=()=>{questCollapsed=!questCollapsed;try{localStorage.setItem(KEY+'-quest-compact',questCollapsed?'1':'0')}catch(_){};renderQuestGuide();tutorialGuide()};
 function touchQuestActionLabel(plan,q){
  if(plan?.kind==='role')return 'Choose job';
@@ -1998,7 +2064,7 @@ function touchQuestActionLabel(plan,q){
  if(plan?.kind==='waitWorker'||plan?.kind==='construction')return 'Show me';
  return plan?.label||q?.label||'Kingdom';
 }
-function renderQuestGuide(){let el=$('questGuide');if(!el)return;let q=activeQuest(),c=chapterIndex(),all=storyQuests(),current=all.filter(v=>v.chapter===c),done=current.filter(v=>v.done).length;
+function renderQuestGuide(){let el=$('questGuide');if(!el)return;el.hidden=questTrackerHidden;syncQuestTrackerButton();let q=activeQuest(),c=chapterIndex(),all=storyQuests(),current=all.filter(v=>v.chapter===c),done=current.filter(v=>v.done).length;
  el.classList.toggle('quest-collapsed',questCollapsed);let gather=q?.id==='resources'?firstGatherer():null,plan=onboardingPlan(q),html=questCollapsed&&touchGame()?'<div class="touch-quest-summary"><button class="quest-summary" onclick="toggleQuestWidget()" aria-expanded="false" aria-label="Expand current quest" title="'+escapeText(q?.title||'Kingdom established')+'"><span><small>Chapter '+(c+1)+' · '+done+'/'+current.length+'</small><b>'+escapeText(q?.title||'Kingdom established')+'</b></span><span class="quest-expand" aria-hidden="true">＋</span></button><button class="gold quest-go" onclick="questQuickAction()" aria-label="'+escapeText(plan?.label||q?.label||'Kingdom')+'">'+escapeText(touchQuestActionLabel(plan,q))+'</button></div>':questCollapsed?'<button class="quest-summary" onclick="toggleQuestWidget()" aria-expanded="false" aria-label="Expand current quest"><span class="quest-summary-icon">◆</span><span><small>Chapter '+(c+1)+' · '+done+'/'+current.length+'</small><b>'+escapeText(q?.title||'Kingdom established')+'</b></span><span class="quest-expand">＋</span></button>':'<div class="quest-topline"><small>Chapter '+(c+1)+' <span>· '+done+'/'+current.length+'</span></small><button class="quest-journal" onclick="openObjectives()" aria-label="Open quest journal">Journal ›</button><button class="quest-minimize" onclick="toggleQuestWidget()" aria-label="Minimize current quest" aria-expanded="true">−</button></div><div class="quest-copy"><b>'+escapeText(q?.title||'Your empire is established')+'</b><span>'+escapeText(q?.detail||'Continue developing your kingdom')+'</span><div class="quest-meter"><i style="width:'+(current.length?done/current.length*100:100)+'%"></i></div></div>'+onboardingCard(plan)+'<div class="quest-buttons"><button class="gold quest-go" onclick="questQuickAction()">'+escapeText(plan?.label||(gather?'Focus '+gather.name:q?.label||'Kingdom'))+' <span aria-hidden="true">›</span></button><button class="quest-all" onclick="questGuideAction()" aria-label="Quest instructions">?</button></div>'+(gather?'<div class="quest-help-actions"><button onclick="openQuestHelp()">Why is this stalled?</button><button onclick="openDebugLogs(\'worker\')">Logs</button></div>':'');
  updateMarkup(el,html);
  let dock=$('managementDock');if(dock){for(let [selector,show] of [['[onclick="openGovernance()"]',!!globalCivic()&&complete(globalCivic())&&(mayorTestMode()||kingdomState().rank>=1)],['[onclick="openResearch()"]',c>=1],['[onclick="openEconomy()"]',c>=1],['[onclick="openMilitary()"]',!techLocked('barracks')],['[onclick="openTrader()"]',!!S.progression.goals.cottage||c>0],['[onclick="openRegionalWorld()"]',explorationUnlocked()]]){let b=dock.querySelector(selector);if(b)b.hidden=!show}}
@@ -3402,11 +3468,52 @@ window.moveTownCore=()=>{if(R()!=='Overworld')return;let b=civicCore();if(b&&(!c
 function moveTownTo(x,z){let err=townMoveError(x,z);if(err){toast(err);return false}let b=civicCore();S.townPosition={x,z,rotation};if(b){Object.assign(b,townLocal(0,-.35));b.rotation=rotation}for(let w of workers()){if(w.sleepState==='camp'){let p=townLocal(-1+(w.id%3)*.8,2.4+Math.floor(w.id%6/3)*.65);w.x=p.x;w.z=p.z}clearWorkerRoute(w);delete w.dropChoice;delete w.dropRetry;delete w.idleGoal;if(w.clearOrder){delete w.clearOrder.drop;delete w.clearOrder.dropRetry}if(w.sleepState==='going'){delete w.sleepState;delete w.sleepHome}}navRevision++;markDevelopment();for(let n of makeNodes(R()))if(n.type!=='animals'&&Math.abs(n.x-x)<2&&Math.abs(n.z-z)<2)permanentlyClear(n);terrainDirty=objectsDirty=uiDirty=true;resetTools();selected={kind:'town',id:'core'};log(civicName()+' relocated.');saveGame(true);renderUI();toast(civicName()+' moved.');return true}
 function civicInspector(){let b=civicCore(),cost=civicCost(b),m=electedMayor(),lv=b?levelOf(b):0,req=civicRequirements(b),canUpgrade=(!b||b.hp<=0||complete(b)&&!b.upgrade&&b.hp>=70&&!b.fire&&lv<3),reqOK=b?.hp<=0||req.every(r=>r.ok);return '<div class="inspect-kicker">SETTLEMENT CENTRE · LEVEL '+lv+'</div><b>'+civicName(b)+'</b><p>Population '+S.workers.length+' / '+populationCap()+'</p><p>'+localAdults().length+' adults · '+workers().filter(isChild).length+' children</p><p>'+familyHouses().length+' homes · '+vacantHouses().length+' vacant</p><p>'+immigrationStatus()+'</p>'+(b?buildingIncidentInfo(b):'')+(b&&b.hp>0&&b.progress<1?'<p>Construction '+Math.floor(b.progress*100)+'%</p>':b?.upgrade?'<p>Upgrade '+Math.floor(b.upgrade.progress*100)+'%</p>':'')+(canUpgrade?'<div class="upgrade-box"><b>'+(b?.hp<=0?'Rebuild Town Hall':['Upgrade to Town Hall','Upgrade to Grand Town Hall','Upgrade to Civic Palace'][lv])+'</b><p class="muted">'+(b?.hp<=0?'Restore governance.':'Population limit '+[6,16,32][lv]+' → '+[16,32,64][lv]+(lv===0?' · Unlocks local administration and advanced technology.':' · Higher daily income.'))+'</p>'+(b?.hp<=0?'':req.map(r=>'<p class="'+(r.ok?'good':'muted')+'">'+(r.ok?'✓ ':'○ ')+r.text+'</p>').join(''))+'<button class="gold" '+(!reqOK||!can(cost)?'disabled':'')+' onclick="upgradeTownCore()">'+costText(cost)+'</button></div>':'')+(b&&complete(b)?'<p>'+(m?deputyTitle()+': '+escapeText(m.name)+(m.insideMayorHall===b.id?' · Inside office':' · '+escapeText(workerStatus(m))):'You are '+playerTitle())+'</p><button class="gold" onclick="openGovernance()">'+deputyTitle()+' &amp; policies</button>'+(m?'<button onclick="inspectWorker('+m.id+')">Inspect appointee</button>':'')+(b.hp<100?'<button onclick="repairBuilding('+b.id+')">Repair hall</button>':''):'')+'<div class="civic-actions">'+(!b||complete(b)&&!b.upgrade&&!b.fire?'<button onclick="moveTownCore()">Move '+escapeText(civicName(b))+'</button>':'')+'<button onclick="openFamilies()">Households</button><button onclick="openTownStorage()">Storage</button></div>'}
 window.openTownStorage=()=>{revealInspector();selected={kind:'chest',id:'camp'};renderUI()};
+function storageDepotModel(b){
+ const {x,z}=b,lv=levelOf(b),wood='#806040',dark='#513b2c',trim='#ac895d',stone='#80827a';
+ const beam=(a,y,c,w,h,d,color)=>cube(x+a,y,z+c,w,h,d,color);
+ // +Z is the loading face, matching buildingEntrance before model rotation.
+ // Leave the middle clear for carts and both lateral hand-off positions.
+ beam(0,.035,-.10,3.54,.14,3.16,stone);
+ beam(0,.015,1.64,2.60,.11,.59,'#939388');
+ beam(0,.11,1.35,2.32,.06,.69,'#ab946e');
+ for(const q of [-1,1]){
+  beam(q*1.58,.15,-.38,.24,1.86,2.65,wood);
+  beam(q*1.20,.15,1.04,.70,1.72,.22,wood);
+  for(let j=0;j<4;j++)beam(q*1.709,.29+j*.37,-.40,.024,.050,2.47,dark);
+  beam(q*.99,.15,1.151,.117,1.78,.15,dark);
+  beam(q*1.60,.13,1.69,.15,1.80,.16,dark);
+  beam(q*1.60,.11,1.69,.23,.17,.23,stone);
+ }
+ beam(0,.15,-1.62,3.27,1.90,.22,'#71563b');
+ beam(0,1.80,1.12,3.40,.21,.26,dark);
+ // Darker rear wall makes the recessed opening read as a proper bay, not a painted door.
+ beam(0,.17,-1.492,3.11,1.67,.040,'#554334');
+ for(let j=0;j<5;j++){
+  beam(0,2.06+(4-j)*.077,-1.44+j*.76,3.72,.108,.80,lv===1?'#69604b':'#626965');
+ }
+ beam(0,2.055,1.943,3.72,.105,.09,trim);
+ beam(0,1.908,1.199,.65,.125,.080,trim);
+ for(const q of [-1,1]){
+  const a=q*(q<0?1.26:1.18),c=q<0?.26:-.43;
+  beam(a,.177,c,.53,.46,.54,trim);
+  for(const sign of [-1,1])beam(a+sign*.17,.183,c+.280,.056,.448,.028,dark);
+  beam(a,.502,c+.280,.50,.049,.032,dark);
+  if(lv>1){
+   beam(a,.645,c,.48,.39,.48,wood);
+   beam(a,.84,c+.249,.45,.05,.032,trim);
+  }
+ }
+ if(lv===3){
+  for(const q of [-1,1])beam(q*1.668,.18,-.20,.108,1.77,.11,'#aaa798');
+  beam(0,1.66,1.07,1.73,.09,.122,'#aca898');
+ }
+}
 function modelBuildingRaw(b){let t=b.type,x=b.x,z=b.z,sz=specs[t].size;stableSeed(x,z,100+b.id);let gy=t==='civic'?(b.previewTown?townHeight(b.previewTown):townHeight()):foundationHeight(x,z,sz);yOffset=gy;if(b.hp<=0){for(let i=0;i<15;i++){let a=(rng()-.5)*sz,d=(rng()-.5)*sz;cube(x+a,0,z+d,.3+rng()*.65,.15+rng()*.55,.35+rng()*.5,pick(['#514b40','#75675a','#60534a']))}yOffset=0;return}if(b.progress<1){constructionModel(b);yOffset=0;return}if(advancedModel(b)){yOffset=0;return}
 if(t==='bench'){for(let a of [-1,1]){cube(x+a*.32,.03,z,.10,.39,.32,'#64665c');cube(x+a*.36,.39,z-.18,.09,.39,.09,'#795335')}for(let i=0;i<3;i++)cube(x,.40,z+(i-1)*.13,.91,.085,.12,'#a47a4b');for(let i=0;i<2;i++)cube(x,.61+i*.15,z-.20,.91,.12,.09,'#a47a4b')}
 else if(t==='flowerbed'){cube(x,0,z,.97,.15,.97,'#886443');cube(x,.15,z,.79,.035,.79,'#594a37');for(let i=0;i<7;i++){let a=(rng()-.5)*.64,c=(rng()-.5)*.64;cube(x+a,.18,z+c,.045,.20,.045,'#568a3f');cube(x+a,.36,z+c,.13,.08,.13,pick(['#dd7896','#eec66b','#f2eee0','#9475c9']))}}
 else if(t==='park'){cube(x,.01,z,4.86,.07,4.86,'#688d47');for(let a of [-1,1]){cube(x+a*1.9,.08,z,.18,.17,4.75,'#a3a499');cube(x,.08,z+a*2.36,4.75,.17,.18,'#a3a499')}cube(x,.08,z,1.04,.045,4.64,'#a58c62');for(let a of [-1,1])for(let c of [-1,1]){let xx=x+a*1.42,zz=z+c*1.42;if(a===c){treeModel(xx,zz,gy+.08,false,3);yOffset=gy}else{for(let j=0;j<6;j++){let u=(rng()-.5)*.85,vv=(rng()-.5)*.85;cube(xx+u,.08,zz+vv,.05,.22,.05,'#51813a');cube(xx+u,.30,zz+vv,.14,.10,.14,pick(['#d78a9a','#f1d16a','#eae8d8']))}}}for(let a of [-1,1]){cube(x+a*1.30,.08,z,.10,.35,.48,'#6f6556');cube(x+a*1.30,.43,z,.55,.10,1.20,'#a77a4a');cube(x+a*1.53,.53,z,.09,.35,1.2,'#93673e')}}
 else if(t==='fountain'){cube(x,.02,z,2.75,.22,2.75,'#a5aaa2');for(let a of [-1,1]){cube(x+a*1.22,.24,z,.25,.45,2.70,'#87948f');cube(x,.24,z+a*1.22,2.20,.45,.25,'#87948f');cube(x+a*1.22,.69,z,.34,.12,2.75,'#c4c9bd');cube(x,.69,z+a*1.22,2.20,.12,.34,'#c4c9bd')}cube(x,.32,z,2.18,.14,2.18,'#568f9e');cube(x,.43,z,.48,.88,.48,'#b8bcb0');cube(x,1.28,z,1.02,.15,1.02,'#a6b7b5');cube(x,1.43,z,.12,.48,.12,'#81bcc5')}
+else if(t==='storage'){storageDepotModel(b)}
 else if(t==='outpost'){house(x,z,2.55,2.55,3.1,'hall');cube(x,3.9,z,.12,1.2,.12,'#775439');cube(x+.35,4.6,z,.65,.36,.08,'#44877e')}else if(t==='castle'||t==='palace'){let royal=t==='palace',q=sz/2-.75;cube(x,0,z,sz-.2,.35,sz-.2,'#8c9690');for(let a of [-1,1])for(let c of [-1,1]){let top=royal?5.95:4.95;cube(x+a*q,.35,z+c*q,1.15,top-.35,1.15,'#a6ada4');cube(x+a*q,top,z+c*q,1.4,.25,1.4,'#727d76');for(let u of [-1,1])for(let j of [-1,1])cube(x+a*q+u*.52,top+.25,z+c*q+j*.52,.25,.42,.25,'#d4d0b7')}cube(x,.35,z,4.25,royal?4.8:3.9,3.8,'#c0b9a4');cube(x,royal?5.15:4.25,z,4.55,.32,4.1,royal?'#b49a58':'#737f76');cube(x,.36,z+1.92,1.2,2.1,.12,'#654b3d');for(let a of [-1,1]){cube(x+a*1.5,2.5,z+1.94,.48,.9,.08,'#455a61');cube(x+a*1.5,3.6,z+1.96,.4,.55,.08,'#946447')}cube(x,4.5,z,.14,2.7,.14,'#775439');cube(x+.65,6.4,z,1.2,.65,.1,royal?'#8063a0':'#b14943')}else if(t==='civic'){let l=levelOf(b);house(x,z,2.08,1.55,2.3+l*.66,'hall');cube(x,3.1+l*.66,z,.12,1.1,.12,'#72533a');cube(x+.33,3.8+l*.66,z,.61,.32,.055,'#718b78');if(l>=2)for(let a of [-1,1])cube(x+a*.96,.3,z,.24,2.8,.25,'#a6a99d');if(l>=3){cube(x,4.5,z,.95,.7,.95,'#8f988c');cube(x,5.2,z,1.15,.2,1.15,'#c6a86c')}}else if(['house','hall','storage','lumber','forge','market','barracks'].includes(t)){house(x,z,sz-.3,sz-.3,(t==='hall'?3.9:2.7)+(levelOf(b)-1)*.65,t==='hall'||t==='barracks'?'hall':'house',t==='house'?b.style:0);if(t==='forge'){cube(x+sz*.25,0,z+sz*.55,1,.95,1,'#66655e');cube(x+sz*.25,.4,z+sz*.56,1,.25,.96,'#ff9c37')}if(t==='lumber'||t==='storage')for(let i=0;i<3;i++)cube(x-sz*.3+i*.46,0,z+sz*.6,.42,.4,.65,t==='lumber'?'#ad7849':'#8e968a');if(t==='market'){for(let i=-2;i<=2;i++)cube(x+i*.45,2.1,z+sz*.65,.45,.14,1.3,i%2?'#e2d2a6':'#9e5368');for(let a of [-1,1])cube(x+a*.95,0,z+sz*.95,.12,2.1,.12,'#795131')}}
 else if(t==='treefarm'){let y=gy;cube(x,.012,z,sz-.4,.07,sz-.4,'#8c7650');fence(x,z,sz-.35,sz-.35);for(let a of [-1,1])for(let c of [-1,1])treeModel(x+a*1.25,z+c*1.25,y+.075,false,farmTreeStage(b));yOffset=gy}
 else if(t==='farm'||t==='melon'){farm(x,z,sz-.3,sz-.3,t==='farm'?'wheat':'carrot');if(t==='melon')for(let i=0;i<12;i++)cube(x+(rng()-.5)*3,.15,z+(rng()-.5)*3,.35,.35,.35,'#598e42')}
@@ -3430,7 +3537,7 @@ if(levelOf(b)>1){let l=levelOf(b),q=sz*.5-.18;
  else if(['farm','melon','treefarm','pen'].includes(t)){for(let a of [-1,1]){let X=x+a*(q-.45),Z=z-q+.45;cube(X,.10,Z,.70,.45,.62,'#b99a43');for(let k of [-1,1])cube(X+k*.20,.095,Z,.05,.47,.64,'#947032');if(a===1){cube(X,.55,Z,.66,.50,.66,'#876344');for(let k of [.60,.92])cube(X,k,Z,.70,.08,.70,'#626c67');cube(X,1.05,Z,.53,.035,.53,'#67939b')}}if(l===3){let Z=z-q+.50;for(let a of [-1,1])for(let d of [-1,1])cube(x+a*.95,.1,Z+d*.48,.13,1.6,.13,'#775439');for(let i=0;i<3;i++)cube(x,1.68+i*.14,Z,2.23-i*.32,.16,1.28,'#a97b49');cube(x,.1,Z-.49,1.75,.60,.10,'#977044');cube(x-.55,.12,Z,.55,.54,.60,'#a38350')}}
  else if(['tower','ballista','wall','gate'].includes(t)){let y=t==='wall'?2.15:t==='gate'?2.8:4.15;for(let a of [-1,1]){cube(x+a*q*.75,y,z,.28,.32+l*.12,.28,'#a3a69c');if(l===3)cube(x+a*q*.75,y+.55,z,.32,.13,.32,'#6a7773')}}
  else if(t==='lamp'){cube(x,2.4,z,.55,.12,.55,'#a8a18b');if(l===3){cube(x,.2,z,.45,.24,.45,'#80877e');cube(x,1.6,z,.24,.12,.24,'#b9a16e')}}
- else if(t!=='civic'){for(let a of [-1,1]){cube(x+a*q,.05,z+q,.36,.35*l,.36,'#8f958c');if(l===3)cube(x+a*q,.35*l,z+q,.43,.13,.43,'#baad91')}}
+ else if(t!=='civic'&&t!=='storage'){for(let a of [-1,1]){cube(x+a*q,.05,z+q,.36,.35*l,.36,'#8f958c');if(l===3)cube(x+a*q,.35*l,z+q,.43,.13,.43,'#baad91')}}
  }if(b.upgrade)constructionTape(b);if(b.hp<70){for(let i=0;i<6;i++)cube(x+(rng()-.5)*sz,0,z+(rng()-.5)*sz,.35,.22,.4,'#544e45')}yOffset=0}
 const ROAD_TYPES=new Set(['road','cobble','quartz']);
 let roadLookupCache=null;function roadLookup(){if(roadLookupCache?.state===S&&roadLookupCache.rev===navRevision&&roadLookupCache.realm===R())return roadLookupCache;const roads=new Map(),pending=new Map(),doors=new Map();for(const r of S.roads)if(onrealm(r))roads.set(r.x+','+r.z,r);for(const b of buildings()){
@@ -3519,7 +3626,7 @@ function updateScenery(next,force=false){
 }
 
 let buildingMeshCache=new Map(),buildingMeshState=null,buildingMeshTerrain=null;function cachedBuilding(b){let safe=['house','hall','storage','lumber','forge','market','barracks','wall','tower','ballista','well','grinder'].includes(b.type)&&complete(b)&&!b.upgrade&&!b.fire;if(!safe){modelBuilding(b);return}let key=[b.type,b.x,b.z,b.rotation,levelOf(b),b.hp,b.realm,b.style].join('|')+(b.type==='grinder'?(isPowered(b)?'|powered':'|unpowered'):''),old=buildingMeshCache.get(b.id);if(old?.key===key){for(let i=0;i<old.data.length;i++)v.push(old.data[i]);return}let start=v.length;modelBuilding(b);buildingMeshCache.set(b.id,{key,data:new Float32Array(v.slice(start))})}
-function worldObjects(){let terrain=JSON.stringify(S.terrainEdits||{});if(buildingMeshState!==S||buildingMeshTerrain!==terrain){buildingMeshCache.clear();buildingMeshState=S;buildingMeshTerrain=terrain}let ids=new Set(S.buildings.map(b=>b.id));for(let id of buildingMeshCache.keys())if(!ids.has(id))buildingMeshCache.delete(id);return batches(()=>{drawDiscoveries();stableSeed(0,0,105);if(moveId!=='town')camp();for(let r of S.roads.filter(onrealm)){stableSeed(r.x,r.z,72);yOffset=r.type==='bridge'?Math.max(0,ground(r.x,r.z)):ground(r.x,r.z);if(isBridge(r.type)){bridgeSurface(r);continue}roadSurface(r)}for(let b of buildings())if(b.id!==moveId&&!(moveId==='town'&&b.type==='civic'))cachedBuilding(b);if(S.merchant>S.elapsed){yOffset=ground(2,0);cube(2,0,0,1.4,.9,.85,'#91704c');cube(2,1.65,0,1.65,.15,1.05,'#6f94a3');for(let a of [-1,1])for(let b of [-1,1])cube(2+a*.6,.8,b*.35,.09,.9,.09,'#755538');yOffset=0}})}
+function worldObjects(){let terrain=JSON.stringify(S.terrainEdits||{});if(buildingMeshState!==S||buildingMeshTerrain!==terrain){buildingMeshCache.clear();buildingMeshState=S;buildingMeshTerrain=terrain}let ids=new Set(S.buildings.map(b=>b.id));for(let id of buildingMeshCache.keys())if(!ids.has(id))buildingMeshCache.delete(id);return batches(()=>{drawDiscoveries();drawPathWorkTape();stableSeed(0,0,105);if(moveId!=='town')camp();for(let r of S.roads.filter(onrealm)){stableSeed(r.x,r.z,72);yOffset=r.type==='bridge'?Math.max(0,ground(r.x,r.z)):ground(r.x,r.z);if(isBridge(r.type)){bridgeSurface(r);continue}roadSurface(r)}for(let b of buildings())if(b.id!==moveId&&!(moveId==='town'&&b.type==='civic'))cachedBuilding(b);if(S.merchant>S.elapsed){yOffset=ground(2,0);cube(2,0,0,1.4,.9,.85,'#91704c');cube(2,1.65,0,1.65,.15,1.05,'#6f94a3');for(let a of [-1,1])for(let b of [-1,1])cube(2+a*.6,.8,b*.35,.09,.9,.09,'#755538');yOffset=0}})}
 // Articulated voxel characters: local-space limbs rotate about joints; heading follows movement.
 const actorUniforms={Woodcutter:'#98704b',Miner:'#647e94',Hauler:'#8b7656',Farmer:'#bea065',Fisher:'#4c8691',Builder:'#b87748',Forager:'#71954a',Herder:'#8c6c94',Smith:'#696967',Firefighter:'#b7553b',Mayor:'#354f80'};
 const actorSkins=['#edc6a1','#d6a17b','#a66e4e','#865539','#c58b64'],actorHair=['#60422c','#342a26','#b18a4f','#855038','#a69a87'];
@@ -4841,8 +4948,26 @@ function offlineDeposit(w,p,cargo){
  for(let [k,v] of Object.entries(cargo)){S.r[k]=(S.r[k]||0)+v;recordDeepMineDelivery(w,k,v);recordPracticeFishing(w,k,v)}
  delete w.deepMineCargo;w.x=p.x;w.z=p.z;w.carry=null;w.target=null;w.phase='seek';w.timer=0;w.waitReason=null;delete w.dropChoice;delete w.dropRetry;delete w.dropFailures;delete w.dropAttempted;delete w.fishCargo;clearWorkerRoute(w);S.harvest++;return true
 }
+function advanceOfflineBuild(w,b,work,report){
+ const upgrading=b.progress>=1&&!!b.upgrade;
+ const state=upgrading?b.upgrade:b;
+ const duration=Math.max(.05,constructionTime(b.type)*(upgrading ? .8 : 1));
+ const before=clamp(Number(state.progress)||0,0,1);
+ const next=Math.min(1,before+work/duration);
+ if(next<=before&&!(upgrading&&before===1))return;
+ const name=specs[b.type].name+(upgrading?' upgrade':'');
+ state.progress=next;
+ report.construction+=next-before;
+ report.orders.push({name,completed:next>=1,percent:Math.floor(next*100)});
+ if(next>=1){
+  report.buildings.push(name); // Keep historical recap and save-code readers compatible.
+  if(upgrading)finishUpgrade(b);else finishBuilding(b);
+  clearBuildJob(w);
+ }
+ objectsDirty=true;uiDirty=true
+}
 function offlineWork(seconds){
- let budget=offlineBudget(seconds),before={...S.r},report={seconds:Math.floor(seconds),workSeconds:budget,resources:{},buildings:[],construction:0,deliveries:0};
+ let budget=offlineBudget(seconds),before={...S.r},report={seconds:Math.floor(seconds),workSeconds:budget,resources:{},buildings:[],orders:[],construction:0,deliveries:0};
  if(!budget||S.events.some(e=>e.hp>0)||S.buildings.some(b=>b.hp>0&&b.fire>0))return report;
  // Only the currently loaded realm, existing job assignments and reachable, real sources.
  let crew=workers().filter(w=>w.hp>0&&!isChild(w)&&!w.regionalDuty&&!w.boatTrip&&!w.ferryOrder&&!w.clearOrder&&!w.manualOrder&&!w.insideMayorHall&&!w.station&&!w.sleepState&&!w.mineEntry&&!w.insideMineId).slice(0,32);
@@ -4853,10 +4978,8 @@ function offlineWork(seconds){
   if(w.carry){if(report.deliveries>=deliveryCap)continue;let cargo=w.carry;if(cargo.animals||!Object.keys(cargo).length)continue;let depot=offlineDrop(w,w,cargo),travel=depot?dist2(w,depot):Infinity;if(!depot||travel+2>remaining||!offlineDeposit(w,depot,cargo))continue;remaining-=travel+2;report.deliveries++}
   if(w.role==='Builder'){
    if(reserved.size>=2)continue;let jobs=buildings().filter(b=>!reserved.has(b.id)&&!b.fire&&buildJob(b)&&(b.progress<1||b.upgrade)).sort((a,b)=>(b.id===w.buildSite?1:0)-(a.id===w.buildSite?1:0)||(b.priority||0)-(a.priority||0)||a.id-b.id);
-   for(let b of jobs.slice(0,5)){let p=accessibleApproaches(w,b).slice(0,6).find(p=>offlinePath(w,p));if(!p)continue;let work=Math.max(0,remaining-dist2(w,p)-2);if(work<=0)continue;reserved.add(b.id);w.x=p.x;w.z=p.z;clearWorkerRoute(w);let duration=constructionTime(b.type)*(b.progress>=1&&b.upgrade?.to? .8:1);
-    if(b.progress<1){let old=b.progress;b.progress=Math.min(1,b.progress+work/duration);report.construction+=b.progress-old;if(b.progress>=1){report.buildings.push(specs[b.type].name);finishBuilding(b);clearBuildJob(w)}}
-    else if(b.upgrade){let old=b.upgrade.progress;b.upgrade.progress=Math.min(1,old+work/duration);report.construction+=b.upgrade.progress-old;if(b.upgrade.progress>=1){report.buildings.push(specs[b.type].name+' upgrade');finishUpgrade(b);clearBuildJob(w)}}
-    objectsDirty=true;uiDirty=true;break
+   for(let b of jobs.slice(0,5)){let p=accessibleApproaches(w,b).slice(0,6).find(p=>offlinePath(w,p));if(!p)continue;let work=Math.max(0,remaining-dist2(w,p)-2);if(work<=0)continue;reserved.add(b.id);w.x=p.x;w.z=p.z;clearWorkerRoute(w);
+    advanceOfflineBuild(w,b,work,report);break
    }continue
   }
   if(!['Woodcutter','Forager','Farmer','Miner','Fisher'].includes(w.role))continue;
@@ -4885,7 +5008,7 @@ function settleOffline(now=Date.now()){
  let seconds=Number.isFinite(since)?Math.max(0,(now-since)/1000):0;
  if(seconds<120)return null;
  let reason=!backgroundEnabled?'Offline progress is disabled.':!eligible?'The game was paused when you left.':S.events.some(e=>e.hp>0)||S.buildings.some(b=>b.hp>0&&b.fire>0)?OFFLINE_THREAT_REASON:'';
- let report=reason?{seconds:Math.floor(seconds),workSeconds:0,resources:{},buildings:[],construction:0,deliveries:0,reason}:offlineWork(seconds);
+ let report=reason?{seconds:Math.floor(seconds),workSeconds:0,resources:{},buildings:[],orders:[],construction:0,deliveries:0,reason}:offlineWork(seconds);
  backgroundSimulatedSeconds+=report.workSeconds;S.lastOfflineReport=report;let l=life();l.reports.unshift(report);l.reports=l.reports.slice(0,12);lifeLog('Returned after '+offlineDuration(seconds)+' · '+report.deliveries+' deliveries.');return report
 }
 function beginAway(){
@@ -4896,7 +5019,7 @@ function visibilityChanged(){let now=performance.now();if(document.hidden){begin
 function suspendBackground(){beginAway();backgroundFrozen=true;saveGame(true)}
 function resumeBackground(){backgroundFrozen=false;last=performance.now();visibilityChanged()}
 document.addEventListener('visibilitychange',visibilityChanged);document.addEventListener('freeze',suspendBackground);document.addEventListener('resume',resumeBackground);window.addEventListener('pagehide',suspendBackground);window.addEventListener('pageshow',e=>{if(e.persisted)resumeBackground()});
-window.openOfflineSettings=()=>{let report=S.lastOfflineReport;modal('<div class="eyebrow">Game settings</div><h1>Offline progress</h1><p>Villagers can make limited deliveries and advance existing construction while you are away. Up to two hours of absence count at a reduced rate, with at most two gathering trips per worker, twelve deliveries and two existing building orders per visit. No raids, hunger, population changes or mayor spending occur while away.</p><button class="gold" aria-pressed="'+backgroundEnabled+'" onclick="toggleBackgroundSimulation()">Offline progress: '+(backgroundEnabled?'On':'Off')+'</button>'+(report?menuRow('↶','View last return','Deliveries and existing construction','openLifeReturn()'):'')+'<button onclick="gameMenu()">‹ Settings</button>')};
+window.openOfflineSettings=()=>{let report=S.lastOfflineReport;modal('<div class="eyebrow">Game settings</div><h1>Offline progress</h1><p>Assigned builders can advance or finish construction already in the queue, if they can reach it. The first two hours away count at one second of work per two minutes away (up to 60 seconds per eligible villager). Each return is capped at two construction orders and twelve deliveries. The game must be running when you leave. No raids, food consumption, population changes or mayor spending are simulated.</p><button class="gold" aria-pressed="'+backgroundEnabled+'" onclick="toggleBackgroundSimulation()">Offline progress: '+(backgroundEnabled?'On':'Off')+'</button>'+(report?menuRow('↶','View last return','Deliveries and existing construction','openLifeReturn()'):'')+'<button onclick="gameMenu()">‹ Settings</button>')};
 window.openDevSettings=()=>window.openOfflineSettings();
 window.toggleBackgroundSimulation=()=>{backgroundEnabled=!backgroundEnabled;try{localStorage.setItem(KEY+'-background',backgroundEnabled?'on':'off')}catch(e){}saveGame(true);window.openOfflineSettings()};
 const frameProfile={simulation:0,geometry:0,render:0,ui:0},frameSamples=[],geometrySamples=[],geometryTotals={};let geometryCurrent=null;function measureGeometry(k,fn){let start=performance.now();try{return fn()}finally{let ms=performance.now()-start;if(geometryCurrent)geometryCurrent[k]=(geometryCurrent[k]||0)+ms;let p=geometryTotals[k]??={calls:0,totalMs:0,maxMs:0};p.calls++;p.totalMs+=ms;p.maxMs=Math.max(p.maxMs,ms)}}function frameSummary(){let result={};for(let k of Object.keys(frameProfile)){let a=frameSamples.map(p=>p[k]);result[k]={averageMs:a.length?a.reduce((n,v)=>n+v,0)/a.length:0,maxMs:a.length?Math.max(...a):0}}return result}function frame(t){if(!renderer)return;if(document.hidden){last=t;requestAnimationFrame(frame);return}try{cameraActivity(t);updateDetailOrigin();let frameStart=performance.now();let dt=Math.max(0,Math.min(.10,(t-last)/1000));optionalRoadBudget=2;last=t;let phase=performance.now();if(simulationAllowed())runSimulation(dt*speed);frameProfile.simulation=performance.now()-phase;phase=performance.now();updateFollowCamera(dt);playerTick(dt);geometryCurrent={frame:frameCount,navRevision,cameraMoving,terrainDirty,objectsDirty,sceneryDirty,speed};if(terrainDirty){terrainDirty=false;terrainData=measureGeometry('terrainGenerate',terrainGeometry);waterData=measureGeometry('waterGenerate',waterGeometry);measureGeometry('terrainUpload',()=>renderer.update('terrain',terrainData));measureGeometry('waterUpload',()=>renderer.update('water',waterData));terrainData=waterData=null}if((objectsDirty||sceneryDirty)&&!cameraMoving&&t-lastSceneryBuild>1000&&!geometryCurrent.terrainDirty){lastSceneryBuild=t;sceneryDirty=false;measureGeometry('scenery',()=>updateScenery(renderer))}else if(objectsDirty)sceneryDirty=true;if(objectsDirty){objectsDirty=false;objectData=measureGeometry('objectsGenerate',worldObjects);measureGeometry('objectsUpload',()=>renderer.update('objects',objectData));objectData=null}if(t-lastDynamic>(renderer.name==='Canvas 3D fallback'?80:cameraMoving?80:perfFPS<25?100:50)){lastDynamic=t;dynamicData=measureGeometry('dynamicGenerate',()=>dynamicGeometry(t/1000));measureGeometry('dynamicUpload',()=>renderer.update('dynamic',dynamicData))}measureGeometry('placement',()=>updatePlacementMesh(renderer));geometryCurrent.actors={...dynamicCounts};geometrySamples.push(geometryCurrent);if(geometrySamples.length>120)geometrySamples.shift();geometryCurrent=null;frameProfile.geometry=performance.now()-phase;phase=performance.now();renderer.render(t/1000);drawAtmosphere(t);drawBloom();frameProfile.render=performance.now()-phase;phase=performance.now();updateWorldAudio(t);drawPlacementOverlay();renderTouchPlacement();tutorialFrame(t);if(t-uiAt>(cameraMoving?1200:750)){uiAt=t;renderUI()}else if(uiDirty&&t-questRefreshAt>=250){questRefreshAt=t;renderGoals();if($('right').classList.contains('show'))renderSelection()}if(toastUntil&&t>toastUntil){toastUntil=0;$('toast').hidden=true;$('toast').textContent=''}frameProfile.ui=performance.now()-phase;frameSamples.push({...frameProfile});if(frameSamples.length>60)frameSamples.shift();frameCount++;perfMS=performance.now()-frameStart;perfFrame(t);}catch(e){console.error('Frame failed',e);if(renderer?.name!=='Canvas 3D fallback'){recoverRenderer(e)}else{speed=0;showRenderNotice('World paused: '+e.message+' · save is unchanged');return}}requestAnimationFrame(frame)}
@@ -5306,18 +5429,44 @@ window.addEventListener('error',e=>debugLog('error',e.message,{file:e.filename,l
 
 function storedResource(k){return !['gold','emerald','research','animals'].includes(k)}
 function storageBuildingCapacity(b){let lv=Math.max(1,Math.min(3,levelOf(b)));if(b.type==='storage')return [750,1800,3600][lv-1];if(b.type==='warehouse')return [2000,5000,10000][lv-1];return ({civic:300,hall:300,lumber:150,outpost:250}[b.type]||0)*lv}
-function storageCapacity(){if(devOptions.storage)return 1000000000;let bs=S.buildings.filter(complete),core=bs.some(b=>b.type==='civic'||b.type==='hall');return (core?0:150)+bs.reduce((n,b)=>n+storageBuildingCapacity(b),0)}
+function storageCapacity(){if(devOptions.storage)return 1000000000;let bs=S.buildings.filter(b=>complete(b)||(b.hp>0&&b.relocating===true&&storageBuildingCapacity(b)>0)),core=bs.some(b=>b.type==='civic'||b.type==='hall');return (core?0:150)+bs.reduce((n,b)=>n+storageBuildingCapacity(b),0)}
 function storageUnits(c){return Object.entries(c||{}).reduce((n,[k,v])=>n+(storedResource(k)?Math.max(0,Number(v)||0):0),0)}
 function storageUsed(){return storageUnits(S.r)}
 function storageFree(){return Math.max(0,storageCapacity()-storageUsed())}
 function storageCanExchange(a,n,b,m){return !storedResource(b)||m<=storageFree()+(storedResource(a)?Math.min(n,Math.max(0,storageUsed()-storageCapacity()+storageFree()+n)):0)&&storageUsed()-(storedResource(a)?n:0)+m<=storageCapacity()}
 function storeResource(k,v){let n=storedResource(k)&&v>0?Math.min(v,storageFree()):v;S.r[k]=(S.r[k]||0)+n;if(n<v){S.storageOverflow??={};S.storageOverflow[k]=(S.storageOverflow[k]||0)+v-n;debugLog('game','Storage full · supplies waiting',{resource:k,amount:v-n},'storage-full-'+k,10)}return n}
 function flushStorageOverflow(){for(let [k,v] of Object.entries(S.storageOverflow||{})){let n=Math.min(v,storageFree());if(n<=0)continue;S.r[k]=(S.r[k]||0)+n;S.storageOverflow[k]-=n;if(S.storageOverflow[k]<=0)delete S.storageOverflow[k]}}
-function depositCargo(w,depot){let original=w.carry||{},remaining={},delivered=0;for(let [k,v] of Object.entries(original)){let n=storedResource(k)?Math.min(v,storageFree()):v;if(n>0){S.r[k]=(S.r[k]||0)+n;delivered+=n;recordDeepMineDelivery(w,k,n);recordPracticeFishing(w,k,n);let bonus=(depot?.type==='storage'&&['wood','stone','food','ore'].includes(k)||depot?.type==='lumber'&&k==='wood')?levelOf(depot)-1:0;if(bonus>0)S.r[k]+=Math.min(bonus,storageFree());if(k==='food'&&w.role==='Farmer'&&chapterIndex()>=1)S.r.grain=(S.r.grain||0)+Math.min(storageFree(),Math.max(1,Math.floor(n/2)))}if(v>n)remaining[k]=v-n}if(Object.keys(remaining).length){markCarriedSource(remaining,carriedSource.get(original));w.carry=remaining;w.waitReason='Storage full · waiting with supplies';if(delivered)uiDirty=true;return false}delete w.deepMineCargo;return true}
+// Stocks share a single cap. Only ordinary local harvest leftovers can be discarded
+// after a real arrival; special orders, rare finds and disconnected routes retain cargo.
+const ROUTINE_OVERFLOW={Woodcutter:['wood'],Forager:['food'],Farmer:['food'],Fisher:['food'],Miner:['stone','ore']};
+function depositCargo(w,depot,receipt=null){
+ let original=w.carry||{},remaining={},gains={},bonus={},discarded={};
+ const disposable=receipt&&!w.manualOrder&&!w.clearOrder&&!w.deepMineCargo&&!w.storageSale
+  ?ROUTINE_OVERFLOW[w.role]||[]:[];
+ for(let [k,v] of Object.entries(original)){
+  const n=storedResource(k)?Math.min(v,storageFree()):v;
+  if(n>0){
+   S.r[k]=(S.r[k]||0)+n;gains[k]=n;recordDeepMineDelivery(w,k,n);recordPracticeFishing(w,k,n);
+   const extra=(depot?.type==='storage'&&['wood','stone','food','ore'].includes(k)||depot?.type==='lumber'&&k==='wood')?levelOf(depot)-1:0;
+   if(extra>0)bonus[k]=extra;
+   if(k==='food'&&w.role==='Farmer'&&chapterIndex()>=1)bonus.grain=Math.max(1,Math.floor(n/2));
+  }
+  if(v>n){
+   if(disposable.includes(k))discarded[k]=v-n;
+   else remaining[k]=v-n;
+  }
+ }
+ // Optional building/harvest bonus gets only leftover space, after all real cargo.
+ for(let [k,v] of Object.entries(bonus))S.r[k]=(S.r[k]||0)+Math.min(v,storageFree());
+ if(receipt)Object.assign(receipt,{gains,discarded});
+ if(Object.keys(discarded).length)debugLog('worker','Overflow discarded at full storage',{worker:w.id,cargo:discarded});
+ if(Object.keys(remaining).length){markCarriedSource(remaining,carriedSource.get(original));w.carry=remaining;w.waitReason='Storage full · waiting with supplies';if(Object.keys(gains).length)uiDirty=true;return false}
+ delete w.deepMineCargo;return true
+}
 function smithGearNeeded(){return (S.r.gear||0)+(S.storageOverflow?.gear||0)<Math.max(4,S.workers.filter(w=>['Guard','Archer'].includes(w.primaryRole||w.role)).length*2)}
 function smithArrowsNeeded(){return (S.r.arrows||0)+(S.storageOverflow?.arrows||0)<Math.max(24,S.workers.filter(w=>(w.primaryRole||w.role)==='Archer').length*48)}
 function smithNeedsProduction(){return storageFree()>0&&(smithGearNeeded()||smithArrowsNeeded())}
-function storagePause(w,dt){if(!storageFree()&&['Woodcutter','Miner','Hauler','Forager','Farmer','Fisher','Herder','Carrier'].includes(w.role)&&!w.manualOrder&&!w.clearOrder&&!w.carry){if(w.insideMineId||w.mineEntry)leaveMine(w);w.waitReason='Storage full · waiting for space';return true}return false}
+function storagePause(w,dt){if(!storageFree()&&['Woodcutter','Miner','Hauler','Forager','Farmer','Fisher','Herder','Carrier'].includes(w.role)&&!w.manualOrder&&!w.clearOrder&&!w.carry){if(w.insideMineId||w.mineEntry)leaveMine(w);if(w.waitReason!=='Storage full · waiting for space'){clearWorkerRoute(w);w.target=null;w.timer=0;w.phase='seek';uiDirty=true}w.waitReason='Storage full · waiting for space';return true}return false}
 function storageSummary(){let cap=storageCapacity(),used=storageUsed(),pending=storageUnits(S.storageOverflow);return '<div class="upgrade-box"><b>'+Math.floor(used).toLocaleString()+' / '+cap.toLocaleString()+' storage units</b><div class="meter"><i style="width:'+Math.min(100,used/cap*100)+'%"></i></div><p class="muted">'+(used>=cap?'Storage full · deliveries paused':Math.floor(storageFree())+' units available')+(pending?' · '+pending+' supplies awaiting space':'')+'</p>'+(used>=cap&&R()==='Overworld'?'<button onclick="openVillagePractice()">Storage help</button>':'')+'</div>'}
 function storageSaleQuote(){let g=governance(),reserve={wood:Math.max(40,S.workers.length*5),stone:Math.max(30,S.workers.length*4),food:Math.max(30,S.workers.length*8),ore:20,gear:Math.max(4,S.workers.length),arrows:Math.max(48,S.workers.filter(w=>w.role==='Archer').length*48)};for(let [k,v] of Object.entries(g.missionPlan?.cost||{}))reserve[k]=(reserve[k]||20)+v;return traderQuotes().filter(q=>q[0].toLowerCase().startsWith('sell')&&storedResource(q[1])&&!storedResource(q[3])&&(S.r[q[1]]||0)-q[2]>=(reserve[q[1]]||20)).sort((a,b)=>((S.r[b[1]]||0)-(reserve[b[1]]||20))-((S.r[a[1]]||0)-(reserve[a[1]]||20)))[0]}
 function storageTradeWorker(w,dt){if(!w.storageSale)return false;w.storageSale.started??=S.elapsed;if(S.elapsed-w.storageSale.started>90){delete w.storageSale;clearWorkerRoute(w);w.storageSaleRetry=S.elapsed+60;return false}let g=governance();if(!g.policies.storage||!electedMayor()||!traderHere()||storageUsed()<storageCapacity()*.72||w.carry||w.clearOrder||w.manualOrder||!['Idle','Woodcutter','Miner','Farmer','Forager','Fisher'].includes(w.role)){delete w.storageSale;clearWorkerRoute(w);return false}let q=storageSaleQuote();if(!q){delete w.storageSale;clearWorkerRoute(w);return false}let t=S.trader,p=w.storageSale.goal;if(!p||dist2(p,t)>3||w.route===null&&w.routeKey&&S.elapsed>(w.routeRetry||0)){p=nearest(w,[[1,0],[-1,0],[0,1],[0,-1]].map(([x,z])=>({x:t.x+x,z:t.z+z})).filter(p=>walkable(p.x,p.z)));w.storageSale.goal=p;clearWorkerRoute(w)}w.waitReason='Selling surplus supplies to trader';if(dist2(w,t)>2.2){if(p)walk(w,p,dt);return true}if(S.elapsed<(w.storageSale.next||0))return true;pay({[q[1]]:q[2]});add(q[3],q[4]);w.storageSale.next=S.elapsed+2;mayorLog(w.name+' sold '+q[2]+' '+q[1]+' for '+q[4]+' '+q[3]+' to free storage');return true}
@@ -5958,6 +6107,9 @@ function recapDuration(s){
 window.openLifeReturn=()=>{
  const r=S.lastOfflineReport;if(!r||typeof r!=='object')return;
  const gains=offlineResourceGains(r),finished=offlineBuildingNames(r),built=r.construction>.001;
+ const advancing=Array.isArray(r.orders)?r.orders.filter(o=>o&&!o.completed&&typeof o.name==='string'&&Number.isFinite(o.percent)).slice(0,2):[];
+ const orderCount=finished.length+advancing.length;
+ const countLabel=(n,label)=>n+' '+label+(n===1?'':'s');
  const deliveries=Number.isFinite(r.deliveries)?Math.max(0,Math.floor(r.deliveries)):0;
  const hasWork=offlineReportDidWork(r),reason=typeof r.reason==='string'?r.reason:'';
  const icon='<svg width="48" height="48" viewBox="0 0 48 48" aria-hidden="true"><path d="M9 23 24 10l15 13M14 22v16h20V22M21 38V27h6v11M30 13v-4h5v8M7 38h34" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><path d="M21 6V3M9 11 6 8m33 3 3-3" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" opacity=".6"/></svg>';
@@ -5968,11 +6120,13 @@ window.openLifeReturn=()=>{
   ${gains.length?`<section class="recap-section"><h2>Added to storage</h2><ul class="return-resources">${gains.map(([key,count])=>`<li><span class="return-resource-icon" aria-hidden="true">${Object.hasOwn(icons,key)?icons[key]:'•'}</span><span>${escapeText(key[0].toUpperCase()+key.slice(1).replace(/[_-]/g,' '))}</span><b>+${count.toLocaleString()}</b></li>`).join('')}</ul></section>`:''}
   ${deliveries||built||finished.length?`<section class="recap-section"><h2>Village activity</h2><ul class="return-activity">
     ${deliveries?`<li><span aria-hidden="true">◆</span> ${deliveries} ${deliveries===1?'delivery made':'deliveries made'}</li>`:''}
+    ${orderCount?'<li>'+countLabel(finished.length,'order')+' finished · '+countLabel(advancing.length,'order')+' still in progress</li>':''}
+    ${advancing.map(o=>'<li><span aria-hidden="true">◆</span> '+escapeText(o.name)+' · '+clamp(Math.floor(o.percent),0,99)+'% built</li>').join('')}
     ${finished.map(name=>'<li><span aria-hidden="true">✓</span> Completed: <b>'+escapeText(name)+'</b></li>').join('')}
-    ${built&&!finished.length?'<li><span aria-hidden="true">◆</span> Work advanced on existing construction.</li>':''}
+    ${built&&!orderCount?'<li><span aria-hidden="true">◆</span> Work advanced on existing construction.</li>':''}
    </ul></section>`:''}
   ${!hasWork&&!reason?'<p class="return-note">No deliveries or construction progress were recorded this visit.</p>':''}
-  <details class="return-details"><summary>How offline progress works</summary><p>Only limited deliveries and existing construction are counted. No raids, food consumption or required decisions are simulated while you are away.</p></details>
+  <details class="return-details"><summary>How offline progress works</summary><p>Only assigned villagers and existing orders count. Work is limited to the first two hours away and needs a safe, reachable site. No raids, food consumption or required decisions are simulated.</p></details>
   <footer class="window-actions"><button type="button" onclick="openLivingKingdom()">Chronicle</button><button type="button" id="resumeReturn" class="gold" onclick="closeModal()">Continue playing</button></footer>`,
   {kind:'return',focus:'#resumeReturn'});
 };
