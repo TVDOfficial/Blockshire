@@ -116,14 +116,14 @@ test('A full stone cap rejects compound deposits but a Miner still gathers pure 
    const w=S.workers[0],n=makeNodes(R()).find(n=>n.id===stone);
    const protectedCarry={stone:2,ore:3};w.carry=protectedCarry;
    const receipt={};const done=depositCargo(w,null,receipt);
-   const held={...w.carry};const deposited=S.r.ore;
+   const held=w.carry;const deposited=S.r.ore;
    w.carry=null;const cart={realm:'Overworld',mineLoad:{stone:8,ore:5},cart:{state:'ready',progress:0}};
    const pickup=takeMineCart(w,cart),cartStock={...cart.mineLoad},picked={...w.carry},cartState=cart.cart.state;
-   pay({stone:6});const afterSpend=gatheringCandidates(w,'Miner').some(n=>n.id===stone);
+   pay({stone:8});const afterSpend=gatheringCandidates(w,'Miner').some(n=>n.id===stone);
    const restriction=harvestRestriction(n);
    return {done,held,deposited,afterSpend,restriction,pickup,cartStock,picked,cartState,room:storageIntakeFree('stone')};
   },initial);
-  assert.deepEqual(next,{done:false,held:{stone:2},deposited:3,afterSpend:true,restriction:'',pickup:true,cartStock:{stone:8},picked:{ore:5},cartState:'ready',room:6});
+  assert.deepEqual(next,{done:true,held:null,deposited:3,afterSpend:true,restriction:'',pickup:true,cartStock:{stone:8},picked:{ore:5},cartState:'ready',room:6});
   assert.deepEqual(errors,[]);
  }
 });

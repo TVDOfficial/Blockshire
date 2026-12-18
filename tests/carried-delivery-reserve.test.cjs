@@ -45,39 +45,41 @@ async function launch(t,mobile=false){
 
 
 
-for(const mobile of [false,true])test('existing loads use a bounded automatic material reserve but never exceed a player-set ceiling '+(mobile?'on touch':'on desktop'),{timeout:45000},async t=>{
+for(const mobile of [false,true])test('existing loads fully unload at the depot above automatic and custom limits '+(mobile?'on touch':'on desktop'),{timeout:45000},async t=>{
  const {p,errors}=await launch(t,mobile);
  const initial=await p.evaluate(()=>{
   S.time=11;S.progression.tutorialDismissed=true;
   S.buildings.push({id:41,type:'storage',x:-5.5,z:-3.5,hp:100,progress:1,realm:R(),rotation:0,level:1});
   navRevision++;
   const depot=buildings().find(b=>b.id===41),front=depotFrontApproaches(depot)[0],woodCap=storageAutoCap('wood');
-  const woodReserve=carriedDeliveryReserve(woodCap);
+  const overage=43;
   S.storageMaterialLimits={food:25};
-  S.r.food=24;S.r.wood=woodCap+woodReserve-3;
+  S.r.food=24;S.r.wood=woodCap+overage;
   const w=S.workers[0];Object.assign(w,{x:front.x,z:front.z,role:'Woodcutter',primaryRole:'Woodcutter',phase:'return',carry:{wood:7,food:6}});
   saveGame(true);
-  return {woodCap,woodReserve}
+  return {woodCap,overage}
  });
  await p.reload({waitUntil:'domcontentloaded'});await p.locator('#loading.hidden').waitFor({state:'attached'});
  await p.evaluate(()=>{speed=0;closeModal()});
  const out=await p.evaluate(async()=>{
   const w=S.workers[0];
   async function step(stop){for(let i=0;i<600&&!stop();i++){S.elapsed+=.06;workerTick(w,.06);if(i%4===0)await new Promise(r=>setTimeout(r,0))}}
-  await step(()=>/Material limit reached/.test(workerStatus(w)));
-  const held={cargo:{...w.carry},wood:S.r.wood,food:S.r.food,label:workerStatus(w)};
-  const bonusFromReward=storeResource('wood',2);const noNewWood=storageIntakeFree('wood')===0;
-  const forager=newWorker(4);forager.role='Forager';const noFoodJob=storagePause(forager,.1);
-  S.r.wood-=9;S.r.food-=8;
+  const countBefore=S.harvest;
   await step(()=>!w.carry);
   const end={cargo:w.carry,wood:S.r.wood,food:S.r.food};
-  const countBefore=S.harvest;
-  await step(()=>false);
-  return {held,bonusFromReward,noNewWood,noFoodJob,end,after:S.harvest>=countBefore,queuedReward:S.storageOverflow?.wood}
+  const bonusFromReward=storeResource('wood',2);const noNewWood=storageIntakeFree('wood')===0;
+  const forager=newWorker(4);forager.role='Forager';const noFoodJob=storagePause(forager,.1);
+  const stoneRoom=storageIntakeFree('stone');const coin=storeResource('gold',3);
+  await step(()=>false);renderUI();
+  return {bonusFromReward,noNewWood,noFoodJob,end,after:S.harvest-countBefore,queuedReward:S.storageOverflow?.wood,stoneRoom,coin};
  });
- const max=initial.woodCap+initial.woodReserve;
- assert.deepEqual(out.held,{cargo:{wood:4,food:5},wood:max,food:25,label:'Material limit reached · waiting with supplies'});
+ const wood=initial.woodCap+initial.overage+7;
+ assert.deepEqual(out.end,{cargo:null,wood,food:30});
  assert.equal(out.bonusFromReward,0);assert.ok(out.noNewWood&&out.noFoodJob);assert.equal(out.queuedReward,2);
- assert.deepEqual(out.end,{cargo:null,wood:max-5,food:22});
+ assert.equal(out.after,1);assert.ok(out.stoneRoom>0);assert.equal(out.coin,3);
+ assert.equal(await p.locator('#resources .resource-wood .resource-cap').innerText(),'/'+initial.woodCap.toLocaleString());
+ assert.equal(await p.locator('#resources .resource-food .resource-cap').innerText(),'/25');
+ assert.equal(await p.locator('#resources .resource-gold .resource-cap').count(),0);
+ assert.equal(await p.locator('#resources .resource-food').getAttribute('title'),'Food 30 / 25');
  assert.deepEqual(errors,[]);
 });

@@ -40,7 +40,7 @@ async function boot(t,raw,device={viewport:{width:390,height:844},isMobile:true,
  return {page,out,missing,errors};
 }
 
-for(const phone of [false,true])test('old-save carrying farmer unloads only what fits and rests · '+(phone?'touch':'desktop'),{timeout:45000},async t=>{
+for(const phone of [false,true])test('old-save carrying farmer unloads all carried food before pausing harvest · '+(phone?'touch':'desktop'),{timeout:45000},async t=>{
  const o=await boot(t,real,phone?undefined:{viewport:{width:1200,height:780}});
  const result=await o.page.evaluate(()=>{
   const w=S.workers.find(w=>w.id===2),p=hallStorageApproaches()[0];
@@ -55,8 +55,8 @@ for(const phone of [false,true])test('old-save carrying farmer unloads only what
   const ready={...w,carry:null,phase:'seek',target:{id:'old-target'}};
   return {after,paused:storagePause(ready,.1),target:ready.target,task};
  });
- A.deepEqual(result.after,{carry:{food:4},food:2,free:0,credited:1,overflow:0,status:'Material limit reached · waiting with supplies'});
- A.equal(result.task.status,result.after.status);A.equal(result.task.blocked,true);A.equal(result.target,null);A.equal(result.paused,true);
+ A.deepEqual(result.after,{carry:null,food:6,free:0,credited:1,overflow:0,status:null});
+ A.equal(result.task.blocked,false);A.equal(result.target,null);A.equal(result.paused,true);
  A.deepEqual(o.errors,[]);
 });
 
@@ -77,13 +77,13 @@ test('capacity excludes unfinished Storage but survives relocation; construction
  A.deepEqual(o.errors,[]);
 });
 
-test('parallel arrivals do not overfill; protected and inaccessible loads are retained',{timeout:45000},async t=>{
+test('parallel arrivals unload once; only inaccessible loads are retained',{timeout:45000},async t=>{
  const o=await boot(t,real);
  const result=await o.page.evaluate(()=>{
   for(const k of Object.keys(S.r))if(storedResource(k))S.r[k]=0;
   S.storageMaterialLimits={wood:2,food:1,stone:0,iron:0};
   const a={id:101,role:'Woodcutter',carry:{wood:2}},b={id:102,role:'Farmer',carry:{food:4}},ra={},rb={};
-  depositCargo(a,null,ra);depositCargo(b,null,rb);
+  depositCargo(a,null,ra);depositCargo(b,null,rb);depositCargo(a,null);
   const w=S.workers.find(w=>w.id===2),p=hallStorageApproaches()[0];delete w.sleepState;S.time=10;
   Object.assign(w,{x:p.x,z:p.z,role:'Farmer',primaryRole:'Farmer',phase:'return',carry:{food:6}});
   const old=checkedSettlementArrival;checkedSettlementArrival=()=>({state:'blocked'});
@@ -97,10 +97,10 @@ test('parallel arrivals do not overfill; protected and inaccessible loads are re
   const manual={id:104,role:'Forager',manualOrder:{id:1},carry:{food:3}},manualDone=depositCargo(manual,null,{});
   return {ra,rb,used:storageUsed(),unloaded:{wood:S.r.wood,food:S.r.food,grain:S.r.grain,stone:S.r.stone,iron:S.r.iron||0},partial:b.carry,blocked:w.waitReason,blockedCargo:w.carry,protectedDone,protectedCargo:protectedWorker.carry,manualDone,manualCargo:manual.carry};
  });
- A.deepEqual(result.ra,{gains:{wood:2},discarded:{}});A.deepEqual(result.rb,{gains:{food:1},discarded:{}});A.deepEqual(result.partial,{food:3});
- A.equal(result.used,4);A.deepEqual(result.unloaded,{wood:2,food:1,grain:1,stone:0,iron:0});A.match(result.blocked,/route blocked/);A.deepEqual(result.blockedCargo,{food:6});
- A.equal(result.protectedDone,false);A.deepEqual(result.protectedCargo,{stone:2,iron:1});
- A.equal(result.manualDone,false);A.deepEqual(result.manualCargo,{food:3});A.deepEqual(o.errors,[]);
+ A.deepEqual(result.ra,{gains:{wood:2},discarded:{}});A.deepEqual(result.rb,{gains:{food:4},discarded:{}});A.equal(result.partial,null);
+ A.equal(result.used,14);A.deepEqual(result.unloaded,{wood:2,food:7,grain:2,stone:2,iron:1});A.match(result.blocked,/route blocked/);A.deepEqual(result.blockedCargo,{food:6});
+ A.equal(result.protectedDone,true);A.equal(result.protectedCargo,null);
+ A.equal(result.manualDone,true);A.equal(result.manualCargo,null);A.deepEqual(o.errors,[]);
 });
 
 test('phone storage demolition previews exact losses, refuses stale figures, and confirms once',{timeout:45000},async t=>{
