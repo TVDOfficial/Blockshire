@@ -978,7 +978,20 @@ function gatheringCandidates(w,role){
  if(role==='Farmer')choices=[assignedWorkplace(w)].filter(Boolean).map(b=>({...buildingEntrance(b,.7),type:'food',id:'b'+b.id,building:b.type}));
  if(role==='Miner'&&!w.manualOrder&&w.role==='Miner'&&assignedWorkplace(w))choices=[assignedWorkplace(w)].map(b=>({...buildingEntrance(b,.7),type:R()==='Nether'?'quartz':R()==='End'?'gems':'stone',id:'b'+b.id,building:'mine'}));
  if(role==='Herder')choices=choices.map(n=>{let a=animalStates.get(n.id);return a?{...n,x:a.x,z:a.z}:n});
- if(!w.manualOrder)choices=choices.filter(n=>!workers().some(other=>other!==w&&(other.manualOrder?.id===n.id||other.clearOrder?.targetId===n.id)));
+ if(!w.manualOrder){
+  const orders=new Set(),occupied=new Set(),wild=WILD_ROLES.includes(role);
+  for(const other of workers()){
+   if(other===w)continue;
+   if(other.manualOrder)orders.add(other.manualOrder.id);
+   if(other.clearOrder?.targetId!=null)orders.add(other.clearOrder.targetId);
+   if(wild&&other.hp>0&&!other.sleepState&&!other.regionalDuty&&other.phase!=='return'&&
+      WILD_ROLES.includes(other.role)&&other.target?.approach&&
+      (w.target?.id!==other.target.id||other.id<w.id))occupied.add(other.target.id);
+  }
+  // Only natural nodes are reserved for regular gatherers; staffed workplaces
+  // keep their own existing slot rules. Tie-break legacy shared targets by ID.
+  choices=choices.filter(n=>!orders.has(n.id)&&(n.building||!occupied.has(n.id)));
+ }
  return choices
 }
 function usefulGatherRoute(t,p,from){
@@ -986,15 +999,27 @@ function usefulGatherRoute(t,p,from){
  const end=t.result.route.at(-1)||from;
  return t.result.final?dist2(end,p)<.22:dist2(end,from)>.2
 }
+// Use the resource's own plot, not the edge of its approach or the worker's position.
+function localGatheringSource(n){return !!n.building||own(n.x,n.z)}
 function probeGatheringJob(w,candidates,role=w.role){
+ const local=[],outside=[];
+ for(const n of candidates)(localGatheringSource(n)?local:outside).push(n);
+ if(local.length){
+  const near=probeGatheringTier(w,local,role,'local',!!outside.length);
+  if(near.status!=='blocked'||!outside.length)return near;
+ }
+ return probeGatheringTier(w,outside,role,'outside')
+}
+function probeGatheringTier(w,candidates,role,tier,holdFallback=false){
  if(!candidates.length)return {status:'empty'};
  let byRole=gatheringScans.get(w);
  if(!byRole){byRole=new Map();gatheringScans.set(w,byRole)}
- let scan=byRole.get(role),signature=candidates.map(n=>n.id).join('|');
+ const key=role+'|'+tier;
+ let scan=byRole.get(key),signature=candidates.map(n=>n.id).join('|');
  const same=scan&&scan.state===S&&scan.realm===R()&&scan.signature===signature&&dist2(w,scan.origin)<=.38;
  if(!same||scan.blocked&&S.elapsed>=scan.retry){
   scan={state:S,realm:R(),signature,origin:{x:w.x,z:w.z},order:candidates.slice().sort((a,b)=>dist2(w,a)-dist2(w,b)).map(n=>({n})),index:0,round:0,pending:[],checked:0,rechecking:!!same};
-  byRole.set(role,scan)
+  byRole.set(key,scan)
  }
  const usable=(n,p)=>walkable(p.x,p.z)&&gatheringLine(p,n)&&(w.jobFailures?.[gatherKey(n,p)]||0)<=S.elapsed;
  if(scan.found?.rev===navRevision&&usable(scan.found.n,scan.found.p))return {status:'ready',target:{...scan.found.n,approach:scan.found.p}};
@@ -1031,7 +1056,7 @@ function probeGatheringJob(w,candidates,role=w.role){
   if(!scan.checked&&!scan.rechecking){scan.done=false;scan.round=0;scan.index=0;return {status:'checking'}}
   scan.blocked=true;scan.retry=S.elapsed+6;return {status:'blocked'}
  }
- return {status:scan.rechecking?'blocked':'checking'}
+ return {status:scan.rechecking&&!holdFallback?'blocked':'checking'}
 }
 function wildJobStatus(w,role){
  if(!routedWildJob(w,role))return null;
@@ -1049,8 +1074,11 @@ function nextGatheringJob(w,candidates){
   return access.target
  }
  if(w.failureRevision!==navRevision){w.jobFailures={};w.failureRevision=navRevision}
- let options=candidates.slice().sort((a,b)=>dist2(w,a)-dist2(w,b));
- for(let n of options.slice(0,12)){
+ // A paired harbour uses the older walk-and-ferry route; retain it and apply
+ // the same preference. A temporary failed approach won't be retried immediately.
+ const preferLocal=!w.manualOrder&&WILD_ROLES.includes(w.role);
+ let options=candidates.slice().sort((a,b)=>(preferLocal?Number(localGatheringSource(b))-Number(localGatheringSource(a)):0)||dist2(w,a)-dist2(w,b));
+ for(let n of preferLocal?options:options.slice(0,12)){
   const points=gatheringApproaches(w,n).filter(p=>(w.jobFailures?.[gatherKey(n,p)]||0)<=S.elapsed);
   let p=(w.manualOrder?points.find(q=>segmentClear(w.x,w.z,q.x,q.z)):null)||points[0];
   if(!p)continue;

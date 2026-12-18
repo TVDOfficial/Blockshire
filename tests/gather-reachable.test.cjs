@@ -126,3 +126,122 @@ test('a newly completed river crossing makes the existing in-range timber route 
  assert(result.targeted&&result.crossed&&result.gained>=7,JSON.stringify(result));
  assert.deepEqual(errors,[]);
 });
+
+test('inside plots beat nearer outside resources for each routine job, and reserved or depleted locals fall back',{timeout:45000},async t=>{
+ const {p,errors}=await start(t,false,false);
+ const result=await p.evaluate(async()=>{
+  const w=S.workers[0];S.owned.Overworld=['0,0'];S.roads=[];const outcome=[];
+  for(const [role,types] of [['Woodcutter',['wood']],['Miner',['stone','ore','redstone']],['Forager',['food']]]){
+   S.depleted={};S.cleared={};
+   setRole(w,role);Object.assign(w,{x:6.05,z:1.1,phase:'seek',target:null,timer:0});navRevision++;
+   const ready=n=>gatheringApproaches(w,n).some(p=>{const route=exactRoute(w,p);return route!==null&&(dist2(route.at(-1)||w,p)<.22)});
+   const list=makeNodes(R()).filter(n=>types.includes(n.type)&&validNode(n,false,wildHarvestRange(w)));
+   const reachableLocal=list.filter(n=>own(n.x,n.z)).sort((a,b)=>dist2(w,b)-dist2(w,a)).find(ready);
+   const reachableOutside=list.filter(n=>!own(n.x,n.z)).sort((a,b)=>dist2(w,a)-dist2(w,b)).find(ready);
+   if(!reachableLocal||!reachableOutside||dist2(w,reachableOutside)>=dist2(w,reachableLocal))throw Error(role+' needs near outside and far inside '+JSON.stringify([reachableLocal,reachableOutside]));
+   for(const n of makeNodes(R()))if(types.includes(n.type)&&n!==reachableLocal&&n!==reachableOutside)S.depleted[n.id]=S.elapsed+10000;
+   navRevision++;
+   async function choose(){
+    for(let i=0;i<450;i++){
+     S.elapsed+=.07;const v=nextGatheringJob(w,gatheringCandidates(w,role));
+     if(v)return v.id;
+     if(i%3===0)await new Promise(r=>setTimeout(r,0))
+    }
+    return w.waitReason
+   }
+   const first=await choose();
+   const peer=newWorker(88);Object.assign(peer,{role,phase:'work',target:{...reachableLocal,approach:{x:7,z:2}}});S.workers.push(peer);
+   const reserved=await choose();S.workers.pop();
+   S.depleted[reachableLocal.id]=S.elapsed+1000;
+   const depleted=await choose();
+   // Acquiring the outside plot immediately moves the still-eligible source into the local tier.
+   S.owned.Overworld.push(tile(reachableOutside.x,reachableOutside.z));navRevision++;
+   const claimed=await choose();
+   if(!own(reachableOutside.x,reachableOutside.z))throw Error('claim did not change resource tier');
+   S.owned.Overworld=['0,0'];navRevision++;
+   outcome.push({role,first,reserved,depleted,claimed,local:reachableLocal.id,outside:reachableOutside.id})
+  }
+  return outcome
+ });
+ for(const r of result){
+  assert.equal(r.first,r.local,JSON.stringify(r));
+  assert.equal(r.reserved,r.outside,JSON.stringify(r));
+  assert.equal(r.depleted,r.outside,JSON.stringify(r));
+  assert.equal(r.claimed,r.outside,JSON.stringify(r));
+ }
+ assert.deepEqual(errors,[]);
+});
+
+test('an inaccessible owned tree never keeps a worker from delivering reachable nearby outside timber on touch',{timeout:45000},async t=>{
+ const {p,errors}=await start(t,true,false);
+ const result=await p.evaluate(async()=>{
+  const w=S.workers[0],inside='Overworld:-3,15',outside='Overworld:-13,3';S.owned.Overworld=['0,0','0,1'];
+  for(const n of makeNodes(R()))if(n.type==='wood'&&n.id!==inside&&n.id!==outside)S.depleted[n.id]=S.elapsed+10000;
+  navRevision++;
+  const eligibility=gatheringCandidates(w,'Woodcutter').map(n=>[n.id,own(n.x,n.z)]).sort();
+  const start=S.r.wood,targets=new Set();
+  for(let i=0;i<1450&&S.r.wood===start;i++){
+   if(i===25||i===109)navRevision++;
+   S.elapsed+=.07;workerTick(w,.07);if(w.target)targets.add(w.target.id);
+   if(i%4===0)await new Promise(r=>setTimeout(r,0))
+  }
+  return {eligibility,targets:[...targets],gain:S.r.wood-start,wait:w.waitReason};
+ });
+ assert.deepEqual(result.eligibility,[['Overworld:-13,3',false],['Overworld:-3,15',true]]);
+ assert.deepEqual(result.targets,['Overworld:-13,3'],JSON.stringify(result));
+ assert.ok(result.gain>=7,JSON.stringify(result));
+ assert.deepEqual(errors,[]);
+});
+
+test('automatic livestock collection ignores even nearer outside livestock, pens and active hunt targets; hunting stays explicit',async t=>{
+ const {p,errors}=await start(t,true,false);
+ const result=await p.evaluate(()=>{
+  S.owned.Overworld=['0,0'];S.time=10;
+  const pen={id:401,type:'pen',realm:R(),x:2,z:1,rotation:0,progress:1,hp:100,level:1,animals:1,livestock:['cow']};
+  S.buildings.push(pen);navRevision++;
+  const w=S.workers[0];if(!setRole(w,'Herder'))throw Error('Herder assignment blocked');
+  Object.assign(w,{x:6,z:4,phase:'seek'});w.workplaceId=pen.id;
+  const all=animalList().filter(a=>!a.pen);if(all.length<3)throw Error('Need natural fixture animals');
+  for(const a of all)Object.assign(a,{x:9.5,z:5,wait:S.elapsed+100});
+  const [outside,local,hunted]=all;
+  Object.assign(outside,{x:8.6,z:4});Object.assign(local,{x:1,z:5.5});Object.assign(hunted,{x:4.2,z:4});
+  const hunter=newWorker(99);hunter.huntOrder={animal:hunted.id,stage:'travel'};S.workers.push(hunter);
+  herderTick(w,.05);const first=w.herd?.animal;cancelHerd(w);
+  local.x=8.8;herderTick(w,.05);const noEligible=!w.herd;
+  const prey=animalList().filter(a=>!a.pen).map(a=>a.id);
+  const automaticHunt=!!w.huntOrder;
+  return {outside:outside.id,local:local.id,hunted:hunted.id,first,noEligible,automaticHunt,live:prey.includes(outside.id)&&prey.includes(local.id)&&prey.includes(hunted.id),penned:pen.animals}
+ });
+ assert.equal(result.first,result.local,JSON.stringify(result));
+ assert.ok(result.noEligible&&!result.automaticHunt&&result.live,JSON.stringify(result));
+ assert.equal(result.penned,1);
+ assert.deepEqual(errors,[]);
+});
+
+test('a deliberate surface-resource order still overrides ordinary targeting',{timeout:35000},async t=>{
+ const {p,errors}=await start(t,false,false);
+ const request=await p.evaluate(()=>{
+  const w=S.workers[0];S.time=10;delete w.huntOrder;delete w.sleepState;
+  const owned=makeNodes(R()).filter(n=>n.type==='stone'&&resourceOverlapsOwned(n)&&!harvestRestriction(n));
+  const target=owned.find(n=>gatheringApproaches(w,n).some(p=>exactRoute(w,p)!==null));
+  if(!target)throw Error('Need a real owned stone deposit');
+  selected={kind:'resource',id:target.id};revealInspector();renderUI();
+  return {id:target.id,worker:w.id};
+ });
+ await p.getByRole('button',{name:'Mine deposit',exact:true}).click();
+ const result=await p.evaluate(async({id,worker})=>{
+  const w=S.workers.find(v=>v.id===worker);
+  const targets=gatheringCandidates(w,w.role).map(n=>n.id);
+  const pre=S.r.stone,initial=w.manualOrder?.id;
+  for(let i=0;i<1250&&w.manualOrder;i++){
+   S.elapsed+=.07;workerTick(w,.07);
+   if(i%4===0)await new Promise(r=>setTimeout(r,0))
+  }
+  return {target:id,initial,targets,cleared:!!S.cleared[id],previous:w.role,gained:S.r.stone-pre,manual:!!w.manualOrder}
+ },request);
+ assert.equal(result.initial,result.target);
+ assert.deepEqual(result.targets,[result.target]);
+ assert.ok(result.cleared&&result.gained>0&&!result.manual,JSON.stringify(result));
+ assert.equal(result.previous,'Woodcutter');
+ assert.deepEqual(errors,[]);
+});
