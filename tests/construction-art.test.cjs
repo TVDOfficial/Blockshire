@@ -138,3 +138,47 @@ test('older world restores existing half-built grinder on a phone without extra 
  A.deepEqual(await verify(),before);
  A.deepEqual(errors,[]);
 });
+
+test('Nether landings pave level grass without editing a neighboring cliff',async t=>{
+ const {page,errors}=await boot(t);
+ const samples=await page.evaluate(()=>{
+  const x=5.5,z=-5.5,realm=R(),original=JSON.stringify(S.terrainEdits);
+  for(const {x:gx,z:gz} of footprintCells(x,z,4))S.terrainEdits[realm+':'+gx+','+gz]=0;
+  // A partly level site with a much steeper cliff outside the footprint.
+  S.terrainEdits[realm+':5,-5']=.5;
+  S.terrainEdits[realm+':5,-8']=2.5;
+  const edited=JSON.stringify(S.terrainEdits);
+  const footprint=(b,p)=>{
+   const mesh=batches(()=>drawBuildingFooting(b,4,foundationHeight(b.x,b.z,4)));
+   const heights=[];
+   for(let i=0;i<mesh.length;i+=27){
+    const tri=[i,i+9,i+18];
+    if(mesh[i+4]!==1)continue;
+    const xs=tri.map(v=>mesh[v]),zs=tri.map(v=>mesh[v+2]);
+    if(p.x>=Math.min(...xs)&&p.x<=Math.max(...xs)&&p.z>=Math.min(...zs)&&p.z<=Math.max(...zs))heights.push(mesh[i+1]);
+   }
+   return Math.max(-99,...heights);
+  };
+  const b={id:5070,type:'nether',x,z,realm,rotation:0,progress:0,level:1,hp:100};
+  const before=footprint(b,{x:5,z:-5}), lower=footprint(b,{x:5,z:-4});
+  b.progress=1;
+  const after=footprint(b,{x:5,z:-5});
+  const portal=[0,1,2,3].map(rotation=>{
+   const p={...b,rotation},a=rotation*Math.PI/2;
+   const front=footprint(p,{x:x+Math.sin(a)*1.4,z:z+Math.cos(a)*1.4});
+   const behind=footprint(p,{x:x-Math.sin(a)*1.4,z:z-Math.cos(a)*1.4});
+   return {front,behind};
+  });
+  const house=footprint({...b,type:'house'},{x:5,z:-5});
+  const restored=JSON.stringify(S.terrainEdits)===edited,cliff=ground(5,-8);
+  S.terrainEdits=JSON.parse(original);
+  return {before,lower,after,portal,restored,cliff,house};
+ });
+ A.ok(samples.before>.5,'even the high grass tile gets a stone surface');
+ A.ok(samples.lower>.5,'uneven halves meet at the same stone surface');
+ A.equal(samples.before,samples.after,'the same paving exists during and after construction');
+ A.ok(samples.portal.every(p=>p.front>.5&&p.behind<=.502),'paving rotates with the approach, not the rear slope');
+ A.ok(samples.house<=.502,'cottage foundations are unchanged');
+ A.equal(samples.restored,true);A.equal(samples.cliff,2.5);
+ A.deepEqual(errors,[]);
+});
