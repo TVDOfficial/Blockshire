@@ -71,7 +71,7 @@ test('Guards split their shifts, wake to defend, and preserve calm night skip', 
  });
  assert.deepEqual(result.watches,['Night','Day']);
  assert.ok(result.fullGuard&&result.offWatch&&result.dayRests&&!result.nightRests);
- assert.deepEqual([result.nightInfo.total,result.nightInfo.asleep,result.nightInfo.onWatch,result.nightInfo.ready],[1,1,1,true]);
+ assert.deepEqual([result.nightInfo.total,result.nightInfo.asleep,result.nightInfo.onWatch,result.nightInfo.ready],[0,0,1,true]);
  assert.equal(result.lights,1);assert.equal(result.unsafe,false);assert.ok(result.alertDoesNotSkip&&result.dayResponds&&result.resumedSleep&&result.calm);
  assert.ok(result.morningNightRests&&!result.morningDayRests&&result.offDuty);
  assert.equal(result.torchCap,3);assert.deepEqual(result.split,['Night','Day','Night','Day','Night','Day','Night','Day']);

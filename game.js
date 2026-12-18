@@ -1056,11 +1056,12 @@ function guardStandDown(w){
  if(w.defenceTarget!=null||w.defenceGoal||w.defenceApproach){delete w.defenceTarget;delete w.defenceGoal;delete w.defenceApproach;clearWorkerRoute(w)}
  delete w.guardTravel;delete w.guardProgress;
 }
+const bedtimeAvoid=new WeakMap();
 function sleepTick(w,dt){
  const emergency=w.role==='Firefighter'&&buildings().some(b=>b.fire>0&&b.hp>0),hostile=activeHostiles(w.realm);
  const guard=guardDuty(w),shouldSleep=guard?guard==='rest':nightHours();
  if(!shouldSleep||emergency||(['Guard','Archer'].includes(w.role)&&hostile)){
-  if(w.sleepState){delete w.sleepState;delete w.sleepHome;delete w.sleepSince;delete w.sleepFallback;delete w.sleepRouteStatus;delete w.sleepJourney;w.dropAttempted=false;delete w.deliveryWatch;clearWorkerRoute(w);uiDirty=true}
+  if(w.sleepState){delete w.sleepState;delete w.sleepHome;delete w.sleepSince;delete w.sleepFallback;delete w.sleepRouteStatus;delete w.sleepJourney;delete w.sleepRetryAt;delete w.sleepRetryRevision;delete w.sleepField;bedtimeAvoid.delete(w);w.dropAttempted=false;delete w.deliveryWatch;clearWorkerRoute(w);uiDirty=true}
   return false
  }
  const b=bedroom(w);if(w.sleepState==='indoors'&&b?.id===w.sleepHome)return true;
@@ -1071,22 +1072,38 @@ function sleepTick(w,dt){
  }
  let journey=w.sleepJourney;
  if(journey&&(journey.rev!==navRevision||!walkable(journey.p.x,journey.p.z)||S.elapsed-journey.movedAt>12)){
+  if(journey.rev===navRevision){const old=bedtimeAvoid.get(w)||new Map();old.set(journey.p.x+','+journey.p.z,S.elapsed+9);bedtimeAvoid.set(w,old)}
   delete w.sleepJourney;journey=null;clearWorkerRoute(w)
  }
  if(!journey){
-  const camp=townLocal(-1+(w.id%3)*.8,(S.townPosition&&R()==='Overworld'?2.4:1.7)+Math.floor(w.id%6/3)*.65);
-  const options=[...(b?sleepDoorApproaches(b):[]),{p:camp,home:false}];
-  for(const q of options){
+  if(w.sleepRetryRevision===navRevision&&S.elapsed<(w.sleepRetryAt||0))return true;
+  const campX=-1+(w.id%3)*.8,campZ=(S.townPosition&&R()==='Overworld'?2.4:1.7)+Math.floor(w.id%6/3)*.65;
+  const home=(b?sleepDoorApproaches(b):[]).sort((a,b)=>dist2(w,a.p)-dist2(w,b.p)).slice(0,3);
+  const camp=[[0,0],[-.75,.38],[.75,.38]].map(([x,z])=>({p:townLocal(campX+x,campZ+z),home:false}));
+  const avoid=bedtimeAvoid.get(w);
+  let waiting=false;
+  for(const q of [...home,...camp]){
+   if((avoid?.get(q.p.x+','+q.p.z)||0)>S.elapsed)continue;
    const check=checkedSettlementArrival(w,q.p);
-   if(check.state==='checking'){w.sleepRouteStatus=hostile?'Checking route to shelter':'Checking route to bed';return true}
-   if(check.state==='ready'){journey=w.sleepJourney={...q,full:check.full,rev:navRevision,movedAt:S.elapsed,x:w.x,z:w.z};break}
+   if(check.state==='checking'){waiting=true;continue}
+   if(check.state==='ready'){if(!q.home&&waiting&&S.elapsed-w.sleepSince<3)break;journey=w.sleepJourney={...q,full:check.full,rev:navRevision,movedAt:S.elapsed,x:w.x,z:w.z};break}
   }
-  if(!journey){w.sleepRouteStatus=hostile?'Shelter route blocked · clear a path':'Bed and camp routes blocked · clear a path';return true}
+  if(!journey){
+   const next=waiting?(hostile?'Checking route to shelter':b?'Checking route to bed':'No bed assigned · checking route to camp'):(hostile?'Shelter route blocked · retrying':b?'Bed and camp routes blocked · retrying':'No bed assigned and camp route blocked · retrying');
+   if(w.sleepRouteStatus!==next)uiDirty=true;
+   w.sleepRouteStatus=next;w.sleepRetryRevision=navRevision;w.sleepRetryAt=S.elapsed+(waiting?.22:1.4);
+   // Never teleport or claim a villager reached a bed. In calm conditions,
+   // a trapped resident already on safe owned ground may actually rest there.
+   if(!waiting&&!hostile&&S.elapsed-w.sleepSince>=5&&own(w.x,w.z)&&walkable(w.x,w.z)&&!wet(Math.round(w.x),Math.round(w.z))){
+    w.sleepState='camp';w.sleepFallback=true;w.sleepField=true;delete w.sleepRouteStatus;clearWorkerRoute(w);uiDirty=true
+   }
+   return true
+  }
  }
  w.sleepRouteStatus=hostile?'Seeking shelter · hostile threat':journey.home?'Heading to bed':b?'Home route blocked · heading to camp':'Heading to camp';
  if(walk(w,journey.p,dt,true,journey.full)){
   w.sleepState=journey.home?'indoors':'camp';w.sleepFallback=!!b&&!journey.home;
-  delete w.sleepJourney;delete w.sleepRouteStatus;clearWorkerRoute(w);uiDirty=true
+  delete w.sleepJourney;delete w.sleepRouteStatus;delete w.sleepRetryAt;delete w.sleepRetryRevision;delete w.sleepField;bedtimeAvoid.delete(w);clearWorkerRoute(w);uiDirty=true
  }else if(dist2(w,journey)>.20){journey.x=w.x;journey.z=w.z;journey.movedAt=S.elapsed}
  return true
 }
@@ -2127,10 +2144,10 @@ function beginCalendarDay(){S.day++;advancedDay();seasonDay();villageMilestones(
 function advanceClock(dt){let before=lampsOn(),remaining=dt;while(remaining>1e-8){let rate=nightHours()?NIGHT_RATE:DAY_RATE,bound=S.time<SUNRISE?SUNRISE:S.time<BEDTIME?BEDTIME:24;let to=(bound-S.time)/rate;if(remaining+1e-8>=to){S.time=bound;remaining=Math.max(0,remaining-to);if(bound===24){S.time=0;beginCalendarDay()}}else{S.time+=remaining*rate;remaining=0}}if(before!==lampsOn())objectsDirty=true}
 function nightWatch(w){return nightHours()&&guardShift(w)?.name==='Night'}
 function sleepReadiness(){
- const people=workers().filter(w=>w.hp>0),sleepers=people.filter(w=>!nightWatch(w));
+ const people=workers().filter(w=>w.hp>0),present=people.filter(w=>!w.regionalDuty),guards=present.filter(w=>w.role==='Guard'),sleepers=present.filter(w=>w.role!=='Guard');
  const hostiles=activeHostiles(),fire=buildings().some(b=>b.hp>0&&b.fire>0),danger=hostiles||fire;
- const asleep=sleepers.filter(w=>['indoors','camp'].includes(w.sleepState)).length,total=sleepers.length,onWatch=people.length-total;
- return {total,asleep,onWatch,danger,hostiles,fire,ready:nightHours()&&people.length>0&&asleep===total&&!danger}
+ const asleep=sleepers.filter(w=>['indoors','camp'].includes(w.sleepState)).length,total=sleepers.length,onWatch=guards.filter(nightWatch).length;
+ return {total,asleep,onWatch,guards,sleepers,awake:sleepers.filter(w=>!['indoors','camp'].includes(w.sleepState)),away:S.workers.filter(w=>w.hp>0&&w.regionalDuty),danger,hostiles,fire,ready:nightHours()&&present.length>0&&asleep===total&&!danger}
 }
 function skipNight(){let r=sleepReadiness();if(!r.ready)return false;let beforeMidnight=S.time>=BEDTIME,skipped=(beforeMidnight?24-S.time+SUNRISE:SUNRISE-S.time)/NIGHT_RATE;
  for(let id of Object.keys(S.depleted))if(S.depleted[id]>S.elapsed)S.depleted[id]=Math.max(S.elapsed+.001,S.depleted[id]-skipped);
@@ -2139,20 +2156,44 @@ function skipNight(){let r=sleepReadiness();if(!r.ready)return false;let beforeM
  if(S.trader?.phase==='trading'&&S.trader.leaveAt>S.elapsed)S.trader.leaveAt=Math.max(S.elapsed,S.trader.leaveAt-skipped);
  for(let b of S.buildings)if(b.type==='farm'&&wheatStage(b)<3){b.wheat.seededAt-=skipped;b.wheat.readyAt-=skipped}
  if(beforeMidnight)beginCalendarDay();S.time=SUNRISE;
- for(const w of S.workers)if(w.sleepState){delete w.sleepState;delete w.sleepHome;delete w.sleepSince;delete w.sleepFallback;delete w.sleepJourney;delete w.sleepRouteStatus;clearWorkerRoute(w)}
+ for(const w of S.workers)if(w.sleepState){delete w.sleepState;delete w.sleepHome;delete w.sleepSince;delete w.sleepFallback;delete w.sleepJourney;delete w.sleepRouteStatus;delete w.sleepRetryAt;delete w.sleepRetryRevision;delete w.sleepField;bedtimeAvoid.delete(w);clearWorkerRoute(w)}
  objectsDirty=true;log('The village rested until sunrise.');saveGame(true);return true
 }
-window.skipVillageNight=()=>{if(skipNight()){renderUI();toast('Good morning! Day '+S.day+' · 06:00')}else toast(activeHostiles()?'Cannot skip night · hostile threat active':'Wait until everyone is asleep and the village is safe.')};
+window.skipVillageNight=()=>{if(skipNight()){renderUI();toast('Good morning! Day '+S.day+' · 06:00')}else toast(activeHostiles()?'Cannot skip night · hostile threat active':'Wait until local villagers are asleep and the village is safe.')};
 window.toggleAutoNight=()=>{S.autoSkipNight=!S.autoSkipNight;saveGame(true);renderClock()};
 function formatWorldTime(hour){let min=Math.floor((hour%24+24)%24*60+1e-6)%1440;return String(Math.floor(min/60)).padStart(2,'0')+':'+String(min%60).padStart(2,'0')}
+function awakeSleepReason(w){
+ if(!nightHours())return 'Bedtime begins at 21:00';
+ if(w.boatTrip||w.ferryOrder)return 'Finishing ferry travel before going to bed';
+ if(w.role==='Firefighter'&&buildings().some(b=>b.hp>0&&b.fire>0))return 'Putting out a fire';
+ if(w.role==='Archer'&&activeHostiles(w.realm))return 'Defending against a hostile threat';
+ if(!walkable(w.x,w.z))return 'Stuck on blocked terrain · cannot reach shelter yet';
+ if(w.sleepRouteStatus)return w.sleepRouteStatus;
+ if(w.carry)return 'Carrying a load · the villager keeps it while resting';
+ if(w.phase==='work'||w.manualOrder||w.clearOrder)return 'Leaving current work for bedtime';
+ return bedroom(w)?'Still awake · looking for a route to bed':'No bed assigned · heading to the village camp'
+}
+function bedtimeRows(rows,reason,locate=false){
+ return rows.map(w=>'<div class="row line bedtime-person"><span><b>'+escapeText(w.name)+'</b><br><small class="muted">'+escapeText(reason(w))+'</small></span>'+(locate?'<button type="button" onclick="locateSleeper('+w.id+')" aria-label="Locate '+escapeText(w.name)+'">Locate</button>':'')+'</div>').join('')
+}
+function bedtimeMarkup(r){
+ const summary=r.total?r.asleep+' of '+r.total+' local villagers asleep':r.guards.length?'Only guards are here':'No villagers here';
+ return '<p><b>'+summary+'</b>'+(r.hostiles?' · Cannot skip: hostiles are active.':r.fire?' · Cannot skip: a fire is burning.':nightHours()?' · Guards and away villagers don’t hold up night skip.':' · Bedtime starts at 21:00.')+'</p>'+
+ '<h3>Still awake</h3>'+(r.awake.length?bedtimeRows(r.awake,awakeSleepReason,true):'<p class="muted">No local villagers are still awake.</p>')+
+ (r.guards.length?'<h3>Guards · not counted</h3>'+bedtimeRows(r.guards,w=>nightWatch(w)?'On night watch':w.sleepState?'Resting off duty':'Off duty'):'')+
+ (r.away.length?'<h3>Away · not counted</h3>'+bedtimeRows(r.away,w=>w.regionalDuty==='portal'?'On a realm expedition':'On a regional expedition'):'')
+}
+window.openSleepStatus=()=>{modal('<div class="eyebrow">Village clock</div><h1>Bedtime status</h1><div id="bedtimeRoster">'+bedtimeMarkup(sleepReadiness())+'</div><button type="button" onclick="closeModal()">Close</button>',{kind:'bedtime'})};
+window.locateSleeper=id=>{if(workers().some(w=>w.id===id&&w.hp>0)){closeModal();window.focusWorker(id)}};
 function renderClock(){const back=$("backHomeRealm");if(back){const hidden=R()==="Overworld";if(back.hidden!==hidden)back.hidden=hidden}let r=sleepReadiness(),night=nightHours(),phase=night?'Night':S.time>=SUNSET?'Evening':'Daylight';$('day').textContent='Day '+S.day+' · '+['Spring','Summer','Autumn','Winter'][Math.floor((S.day-1)/7)%4];$('clock').textContent=formatWorldTime(S.time);$('dayPhase').textContent=phase+' · '+weatherType()+' · '+(night?'Sunrise 06:00':S.time>=SUNSET?'Bedtime 21:00':'Sunset 19:00');
- const auto=$('autoNight'),skip=$('skipNight'),on=!!S.autoSkipNight,label='Auto-skip: '+(on?'On':'Off'),pressed=String(on),status=night?(r.hostiles?'Night skip blocked · hostiles active':r.fire?'Night skip blocked · fire':r.total?r.asleep+'/'+r.total+' asleep':r.onWatch?'Guards on watch':'No villagers here'):'Bedtime 21:00';
+ const auto=$('autoNight'),skip=$('skipNight'),on=!!S.autoSkipNight,label='Auto-skip: '+(on?'On':'Off'),pressed=String(on),status=night?(r.hostiles?'Night skip blocked · hostiles active':r.fire?'Night skip blocked · fire':r.total?r.asleep+'/'+r.total+' asleep':r.guards.length?'Guards on watch':r.away.length?'Villagers away':'No villagers here'):'Bedtime 21:00';
  if($('autoNightLabel').textContent!==label)$('autoNightLabel').textContent=label;
  auto.title='Auto-skip night: '+(on?'On':'Off');auto.classList.toggle('active',on);
  if(auto.getAttribute('aria-pressed')!==pressed)auto.setAttribute('aria-pressed',pressed);
  if(!r.ready&&document.activeElement===skip)auto.focus({preventScroll:true});
  skip.hidden=!r.ready;skip.disabled=!r.ready;
- const sleep=$('sleepStatus');sleep.hidden=!night;if(sleep.textContent!==status)sleep.textContent=status
+ const sleep=$('sleepStatus');sleep.hidden=!night;if(sleep.textContent!==status)sleep.textContent=status;sleep.setAttribute('aria-label',status+' · view bedtime details');
+ const roster=$('bedtimeRoster');if(roster&&$('dialog').dataset.window==='bedtime'&&$('modal').classList.contains('show'))updateMarkup(roster,bedtimeMarkup(r))
 }
 let jobSyncAt=-Infinity,jobSyncState=null;
 /* The player is the decision-maker; residents and appointed officials bring requests. */
@@ -2964,7 +3005,7 @@ window.resetGame=()=>{modal('<div class="eyebrow">Start over</div><h1>Reset your
 function compactHUD(){return true}function revealInspector(){if(!$('right').classList.contains('show')){inspectorSize(false);inspectorResetScroll()}if(window.gameHUD){window.gameHUD.open('inspector');return}$('right').classList.remove('folded');$('left').classList.remove('show');$('right').classList.add('show')}function selectBuilding(id){revealInspector();selected={kind:'building',id};mode=null;uiDirty=true;renderUI()}
 window.repairBuilding=id=>{let b=S.buildings.find(b=>b.id===id);if(!b||b.hp<=0)return;if(!can({wood:5,stone:3}))return toast('Repair costs 5 wood and 3 stone.');pay({wood:5,stone:3});b.hp=Math.min(100,b.hp+35);objectsDirty=true;renderUI();toast('Building repaired.')};window.removeBuilding=id=>{let b=S.buildings.find(b=>b.id===id);if(b?.linkedNetherOrigin!=null||b?.type==='nether'&&realmJournal().trips.Nether?.portal===id)return toast('Change this portal from the Overworld after villagers return.');if(!b||b.type==='civic')return;if(b.hp>0&&b.progress<1&&!b.relocating)return window.cancelBuildOrder(id);if(complete(b)||storageBuildingCapacity(b)>0)return openStorageRemoval(b,false);removeBuildingImmediately(b)};window.claimTerritory=k=>unlock(k);
 function saleGoodLabel(good){return good==='grain'?'wheat':good}
-function workerStatus(w){if(isChild(w)&&!w.sleepState)return w.waitReason||'Child · growing up';if(w.boatTrip)return 'Sailing between harbours';if(w.ferryOrder)return 'Travelling to harbour';if(w.sleepState==='indoors')return activeHostiles(w.realm)?'Sheltering at home · hostile threat':'Sleeping at home';if(w.sleepState==='camp')return activeHostiles(w.realm)?'Sheltering at camp · hostile threat':w.sleepHome!=null?'Sleeping at camp · home route blocked':'Sleeping at camp · needs housing';if(w.sleepState==='going')return w.sleepRouteStatus||'Checking route to bed';if(w.herd)return w.waitReason||'Herding livestock';if(w.insideMayorHall)return 'Inside Town Hall · managing village';if(w.insideMineId)return w.waitReason||'Mining underground';if(w.clearOrder)return w.waitReason||'Clearing village';if(w.waitReason)return w.waitReason;if(w.manualOrder&&w.phase!=='return')return 'Assigned clearing order';if(w.role==='Idle')return 'Available';if(w.phase==='return')return w.role==='Fisher'&&w.fishCargo?'Delivering '+w.fishCargo+' fish':'Returning with '+costText(w.carry||{});if(w.phase==='work')return 'Gathering resources';if(w.role==='Builder')return 'Constructing / repairing';if(w.role==='Guard')return 'Patrolling';if(w.role==='Archer')return 'Defending · '+S.r.arrows+' arrows';if(w.role==='Farmer'&&!has('farm')&&!has('melon'))return 'Needs a farm';if(w.role==='Herder'&&!has('pen'))return 'Needs an animal pen';if(w.role==='Smith'&&!has('forge'))return 'Needs a blacksmith';return w.role==='Woodcutter'?'Seeking timber':w.role==='Miner'?'Seeking minerals':w.role==='Firefighter'?'On fire watch':'Working'}
+function workerStatus(w){if(isChild(w)&&!w.sleepState)return w.waitReason||'Child · growing up';if(w.boatTrip)return 'Sailing between harbours';if(w.ferryOrder)return 'Travelling to harbour';if(w.sleepState==='indoors')return activeHostiles(w.realm)?'Sheltering at home · hostile threat':'Sleeping at home';if(w.sleepState==='camp')return w.sleepField?'Resting safely outdoors · no clear camp route':activeHostiles(w.realm)?'Sheltering at camp · hostile threat':w.sleepHome!=null?'Sleeping at camp · home route blocked':'Sleeping at camp · needs housing';if(w.sleepState==='going')return w.sleepRouteStatus||'Checking route to bed';if(w.herd)return w.waitReason||'Herding livestock';if(w.insideMayorHall)return 'Inside Town Hall · managing village';if(w.insideMineId)return w.waitReason||'Mining underground';if(w.clearOrder)return w.waitReason||'Clearing village';if(w.waitReason)return w.waitReason;if(w.manualOrder&&w.phase!=='return')return 'Assigned clearing order';if(w.role==='Idle')return 'Available';if(w.phase==='return')return w.role==='Fisher'&&w.fishCargo?'Delivering '+w.fishCargo+' fish':'Returning with '+costText(w.carry||{});if(w.phase==='work')return 'Gathering resources';if(w.role==='Builder')return 'Constructing / repairing';if(w.role==='Guard')return 'Patrolling';if(w.role==='Archer')return 'Defending · '+S.r.arrows+' arrows';if(w.role==='Farmer'&&!has('farm')&&!has('melon'))return 'Needs a farm';if(w.role==='Herder'&&!has('pen'))return 'Needs an animal pen';if(w.role==='Smith'&&!has('forge'))return 'Needs a blacksmith';return w.role==='Woodcutter'?'Seeking timber':w.role==='Miner'?'Seeking minerals':w.role==='Firefighter'?'On fire watch':'Working'}
 let workforceFilter='All';function roleCounts(){return Object.fromEntries(roles.map(r=>[r,localAdults().filter(w=>w.role===r).length]))}window.filterWorkforce=r=>{workforceFilter=r;renderUI()};
 // Context-sensitive chapter help. All actions open existing controls rather than bypassing simulation rules.
 function goalBuilding(type){let all=S.buildings.filter(b=>b.type===type&&b.hp>0);return all.find(complete)||all.sort((a,b)=>b.progress-a.progress)[0]}
