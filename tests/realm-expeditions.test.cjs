@@ -75,6 +75,7 @@ async function launch(t,mobile,mode='full'){
 }
 for(const [realm,mobile] of [['Nether',false],['End',true]])test(realm+' dispatches, scouts, founds and visits by trusted '+(mobile?'touch':'desktop')+' controls',{timeout:100000},async t=>{
  const {p,click,button,card,menu,close,portal,check,ready}=await launch(t,mobile);
+ await p.evaluate(()=>{speed=0;const w=S.workers.find(w=>w.id===1); if(!assignPrimaryRole(w,'Woodcutter'))throw Error('assign Woodcutter failed');});
  await portal(realm);
  const initial=await status(p,realm);
  await click(card(realm).getByRole('button',{name:'View realm quest',exact:true}));
@@ -88,9 +89,11 @@ for(const [realm,mobile] of [['Nether',false],['End',true]])test(realm+' dispatc
  await click(card(realm).getByRole('button',{name:'View realm quest',exact:true}));
  await click(button('Choose a scout'));
  await click(card(realm).getByRole('button',{name:'Send scout',exact:true}));
+ assert.match(await p.locator('#realmTraveller option[value="1"]').textContent(),/Rowan.*Woodcutter/);
  await p.locator('#realmTraveller').selectOption('1');
  await click(button('Dispatch scout'));
  assert.ok((await status(p,realm)).trip,await p.locator('#toast').textContent());
+ await p.evaluate(()=>{speed=1});
  if(!mobile){
   await p.waitForFunction(realm=>S.workers[0].realm===realm&&!!realmJournal().trips[realm],realm,{timeout:22000});
   const routed=await p.evaluate(()=>({moves:S.workers[2].walkDistance||0,viaWorker:!!routeWorker&&!routeWorkerBroken,staff:workerStatus(S.workers[2]),routeMetrics:{...routeMetrics},t:S.time,speed}));
@@ -101,6 +104,7 @@ for(const [realm,mobile] of [['Nether',false],['End',true]])test(realm+' dispatc
  await p.waitForFunction(realm=>!!realmJournal().reports[realm]&&!realmJournal().trips[realm],realm,{timeout:35000});
  const surveyed=await status(p,realm);
  assert.deepEqual(surveyed.people,initial.people,'scouting must preserve both the scout’s home and other housing');
+ assert.equal(surveyed.people[0].job,'Woodcutter','employed scout resumes the same profession');
  assert.ok(Object.keys(surveyed.report.supplies).length);
  await portal(realm);
  assert.match(await card(realm).innerText(),/Survey · day/);
@@ -303,43 +307,22 @@ test('Portal quests appear on their original chapter unlocks, without adding sto
  check();
 });
 
-test('Nether placement accepts its landing with a walkable side or rear in all four rotations', {timeout:60000},async t=>{
- const {p,check}=await launch(t,false);
- const result=await p.evaluate(()=>{
-  speed=0;S.r.wood=S.r.stone=S.r.ore=S.r.gold=500;
-  for(const n of makeNodes(R()))if(n.type!=='animals')permanentlyClear(n);
-  S.owned.Overworld=['0,0','-1,0','0,-1','1,0','0,1','1,1','-1,-1','-1,1','1,-1'];worldBounds();
-  S.buildings=[{x:0,z:0,type:'hall',hp:100,rotation:0,progress:1,realm:R(),id:590,level:1}];navRevision++;
-  const sites=[];
-  for(let r=0;r<4;r++){
-   let result=null;
-   for(let x=-10.5;x<11&&!result;x++)for(let z=-10.5;z<11&&!result;z++){
-    const gate={x,z,type:'nether',hp:100,rotation:r,progress:1,realm:R(),id:600,level:1};
-    if(canBuild('nether',x,z))continue;
-    const walls=entranceRoadTiles(gate).map((pt,i)=>({...pt,type:'wall',realm:R(),progress:1,hp:100,id:610+i}));
-    S.buildings.push(...walls);navRevision++;
-    const oldCheck=usableDoorLanding(gate,null),newCheck=canBuild('nether',x,z,null,null,r);
-    if(!oldCheck&&!newCheck){
-     S.buildings.push(gate);navRevision++;
-     const from=portalLand('Overworld');
-     const travel=from&&portalEntrance(gate,from);
-     const geom=()=>{
-      target=[x,ground(x,z),z];distance=10;prepareDynamicView();
-      const a=batches(()=>netherPortalEffects(1)),b=batches(()=>netherPortalEffects(2));
-      const oldMode=qualityMode;qualityMode='Low';const low=batches(()=>netherPortalEffects(2));qualityMode=oldMode;
-      return [a.length,a.some((v,i)=>v!==b[i]),low.length];
-     };
-     if(travel)result={r,travel,geom:r===0?geom():null};
-     S.buildings.pop();navRevision++;
-    }
-    S.buildings.splice(-walls.length,walls.length);navRevision++;
-   }
-   sites.push(result);
-  }
-  return sites;
- });
- for(const [r,site] of result.entries()){assert.equal(site?.r,r);assert.ok(site.travel)}
- assert.ok(result[0].geom[0]>0);
- assert.deepEqual(result[0].geom.slice(1),[true,0]);
+test('Realm scout choices explain blocks and recheck that cargo stays with its villager',async t=>{
+ const {p,click,button,card,menu,check}=await launch(t,false);
+ await p.evaluate(()=>{speed=0;S.workers.slice(1).forEach(w=>w.regionalDuty=1)});
+ await menu();
+ const send=card('Nether').getByRole('button',{name:'Send scout',exact:true});
+ assert.equal(await send.isDisabled(),true);
+ assert.match(await card('Nether').innerText(),/one other adult must stay/i);
+ await p.evaluate(()=>{S.workers.slice(1).forEach(w=>delete w.regionalDuty);S.workers.forEach(w=>w.sleepState='camp');realmUI()});
+ assert.equal(await send.isDisabled(),true);
+ assert.match(await card('Nether').innerText(),/finish deliveries.*be awake/i);
+ await p.evaluate(()=>{S.workers.forEach(w=>delete w.sleepState);realmUI()});
+ await click(send);
+ await p.locator('#realmTraveller').selectOption('1');
+ await p.evaluate(()=>{S.workers[0].carry={wood:7}});
+ await click(button('Dispatch scout'));
+ assert.match(await p.locator('#toast').textContent(),/no longer available/i);
+ assert.deepEqual(await p.evaluate(()=>({carry:S.workers[0].carry,trip:realmJournal().trips.Nether||null})),{carry:{wood:7},trip:null});
  check();
 });

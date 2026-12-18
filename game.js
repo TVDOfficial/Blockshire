@@ -281,7 +281,9 @@ function jobRole(w){return (w.clearOrder?.autoBuild?w.clearOrder.builderPrevious
 function jobBuildings(role,realm=R()){let rule=JOB_RULES[role];return rule?S.buildings.filter(b=>b.realm===realm&&rule.types.includes(b.type)&&levelOf(b)>=(rule.minLevel||1)&&(complete(b)||b.relocating&&b.hp>0)):[]}
 function jobSlots(b,lv=levelOf(b),role=Object.keys(JOB_RULES).find(r=>JOB_RULES[r].types.includes(b.type))){return role?JOB_RULES[role].slots[clamp(lv,1,3)-1]:0}
 function jobCapacity(role,realm=R()){let sites=jobBuildings(role,realm);if(role==='Miner'&&realm==='Overworld'&&!sites.length)return 1;return JOB_RULES[role]?sites.reduce((n,b)=>n+jobSlots(b,levelOf(b),role),0):Infinity}
-function jobStaff(role,realm=R()){return S.workers.filter(w=>w.realm===realm&&!isChild(w)&&(jobRole(w)===role||w.backupActive&&w.primaryRole===role&&jobBuildings(role,realm).some(b=>b.id===w.primaryWorkplaceId)))}
+// Keep an employed scout's workplace slot at home while they survey another realm.
+function professionRealm(w){const trip=w.regionalDuty==='portal'&&S.realmJournal?.trips?.[w.realm];return trip?.kind==='scout'&&trip.worker===w.id?'Overworld':w.realm}
+function jobStaff(role,realm=R()){return S.workers.filter(w=>professionRealm(w)===realm&&!isChild(w)&&(jobRole(w)===role||w.backupActive&&w.primaryRole===role&&jobBuildings(role,realm).some(b=>b.id===w.primaryWorkplaceId)))}
 function jobError(w,role){if(role==='Market Seller'&&w.realm!=='Overworld')return 'Trading is available in the Overworld';if(w.regionalDuty)return 'On expedition';let mayor=w.id===governance().mayorId;if(mayor&&role!=='Mayor')return 'Dismiss the '+deputyTitle().toLowerCase()+' in Town governance first';if(role==='Mayor'&&!mayor)return 'Elect through Town governance';if(!JOB_RULES[role])return '';let cap=jobCapacity(role,w.realm),used=jobStaff(role,w.realm).filter(v=>v!==w).length;if(!cap)return 'Build a '+JOB_RULES[role].need+' first';if(used>=cap)return 'All '+role.toLowerCase()+' positions filled ('+used+'/'+cap+')';return ''}
 function jobOptions(w){return roles.filter(r=>r==='Mayor'?w.id===governance().mayorId:w.id!==governance().mayorId).map(role=>{let err=jobError(w,role),cap=jobCapacity(role,w.realm),used=jobStaff(role,w.realm).length;return '<option value="'+role+'" '+(role===(w.backupActive?w.primaryRole:jobRole(w))?'selected ':'')+(err&&role!==(w.backupActive?w.primaryRole:jobRole(w))?'disabled ':'')+'>'+professionLabel(role)+(JOB_RULES[role]?' · '+used+'/'+cap+(err&&role!==jobRole(w)?' · '+err:''):'')+'</option>'}).join('')}
 function assignedWorkplace(w){return jobBuildings(jobRole(w),w.realm).find(b=>b.id===w.workplaceId&&complete(b))||null}
@@ -2255,12 +2257,20 @@ function outpostCottage(realm){
  const cottages=S.buildings.filter(b=>b.type==='house'&&b.realm===realm&&b.hp>0);
  return cottages.find(b=>complete(b)&&(b.portalOutpost||b.mayorTag==='nether-colony'))||cottages.find(b=>complete(b))||null
 }
-function portalCandidates(realm,found=false){
- const hometown=adults().filter(w=>w.realm==='Overworld'&&w.hp>0&&!w.regionalDuty);
+function portalAdultsAtHome(){return adults().filter(w=>w.realm==='Overworld'&&w.hp>0&&!w.regionalDuty&&!w.boatTrip&&!w.ferryOrder)}
+function portalCandidates(realm,found=false,allowEmployed=true){
+ const hometown=portalAdultsAtHome();
  if(hometown.length<2)return [];
  if(found&&S.buildings.some(b=>b.realm===realm&&b.portalOutpost&&b.hp>0))return [];
- return hometown.filter(w=>(found?workingBuilder(w):w.role==='Idle')&&w.id!==governance().mayorId&&!w.clearOrder&&!w.manualOrder&&!w.carry&&!w.sleepState&&!w.boatTrip&&!w.ferryOrder&&!w.herd&&!w.insideMineId&&!w.insideMayorHall&&!w.station&&!w.autoBuild&&(found||!w.backupActive)&&!w.storageSale&&
-  (!found||!w.partnerId&&!w.children?.length&&!w.parents?.length))
+ const eligible=hometown.filter(w=>(found?workingBuilder(w):allowEmployed?!['Mayor','Guard','Archer'].includes(w.role)&&!['Mayor','Guard','Archer'].includes(w.primaryRole):w.role==='Idle')&&w.id!==governance().mayorId&&!w.clearOrder&&!w.manualOrder&&!w.carry&&!w.sleepState&&!w.herd&&!w.huntOrder&&!w.insideMineId&&!w.mineEntry&&!w.insideMayorHall&&!w.station&&!w.autoBuild&&(found||!w.backupActive)&&!w.storageSale&&
+  (!found||!w.partnerId&&!w.children?.length&&!w.parents?.length));
+ return found?eligible:eligible.sort((a,b)=>Number(b.role==='Idle')-Number(a.role==='Idle'))
+}
+function portalScoutBlock(realm,people){
+ if(activeHostiles('Overworld')||activeHostiles(realm))return 'Wait until there are no active hostiles on either side of the portal.';
+ if(portalAdultsAtHome().length<2)return 'At least one other adult must stay in the Overworld.';
+ if(!people.length)return 'No available civilian adult. Villagers must finish deliveries and other assignments and be awake before they can scout.';
+ return ''
 }
 const REALM_SURVEY_RESOURCES={wood:'Timber',stone:'Stone',ore:'Ore',quartz:'Quartz',gems:'Gems',redstone:'Redstone',food:'Food'};
 function portalSurvey(landing){
@@ -2294,7 +2304,7 @@ function portalCottageSite(landing){
 }
 function dispatchRealmTrip(realm,kind,w,autonomous=false){
  const journal=realmJournal(),portal=realmPortal(realm);
- if(R()!=='Overworld'||!portal||activeHostiles('Overworld')||activeHostiles(realm)||journal.trips[realm]||!portalCandidates(realm,kind==='found').includes(w))return false;
+ if(R()!=='Overworld'||!portal||activeHostiles('Overworld')||activeHostiles(realm)||journal.trips[realm]||!portalCandidates(realm,kind==='found',kind==='scout'&&!autonomous).includes(w))return false;
  if(kind==='visit'&&!outpostCottage(realm))return false;
  if(kind==='found'&&(!journal.reports[realm]||outpostCottage(realm)||!can(realmCottageQuote(realm))))return false;
  const approach=portalEntrance(portal,w),landing=portalLand(realm);
@@ -2307,7 +2317,7 @@ function dispatchRealmTrip(realm,kind,w,autonomous=false){
  });
  if(!plan)return false;
  journal.trips[realm]={kind,worker:w.id,portal:portal.id,phase:'depart',approach,landing,plan,home:{x:w.x,z:w.z,house:w.homeId},deadline:S.elapsed+65,autonomous};
- w.regionalDuty='portal';clearWorkerRoute(w);
+ w.regionalDuty='portal';if(kind==='scout'){w.target=null;w.timer=0;w.phase='seek';w.waitReason='Preparing to scout '+realm;}clearWorkerRoute(w);
  log(w.name+' set out for the '+realm+' portal.');saveGame(true);uiDirty=true;return true
 }
 function portalTripHome(realm,t,w,success){
@@ -2472,7 +2482,7 @@ window.openRealmQuest=realm=>{
  const rows=[
   [q.built,'Build the '+realm+' portal',portalCopy],
   [q.visited,'Visit '+realm,'Travel through the completed portal. Visiting moves your camera, not your villagers. '+q.terrain],
-  [q.surveyed,'Bring back a resource survey',q.report?'Survey returned on day '+q.report.day+'.':q.trip?'Expedition underway. Follow the villager’s status in Realms.':'From the Overworld, open Realms and send a spare idle adult. The scout returns with a report; they do not settle there.'],
+  [q.surveyed,'Bring back a resource survey',q.report?'Survey returned on day '+q.report.day+'.':q.trip?'Expedition underway. Follow the villager’s status in Realms.':'From the Overworld, open Realms and choose an available civilian adult. The scout returns with a report and resumes their usual job.'],
   [q.founded,'Found an outpost cottage','After the survey, send an available Builder from Realms. They construct the cottage and settle there. Cost: '+costText(specs.house.cost)+'.']
  ];
  if(q.local.length||q.delivered)rows.push([q.delivered,'Deliver '+q.label+' in '+realm,'Build a local level 1 Mine ('+mineCost+'), assign a resident as Miner, and let them deliver '+q.label+' to local supplies. You can also order a reachable deposit mined on claimed land. If the Mine won’t fit, clear a 4 × 4 site or claim another dry plot. Leave room for '+q.label+' in storage.']);
@@ -2484,25 +2494,28 @@ window.openRealms=realmUI;
 function realmUI(){
  const j=realmJournal(),details={Nether:'Lava rivers, quartz and ore',End:'Pale terrain, rare gems and ore'};
  const cards=Object.keys(PORTAL_REALMS).map(realm=>{
-  const portal=realmPortal(realm),trip=j.trips[realm],report=j.reports[realm],outpost=outpostCottage(realm),pending=S.buildings.find(b=>b.realm===realm&&b.portalOutpost&&b.hp>0&&!complete(b)),inCapital=R()==='Overworld',people=portalCandidates(realm),settlers=portalCandidates(realm,true),found=!!report&&!outpost&&!pending;
+  const portal=realmPortal(realm),trip=j.trips[realm],report=j.reports[realm],outpost=outpostCottage(realm),pending=S.buildings.find(b=>b.realm===realm&&b.portalOutpost&&b.hp>0&&!complete(b)),inCapital=R()==='Overworld',people=portalCandidates(realm),visitors=portalCandidates(realm,false,false),settlers=portalCandidates(realm,true),found=!!report&&!outpost&&!pending,scoutBlock=portalScoutBlock(realm,people);
   const title=escapeText(realm),worker=trip&&S.workers.find(w=>w.id===trip.worker);
   const survey=report?'<p>Survey · day '+report.day+' · '+(Object.entries(report.supplies).filter(([,n])=>n>0).map(([k,n])=>n+' '+REALM_SURVEY_RESOURCES[k].toLowerCase()).join(' · ')||'No reachable useful resources near the landing')+'</p>':'';
-  const actions=inCapital&&portal&&!trip?'<div class="goal-actions"><button onclick="openRealmDispatch(\''+realm+'\',false)" '+(!people.length?'disabled':'')+'>Send scout</button>'+(outpost?'<button onclick="openRealmDispatch(\''+realm+'\',false,true)" '+(!people.length?'disabled':'')+'>Send visitor</button>':'')+(found?'<button onclick="openRealmDispatch(\''+realm+'\',true)" '+(!settlers.length||!can(realmCottageQuote(realm))?'disabled':'')+'>Found outpost · '+costText(realmCottageQuote(realm))+'</button>':'')+'</div>'+(!people.length?'<p class="muted">Leave an adult at home and free an idle villager to travel.</p>':'')+(found&&!settlers.length?'<p class="muted">Founding requires a spare idle adult with no household to leave behind.</p>':''):'';
+  const actions=inCapital&&portal&&!trip?'<div class="goal-actions"><button onclick="openRealmDispatch(\''+realm+'\',false)" '+(scoutBlock?'disabled':'')+'>Send scout</button>'+(outpost?'<button onclick="openRealmDispatch(\''+realm+'\',false,true)" '+(!visitors.length?'disabled':'')+'>Send visitor</button>':'')+(found?'<button onclick="openRealmDispatch(\''+realm+'\',true)" '+(!settlers.length||!can(realmCottageQuote(realm))?'disabled':'')+'>Found outpost · '+costText(realmCottageQuote(realm))+'</button>':'')+'</div>'+(scoutBlock?'<p class="muted">'+escapeText(scoutBlock)+'</p>':'')+(found&&!settlers.length?'<p class="muted">Founding requires an available Builder with no household to leave behind.</p>':''):'';
   return '<section class="life-card"><h3>'+title+'</h3><p>'+details[realm]+'</p><p>'+(!portal?'Complete and maintain an Overworld '+realm+' portal.':outpost?'Outpost cottage ready · '+residents(outpost).length+' resident(s)':pending&&!trip?'Outpost cottage is queued. Visit this realm and assign a Builder to finish it.':'Portal ready')+'</p>'+
    (trip?'<p>'+escapeText(worker?.name||'Scout')+' · '+escapeText(worker?.waitReason||'Preparing to depart')+'</p><button onclick="recallRealmTrip(\''+realm+'\')">Recall villager</button>':'')+survey+actions+
    '<button onclick="travel(\''+realm+'\')" '+(!portal||R()===realm?'disabled':'')+'>'+(R()===realm?'Current realm':outpost?'Visit '+realm+' outpost':'Visit '+realm)+'</button>'+(realmQuestState(realm).opened?'<button type="button" onclick="openRealmQuest(\''+realm+'\')">View realm quest</button>':'')+'</section>'
  }).join('');
- modal('<div class="eyebrow">Beyond the Overworld</div><h1>Realms</h1><p>Visit without moving villagers. Send a spare idle adult to scout and return with a resource report. Once surveyed, send an available Builder to establish the first outpost cottage.</p>'+(R()!=='Overworld'?'<button class="gold" onclick="travel(\'Overworld\')">Return to Overworld</button>':'')+cards+'<button onclick="closeModal()">Close</button>');
+ modal('<div class="eyebrow">Beyond the Overworld</div><h1>Realms</h1><p>Visit without moving villagers. Assign an available civilian adult as a temporary scout. They bring back a resource report, then return to their usual job. Once surveyed, send an available Builder to establish the first outpost cottage.</p>'+(R()!=='Overworld'?'<button class="gold" onclick="travel(\'Overworld\')">Return to Overworld</button>':'')+cards+'<button onclick="closeModal()">Close</button>');
 }
 window.openRealmDispatch=(realm,found,visitor=false)=>{
  if(R()!=='Overworld'||!realmPortal(realm))return;
- const options=portalCandidates(realm,found);
- if(!options.length)return toast(found?'No spare Builder available to found an outpost.':'No spare idle adult right now.');
- modal('<div class="eyebrow">Portal expedition</div><h1>'+(found?'Found ':visitor?'Visit ':'Scout ')+escapeText(realm)+'</h1><p>'+(found?'This villager settles permanently after building a cottage and clearing one obstruction if needed. Cost: '+costText(realmCottageQuote(realm))+'.':visitor?'This villager walks through the portal, visits the outpost cottage, and comes home.':'The scout travels to the portal, checks resources near the landing, and returns to the Overworld.')+'</p><label for="realmTraveller">Choose a villager</label><select id="realmTraveller">'+options.map(w=>'<option value="'+w.id+'">'+escapeText(w.name)+'</option>').join('')+'</select><button class="gold" onclick="sendRealmTrip(\''+realm+'\','+found+','+visitor+')">'+(found?'Dispatch settler':visitor?'Dispatch visitor':'Dispatch scout')+'</button><button onclick="realmUI()">Back to Realms</button>');
+ const options=portalCandidates(realm,found,!visitor);
+ const scoutBlock=!found&&!visitor&&portalScoutBlock(realm,options);
+ if(scoutBlock)return toast(scoutBlock);
+ if(!options.length)return toast(found?'No spare Builder available to found an outpost.':'No spare idle adult available to visit.');
+ modal('<div class="eyebrow">Portal expedition</div><h1>'+(found?'Found ':visitor?'Visit ':'Scout ')+escapeText(realm)+'</h1><p>'+(found?'This villager settles permanently after building a cottage and clearing one obstruction if needed. Cost: '+costText(realmCottageQuote(realm))+'.':visitor?'This villager walks through the portal, visits the outpost cottage, and comes home.':'The scout checks resources near the landing and returns to their usual job. Another adult stays in the Overworld.')+'</p><label for="realmTraveller">Choose a villager</label><select id="realmTraveller">'+options.map(w=>'<option value="'+w.id+'">'+escapeText(w.name+(found||visitor?'':' ('+professionLabel(w.role)+')'))+'</option>').join('')+'</select><button class="gold" onclick="sendRealmTrip(\''+realm+'\','+found+','+visitor+')">'+(found?'Dispatch settler':visitor?'Dispatch visitor':'Dispatch scout')+'</button><button onclick="realmUI()">Back to Realms</button>');
 };
 window.sendRealmTrip=(realm,found,visitor=false)=>{
  const w=S.workers.find(w=>w.id===Number($('realmTraveller')?.value));
- if(!dispatchRealmTrip(realm,found?'found':visitor?'visit':'scout',w))return toast(found?'Cannot settle yet. Check materials, portal access and a clear, reachable cottage site.':'No safe route to the portal or landing. Try clearing access.');
+ if(!found&&!visitor){const people=portalCandidates(realm),problem=portalScoutBlock(realm,people);if(problem)return toast(problem);if(!people.includes(w))return toast('This villager is no longer available. Go back and choose another scout.');}
+ if(!dispatchRealmTrip(realm,found?'found':visitor?'visit':'scout',w))return toast(found?'Cannot settle yet. Check materials, portal access and a clear, reachable cottage site.':'No safe route from this villager to the portal or from the landing. Try clearing access or choosing someone else.');
  closeModal();renderUI()
 };
 window.recallRealmTrip=realm=>{
@@ -7898,7 +7911,7 @@ function mayorClaimLand(target=null){if(!mayorTestMode())return false;if(R()!=='
 function mayorWallTick(w){if(!w||techLocked('wall')||buildings().some(b=>b.hp>0&&b.progress<1))return false;let town=townPosition(),sites=buildings().filter(b=>b.hp>0&&specs[b.type].size>=2&&specs[b.type].cat!=='Roads'&&b.type!=='gate'),roads=mayorRoads(),walls=buildings().filter(b=>b.type==='wall'&&b.hp>0),minX=Math.floor(Math.min(town.x-5,...sites.map(b=>b.x-specs[b.type].size/2))-3),maxX=Math.ceil(Math.max(town.x+5,...sites.map(b=>b.x+specs[b.type].size/2))+3),minZ=Math.floor(Math.min(town.z-5,...sites.map(b=>b.z-specs[b.type].size/2))-3),maxZ=Math.ceil(Math.max(town.z+5,...sites.map(b=>b.z+specs[b.type].size/2))+3),points=[];for(let x=minX;x<=maxX;x++)for(let z of [minZ,maxZ])points.push({x,z});for(let z=minZ+1;z<maxZ;z++)for(let x of [minX,maxX])points.push({x,z});points=points.filter(p=>inside(p.x,p.z)&&own(p.x,p.z)&&!wet(p.x,p.z)&&mayorBridgeClear('wall',p)&&!roads.some(q=>dist2(q,p)<2.5)&&!sites.some(b=>entranceRoadTiles(b).some(q=>dist2(q,p)<2.5))&&!canBuild('wall',p.x,p.z));points.sort((a,b)=>(walls.length?Math.min(...walls.map(q=>dist2(q,a)))-Math.min(...walls.map(q=>dist2(q,b))):0)||dist2(a,town)-dist2(b,town));for(let p of points)if(mayorQueue('wall',p,w,null,'mission'))return true;return false}
 function mayorDevelopmentTick(g,people,available){if(S.elapsed<(g.nextDevelopment||0))return false;g.nextDevelopment=S.elapsed+10;let builder=mayorBuilder(),busy=buildings().some(b=>b.hp>0&&(b.progress<1||b.upgrade)),build=(type,center=townPosition())=>{if(busy||!builder||techLocked(type)||buildLimit(type)||!mayorCanSpend(specs[type].cost))return false;let p=mayorLayout(type,center);return !!(p&&mayorQueue(type,p,builder,null,'development'))},staff=role=>{if(jobStaff(role).length>=jobCapacity(role))return false;let w=people.find(w=>w.role==='Idle'&&available(w));return !!(w&&!jobError(w,role)&&mayorChangeRole(w,role)&&(mayorLog('Assigned '+w.name+' to '+role),true))};
 if(g.policies.research){let state=researchState();for(let [k,t] of Object.entries(TECH))if(!state.done[k]&&chapterIndex()>=t.chapter&&t.requires.every(q=>state.done[q])&&can({research:t.cost})){pay({research:t.cost});state.done[k]=true;mayorLog('Researched '+t.name);return true}if(!has('library')&&build('library'))return true;if(has('library')&&!jobStaff('Scholar').length&&staff('Scholar'))return true}
-if(g.policies.realms){for(let [realm,type] of [['Nether','nether'],['End','end']])if(!S.unlocks.includes(realm)&&!buildings().some(b=>b.type===type&&b.hp>0)&&build(type))return true;if(realmPortal('Nether')&&mayorNetherColony(g,people,available))return true;for(const realm of Object.keys(PORTAL_REALMS)){if(!realmPortal(realm)||outpostCottage(realm)||realmJournal().trips[realm])continue;const found=!!realmJournal().reports[realm],w=portalCandidates(realm,found).find(available);if(w&&(!found||mayorCanSpend(realmCottageQuote(realm)))&&dispatchRealmTrip(realm,found?'found':'scout',w,true))return true}}
+if(g.policies.realms){for(let [realm,type] of [['Nether','nether'],['End','end']])if(!S.unlocks.includes(realm)&&!buildings().some(b=>b.type===type&&b.hp>0)&&build(type))return true;if(realmPortal('Nether')&&mayorNetherColony(g,people,available))return true;for(const realm of Object.keys(PORTAL_REALMS)){if(!realmPortal(realm)||outpostCottage(realm)||realmJournal().trips[realm])continue;const found=!!realmJournal().reports[realm],w=portalCandidates(realm,found,false).find(available);if(w&&(!found||mayorCanSpend(realmCottageQuote(realm)))&&dispatchRealmTrip(realm,found?'found':'scout',w,true))return true}}
 if(g.policies.industry){let needs=[['farm','Farmer',S.r.food<people.length*12],['mine','Miner',S.r.stone<people.length*10||S.r.ore<20],['lumber','Woodcutter',S.r.wood<people.length*10],['sawmill','Sawyer',(S.r.planks||0)<30],['windmill','Miller',(S.r.grain||0)>10],['bakery','Baker',(S.r.flour||0)>5],['smelter','Smelter',(S.r.ore||0)>25],['weaver','Weaver',(S.r.wool||0)>8],['tailor','Tailor',(S.r.cloth||0)>8],['well','Firefighter',people.length>=8],['barracks','Guard',people.length>=6],['clinic','Medic',people.length>=12],['school','Teacher',people.length>=12],['tavern',null,people.length>=12]];for(let [type,role,needed] of needs){if(!needed)continue;if(!has(type)&&!buildings().some(b=>b.type===type&&b.hp>0)&&build(type))return true;if(role&&has(type)&&!jobStaff(role).length&&staff(role))return true}}
 if(g.policies.expansion&&!busy&&g.policies.housing&&!vacantHouses().length&&S.workers.length<populationCap()&&!mayorLayout('house')&&mayorClaimLand()){mayorLog('Claimed land for future housing');return true}return false}
 function mayorOffscreenColony(dt){if(R()!=='Overworld'||!governance().policies.realms||!electedMayor())return;let b=S.buildings.find(b=>b.realm==='Nether'&&b.mayorTag==='nether-colony'&&b.hp>0&&b.progress<1),w=S.workers.find(w=>w.realm==='Nether'&&workingBuilder(w)&&builderFree(w));if(!b||!w||nightHours())return;b.progress=Math.min(1,b.progress+dt/constructionTime('house'));if(b.progress>=1){countConstructionCompletion(b);setHome(w,b);log('Nether colony cottage completed by '+w.name);syncHousing();uiDirty=true}}
