@@ -192,3 +192,78 @@ test('retiring a saved unseen rations prompt leaves the existing world, resource
     {workers:prior.workers,food:prior.food,realm:prior.realm,day:prior.day,history:prior.history});
   A.deepEqual(errors,[]);
 });
+
+const disputeTitles=['Mediate the disagreement','Settle with compensation','Set a firm boundary'];
+async function authoredPrompt(p,type,food,gold){
+  await p.evaluate(({type,food,gold})=>{
+    S.r.food=food;S.r.gold=gold;
+    const people=councilAdults();
+    for(const w of people){const n=needs(w);n.happiness=35;n.social=35;}
+    S.council.pending={id:++S.council.serial,type,day:S.day,...councilOptions(type,people),shown:false};
+    renderUI();
+  },{type,food,gold});
+}
+const consequence=p=>p.evaluate(()=>({
+  food:S.r.food,gold:S.r.gold,history:councilState().history.map(h=>h.choice),
+  pending:councilState().pending?.id,
+  adults:councilAdults().map(w=>[needs(w).happiness,needs(w).social])
+}));
+for(const mobile of [false,true])test('visible recommendation is advisory on '+(mobile?'phone':'desktop')+' and records only an actual choice',async t=>{
+  const {p,errors}=await boot(t,mobile);await seed(p,30);await authoredPrompt(p,'dispute',30,12);
+  const click=l=>mobile?l.tap():l.click(),notice=p.locator('#councilNotice'),buttons=p.locator('#dialog .council-choice');
+  const before=await consequence(p);
+  await click(notice);
+  A.deepEqual(await buttons.locator('b').allTextContents(),disputeTitles);
+  const first=buttons.first();
+  A.equal(await p.locator('#dialog .council-recommended').count(),1);
+  A.equal(await first.locator('.council-recommended').innerText(),'Recommended');
+  A.match(await first.locator('.council-reason').innerText(),/rebuild their relationship/);
+  A.ok(await p.getByRole('button',{name:/Mediate the disagreement Recommended/}).isVisible());
+  A.match(await first.locator('small').innerText(),/Morale \+6.*Social \+10/);
+  A.deepEqual(await consequence(p),before);
+  await click(p.getByRole('button',{name:'Close window',exact:true}));
+  A.deepEqual(await consequence(p),before,'closing must not choose or spend resources');
+  await click(notice);
+  await click(first);
+  A.deepEqual(await consequence(p),{food:26,gold:12,history:[disputeTitles[0]],pending:undefined,adults:[[41,45],[41,45]]});
+  A.deepEqual(errors,[]);
+});
+
+test('dispute recommendation protects food reserves and never suggests a disabled choice',async t=>{
+  const {p,errors}=await boot(t);await seed(p);
+  const buttons=p.locator('#dialog .council-choice');
+  for(const [food,gold,expected] of [[11,8,1],[3,8,1],[3,0,2],[14,0,0]]){
+    await authoredPrompt(p,'dispute',food,gold);
+    await p.locator('#councilNotice').click();
+    A.deepEqual(await buttons.locator('b').allTextContents(),disputeTitles);
+    A.equal(await buttons.locator('.council-recommended').count(),1);
+    A.equal(await buttons.nth(expected).locator('.council-recommended').innerText(),'Recommended');
+    A.equal(await buttons.nth(expected).isEnabled(),true);
+    A.equal(await buttons.first().isEnabled(),food>=4);
+    A.equal(await buttons.nth(1).isEnabled(),gold>=8);
+    await p.keyboard.press('Escape');
+  }
+  await authoredPrompt(p,'trade',20,20);
+  await p.locator('#councilNotice').click();
+  A.equal(await buttons.count(),3);
+  A.equal(await buttons.locator('.council-recommended').count(),0,'a speculative trade needs no suggestion');
+  A.deepEqual(errors,[]);
+});
+
+test('recommendations are calculated when an older pending council decision reopens',async t=>{
+  const {p,errors}=await boot(t);await seed(p);await authoredPrompt(p,'dispute',30,12);
+  const previous=await p.evaluate(()=>{
+    S.council.pending.shown=true; // A decision seen and deferred by an older build.
+    saveGame(true);const old=JSON.parse(localStorage.getItem(KEY));
+    return {id:old.council.pending.id,food:old.r.food,choices:old.council.pending.choices.map(o=>o.title)};
+  });
+  await p.reload({waitUntil:'domcontentloaded'});
+  await p.locator('#loading.hidden').waitFor({state:'attached'});
+  await p.evaluate(()=>{speed=0;renderUI()});
+  await p.locator('#councilNotice').click();
+  A.deepEqual(await p.locator('#dialog .council-choice b').allTextContents(),previous.choices);
+  A.equal(await p.locator('#dialog .council-recommended').innerText(),'Recommended');
+  A.equal((await consequence(p)).pending,previous.id);
+  A.equal((await consequence(p)).food,previous.food);
+  A.deepEqual(errors,[]);
+});

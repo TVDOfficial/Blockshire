@@ -1212,6 +1212,37 @@ function councilTick(){
  c.pending={id:++c.serial,type,day:S.day,...councilOptions(type,participants),shown:false};c.nextDay=S.day+2;uiDirty=true;saveGame(true)
 }
 function councilCanChoose(o){return can(o.cost)&&Object.entries(o.gain).every(([k,v])=>!storedResource(k)||storageFree()+storageUnits(o.cost)>=v)}
+// Advisory only: compare named, authored choices rather than scoring unrelated effects.
+function councilRecommendation(p){
+ const reserve=councilAdults().length*5;
+ const offer=(title,reason,preservesFood=false)=>{
+  const index=p.choices.slice(0,3).findIndex(o=>o.title===title&&councilCanChoose(o)&&
+   (!preservesFood||S.r.food-(o.cost.food||0)>=reserve));
+  return index<0?null:{index,reason};
+ };
+ switch(p.type){
+ case 'dispute':return offer('Mediate the disagreement','Helps both neighbours rebuild their relationship.',true)
+  ||offer('Settle with compensation','Improves relations without using food.')
+  ||offer('Set a firm boundary','Costs nothing when supplies are tight, but lowers morale.');
+ case 'rations':return offer('Buy emergency supplies','Adds food to the settlement right away.')
+  ||offer('Share the reserve','Improves nutrition when buying more food isn’t an option.')
+  ||offer('Ask everyone to conserve','Preserves what remains when other options are unavailable.');
+ case 'housing':return offer('Plan more housing','Opens the cottage blueprint without spending supplies.');
+ case 'access':return offer('Plan a crossing','Lets you plan a better route without using supplies yet.');
+ case 'rest':return offer('Share a modest meal','Boosts morale while keeping a food reserve.',true)
+  ||offer('Keep everyone working','Keeps scarce food for the village, but lowers morale.');
+ default:return null; // A trade depends on what the player is building next.
+ }
+}
+function councilChoiceMarkup(p,o,i,recommendation){
+ const enabled=councilCanChoose(o),suggested=enabled&&recommendation?.index===i;
+ return '<button class="council-choice" '+(!enabled?'disabled':'')+' onclick="resolveCouncil('+p.id+','+i+')">'
+  +'<span class="council-choice-heading"><b>'+escapeText(o.title)+'</b>'
+  +(suggested?'<span class="council-recommended">Recommended</span>':'')+'</span>'
+  +'<span>'+escapeText(o.description)+'</span><small>'+escapeText(councilEffectText(o))
+  +(!enabled?' · Insufficient supplies or storage':'')+'</small>'
+  +(suggested?'<span class="council-reason">'+escapeText(recommendation.reason)+'</span>':'')+'</button>';
+}
 function renderCouncilNotice(){
  let el=$('councilNotice');if(!el)return;
  let c=councilState(),p=councilPendingForPresentation(c);
@@ -1223,7 +1254,7 @@ function renderCouncilNotice(){
  }
 }
 function councilEffectText(o){let labels={happiness:'Morale',social:'Social',nutrition:'Nutrition',energy:'Energy'};return [Object.keys(o.cost).length?'Cost: '+costText(o.cost):'',Object.keys(o.gain).length?'Gain: '+costText(o.gain):'',...Object.entries(o.effects).map(([k,v])=>labels[k]+' '+(v>0?'+':'')+v)].filter(Boolean).join(' · ')||'No resource cost'}
-window.openCouncil=()=>{let c=councilState(),p=councilPendingForPresentation(c),source=electedMayor()?.name||'Village residents';if(p){p.shown=true;saveGame(true);modal('<div class="eyebrow">'+escapeText(source)+' · Day '+p.day+'</div><h1>'+escapeText(p.title)+'</h1><p>'+escapeText(p.body)+'</p><div class="council-choices">'+p.choices.slice(0,3).map((o,i)=>'<button class="council-choice" '+(!councilCanChoose(o)?'disabled':'')+' onclick="resolveCouncil('+p.id+','+i+')"><b>'+escapeText(o.title)+'</b><span>'+escapeText(o.description)+'</span><small>'+escapeText(councilEffectText(o))+(!councilCanChoose(o)?' · Insufficient supplies or storage':'')+'</small></button>').join('')+'</div><p class="muted">You can close this and decide later. No decision is made without you.</p>');return}
+window.openCouncil=()=>{let c=councilState(),p=councilPendingForPresentation(c),source=electedMayor()?.name||'Village residents';if(p){const recommendation=councilRecommendation(p);p.shown=true;saveGame(true);modal('<div class="eyebrow">'+escapeText(source)+' · Day '+p.day+'</div><h1>'+escapeText(p.title)+'</h1><p>'+escapeText(p.body)+'</p><div class="council-choices">'+p.choices.slice(0,3).map((o,i)=>councilChoiceMarkup(p,o,i,recommendation)).join('')+'</div><p class="muted">You can close this and decide later. No decision is made without you.</p>');return}
  modal('<div class="eyebrow">Your rule · '+playerTitle()+'</div><h1>Council</h1><p>No outstanding decisions.</p><h3>Decision history</h3>'+(c.history.length?c.history.map(h=>'<div class="council-record"><small>Day '+h.day+' · '+escapeText(h.title)+'</small><b>'+escapeText(h.choice)+'</b><span>'+escapeText(h.effect)+'</span></div>').join(''):'<p class="muted">Your decisions will be recorded here.</p>'))};
 window.resolveCouncil=(id,index)=>{
  let c=councilState(),p=c.pending,o=p?.choices[index];if(!p||p.id!==id||!o||index<0||index>2||!Number.isInteger(index)||!councilCanChoose(o))return false;
@@ -3549,20 +3580,25 @@ function part(X,Y,Z,W,H,D,C,pivot=null,rot=0){let start=v.length;cube(X,Y,Z,W,H,
 for(let side of [-1,1]){let p=[.55,0],r=rest?(side===1?.09:.05)*rest:side*swing;part(side*.135,.10,0,.23,.45,.26,'#474e4e',p,r);part(side*.135,.015,.025,.25,.15,.365,'#624b36',p,r);if(military&&w.equip)part(side*.135,.18,.08,.25,.27,.19,'#a2aeb5',p,r)}part(0,.53,0,.53,.59,.32,shirt);
 const adultVillager=w.kind!=='raid'&&w.kind!=='trader'&&w.kind!=='visitor'&&!isChild(w),
       fittedTunic=adultVillager&&w.gender==='female'&&!(military&&w.equip);
+// A visual-only body profile, independent of hair, profession and saved identity data.
+const build=fittedTunic?(((Math.imul(w.id,0x9e3779b1)>>>0)^((w.id>>>2)*17))>>>0)%3:1,
+      front=build===0?.181:build===1?.196:.212,
+      tunicWidth=build===0?.386:build===1?.426:.458;
 if(fittedTunic){
- // An integrated, layered cloth front, not a separate accessory; the back and sleeves retain the job colour.
- part(0,.79,.153,.447,.236,.129,shirt);
- part(0,.755,.178,.414,.075,.061,shirt);
+ // Shoulders, body and hem overlap; a shallow contour is built into the fabric.
+ part(0,.731,.155,tunicWidth-.020,.123,2*(front-.159),shirt);
+ part(0,.812,.154,tunicWidth,.147,2*(front-.154),shirt);
+ part(0,.948,.149,tunicWidth-.034,.083,2*(front-.154),shirt);
  if(w.role==='Idle'||w.role==='Mayor'){
-  part(0,.974,.219,.26,.048,.018,['#b7866b','#99aaa1','#c2a275'][w.hairStyle%3]);
-  part(0,.924,.224,.056,.052,.018,'#d2b677');
+  part(0,.980,front,.236,.042,.016,['#b7866b','#99aaa1','#c2a275'][w.hairStyle%3]);
+  part(0,.925,front+.005,.054,.048,.018,'#d2b677');
  }
 }else part(0,.65,.167,.38,.37,.024,military&&w.equip?'#8598a6':shirt);for(let q of [-1,1]){
  const strap=military&&w.equip?'#62737f':'#72553d';
  if(fittedTunic){
-  part(q*.155,.69,.185,.045,.067,.025,strap);
-  part(q*.155,.754,.213,.045,.065,.025,strap);
-  part(q*.155,.818,.224,.045,.222,.024,strap);
+  part(q*.143,.69,.161,.037,.067,.025,strap);
+  part(q*.143,.750,front-.006,.037,.069,.021,strap);
+  part(q*.143,.811,front+.002,.037,.225,.021,strap);
  }else part(q*.155,.69,.185,.045,.35,.025,strap);
  part(q*.195,.97,.03,.115,.12,.34,shirt);
 }part(0,.55,0,.56,.105,.38,'#5d4533');
@@ -3577,33 +3613,32 @@ if(!sculpted){
  part(0,1.30,-.19,.44,.24,.06,hair);
 }
 if(sculpted){
- // All dimensions sit in the same animated head rig. Side and back layers stay below job hats.
- // Mirror the part by persistent identity; never roll new appearance data while drawing.
+ // The crown covers the entire head top. The swept edge and side locks overlap it;
+ // keep the lower front open for eyes and the side open around the ear.
  const side=w.id%2?-1:1,style=w.hairStyle%3,tie=['#926454','#897c52','#617d75'][w.id%3];
- part(0,1.553,-.012,.388,.077,.35,hair);
- part(0,1.463,-.092,.454,.096,.237,hair);
- part(side*.066,1.487,.131,.296,.104,.191,hair);
- part(side*.139,1.438,.167,.146,.062,.112,hair);
+ part(0,1.516,-.012,.458,.119,.445,hair);
+ part(-side*.034,1.60,-.026,.360,.055,.345,hair);
+ part(side*.064,1.489,.178,.319,.077,.099,hair);
+ part(side*.148,1.455,.171,.148,.064,.099,hair);
+ part(0,1.314,-.202,.444,.255,.103,hair);
+ for(const q of [-1,1])part(q*.193,1.435,-.041,.083,.133,.286,hair);
  if(style===0){
-  // Tucked bun, off-centre sweep and two small temple locks.
-  part(0,1.297,-.214,.418,.241,.095,hair);
-  part(side*.06,1.382,-.311,.198,.160,.163,hair);
-  part(side*.06,1.400,-.356,.128,.099,.100,hair);
-  for(const q of [-1,1])part(q*.203,1.360,-.062,.077,.201,.243,hair);
+  // A small bun tucked into the back rather than suspended behind the head.
+  part(side*.055,1.377,-.275,.220,.166,.167,hair);
+  part(side*.055,1.411,-.338,.145,.101,.081,hair);
  }else if(style===1){
-  // Layered bob with stepped ends; keep the cheeks and role-specific sleeves clear.
-  part(0,1.147,-.213,.421,.390,.10,hair);
+  // Full neck-length bob, lower at the back with stepped curled ends.
+  part(0,1.155,-.208,.435,.242,.104,hair);
   for(const q of [-1,1]){
-   part(q*.197,1.235,-.044,.091,.315,.264,hair);
-   part(q*.174,1.163,-.147,.095,.083,.145,hair);
+   part(q*.191,1.230,-.104,.088,.260,.201,hair);
+   part(q*.171,1.159,-.166,.108,.112,.153,hair);
   }
  }else{
-  // Compact side braid, broken into broad voxel segments with a muted cloth tie.
-  part(0,1.178,-.215,.414,.365,.094,hair);
-  part(side*.162,1.153,-.231,.138,.230,.142,hair);
-  part(side*.185,1.038,-.199,.116,.146,.123,hair);
-  part(side*.191,1.022,-.189,.120,.029,.128,tie);
-  part(-side*.205,1.338,-.053,.075,.200,.205,hair);
+  // Side braid grown from the nape. Broad voxel segments merge into one silhouette.
+  part(side*.140,1.213,-.233,.163,.169,.159,hair);
+  part(side*.177,1.109,-.218,.139,.146,.138,hair);
+  part(side*.198,1.042,-.188,.111,.114,.116,hair);
+  part(side*.198,1.071,-.188,.115,.027,.120,tie);
  }
 }else if(!military||!w.equip){if(w.gender==='female'){
  part(0,1.14,-.205,.45,.39,.095,hair);
@@ -3620,19 +3655,18 @@ if(sculpted){
 }else if(w.hairStyle===1){part(0,1.20,.218,.20,.08,.04,hair);part(0,1.165,.195,.24,.055,.065,hair)}}for(let side of [-1,1]){
  if(rest>.48)part(side*.105,1.399,.208,.075,.020,.022,'#594239');
  else{part(side*.105,1.38,.204,.075,.065,.022,'#e9dfc8');part(side*.092,1.39,.219,.036,.044,.016,'#35463d')}
- if(sculpted&&rest<.48)part(side*.10,1.465,.205,.066,.018,.016,hair);
  part(side*.23,1.32,0,.08,.12,.13,skin);
 }
 part(0,1.28,.224,.095,.12,.09,skin);part(0,1.225,.209,sculpted?.096:.12,sculpted?.018:.025,.019,'#865c47');
 if(rest)for(let i=headStart;i<v.length;i+=9)v[i+2]+=.125*rest;
 if(!rest){
-if(military&&w.equip){part(0,.73,.17,.48,.33,.08,'#c1c9cb');part(0,1.49,.11,.49,.13,.39,'#aab6bb');part(0,1.31,-.18,.47,.19,.085,'#8798a2')}if(w.role==='Farmer'){part(0,1.55,0,.75,.065,.69,'#bda15e');part(0,1.62,0,.43,.15,.42,'#d8bd79');part(0,1.62,.214,.44,.045,.025,'#876c3e')}else if(w.role==='Herder'){part(0,1.55,0,.61,.08,.60,'#745941');part(0,1.63,0,.43,.18,.43,'#9a7957');part(0,.65,fittedTunic?.220:.19,.43,.34,.06,'#c1b199');part(.25,.59,.12,.15,.18,.17,'#a7895d')}else if(w.role==='Forager'){part(0,1.51,0,.48,.18,.48,'#6b8949');part(0,1.49,.24,.45,.06,.25,'#8da864');part(0,.62,-.23,.34,.32,.21,'#a68a52')}
+if(military&&w.equip){part(0,.73,.17,.48,.33,.08,'#c1c9cb');part(0,1.49,.11,.49,.13,.39,'#aab6bb');part(0,1.31,-.18,.47,.19,.085,'#8798a2')}if(w.role==='Farmer'){part(0,1.55,0,.75,.065,.69,'#bda15e');part(0,1.62,0,.43,.15,.42,'#d8bd79');part(0,1.62,.214,.44,.045,.025,'#876c3e')}else if(w.role==='Herder'){part(0,1.55,0,.61,.08,.60,'#745941');part(0,1.63,0,.43,.18,.43,'#9a7957');part(0,.65,fittedTunic?front+.012:.19,.43,.34,.06,'#c1b199');part(.25,.59,.12,.15,.18,.17,'#a7895d')}else if(w.role==='Forager'){part(0,1.51,0,.48,.18,.48,'#6b8949');part(0,1.49,.24,.45,.06,.25,'#8da864');part(0,.62,-.23,.34,.32,.21,'#a68a52')}
 if(w.role==='Miner'){part(0,1.55,0,.57,.075,.55,'#e4b82e');part(0,1.625,-.015,.49,.16,.47,'#f2c533');part(0,1.785,-.015,.37,.045,.34,'#ffda54');part(0,1.67,.253,.18,.15,.085,'#586264');part(0,1.69,.305,.115,.105,.045,minerLensColor(w,rest,x,base+bob,z))}
 if(w.role==='Builder'){part(0,1.56,0,.59,.08,.54,'#a96b37');part(0,1.64,0,.46,.13,.43,'#bb864e');for(let a of [-1,1]){part(a*.19,.60,.20,.11,.42,.05,'#d69d58');part(a*.22,.51,.10,.14,.17,.18,'#6f5038')}}
-if(w.role==='Woodcutter'){part(0,1.54,0,.50,.16,.49,'#784c39');part(0,1.50,.22,.49,.065,.22,'#8c5d43');for(let j=0;j<3;j++)part(0,.65+j*.13,fittedTunic&&j>0?.235:.187,.48,.045,.032,'#654b3b');part(.18,.58,.21,.085,.43,.035,'#b08d5e')}
-if(w.role==='Fisher'){part(0,1.54,0,.64,.07,.58,'#527885');part(0,1.61,0,.46,.13,.44,'#71959c');part(0,.70,fittedTunic?.230:.19,.42,.32,.035,'#c1a879')}
+if(w.role==='Woodcutter'){part(0,1.54,0,.50,.16,.49,'#784c39');part(0,1.50,.22,.49,.065,.22,'#8c5d43');for(let j=0;j<3;j++)part(0,.65+j*.13,fittedTunic&&j>0?front+.010:.187,.48,.045,.032,'#654b3b');part(.18,.58,.21,.085,.43,.035,'#b08d5e')}
+if(w.role==='Fisher'){part(0,1.54,0,.64,.07,.58,'#527885');part(0,1.61,0,.46,.13,.44,'#71959c');part(0,.70,fittedTunic?front+.008:.19,.42,.32,.035,'#c1a879')}
 if(w.role==='Hauler'){part(0,1.54,0,.53,.15,.50,'#8d7250');part(0,1.51,.22,.50,.06,.24,'#b29467');part(0,.59,-.24,.44,.49,.23,'#977646');for(let a of [-1,1])part(a*.17,.60,.19,.07,.44,.04,'#ccb07e')}
-if(w.role==='Smith'){part(0,.51,fittedTunic?.232:.204,.43,.52,.055,'#4e4138');part(0,1.51,0,.47,.13,.46,'#6e6659');part(0,1.39,.23,.43,.12,.065,'#555c58');for(let a of [-1,1])part(a*.108,1.41,.27,.15,.085,.025,'#a19b7d')}
+if(w.role==='Smith'){part(0,.51,fittedTunic?front+.008:.204,.43,.52,.055,'#4e4138');part(0,1.51,0,.47,.13,.46,'#6e6659');part(0,1.39,.23,.43,.12,.065,'#555c58');for(let a of [-1,1])part(a*.108,1.41,.27,.15,.085,.025,'#a19b7d')}
 if(w.role==='Firefighter'){part(0,1.54,0,.63,.08,.57,'#b43c30');part(0,1.62,0,.47,.17,.45,'#d25540');part(0,1.65,.25,.13,.12,.06,'#d8b659');part(0,.73,.19,.50,.08,.045,'#e6c36d')}
 if(w.role==='Guard'&&!w.equip){part(0,1.54,0,.53,.16,.48,'#798681');part(0,1.47,-.20,.49,.19,.08,'#697771')}
 if(w.role==='Archer'){part(0,1.53,0,.53,.17,.48,'#4a6a4a');part(0,1.31,-.23,.50,.26,.12,'#4a6a4a');part(.17,.60,-.27,.23,.69,.23,'#87623e');for(let i=0;i<3;i++)part(.10+i*.08,1.29,-.27,.04,.24,.04,'#d2bd83')}

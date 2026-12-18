@@ -152,7 +152,7 @@ for(const mobile of [false,true])test('seeded female silhouettes stay distinct a
  const {p,errors}=await launch(t,mobile);
  const result=await p.evaluate(()=>{
   const lineup=[0,1,2].map((hairStyle,i)=>Object.assign(newWorker(i),{
-   id:i+30,x:(i-1)*.89,z:2.6,gender:'female',hairStyle,hairColor:i,skinTone:i*2,
+   id:[30,31,33][i],x:(i-1)*.89,z:2.6,gender:'female',hairStyle,hairColor:i,skinTone:i*2,
    angle:.91,role:'Idle',primaryRole:'Idle',walkDistance:.15,movedAt:S.elapsed
   }));
   S.workers=lineup; S.time=11; closeModal(); selected=null;
@@ -187,5 +187,11 @@ for(const mobile of [false,true])test('seeded female silhouettes stay distinct a
   await p.evaluate(()=>{for(const w of S.workers)w.angle=2.71; poseCache.clear();lastDynamic=0;});
   await p.waitForTimeout(450);
   await shot(p,'female-silhouettes-rear-three-quarter');
+  await p.evaluate(()=>{for(const w of S.workers)w.angle=1.87; poseCache.clear();lastDynamic=0;});
+  await p.waitForTimeout(450);
+  await shot(p,'female-silhouettes-side');
+  await p.evaluate(()=>{speed=1;for(const w of S.workers){w.angle=.30; w.walkDistance=.15; w.movedAt=S.elapsed;} poseCache.clear();lastDynamic=0;});
+  await p.waitForTimeout(180);
+  await shot(p,'female-silhouettes-walking');
  }
 });
