@@ -561,3 +561,75 @@ test('An existing ruin rescans a blocked bank while preserving its footprint and
  assert(fixed.near&&fixed.far&&fixed.short&&fixed.water>0,JSON.stringify(fixed));
  assert.deepEqual(errors,[]);
 });
+
+for(const mobile of [false,true])test('The restored watchtower moves and demolishes without losing its reward or quest on '+(mobile?'touch':'desktop'),{timeout:100000},async t=>{
+ const {p,errors}=await launch(t,mobile),act=l=>mobile?l.tap():l.click();
+ const base=await p.evaluate(()=>{
+  const d=riverRuin();
+  Object.assign(d,{restored:true,claimed:true});
+  S.progression={chapter:1,onboardingGraduated:true,tutorialDismissed:true,goals:Object.fromEntries(chapterGoals.map(q=>[q.id,true]))};
+  S.buildings.push({id:902,type:'civic',realm:'Overworld',hp:100,level:1,progress:1,x:0,z:0,rotation:0});
+  kingdomState().rank=1;villageMineStory().grandfathered=true;
+  S.r.gold=340;S.r.stone=70;S.r.wood=70;
+  window.focusDiscovery(d.id);renderUI();
+  return {id:d.id,x:d.x,z:d.z,plot:d.plot,gold:S.r.gold,done:rankRequirements(2).find(q=>q.text==='Complete Across the River')?.ok};
+ });
+ assert.equal(base.done,true);
+ const move=p.getByRole('button',{name:'Move watchtower',exact:true}), demolish=p.getByRole('button',{name:'Demolish watchtower',exact:true});
+ await act(move);
+ await p.waitForFunction(()=>mode==='ruinmove');
+ if(mobile)await act(p.locator('#touchBuildDock').getByRole('button',{name:'Cancel building',exact:true}));
+ else await p.keyboard.press('Escape');
+ assert.deepEqual(await p.evaluate(()=>{const d=riverRuin();return [mode,d.x,d.z,S.r.gold]}),[null,base.x,base.z,base.gold]);
+ await p.evaluate(()=>window.focusDiscovery(riverRuin().id));
+ await act(move);
+ if(mobile)await act(p.getByRole('button',{name:'Rotate blueprint',exact:true}));else await p.keyboard.press('r');
+ assert.equal(await p.evaluate(()=>rotation),1);
+ const site=await p.evaluate(()=>{
+  const original=riverRuin();
+  if(!canBuild('ruinmove',townPosition().x,townPosition().z))throw Error('central camp may not be overwritten');
+  for(let x=-19.5;x<=19.5;x++)for(let z=-19.5;z<=19.5;z++){
+   if(Math.hypot(x-original.x,z-original.z)<4||canBuild('ruinmove',x,z))continue;
+   const y=ground(x,z);
+   target=[x,y,z];distance=15;el=1.05;
+   const centre=placementScreenPoint({x,z});
+   const ray=rayGround(...centre),snap=placementPoint('ruinmove',ray);
+   if(!snap||snap.x!==x||snap.z!==z)continue;
+   return {x,z,centre};
+  }
+  throw Error('No reachable dry and level placement in the claimed plot');
+ });
+ if(mobile){
+  await p.touchscreen.tap(...site.centre);
+  await p.waitForFunction(q=>{const at=placementPoint('ruinmove',hover);return at?.x===q.x&&at?.z===q.z},site);
+  const confirm=p.locator('#touchBuildDock').getByRole('button',{name:'Move here',exact:true});
+  await confirm.waitFor();await act(confirm);
+ }else{
+  await p.mouse.click(...site.centre);
+ }
+ await p.waitForFunction(q=>riverRuin().x===q.x&&riverRuin().z===q.z,site);
+ assert.deepEqual(await p.evaluate(()=>{
+  const d=riverRuin(),saved=JSON.parse(localStorage.getItem(KEY)).discoveries.find(q=>q.id===d.id);
+  return [d.id,S.r.gold,saved.x,saved.z,saved.rotation,discoveries().filter(q=>q.riverRuin).length];
+ }),[base.id,base.gold,site.x,site.z,1,1]);
+ await act(demolish);
+ const confirmation=p.getByRole('dialog',{name:'Demolish the watchtower?',exact:true});
+ await confirmation.waitFor();
+ await act(confirmation.getByRole('button',{name:'Cancel',exact:true}));
+ assert.equal(await p.evaluate(()=>!!riverRuin().dismantled),false);
+ await act(demolish);
+ await act(confirmation.getByRole('button',{name:'Demolish watchtower',exact:true}));
+ assert.deepEqual(await p.evaluate(()=>{
+  const d=riverRuin();
+  window.confirmWatchtowerDemolition(); // stale/double activation must not pay or alter anything.
+  const saved=JSON.parse(localStorage.getItem(KEY)).discoveries.find(q=>q.id===d.id);
+  return [d.restored,d.dismantled,!!actionableRuin(d.id),S.r.gold,saved.dismantled,rankRequirements(2).find(q=>q.text==='Complete Across the River')?.ok];
+ }),[true,true,false,base.gold,true,true]);
+ await p.reload({waitUntil:'domcontentloaded'});
+ await p.locator('#loading.hidden').waitFor({state:'attached',timeout:30000});
+ assert.deepEqual(await p.evaluate(()=>{
+  speed=0;const d=riverRuin();
+  return [d.id,d.restored,d.dismantled,!!actionableRuin(d.id),S.r.gold,discoveries().filter(q=>q.riverRuin).length];
+ }),[base.id,true,true,false,base.gold,1]);
+ assert.deepEqual(errors,[]);
+});
