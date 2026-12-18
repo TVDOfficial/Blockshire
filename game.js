@@ -1384,6 +1384,8 @@ function builderApproachFree(w,b,p,peers){
 }
 function builderTick(w,dt){
  if(!workingBuilder(w)){clearBuildJob(w);return}
+ // A backup waiting for a verified next tile must not take an arbitrary crew slot.
+ if(w.priorityBuildId!=null&&bridgeHandoffs.get(w)?.tile.id===w.priorityBuildId)return;
  let jobs=buildings().filter(buildJob),peers=builderCrewPeers(w);
  if(!recoverWalker(w)){clearBuildJob(w);w.waitReason='Builder trapped · clear nearby land';return}
  if(w.buildFailureRevision!==navRevision){w.buildFailures={};w.buildFailureRevision=navRevision}
@@ -1410,7 +1412,15 @@ function builderTick(w,dt){
  }
  let bx=w.x,bz=w.z,arrived=walk(w,w.buildApproach,dt);if(Math.hypot(w.x-bx,w.z-bz)>.002)w.buildLastMove=S.elapsed;w.buildLastMove??=S.elapsed;if(!arrived||dist2(w,w.buildApproach)>.36){if(w.route===null||S.elapsed-w.buildLastMove>8){w.buildFailures[b.id]=S.elapsed+5;clearBuildJob(w);w.waitReason='Rechecking construction access';return}w.waitReason='Walking to '+specs[b.type].name;return}
  w.workingAt=S.elapsed;worldSound('hammer',w,.55);w.angle=Math.atan2(b.x-w.x,b.z-w.z);w.waitReason='Building '+specs[b.type].name;
- if(b.progress<1){let old=Math.floor(b.progress*12);b.progress=Math.min(1,b.progress+dt/constructionTime(b.type));if(Math.floor(b.progress*12)!==old)objectsDirty=true;if(b.progress>=1){finishBuilding(b);clearBuildJob(w)}}
+ if(b.progress<1){
+  let old=Math.floor(b.progress*12);b.progress=Math.min(1,b.progress+dt/constructionTime(b.type));
+  if(Math.floor(b.progress*12)!==old)objectsDirty=true;
+  if(b.progress>=1){
+   finishBuilding(b);clearBuildJob(w);
+   if(w.backupActive&&w.priorityBuildId===b.id&&isBridge(b.type))
+    bridgeHandoffs.set(w,{tile:b,until:S.elapsed+2});
+  }
+ }
  else if(b.upgrade){w.waitReason='Upgrading '+specs[b.type].name;let old=Math.floor(b.upgrade.progress*10);b.upgrade.progress=Math.min(1,b.upgrade.progress+dt/(constructionTime(b.type)*.8));if(Math.floor(b.upgrade.progress*10)!==old)objectsDirty=true;if(b.upgrade.progress>=1){finishUpgrade(b);clearBuildJob(w)}}
  else if(S.r.wood>=1&&S.r.stone>=1){let old=Math.floor(b.hp/10);b.hp=Math.min(100,b.hp+dt*8);if(Math.floor(b.hp/10)>old){S.r.wood--;S.r.stone--;objectsDirty=true}if(b.hp>=100)clearBuildJob(w)}
  if(!w.buildSite){w.waitReason=null;if(!walkable(w.x,w.z)){let p=accessibleApproaches(w,b)[0];if(p){w.x=p.x;w.z=p.z}}if(!buildings().some(buildJob))releaseBuilder(w);uiDirty=true}
@@ -7545,7 +7555,7 @@ window.setBackupPermission=(id,allowed)=>{let w=S.workers.find(w=>w.id===id);if(
 function backupSite(w,role){if(!JOB_RULES[role])return null;if(w.backupActive&&role===w.primaryRole){let b=jobBuildings(role,w.realm).find(b=>b.id===w.primaryWorkplaceId&&complete(b));if(b)return b}if(role===jobRole(w)&&assignedWorkplace(w))return assignedWorkplace(w);return chooseWorkplace(w,role)}
 function professionReady(w,role){if(!role||role==='Idle'||role==='Mayor')return false;let b=backupSite(w,role);if(JOB_RULES[role]&&!b&&!(role==='Miner'&&w.realm==='Overworld'&&!jobBuildings('Miner',w.realm).length))return false;if(role==='Miner'&&!b){let status=wildJobStatus(w,role);return storageGatherSpace(w,role)&&(status?status==='ready'||status==='checking'&&w.role===role:hasWildGathering(w,['stone','ore','redstone']))}if(['Woodcutter','Miner','Hauler','Forager','Farmer','Fisher','Herder','Carrier'].includes(role)&&!storageGatherSpace(w,role))return false;if(role==='Builder'){let g=governance(),crew=localAdults(),cap=Math.max(1,Math.ceil(crew.length*.15));if(!w.backupManual&&g.policies.roles&&w.role!=='Builder'&&crew.filter(workingBuilder).length>=cap)return false;if(!w.backupManual&&g.policies.roles&&w.role==='Woodcutter'&&S.r.wood<mayorTimberReserve(crew))return false;return buildings().some(b=>buildJob(b)&&workers().filter(q=>q!==w&&workingBuilder(q)&&q.buildSite===b.id).length<builderCrewLimit(b)&&(w.buildFailures?.[b.id]||0)<=S.elapsed)}if(role==='Woodcutter'||role==='Forager'){let status=wildJobStatus(w,role);if(status)return status==='ready'||status==='checking'&&w.role===role;return role==='Woodcutter'?makeNodes(R()).some(n=>n.type==='wood'&&validNode(n))||buildings().some(b=>b.type==='treefarm'&&complete(b)&&farmTreeStage(b)===3):makeNodes(R()).some(n=>n.type==='food'&&validNode(n))}if(role==='Hauler')return b&&mineCart(b).state==='ready';if(role==='Smith')return smithNeedsProduction()&&(can({wood:2})||can({ore:2,wood:1}));if(role==='Firefighter')return buildings().some(b=>b.hp>0&&b.fire>0);if(['Guard','Archer'].includes(role))return activeHostiles(w.realm);if(RECIPES[role])return can(RECIPES[role].input);return true}
 function switchBackup(w,role,returning=false){if(!returning&&(primaryGuard(w)||role==='Guard'))return false;let old=w.role,primary=w.primaryRole||jobRole(w),reserved=w.primaryWorkplaceId??w.workplaceId,site=backupSite(w,role);if(JOB_RULES[role]&&!site&&!returning&&!(role==='Miner'&&w.realm==='Overworld'&&!jobBuildings('Miner',w.realm).length))return false;if(!setRole(w,role,true,true))return false;w.primaryRole=primary;w.workplaceId=site?.id??null;w.backupActive=!returning;w.primaryWorkplaceId=returning?null:reserved;w.backupNext=S.elapsed+18;delete w.backupBlockedSince;delete w.backupReadySince;clearWorkerRoute(w);debugLog('game',w.name+' switched '+old+' → '+role,{worker:w.id,primary,backup:w.backupRole,returning});return true}
-const priorityBuildSearch=new WeakMap(),priorityBuildPoll=new WeakMap();
+const priorityBuildSearch=new WeakMap(),priorityBuildPoll=new WeakMap(),bridgeHandoffs=new WeakMap();
 function assignedRuin(w){return discoveries().some(d=>d.realm===w.realm&&d.work?.crew?.includes(w.id))}
 function constructionStaffFree(w){
  return builderFree(w)&&w.realm===R()&&w.phase!=='return'&&walkable(w.x,w.z)&&!assignedRuin(w);
@@ -7594,8 +7604,13 @@ function exhaustedPrimaryRoute(w,b){
  return scan?.state===S&&scan.returning&&scan.revision===navRevision&&scan.done&&
   scan.entries.some(e=>e.b.id===b.id)&&dist2(w,scan.start)<=1.25&&S.elapsed<scan.retry;
 }
-function checkPriorityBuild(w,returning=false){
- const key=R(),jobs=openPriorityBuildSites(w,returning).sort((a,b)=>(b.priority||0)-(a.priority||0)||dist2(w,a)-dist2(w,b)||a.id-b.id);
+function checkPriorityBuild(w,returning=false,previousTile=null){
+ const key=R(),order=previousTile?.bridgeOrder?.[0];
+ let jobs=openPriorityBuildSites(w,returning);
+ // Old saves without a line ID can continue on an adjacent bridge tile.
+ if(previousTile)jobs=jobs.filter(b=>isBridge(b.type)&&b.progress<1&&
+  (order!=null?b.bridgeOrder?.[0]===order:b.bridgeOrder==null&&dist2(previousTile,b)===1));
+ jobs.sort((a,b)=>(b.priority||0)-(a.priority||0)||dist2(w,a)-dist2(w,b)||a.id-b.id);
  if(!jobs.length){priorityBuildSearch.delete(w);return null}
  const ids=jobs.map(b=>b.id).join('|');
  let scan=priorityBuildSearch.get(w);
@@ -7612,6 +7627,8 @@ function checkPriorityBuild(w,returning=false){
   const p=entry.points[scan.round];
   if(p){
    actor.buildSite=b.id;
+   // Most next approaches are one step along the newly walkable deck.
+   if(previousTile&&!scan.pending&&directManualPath(actor,p))return {b,p,res:{route:[p],final:true}};
    const pending=scan.pending??={land:{},board:{},leave:{}};
    if(!pending.landFailed){
     const res=verifyPriorityBuildLeg(pending.land,actor,p);
@@ -7649,10 +7666,22 @@ function usePriorityBackupBuilder(w,primary){
  return true
 }
 function startVerifiedBuild(w,{b,p,res},temporary=false){
+ bridgeHandoffs.delete(w);
  priorityBuildSearch.delete(w);
  if(temporary)w.priorityBuildId=b.id;
  w.buildSite=b.id;w.buildApproach=p;w.buildRouteRevision=navRevision;w.buildLastMove=S.elapsed;
  if(res){w.route=res.route.map(q=>({...q}));w.routeKey=routeKeyFor(p);w.routePartial=!res.final;w.routeRetry=S.elapsed+1.4}
+}
+function continueBackupBridge(w,primary,{tile,until}){
+ if(!workingBuilder(w)||!w.backupManual||!constructionStaffFree(w)||tile.realm!==R()||
+    tile.id!==w.priorityBuildId||primary==='Firefighter'&&buildings().some(b=>b.hp>0&&b.fire>0))return false;
+ const choice=checkPriorityBuild(w,false,tile);
+ if(choice){startVerifiedBuild(w,choice,true);return true}
+ // Finishing a tile invalidates navigation. Bound only this pending route check.
+ const scan=priorityBuildSearch.get(w);
+ if(!scan||scan.done||S.elapsed>=until)return false;
+ w.waitReason='Finding access to '+specs[tile.type].name;
+ return true
 }
 function returnPrimaryBuilder(w){
  if(!constructionStaffFree(w)||['Guard','Archer'].includes(w.role)&&activeHostiles(w.realm)||
@@ -7672,6 +7701,9 @@ function backupProfessionTick(w){if(w.foodRelief)return;if(guardBackupConflict(w
 if(w.priorityBuildId!=null){
  const site=buildings().find(b=>b.id===w.priorityBuildId);
  if(w.backupActive&&w.role==='Builder'&&w.backupRole==='Builder'&&site&&w.buildSite===site.id&&queuedConstruction(site)&&buildJob(site))return;
+ const handoff=bridgeHandoffs.get(w);
+ if(handoff&&continueBackupBridge(w,primary,handoff))return;
+ bridgeHandoffs.delete(w);
  delete w.priorityBuildId;clearBuildJob(w);
  if(w.backupActive&&w.role==='Builder')switchBackup(w,primary,true);
  return

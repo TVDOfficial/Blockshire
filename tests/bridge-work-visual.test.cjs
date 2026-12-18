@@ -64,6 +64,89 @@ async function fitCrossing(p,touch){
   renderUI();return {cells,lo,hi,dir,width,cx:(lanes[0]+lanes.at(-1))/2}
  },touch)
 }
+async function queueBackupBridge(p){
+ const {cells}=await fitCrossing(p,false);
+ return p.evaluate(cells=>{
+  const w=S.workers[0];
+  setRole(w,'Woodcutter');window.setBackupRole(w.id,'Builder');
+  mode='bridge';
+  lineDraw={type:mode,realm:R(),start:cells[0],last:cells.at(-1),cells:new Map(cells.map(c=>[c.x+','+c.z,c]))};
+  const check=lineCheck(),wood=S.r.wood;
+  if(check.err)throw Error(check.err);
+  window.buildDrawnLine();resetTools();
+  return {count:cells.length,paid:wood-S.r.wood,remaining:S.r.wood};
+ },cells)
+}
+
+for(const touch of [false,true])test('Backup Builder keeps the bridge uniform through the paid line on '+(touch?'phone':'desktop'),async t=>{
+ const {p,errors}=await launch(t,touch),order=await queueBackupBridge(p);
+ assert.ok(order.count>3);
+ assert.equal(order.paid,order.count*3);
+ const result=await p.evaluate(async count=>{
+  const w=S.workers[0],changes=[],sites=buildings().filter(b=>isBridge(b.type));
+  let finished,away=false;
+  for(let i=0;i<1400;i++){
+   const before=sites.map(b=>b.progress),approach=w.buildApproach;
+   S.elapsed+=.08;workerTick(w,.08);
+   const built=S.roads.length;
+   // actor() chooses the work cap and bib directly from w.role.
+   if(changes.at(-1)?.role!==w.role)changes.push({role:w.role,built,at:i});
+   const spot=w.buildApproach||approach;
+   if(sites.some((b,j)=>b.progress>before[j]&&(!spot||dist2(w,spot)>.36)))away=true;
+   if(built===count){
+    finished??=i;
+    if(w.role==='Woodcutter')break;
+   }
+   if(i%4===0)await new Promise(resolve=>setTimeout(resolve,10));
+  }
+  return {changes,away,finished,built:S.roads.length,wood:S.r.wood,
+   roles:[w.primaryRole,w.backupRole,!!w.backupActive,w.priorityBuildId??null]};
+ },order.count);
+ assert.deepEqual(result.changes.map(c=>c.role),['Woodcutter','Builder','Woodcutter'],JSON.stringify(result));
+ assert.equal(result.built,order.count);
+ assert.equal(result.changes.at(-1).built,order.count);
+ assert.ok(result.changes.at(-1).at-result.finished<=1);
+ assert.equal(result.away,false);
+ assert.equal(result.wood,order.remaining);
+ assert.deepEqual(result.roles,['Woodcutter','Builder',false,null]);
+ assert.deepEqual(errors,[]);
+});
+
+for(const reason of ['cancelled','assigned','blocked'])test('Backup Builder releases a pending bridge handoff when '+reason,async t=>{
+ const {p,errors}=await launch(t),order=await queueBackupBridge(p);
+ await p.waitForFunction(()=>{
+  for(let i=0;i<4;i++){
+   S.elapsed+=.08;workerTick(S.workers[0],.08);
+   if(S.roads.length)return true;
+  }
+ },null,{polling:20,timeout:15000});
+ const result=await p.evaluate(async reason=>{
+  // Keep just the far bank of the same order, separated by an unbridged river.
+  const w=S.workers[0],far=S.buildings.at(-1);
+  S.buildings=[far];navRevision++;
+  const tick=()=>{S.elapsed+=.08;workerTick(w,.08)};
+  tick();
+  const pending=workingBuilder(w)&&w.buildSite==null;
+  if(reason==='cancelled'){S.buildings=[];navRevision++}
+  if(reason==='assigned'){
+   const other=newWorker(22);S.workers.push(other);setRole(other,'Builder');other.buildSite=far.id;
+  }
+  let ticks=0;
+  while(w.backupActive&&ticks<40){
+   tick();ticks++;
+   if(ticks%3===0)await new Promise(resolve=>setTimeout(resolve,10));
+  }
+  return {pending,ticks,role:w.role,progress:far.progress,wood:S.r.wood,built:S.roads.length};
+ },reason);
+ assert.ok(result.pending);
+ assert.ok(result.ticks<=(reason==='blocked'?26:1),JSON.stringify(result));
+ assert.equal(result.role,'Woodcutter');
+ assert.equal(result.progress,0);
+ assert.equal(result.wood,order.remaining);
+ assert.equal(result.built,1);
+ assert.deepEqual(errors,[]);
+});
+
 async function proofShot(p,plan,name){
  if(!process.env.BRIDGE_WORK_EVIDENCE)return;
  await p.evaluate(({lo,hi,cx,dir})=>{
