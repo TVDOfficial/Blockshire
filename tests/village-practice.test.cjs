@@ -51,7 +51,7 @@ for(const mobile of [false,true])test('optional village projects follow the stor
  const {p,errors}=await launch(t,mobile);
  await p.evaluate(()=>{openObjectives()});
  await p.getByRole('button',{name:'Optional village quests',exact:true}).waitFor({state:'hidden'});
- await p.evaluate(()=>{S.r.wood=storageCapacity();window.selectTownCore();openObjectives()});
+ await p.evaluate(()=>{S.r.wood=storageAutoCap('wood');window.selectTownCore();openObjectives()});
  await p.getByRole('button',{name:'Optional village quests',exact:true}).click();
  const d=p.getByRole('heading',{name:'Village projects'});
  await d.waitFor();
@@ -82,17 +82,17 @@ for(const mobile of [false,true])test('optional village projects follow the stor
  assert.equal(stages.scattered.paths,false);assert.equal(stages.farm.paths,true);
  assert.equal(stages.farm.fishing,false);assert.equal(stages.off.fishing,true);
  assert.equal(stages.off.grinder,false);assert.equal(stages.on.grinder,true);
- assert.deepEqual(Object.values(stages.on),[true,true,true,true]);
+ assert.deepEqual(stages.on,{storage:true,treefarm:false,paths:true,fishing:true,grinder:true});
  assert.equal(stages.stored.villagePractice_paths,true);assert.equal(stages.stored.villagePractice_grinder,true);
  assert.equal(stages.story.defence,undefined);assert.deepEqual(errors,[]);
 });
 
-const getOffer=p=>p.evaluate(()=>({
- used:storageUsed(),free:storageFree(),cap:storageCapacity(),quest:activeQuest()?.id,chapter:chapterIndex(),
+const getOffer=(p,material='wood')=>p.evaluate(material=>({
+ used:storageUsed(),free:storageIntakeFree(material),materialCap:storageAutoCap(material),cap:storageCapacity(),foodRoom:storageIntakeFree('food'),gold:S.r.gold,stock:S.r[material]||0,quest:activeQuest()?.id,chapter:chapterIndex(),
  cottage:!!S.progression.goals.cottage,farmLock:techLocked('farm'),storageLock:techLocked('storage'),
  offer:!!S.progression.journal?.villagePractice_storageOffered,seen:!!S.progression.journal?.villagePractice_storageSeen,
  done:!!S.progression.journal?.villagePractice_storage,log:(S.diagnosticLog||[]).filter(x=>x.message==='Optional quest offered: Build Storage').length
-}));
+}),material);
 async function evidence(p,name){
  if(!process.env.BLOCKSHIRE_EVIDENCE)return;
  await fs.mkdir(process.env.BLOCKSHIRE_EVIDENCE,{recursive:true});
@@ -106,7 +106,7 @@ for(const touch of [false,true])test('one genuine full delivery offers an attain
   // Clearing the obstacle is already complete in this starter fixture. A
   // real placement changes navigation, so don't depend on today's best obstacle.
   S.progression.goals.clearObstacle=true;
-  S.harvest=1;S.time=12;S.r.wood=storageCapacity()-1-28;S.r.stone=20;S.r.food=8;
+  S.harvest=1;S.time=12;S.r.wood=storageAutoCap('wood')-1;S.r.stone=20;S.r.food=8;
   window.gameHUD?.hidePanels();renderUI();
  });
  const before=await getOffer(p),tracker=p.locator('[data-storage-quest="tracker"]');
@@ -119,14 +119,14 @@ for(const touch of [false,true])test('one genuine full delivery offers an attain
   renderUI();
   return {ok,receipt,alert:villageAlerts()[0][0]};
  });
- assert.deepEqual(fill,{ok:true,receipt:{gains:{wood:1},discarded:{}},alert:'Storage full'});
+ assert.deepEqual(fill,{ok:true,receipt:{gains:{wood:1},discarded:{}},alert:'A material store is full'});
  await tracker.waitFor();
  assert.ok(await tracker.evaluate(e=>{
   const b=e.getBoundingClientRect(),t=document.elementFromPoint(b.left+b.width/2,b.top+b.height/2);
   return b.height>=44&&t?.closest('[data-storage-quest="tracker"]')===e&&b.top>=document.querySelector('.top').getBoundingClientRect().bottom-1
  }));
  const full=await getOffer(p);
- assert.equal(full.free,0);assert.equal(full.offer,true);assert.equal(full.log,1);
+ assert.equal(full.free,0);assert.ok(full.foodRoom>0);assert.equal(full.offer,true);assert.equal(full.log,1);
  assert.equal(full.quest,before.quest);assert.equal(full.farmLock,before.farmLock);assert.equal(full.storageLock,'');
  await evidence(p,touch?'touch-first-full-quest':'desktop-first-full-quest');
  // Clearing a little room and reloading must not silently drop the optional project.
@@ -166,7 +166,7 @@ for(const touch of [false,true])test('one genuine full delivery offers an attain
   const b=buildings().find(b=>b.type==='storage'&&b.x===x&&b.z===z);
   return {id:b?.id,progress:b?.progress,wood:S.r.wood,stone:S.r.stone,duplicate:buildLimit('storage'),cap:storageCapacity()};
  },site);
- assert.ok(queued.id&&queued.progress<1);assert.equal(queued.cap,before.cap);assert.match(queued.duplicate,/limit: 1/i);
+ assert.ok(queued.id&&queued.progress<1);assert.equal(queued.cap,before.cap);assert.equal(await p.evaluate(()=>storageAutoCap('wood')),before.materialCap);assert.match(queued.duplicate,/limit: 1/i);
  assert.equal(site.wood-queued.wood,18);assert.equal(site.stone-queued.stone,5);
  await p.evaluate(()=>{openObjectives()});
  await act(p.locator('[data-storage-quest="journal"]'));
@@ -178,11 +178,11 @@ for(const touch of [false,true])test('one genuine full delivery offers an attain
   finishBuilding(b);renderUI();saveGame(true);
  },queued.id);
  const finished=await getOffer(p);
- assert.equal(finished.done,true);assert.equal(finished.cap,before.cap+750);assert.equal(finished.quest,before.quest);
+ assert.equal(finished.done,true);assert.equal(finished.cap,before.cap+750);assert.equal(finished.materialCap,before.materialCap+540);assert.equal(finished.quest,before.quest);
  // Full again after the original project, even if the original depot is gone.
  await p.evaluate(id=>{
   S.buildings=S.buildings.filter(b=>b.id!==id);
-  S.r.wood=storageCapacity();renderUI();openObjectives();
+  S.r.wood=storageAutoCap('wood');renderUI();openObjectives();
  },queued.id);
  assert.equal(await p.locator('[data-storage-quest="journal"]').count(),0);
  assert.equal((await getOffer(p)).log,1);
@@ -193,11 +193,12 @@ for(const touch of [false,true])test('one genuine full delivery offers an attain
 
 for(const alreadyDone of [false,true])test('pre-feature full save '+(alreadyDone?'with a completed project does not repeat it':'persists the new offer and exposes it with the tracker hidden'),async t=>{
  const seed=structuredClone(require('./fixtures/town-hall-supplies.json'));
- seed.r={wood:275,stone:20,food:5,gold:60};seed.time=12;seed.diagnosticLog=[];seed.storageOverflow={};seed.events=[];seed.trader=null;
+ // Level-one Town Hall grants 216 Auto Wood capacity; legacy save has no per-material settings.
+ seed.r={wood:216,stone:20,food:5,gold:60};seed.time=12;seed.diagnosticLog=[];seed.storageOverflow={};seed.events=[];seed.trader=null;
  if(alreadyDone)seed.progression.journal.villagePractice_storage=true;
  const {p,errors}=await launch(t,true,{seed,hidden:true,viewport:{width:320,height:568}});
  const s=await getOffer(p);
- assert.equal(s.free,0);assert.equal(s.offer,!alreadyDone);assert.equal(s.log,alreadyDone?0:1);
+ assert.equal(s.free,0);assert.ok(s.foodRoom>0);assert.equal(s.offer,!alreadyDone);assert.equal(s.log,alreadyDone?0:1);
  assert.equal(await p.locator('#questGuide').isVisible(),false);
  const badge=p.locator('#questTrackerToggle');
  assert.equal(await badge.evaluate(b=>b.classList.contains('storage-quest-unread')),!alreadyDone);
@@ -218,19 +219,19 @@ for(const alreadyDone of [false,true])test('pre-feature full save '+(alreadyDone
 test('an oversized trader purchase with free capacity is not a full-storage quest',async t=>{
  const {p,errors}=await launch(t);
  await p.evaluate(()=>{
-  S.time=12;S.r.wood=storageCapacity()-11;S.r.food=8;S.r.gold=120;
+  S.time=12;S.r.stone=storageAutoCap('stone')-3;S.r.food=8;S.r.gold=120;
   S.trader={id:909,phase:'trading',realm:'Overworld',name:'Fixture trader',x:3,z:3};
   renderUI();
  });
- const before=await getOffer(p);
+ const before=await getOffer(p,'stone');
  assert.equal(before.free,3);assert.equal(before.offer,false);
  // Enter the existing merchant window in the fixture; the purchase itself is a trusted click.
  await p.evaluate(()=>openTrader());
  await p.getByRole('button',{name:'Buy',exact:true}).first().click();
  const stone=p.locator('#dialog .row.line').filter({hasText:'Buy 10 stone'}).getByRole('button',{name:'Buy',exact:true});
  await stone.click();
- await p.getByText('Not enough storage space for this purchase.',{exact:true}).waitFor();
- const after=await getOffer(p);
- assert.equal(after.free,before.free);assert.equal(after.offer,false);assert.equal(after.log,0);
+ await p.getByText('Not enough room for that material in storage.',{exact:true}).waitFor();
+ const after=await getOffer(p,'stone');
+ assert.equal(after.free,before.free);assert.equal(after.gold,before.gold);assert.equal(after.stock,before.stock);assert.equal(after.offer,false);assert.equal(after.log,0);
  assert.deepEqual(errors,[]);
 });

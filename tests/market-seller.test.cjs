@@ -72,13 +72,15 @@ test('Old trader visit, competing sellers and mayor envoy share a persistent cap
   const seller=init(501,'Market Seller'),seller2=init(502,'Market Seller'),seller3=init(503,'Market Seller'),envoy=init(504,'Idle'),mayor=init(505,'Mayor');
   S.workers=[seller,seller2,seller3,envoy,mayor];
   const building=(id,type,x)=>({id,type,x,z:4,realm:'Overworld',level:3,hp:100,progress:1});
-  S.buildings=[building(901,'market',3),building(902,'windmill',9),building(903,'bakery',15)];
+  S.buildings=[building(901,'market',3),building(902,'windmill',9),building(903,'bakery',15),{...building(904,'warehouse',21),level:1}];
   kingdomState().rank=4;let g=governance();g.mayorId=mayor.id;g.policies.storage=true;
   // Historical saves had no auto-sale ledger on their existing trader.
   S.trader={id:612,phase:'trading',realm:'Overworld',x:0,z:2};
   S.r={wood:100,stone:12,food:10,grain:wheatReserve()+6,gold:40};
-  // Simulate a genuinely full warehouse without adding sale-eligible goods.
-  S.r.cloth=storageCapacity();
+  // Fill the independent Cloth store without adding sale-eligible goods.
+  S.r.cloth=storageAutoCap('cloth');
+  const clothRoom=storageIntakeFree('cloth'),woodRoom=storageIntakeFree('wood'),initialCloth=S.r.cloth;
+  const otherPressure=Math.max(...Object.keys(S.r).filter(k=>k!=='cloth'&&storedResource(k)).map(k=>(S.r[k]||0)/storageAutoCap(k)));
   const initialGold=S.r.gold,initialUsed=storageUsed(),food=S.r.food;
   const rawWheat=wheatReserve();envoy.storageSale={};
   const trace=[]; const note=w=>trace.push({id:w.id,status:workerStatus(w),r:{...S.r},cap:autoSaleCount(),wheat:wheatReserve(),mayor:electedMayor()?.id,policy:governance().policies.storage});
@@ -102,9 +104,10 @@ test('Old trader visit, competing sellers and mayor envoy share a persistent cap
   const manualFloorHeld=gold===S.r.gold&&S.r.grain===rawWheat;
   S.trader={id:613,phase:'trading',realm:'Overworld',x:0,z:2};S.r.wood=90;
   storageTradeWorker(reloadedThird,0);
-  return {trace,food:S.r.food,foodBefore:food,initialGold,gold,initialUsed,savedCount,sellerStatus,capped,saleOnly,stopped,notDuplicated,manualFloorHeld,next:autoSaleCount(),nextGold:S.r.gold};
+  return {trace,clothRoom,woodRoom,initialCloth,otherPressure,cloth:S.r.cloth,food:S.r.food,foodBefore:food,initialGold,gold,initialUsed,savedCount,sellerStatus,capped,saleOnly,stopped,notDuplicated,manualFloorHeld,next:autoSaleCount(),nextGold:S.r.gold};
  });
  assert.equal(check.food,check.foodBefore);
+ assert.equal(check.clothRoom,0);assert.ok(check.woodRoom>0);assert.ok(check.otherPressure<.72);assert.equal(check.cloth,check.initialCloth);
  assert.equal(check.savedCount,3,JSON.stringify(check));
  assert.match(check.sellerStatus,/Sold.*gold/);
  assert.match(check.capped,/limit reached/);

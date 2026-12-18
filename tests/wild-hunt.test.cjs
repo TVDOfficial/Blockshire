@@ -135,7 +135,7 @@ test('Hunting never mutates full storage, herd transfers or penned/cosmetic anim
  const {p,errors}=await launch(t);
  const result=await p.evaluate(()=>{
   const a=animalList().find(v=>!v.pen&&wildHuntYield(v)),id=a.id;setRole(S.workers[0],'Idle');
-  selected={kind:'animal',id};S.r.food+=storageFree();
+  selected={kind:'animal',id};S.r.food+=storageFree('food');
   const before=S.r.food;
   const full=window.huntSelectedAnimal(),disabled=huntActionMarkup(a).includes('disabled');
   const roomUnchanged=before===S.r.food&&!S.cleared?.[id]&&animalList().some(v=>v.id===id);
@@ -175,7 +175,7 @@ test('No eligible adult cannot dispatch a hunt, and storage becoming full safely
  await p.evaluate(wid=>{const w=workers().find(v=>v.id===wid);w.carry=null;w.phase='seek';renderSelection(true)},state.worker);
  await btn.tap();
  const result=await p.evaluate(({id,worker})=>{
-  const w=workers().find(v=>v.id===worker);S.r.food+=storageFree();const stock=S.r.food;huntTick(w,.1);
+  const w=workers().find(v=>v.id===worker);S.r.food+=storageFree('food');const stock=S.r.food;huntTick(w,.1);
   return {cancelled:!w.huntOrder,untouched:stock===S.r.food,removed:!!S.cleared[id]};
  },state);
  assert.deepEqual(result,{cancelled:true,untouched:true,removed:false});assert.deepEqual(errors,[]);

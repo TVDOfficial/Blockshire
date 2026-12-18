@@ -43,19 +43,20 @@ async function boot(t,raw,device={viewport:{width:390,height:844},isMobile:true,
 for(const phone of [false,true])test('old-save carrying farmer unloads only what fits and rests · '+(phone?'touch':'desktop'),{timeout:45000},async t=>{
  const o=await boot(t,real,phone?undefined:{viewport:{width:1200,height:780}});
  const result=await o.page.evaluate(()=>{
-  const w=S.workers.find(w=>w.id===2),p=hallStorageApproaches()[0],cap=storageCapacity();
+  const w=S.workers.find(w=>w.id===2),p=hallStorageApproaches()[0];
   if(!p)throw new Error('fixture has no delivery approach');
   for(const k of Object.keys(S.r))if(storedResource(k))S.r[k]=0;
-  S.r.wood=cap-2;delete w.manualOrder;delete w.clearOrder;delete w.sleepState;S.time=10;
+  S.storageMaterialLimits={food:2};delete w.manualOrder;delete w.clearOrder;delete w.sleepState;S.time=10;
   Object.assign(w,{x:p.x,z:p.z,role:'Farmer',primaryRole:'Farmer',phase:'return',carry:{food:6}});
   clearWorkerRoute(w);w.routeKey=routeKeyFor(p);w.route=[];const old=dropPoint;dropPoint=()=>p;
   const before=S.harvest;try{workerTick(w,.1)}finally{dropPoint=old}
-  const after={carry:w.carry,food:S.r.food,free:storageFree(),credited:S.harvest-before,overflow:S.storageOverflow?.food||0};
-  workerTick(w,.1);selected={kind:'worker',id:w.id};renderSelection(true);
-  return {after,status:w.waitReason,target:w.target,paused:storagePause(w,.1),inspector:document.body.innerText.includes('Storage full · waiting for space')};
+  const after={carry:w.carry,food:S.r.food,free:storageFree('food'),credited:S.harvest-before,overflow:S.storageOverflow?.food||0,status:w.waitReason};
+  const task=workerTask(w);
+  const ready={...w,carry:null,phase:'seek',target:{id:'old-target'}};
+  return {after,paused:storagePause(ready,.1),target:ready.target,task};
  });
- A.deepEqual(result.after,{carry:null,food:2,free:0,credited:1,overflow:0});
- A.equal(result.status,'Storage full · waiting for space');A.equal(result.target,null);A.equal(result.paused,true);
+ A.deepEqual(result.after,{carry:{food:4},food:2,free:0,credited:1,overflow:0,status:'Material limit reached · waiting with supplies'});
+ A.equal(result.task.status,result.after.status);A.equal(result.task.blocked,true);A.equal(result.target,null);A.equal(result.paused,true);
  A.deepEqual(o.errors,[]);
 });
 
@@ -63,16 +64,16 @@ test('capacity excludes unfinished Storage but survives relocation; construction
  const o=await boot(t,real);
  const result=await o.page.evaluate(()=>{
   const start=storageCapacity();for(const k of Object.keys(S.r))if(storedResource(k))S.r[k]=0;
-  S.r.wood=start-5;S.r.stone=5;
-  const full=storageFree();pay(specs.storage.cost);
+  S.r.wood=Math.floor(start*.72);S.r.stone=Math.floor(start*.60);
+  const room=()=>[storageFree('wood'),storageFree('stone')],full=room();pay(specs.storage.cost);
   const b={id:999999,type:'storage',hp:100,progress:.55,realm:R(),level:1};S.buildings.push(b);
-  const unfinished=[storageCapacity(),storageFree()];
-  b.progress=1;const completed=storageCapacity();
-  b.progress=0;b.relocating=true;const moving=storageCapacity();
-  b.hp=0;const ruined=storageCapacity();
+  const unfinished=[storageCapacity(),...room()];
+  b.progress=1;const completed=[storageCapacity(),...room()];
+  b.progress=0;b.relocating=true;const moving=[storageCapacity(),...room()];
+  b.hp=0;const ruined=[storageCapacity(),...room()];
   return {start,full,unfinished,completed,moving,ruined};
  });
- const {start}=result;A.deepEqual(result,{start,full:0,unfinished:[start,23],completed:start+750,moving:start+750,ruined:start});
+ const {start}=result;A.deepEqual(result,{start,full:[0,0],unfinished:[start,18,5],completed:[start+750,558,455],moving:[start+750,558,455],ruined:[start,18,5]});
  A.deepEqual(o.errors,[]);
 });
 
@@ -80,7 +81,7 @@ test('parallel arrivals do not overfill; protected and inaccessible loads are re
  const o=await boot(t,real);
  const result=await o.page.evaluate(()=>{
   for(const k of Object.keys(S.r))if(storedResource(k))S.r[k]=0;
-  const cap=storageCapacity();S.r.stone=cap-3;
+  S.storageMaterialLimits={wood:2,food:1,stone:0,iron:0};
   const a={id:101,role:'Woodcutter',carry:{wood:2}},b={id:102,role:'Farmer',carry:{food:4}},ra={},rb={};
   depositCargo(a,null,ra);depositCargo(b,null,rb);
   const w=S.workers.find(w=>w.id===2),p=hallStorageApproaches()[0];delete w.sleepState;S.time=10;
@@ -94,10 +95,10 @@ test('parallel arrivals do not overfill; protected and inaccessible loads are re
   const protectedWorker={id:103,role:'Miner',deepMineCargo:true,carry:{stone:2,iron:1}},pr={};
   const protectedDone=depositCargo(protectedWorker,null,pr);
   const manual={id:104,role:'Forager',manualOrder:{id:1},carry:{food:3}},manualDone=depositCargo(manual,null,{});
-  return {ra,rb,used:storageUsed(),cap,blocked:w.waitReason,blockedCargo:w.carry,protectedDone,protectedCargo:protectedWorker.carry,manualDone,manualCargo:manual.carry};
+  return {ra,rb,used:storageUsed(),unloaded:{wood:S.r.wood,food:S.r.food,grain:S.r.grain,stone:S.r.stone,iron:S.r.iron||0},partial:b.carry,blocked:w.waitReason,blockedCargo:w.carry,protectedDone,protectedCargo:protectedWorker.carry,manualDone,manualCargo:manual.carry};
  });
- A.deepEqual(result.ra,{gains:{wood:2},discarded:{}});A.deepEqual(result.rb,{gains:{food:1},discarded:{food:3}});
- A.equal(result.used,result.cap);A.match(result.blocked,/route blocked/);A.deepEqual(result.blockedCargo,{food:6});
+ A.deepEqual(result.ra,{gains:{wood:2},discarded:{}});A.deepEqual(result.rb,{gains:{food:1},discarded:{}});A.deepEqual(result.partial,{food:3});
+ A.equal(result.used,4);A.deepEqual(result.unloaded,{wood:2,food:1,grain:1,stone:0,iron:0});A.match(result.blocked,/route blocked/);A.deepEqual(result.blockedCargo,{food:6});
  A.equal(result.protectedDone,false);A.deepEqual(result.protectedCargo,{stone:2,iron:1});
  A.equal(result.manualDone,false);A.deepEqual(result.manualCargo,{food:3});A.deepEqual(o.errors,[]);
 });
@@ -107,22 +108,22 @@ test('phone storage demolition previews exact losses, refuses stale figures, and
  const initial=await p.evaluate(()=>{
   speed=0;
   for(const k of Object.keys(S.r))if(storedResource(k))S.r[k]=0;
-  const cap=storageCapacity();S.r.wood=11;S.r.stone=cap+9;
+  const cap=storageCapacity(),woodCap=Math.floor(cap*.72),stoneCap=Math.floor(cap*.60);S.r.wood=woodCap+11;S.r.stone=stoneCap+9;
   const b={id:999,type:'storage',x:0,z:0,hp:100,progress:1,realm:R(),level:1};S.buildings.push(b);
-  selectBuilding(b.id);return {cap,wood:S.r.wood,stone:S.r.stone};
+  selectBuilding(b.id);return {woodCap,stoneCap,wood:S.r.wood,stone:S.r.stone};
  });
  const selector=p.getByRole('button',{name:'Demolish',exact:true});
  await selector.tap();let dialog=p.getByRole('dialog');
  A.match(await dialog.innerText(),/Wood × 11/);A.match(await dialog.innerText(),/Stone × 9/);
  await dialog.getByRole('button',{name:'Cancel',exact:true}).tap();
- A.deepEqual(await p.evaluate(()=>({exists:S.buildings.some(b=>b.id===999),wood:S.r.wood,stone:S.r.stone})),{exists:true,wood:11,stone:initial.stone});
+ A.deepEqual(await p.evaluate(()=>({exists:S.buildings.some(b=>b.id===999),wood:S.r.wood,stone:S.r.stone})),{exists:true,wood:initial.wood,stone:initial.stone});
  await p.evaluate(()=>selectBuilding(999));await selector.tap();
  await p.evaluate(()=>{S.r.stone++});
  await dialog.getByRole('button',{name:'Confirm',exact:true}).tap();
  A.match(await dialog.innerText(),/numbers changed/i);A.match(await dialog.innerText(),/Stone × 10/);
  A.equal(await p.evaluate(()=>S.buildings.some(b=>b.id===999)),true);
  await dialog.getByRole('button',{name:'Confirm',exact:true}).tap();
- A.deepEqual(await p.evaluate(()=>{window.confirmStorageRemoval();return {exists:S.buildings.some(b=>b.id===999),used:storageUsed(),wood:S.r.wood,stone:S.r.stone}}),{exists:false,used:initial.cap,wood:0,stone:initial.cap});
+ A.deepEqual(await p.evaluate(()=>{window.confirmStorageRemoval();return {exists:S.buildings.some(b=>b.id===999),used:storageUsed(),wood:S.r.wood,stone:S.r.stone}}),{exists:false,used:initial.woodCap+initial.stoneCap,wood:initial.woodCap,stone:initial.stoneCap});
  A.deepEqual(o.errors,[]);
 });
 test('desktop cancellation shows exact unrefunded construction costs, not false stock loss',{timeout:45000},async t=>{
@@ -206,18 +207,18 @@ test('phone storage demolition shows returned and unavailable salvage and confir
  const o=await boot(t,real),p=o.page;
  const cap=await p.evaluate(()=>{
   speed=0;for(const k of Object.keys(S.r))if(storedResource(k))S.r[k]=0;
-  const cap=storageCapacity();S.r.food=cap-1;
+  const base=storageCapacity(),cap={food:Math.floor(base*.66),wood:Math.floor(base*.72),stone:Math.floor(base*.60)};S.r.food=cap.food-1;S.r.wood=cap.wood-1;S.r.stone=cap.stone;
   S.buildings.push({id:990,type:'storage',x:0,z:0,hp:100,progress:1,realm:R(),level:1,paidCost:{wood:28,stone:12}});
   selectBuilding(990);return cap
  });
  const dialog=p.getByRole('dialog');await p.getByRole('button',{name:'Demolish',exact:true}).tap();
  let copy=await dialog.innerText();A.match(copy,/you’ll recover:[\s\S]*Wood × 1[\s\S]*won’t fit:[\s\S]*Wood × 1[\s\S]*Stone × 1/);
- await p.evaluate(()=>{S.r.food+=2});
+ await p.evaluate(()=>{S.r.food+=2;S.r.wood++});
  await dialog.getByRole('button',{name:'Confirm',exact:true}).tap();
  copy=await dialog.innerText();A.match(copy,/numbers changed/i);A.match(copy,/Food × 1/);A.match(copy,/No recovered materials fit/);
  A.equal(await p.evaluate(()=>S.buildings.some(b=>b.id===990)),true);
  await dialog.getByRole('button',{name:'Confirm',exact:true}).tap();
- A.deepEqual(await p.evaluate(()=>[S.buildings.some(b=>b.id===990),storageUsed(),S.r.food,S.r.wood,S.r.stone,S.storageOverflow?.wood||0]),[false,cap,cap,0,0,0]);
+ A.deepEqual(await p.evaluate(()=>[S.buildings.some(b=>b.id===990),storageUsed(),S.r.food,S.r.wood,S.r.stone,S.storageOverflow?.wood||0]),[false,cap.food+cap.wood+cap.stone,cap.food,cap.wood,cap.stone,0]);
  A.deepEqual(o.errors,[]);
 });
 test('known paid upgrades count only when completed; no legacy guess, free tier, or ruin refund',{timeout:45000},async t=>{

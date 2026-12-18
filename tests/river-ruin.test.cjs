@@ -167,7 +167,7 @@ for(const mobile of [false,true])test('Actual bank route, crew and '+(mobile?'sa
  assert.equal(initial.kind,mobile?'dismantle':'restore');assert.equal(initial.progress,0);assert.equal(initial.walking,'Walking to the ruin');assert(initial.worksite);
  const result=await p.evaluate(async salvage=>{
   const d=riverRuin(),w=S.workers[0];
-  if(salvage)S.r.stone+=storageFree();
+  if(salvage)S.r.stone+=storageFree('stone');
   let crossed=false;
   {
    // Advance simulation time, but use the real worker route and movement all the way.

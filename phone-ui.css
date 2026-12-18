@@ -346,3 +346,10 @@ html.unified-hud.phone-shell{
 body[data-hud-panel]:not([data-hud-panel="none"]) #questGuide .quest-optional-notice{display:none!important}
 
 .audio-track-row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;margin:8px 0}.audio-track-row p{margin:0;overflow-wrap:anywhere}#audioSettingsPanel .audio-track-row button{min-height:44px}
+
+#dialog[data-window=storage-limits] .storage-cap-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+#dialog[data-window=storage-limits] .storage-cap-row{min-width:0;display:grid;grid-template-columns:minmax(0,1fr) minmax(72px,28%);align-items:center;gap:8px;padding:8px;border:1px solid #40534a;border-radius:8px}
+#dialog[data-window=storage-limits] .storage-cap-row label{color:#f3f5e8;font-weight:700;margin:0}
+#dialog[data-window=storage-limits] .storage-cap-row span,#dialog[data-window=storage-limits] .storage-cap-row small{display:block}
+#dialog[data-window=storage-limits] .storage-cap-row input{width:100%;min-width:0;box-sizing:border-box;margin:0;min-height:38px}
+@media(max-width:640px){#dialog[data-window=storage-limits] .storage-cap-list{grid-template-columns:minmax(0,1fr)}}

@@ -10,14 +10,15 @@ const {chromium}=require('playwright');
 const app=path.resolve(process.env.BLOCKSHIRE_DIR||path.join(__dirname,'..'));
 const blocked=process.env.BLOCKSHIRE_STORAGE_BASELINE==='1';
 const real=JSON.parse(fs.readFileSync(process.env.BLOCKSHIRE_STORAGE_REPLAY||path.join(__dirname,'fixtures/town-hall-supplies.json'),'utf8'));
-const types={'.html':'text/html','.js':'text/javascript','.css':'text/css','.svg':'image/svg+xml'};
+const types={'.html':'text/html','.js':'text/javascript','.css':'text/css','.svg':'image/svg+xml','.mp3':'audio/mpeg'};
 const files=/^[a-z0-9-]+\.(?:html|js|css|svg)$/i;
+const soundtrack=/^music\/(?:across-the-meadow|embers-in-the-hall|lanterns-by-the-river|morning-at-the-mill)\.mp3$/;
 const supplyIds=[2,3];
 let server,browser,origin;
 test.before(async()=>{
  server=http.createServer((req,res)=>{
   const f=new URL(req.url,'http://127.0.0.1').pathname.slice(1)||'index.html';
-  if(req.method!=='GET'||(f!=='pathfinding.worker.js'&&!files.test(f)))return res.writeHead(404).end();
+  if(req.method!=='GET'||(f!=='pathfinding.worker.js'&&!files.test(f)&&!soundtrack.test(f)))return res.writeHead(404).end();
   try{
    const file=fs.readFileSync(path.join(app,f));
    res.writeHead(200,{'Content-Type':types[path.extname(f)],'Cache-Control':'no-store'}).end(file);
@@ -53,6 +54,7 @@ const read=page=>page.evaluate(()=>{
  return {
   speed,live:!document.hidden,allowed:simulationAllowed(),isFallback:routeWorkerBroken,
   elapsed:S.elapsed,day:S.day,r:{...S.r},storage:[storageUsed(),storageCapacity()],
+  materialRoom:typeof storageIntakeFree==='function'?Object.fromEntries(['wood','food','grain'].map(k=>[k,storageIntakeFree(k)])):null,
   roles:S.workers.map(w=>[w.id,w.role]), mayor:S.governance.mayorId,preset:S.governance.preset,
   plots:S.owned.Overworld.slice(),roads:S.roads.map(r=>[r.realm,r.type,r.x,r.z]), buildings:S.buildings.map(b=>[b.id,b.type,b.x,b.z,b.level,b.progress]),
   payloads:S.workers.filter(w=>[2,3].includes(w.id)).map(w=>({id:w.id,carry:w.carry,x:w.x,z:w.z,reason:w.waitReason,last:w.lastDeliveryAt,distance:w.walkDistance||0})),
@@ -123,7 +125,7 @@ for(const disable of [false,true]){
  test('recorded Day 5 cargo · '+(disable?'no path Worker':'normal path Worker'),{timeout:70000},async t=>{
   const o=await boot(t,real,disable),start=await read(o.page);
   A.equal(start.freeChest,0);A.equal(start.hall,13);
-  A.ok(start.storage[0]<start.storage[1]);
+  if(start.materialRoom){A.ok(start.materialRoom.food>=6);A.ok(start.materialRoom.wood>=7);A.ok(start.materialRoom.grain>=3)}else A.ok(start.storage[0]<start.storage[1]);
   A.equal(start.speed,1);A.equal(start.allowed,true);
   if(blocked){
    // Observe the actual old hang at ordinary speed without failing a successful diagnostic.
@@ -131,7 +133,7 @@ for(const disable of [false,true]){
    await pause(o.page);
    const end=await read(o.page);
    A.deepEqual(end.payloads.map(w=>[w.id,w.carry,w.reason]),[
-     [2,{food:6},'Storage route blocked · clear a path or bridge'],[3,{wood:7},'Storage route blocked · clear a path or bridge']
+     [2,{food:6},'Storage route blocked · retrying'],[3,{wood:7},'Storage route blocked · retrying']
    ]);
    A.deepEqual(end.drops,[]);
    A.deepEqual([...new Set(end.rejected.map(e=>e.id))].sort(),supplyIds);
