@@ -304,3 +304,37 @@ html.unified-hud.phone-shell{
 .dialog[data-window="chronicle"] .chronicle-day ul{padding-left:20px;margin:0}
 .dialog[data-window="chronicle"] .chronicle-day li{margin:4px 0;overflow-wrap:anywhere}
 @media(max-width:560px){.dialog[data-window="chronicle"] .chronicle-grid{grid-template-columns:1fr;gap:8px}.dialog[data-window="chronicle"] .chronicle-switch{padding:4px 10px}}
+
+/* Regional scout planning and status */
+#dialog[data-window=regional-world] .scout-layout{display:grid;gap:12px;grid-template-columns:minmax(240px,1fr) minmax(0,1fr);align-items:start}
+#dialog[data-window=regional-world] .scout-layout section{min-width:0;padding:12px;border:1px solid #40534a;border-radius:12px;background:#203129}
+#dialog[data-window=regional-world] .scout-layout h3{margin:0 0 8px}
+#dialog[data-window=regional-world] .scout-layout p{margin:6px 0;font-size:.86rem}
+.scout-orders{grid-column:1;grid-row:1}.scout-map{grid-column:2;grid-row:1 / span 2}.scout-active{grid-column:1;grid-row:2}.scout-report{grid-column:1 / -1}
+#dialog[data-window=regional-world] #scoutCandidate{width:100%;min-height:38px;margin:4px 0 8px}
+#dialog[data-window=regional-world] fieldset{padding:0;margin:0;min-width:0;border:0}
+#dialog[data-window=regional-world] legend{padding:0;margin-bottom:4px;font-weight:700}
+.scout-compass{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;max-width:250px}
+#dialog[data-window=regional-world] .scout-compass label{position:relative;margin:0;cursor:pointer}
+.scout-compass input{position:absolute;width:1px;height:1px;opacity:0}
+.scout-compass label span,.scout-rose{display:grid;place-items:center;min-height:35px;border-radius:7px}
+.scout-compass label span{border:1px solid #4d6354;background:#2b4135;color:#f2f4e9;font-weight:700}
+.scout-compass label small{position:absolute;top:2px;right:4px;font-size:.7rem}
+.scout-compass input:checked+span{background:#cbb170;border-color:#e5d29c;color:#182820}
+.scout-compass input:focus-visible+span{outline:2px solid #f0d382;outline-offset:2px}
+.scout-compass input:disabled+span{opacity:.55;cursor:not-allowed}.scout-rose{color:#acbe98}
+#dialog[data-window=regional-world] .scout-submit,.scout-card{display:flex;gap:8px;justify-content:space-between;align-items:center}
+#dialog[data-window=regional-world] .scout-submit{margin-top:9px}
+.scout-submit small,.scout-card small{display:block}.scout-submit small{font-size:.8rem}
+.scout-card{padding:8px 0;border-bottom:1px solid #40534a}
+#dialog[data-window=regional-world] .scout-card button,#dialog[data-window=regional-world] #scoutSend{margin:0;min-height:36px;flex-shrink:0}
+.scout-chart{width:100%;background:#253b36;border-radius:8px}.scout-chart text{text-anchor:middle;fill:#e2e8d8;font-size:10px}
+#dialog[data-window=regional-world] .scout-report ul{padding:0 0 0 16px;margin:0 0 8px}
+#dialog[data-window=regional-world] .scout-report li{margin:4px 0}
+#people .people-scout-status:not([hidden]){margin-top:4px;width:100%}
+@media(max-width:640px){#dialog[data-window=regional-world] .scout-layout{grid-template-columns:minmax(0,1fr)}.scout-layout .scout-orders,.scout-layout .scout-map,.scout-layout .scout-active,.scout-layout .scout-report{grid-column:1;grid-row:auto}.scout-map{order:2}.scout-report{order:3}.scout-show-active .scout-active{order:-1}}
+@media(max-height:460px){#dialog[data-window=regional-world] .scout-layout section{padding:8px}#dialog[data-window=regional-world] .scout-compass label span,#dialog[data-window=regional-world] .scout-rose{min-height:24px}#dialog[data-window=regional-world] #scoutCandidate{min-height:30px;margin:3px 0 5px}#dialog[data-window=regional-world] .scout-submit{margin-top:5px}#dialog[data-window=regional-world] .scout-key{display:none}}
+@media(pointer:coarse){
+ #dialog[data-window=regional-world] .scout-compass label span,
+ #dialog[data-window=regional-world] :is(#scoutCandidate,#scoutSend,.scout-card button){min-height:44px}
+}
