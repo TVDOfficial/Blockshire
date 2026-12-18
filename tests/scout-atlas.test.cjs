@@ -204,3 +204,31 @@ test('old Chapter II map remains gated by supplies and separate from ranks and C
  assert.ok(await p.getByRole('button',{name:'Proclaim Town',exact:true}).isDisabled());
  f.check();
 });
+
+for(const mobile of [false,true])test('World Map reports a scout return without closing on '+(mobile?'phone':'desktop'),{timeout:45000},async t=>{
+ const f=await launch(t,{mobile,width:mobile?844:1280,height:mobile?390:760}),{p,click,close}=f;
+ await openAtlas(f);
+ const heading=p.getByRole('heading',{name:'World map',exact:true});
+ const paused=await p.evaluate(()=>{
+  const world=regionalWorld(),worker=S.workers[0],id=world.seq++,home={x:worker.x,z:worker.z};
+  const sector=4;world.factions=world.factions.filter(f=>scoutSector(f)!==sector);
+  worker.regionalDuty=-id;
+  world.expeditions.push({id,kind:'scout',sector,units:[worker.id],phase:'survey',points:[home],index:0,home,exit:home,deadline:S.elapsed+DAY_SECONDS*2,arrive:S.elapsed+1});
+  refreshRegionalScoutUI(true);
+  return S.elapsed;
+ });
+ await p.waitForTimeout(600);
+ assert.equal(await p.evaluate(()=>S.elapsed),paused,'explicit pause still holds with an ordinary menu open');
+ assert.match(await p.locator('#scoutExpeditions').innerText(),/Surveying/);
+ await close();
+ await click(p.getByRole('button',{name:'Normal speed',exact:true}));
+ await openAtlas(f);
+ assert.equal(await p.evaluate(()=>speed),1);
+ assert.match(await p.locator('#dialog').innerText(),/Scouts keep travelling while the map is open/);
+ await p.waitForFunction(()=>regionalWorld().explored?.includes(4),undefined,{timeout:12000});
+ await heading.waitFor();
+ await p.waitForFunction(()=>document.querySelector('#scoutReports')?.textContent.match(/no settlement found|no discovery|empty/i));
+ assert.equal(await p.locator('#scoutExpeditions .scout-card').count(),0);
+ assert.ok(await p.evaluate(()=>S.elapsed)>paused);
+ f.check();
+});
