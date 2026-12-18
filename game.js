@@ -245,7 +245,59 @@ function minePlacementIssue(p,err,ignore,orientation){
  }
  return tile?{tile,text:err+' · X '+tile.x+' · Z '+tile.z}:null
 }
+function cottageLanding(door,ignore=null,obstacle=null,ignoreCamp=false){
+ const yaw=(door.rotation||0)*Math.PI/2,dx=Math.round(Math.sin(yaw)),dz=Math.round(Math.cos(yaw));
+ const stand=buildingEntrance(door,.68),near=buildingEntrance(door,.38);
+ const tile=p=>({x:Math.round(p.x),z:Math.round(p.z)});
+ const clear=p=>entranceStandingClear(p,ignore,ignoreCamp)&&(!obstacle||!doorPointInside(obstacle,p,ACTOR_RADIUS));
+ const claimed=p=>inside(p.x,p.z)&&own(p.x,p.z);
+ const height=p=>roadStepHeight(p.x,p.z)??(bridgeAt(p.x,p.z)?bridgeDeckHeight(p.x,p.z):ground(p.x,p.z));
+ const grade=foundationHeight(door.x,door.z,specs.house.size),landings=entranceRoadTiles(door);
+ let failure=null;
+ for(const offset of [0,-.39,.39,-.65,.65]){
+  const p={x:stand.x+dz*offset,z:stand.z-dx*offset};
+  const threshold={x:near.x+dz*offset,z:near.z-dx*offset},at=tile(p);
+  // Same usable shoulders as bedtime routing, so a resource on one edge
+  // doesn't condemn the whole front. Never substitute a side or rear door.
+  if(!claimed(at)){failure??={tile:at,reason:'Claim the block in front of the Cottage entrance'};continue}
+  if(!clear(p)||!clear(threshold)){
+   const blocker=[p,threshold].flatMap(q=>[-ACTOR_RADIUS,ACTOR_RADIUS].flatMap(x=>[-ACTOR_RADIUS,ACTOR_RADIUS].map(z=>tile({x:q.x+x,z:q.z+z})))).find(t=>wet(t.x,t.z)&&!bridgeAt(t.x,t.z));
+   failure??={tile:blocker||at,reason:blocker?'The Cottage entrance needs dry ground or a bridge':'Clear the blocked Cottage entrance'};continue
+  }
+  for(const q of [at,...landings]){
+   if(!claimed(q)||!clear(q))continue;
+   const across=Math.abs((q.x-door.x)*dz-(q.z-door.z)*dx);
+   const front=(q.x-door.x)*dx+(q.z-door.z)*dz;
+   if(across>1.3||front<specs.house.size/2+.25)continue;
+   if(Math.abs(height(q)-grade)>1.05){failure={tile:q,reason:'The step at the Cottage entrance is too steep'};continue}
+   if([.25,.5,.75].every(u=>clear({x:p.x+(q.x-p.x)*u,z:p.z+(q.z-p.z)*u})))return {tile:q,reason:''};
+  }
+  failure??={tile:at,reason:'Leave a walkable tile in front of the Cottage entrance'};
+ }
+ return failure||{tile:tile(stand),reason:'Leave a walkable tile in front of the Cottage entrance'};
+}
+function cottagePlacementIssue(p,err,ignore,rotation){
+ if(!err)return null;
+ const site={type:'house',...p,rotation};
+ let at=null;
+ if(err==='Footprint crosses unclaimed land')at=footprintCells(p.x,p.z,specs.house.size).find(t=>!inside(t.x,t.z)||!own(t.x,t.z));
+ else if(err==='Footprint overlaps water')at=footprintCells(p.x,p.z,specs.house.size).find(t=>wet(t.x,t.z));
+ else if(err==="Keep a walkable approach to the existing Cottage entrance"){
+  for(const other of buildings())if(other!==ignore&&other.type==='house'&&other.hp>0&&usableDoorLanding(other,ignore)){
+   const blocked=cottageLanding(other,ignore,site);
+   if(blocked.reason){at=blocked.tile;break}
+  }
+ }else{
+  const issue=cottageLanding(site,ignore);
+  if(issue.reason===err)at=issue.tile
+ }
+ return at?{tile:at,text:err+' · X '+at.x+' · Z '+at.z}:null
+}
+function entrancePlacementIssue(type,p,err,ignore,rotation){
+ return type==='mine'?minePlacementIssue(p,err,ignore,rotation):type==='house'?cottagePlacementIssue(p,err,ignore,rotation):null
+}
 function usableDoorLanding(door,ignore,obstacle=null,ignoreCamp=false){
+ if(door.type==='house')return !cottageLanding(door,ignore,obstacle,ignoreCamp).reason;
  if(door.type==='mine')return mineEntranceLanes(door,ignore,obstacle,ignoreCamp).candidates.length>0;
  const stand=buildingEntrance(door,.68);
  if(!entranceStandingClear(stand,ignore,ignoreCamp)||(obstacle&&doorPointInside(obstacle,stand,ACTOR_RADIUS)))return false;
@@ -287,11 +339,18 @@ function doorPlacementError(site,ignore=null,ignoreCamp=false){
       usableDoorLanding(b,b,null,ignoreCamp)&&!usableDoorLanding(b,b,site,ignoreCamp))return 'Keep a walkable approach to the Mine entrance';
    continue
   }
+  if(b.type==='house'){
+   const reach=(specs[b.type].size+specs[site.type].size)/2+2;
+   if(Math.abs(b.x-site.x)<reach&&Math.abs(b.z-site.z)<reach&&
+      usableDoorLanding(b,ignore,null,ignoreCamp)&&!usableDoorLanding(b,ignore,site,ignoreCamp))return 'Keep a walkable approach to the existing Cottage entrance';
+   continue;
+  }
   const blocksStand=doorPointInside(site,buildingEntrance(b,.68),ACTOR_RADIUS);
   if(!blocksStand&&!entranceRoadTiles(b).some(p=>doorPointInside(site,p,.5)))continue;
   if(blocksStand||usableDoorLanding(b,null,null,ignoreCamp)&&!usableDoorLanding(b,ignore,site,ignoreCamp))return 'Keep one block clear in front of '+specs[b.type].name+'’s entrance';
  }
  if(site.type==='nether')return netherPortalLanding(site,ignore,null,ignoreCamp)?'':'Needs a walkable approach to the Nether portal landing';
+ if(site.type==='house'&&site.rotation!==null)return cottageLanding(site,ignore,null,ignoreCamp).reason;
  if(site.type==='mine'){
   const access=mineEntranceLanes(site,ignore,null,ignoreCamp);
   return access.candidates.length?'':access.failure?.reason||'Leave a walkable opening in front of the Mine'
@@ -7842,8 +7901,8 @@ function touchPlacementCheck(){
  let p=placementPoint(mode,hover),ignore=moveId===null?null:buildings().find(b=>b.id===moveId);
  let err=sizedPath(mode)?pathError(mode,p.x,p.z):canBuild(mode,p.x,p.z,ignore,null,rotation);
  if(!err&&!can(cost))err='Not enough resources';
- const mineIssue=mode==='mine'?minePlacementIssue(p,err,ignore,rotation):null;
- return {p,cost,err:mineIssue?.text||err}
+ const accessIssue=entrancePlacementIssue(mode,p,err,ignore,rotation);
+ return {p,cost,err:accessIssue?.text||err}
 }
 // A phone gesture grabs only the actual ghost mesh or its marked footprint.
 function touchCanGrabPreview(){return touchPlacement()&&!lineTool()&&!lineDraw&&!expandMode&&!flattenMode}
@@ -8468,13 +8527,13 @@ function drawPlacementOverlay(){let out=$('placementOverlay');if(!out)return;let
  if(sizedPath(mode)&&pathSize>1){for(let cell of pathCells(x,z).slice(1)){let Y=foundationHeight(cell.x,cell.z,1),pts=[[-.5,-.5],[.5,-.5],[.5,.5],[-.5,.5]].map(([a,b])=>p([cell.x+a,Y+.055,cell.z+b]));if(pts.every(Boolean)){poly(pts);g.fill();g.stroke()}}}
 
 if(canRotateBlueprint(mode)){let a=rotation*Math.PI/2,dx=Math.sin(a),dz=Math.cos(a),reach=q+(sizedPath(mode)?pathSize-1:0),base=p([x+dx*(reach+.18),Math.max(y,ground(Math.round(x+dx*(reach+.18)),Math.round(z+dz*(reach+.18))))+.14,z+dz*(reach+.18)]),tip=p([x+dx*(reach+1.35),Math.max(y,ground(Math.round(x+dx*(reach+1.35)),Math.round(z+dz*(reach+1.35))))+.14,z+dz*(reach+1.35)]);if(base&&tip){let vx=tip[0]-base[0],vy=tip[1]-base[1],len=Math.hypot(vx,vy);if(len>1){vx/=len;vy/=len;let L=Math.max(24,Math.min(48,len)),tx=base[0]+vx*L,ty=base[1]+vy*L,head=12,wide=9;g.save();g.lineCap='round';g.lineJoin='round';g.strokeStyle='#18251c';g.lineWidth=9;g.beginPath();g.moveTo(base[0],base[1]);g.lineTo(tx-vx*5,ty-vy*5);g.stroke();g.strokeStyle='#fff1a3';g.lineWidth=5;g.stroke();poly([[tx,ty],[tx-vx*head-vy*wide,ty-vy*head+vx*wide],[tx-vx*head+vy*wide,ty-vy*head-vx*wide]]);g.fillStyle='#fff1a3';g.fill();g.strokeStyle='#18251c';g.lineWidth=2;g.stroke();g.restore()}}}
-const mineIssue=mode==='mine'?minePlacementIssue({x,z},err,buildings().find(b=>b.id===moveId),rotation):null;
- if(mineIssue){
-  const {x:X,z:Z}=mineIssue.tile,Y=Math.max(-.42,ground(X,Z))+.12;
+const accessIssue=entrancePlacementIssue(mode,{x,z},err,buildings().find(b=>b.id===moveId),rotation);
+ if(accessIssue){
+  const {x:X,z:Z}=accessIssue.tile,Y=Math.max(-.42,ground(X,Z))+.12;
   const pts=[[-.48,-.48],[.48,-.48],[.48,.48],[-.48,.48]].map(([a,b])=>p([X+a,Y,Z+b]));
   if(pts.every(Boolean)){g.save();g.lineWidth=2.4;g.fillStyle='#e86f5355';g.strokeStyle='#ff9b7f';poly(pts);g.fill();g.stroke();g.restore()}
  }
- let status=$('placementStatus');if(status&&!roadBatch()){status.textContent=(mineIssue?.text||err|| (moveId!==null?'Ready to move':lineTool()?'Click to place · drag to draw':'Ready to build'))+(netherBuildWarning(mode)?' · '+netherBuildWarning(mode):'')+(moveId===null?' · '+(costText(sizedPath(mode)?pathCost(mode):localConstructionQuote(mode,{x,z}))||'No material cost')+growthPriceLabel(mode,{x,z}):'');status.style.color=ok?'#cbe2a4':'#ff9389'}}
+ let status=$('placementStatus');if(status&&!roadBatch()){status.textContent=(accessIssue?.text||err|| (moveId!==null?'Ready to move':lineTool()?'Click to place · drag to draw':'Ready to build'))+(netherBuildWarning(mode)?' · '+netherBuildWarning(mode):'')+(moveId===null?' · '+(costText(sizedPath(mode)?pathCost(mode):localConstructionQuote(mode,{x,z}))||'No material cost')+growthPriceLabel(mode,{x,z}):'');status.style.color=ok?'#cbe2a4':'#ff9389'}}
 function placementGeometry(x,z){let y=foundationHeight(x,z,specs[mode].size);return batches(()=>{if(mode==='ruinmove'){drawRestoredWatchtower({x,z,rotation})}else if(mode==='townmove'){let p={x,z,rotation,preview:true},b=civicCore();camp(p,!!b);if(b){let q=townLocal(0,-.35,p);modelBuilding({...b,...q,rotation,previewTown:p})}}else if(specs[mode].cat==='Roads'&&!['sign','harbor'].includes(mode)){if(ROAD_TYPES.has(mode)){for(let cell of sizedPath(mode)?pathCells(x,z):[{x,z}])roadSurface({type:mode,...cell})}else if(isBridge(mode))bridgeSurface({x,z,type:mode});else cube(x,y+.08,z,.91,.12,.91,'#a98452')}else {let source=moveId===null?null:buildings().find(b=>b.id===moveId);let preview={...source,id:source?.id??0,type:mode,x,z,realm:R(),progress:1,hp:source?.hp??100,level:source?.level??1,rotation,style:mode==='house'?(source?.style??cottagePlacementStyle()):source?.style};modelBuilding(preview);if(['pen','farm','melon'].includes(mode))gateLeaves(preview,0)}})}
 let placementMeshKey='',placementMeshRenderer=null,placementMeshData=null;
 function placementKey(p){return [R(),mode,p.x,p.z,rotation,pathSize,moveId,pendingCottageStyle,navRevision].join('|')}
