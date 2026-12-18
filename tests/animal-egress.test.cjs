@@ -1,3 +1,4 @@
+const {withFixtureUnlocks}=require('./fixture-unlocks.cjs');
 const test=require('node:test'),A=require('node:assert/strict'),http=require('node:http'),fs=require('node:fs'),path=require('node:path');
 const {chromium}=require('playwright');
 const app=path.resolve(process.env.BLOCKSHIRE_DIR||path.join(__dirname,'..'));
@@ -10,7 +11,7 @@ test.before(async()=>{
   const f=new URL(req.url,'http://127.0.0.1').pathname.slice(1)||'index.html';
   if(req.method!=='GET'||(f!=='pathfinding.worker.js'&&!files.test(f)))return res.writeHead(404).end();
   try{
-   const file=fs.readFileSync(path.join(app,f));
+   const file=withFixtureUnlocks(f,fs.readFileSync(path.join(app,f)));
    res.writeHead(200,{'Content-Type':types[path.extname(f)],'Cache-Control':'no-store'}).end(file);
   }catch{res.writeHead(404).end()}
  });

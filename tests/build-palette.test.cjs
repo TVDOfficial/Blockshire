@@ -1,4 +1,5 @@
 'use strict';
+const {withFixtureUnlocks}=require('./fixture-unlocks.cjs');
 // Loopback-only checks with a disposable first-delivery checkpoint.
 const {before,after,test}=require('node:test');
 const assert=require('node:assert/strict'),http=require('node:http'),path=require('node:path'),fs=require('node:fs/promises');
@@ -18,7 +19,7 @@ before(async()=>{
  server=http.createServer(async(req,res)=>{
   const f=new URL(req.url,'http://127.0.0.1').pathname.slice(1)||'index.html';
   if(req.method!=='GET'||!/^[a-z0-9-]+\.(html|js|css|svg)$/i.test(f))return res.writeHead(404).end();
-  try{const data=await fs.readFile(path.join(root,f));res.writeHead(200,{'Content-Type':mime[f.split('.').at(-1)],'Cache-Control':'no-store'}).end(data)}
+  try{const data=withFixtureUnlocks(f,await fs.readFile(path.join(root,f)));res.writeHead(200,{'Content-Type':mime[f.split('.').at(-1)],'Cache-Control':'no-store'}).end(data)}
   catch{res.writeHead(404).end()}
  });
  await new Promise(ok=>server.listen(0,'127.0.0.1',ok));origin='http://127.0.0.1:'+server.address().port;

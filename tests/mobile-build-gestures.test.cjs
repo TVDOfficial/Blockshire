@@ -1,3 +1,4 @@
+const {withFixtureUnlocks}=require('./fixture-unlocks.cjs');
 /* Local browser regression. npm i --no-save playwright; npx playwright install chromium.
  * Run: node --test tests/mobile-build-gestures.test.cjs
  * Optional: BLOCKSHIRE_DIR=... CHROMIUM_PATH=...
@@ -23,7 +24,7 @@ before(async()=>{
       res.writeHead(404).end();return;
     }
     try {
-      const body=fs.readFileSync(path.join(dir,f));
+      const body=withFixtureUnlocks(f,fs.readFileSync(path.join(dir,f)));
       res.writeHead(200,{'Content-Type':mime[path.extname(f)],'Cache-Control':'no-store'}).end(body);
     } catch {res.writeHead(404).end()}
   });

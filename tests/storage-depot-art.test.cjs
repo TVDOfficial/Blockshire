@@ -1,4 +1,5 @@
 'use strict';
+const {withFixtureUnlocks}=require('./fixture-unlocks.cjs');
 
 const {before,after,test}=require('node:test'), assert=require('node:assert/strict');
 const {chromium}=require('playwright');
@@ -12,7 +13,7 @@ before(async()=>{
  server=http.createServer(async(req,res)=>{
   const name=new URL(req.url,'http://127.0.0.1').pathname.slice(1)||'index.html';
   if(req.method!=='GET'||!allowed.has(name))return res.writeHead(404).end();
-  try{res.writeHead(200,{'Content-Type':mime[name.split('.').at(-1)],'Cache-Control':'no-store'}).end(await fs.readFile(path.join(root,name)))}
+  try{res.writeHead(200,{'Content-Type':mime[name.split('.').at(-1)],'Cache-Control':'no-store'}).end(withFixtureUnlocks(name,await fs.readFile(path.join(root,name))))}
   catch{res.destroy()}
  });
  await new Promise(r=>server.listen(0,'127.0.0.1',r));

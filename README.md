@@ -81,7 +81,7 @@ Start by assigning your first villager to woodcutting, then place a cottage. Rec
 | Defence | Toggle defensive coverage |
 | HD | Toggle higher-resolution rendering |
 
-The people, inspector, construction and territory panels can be collapsed. Sandbox event controls are available in the inspector.
+The people, inspector, construction and territory panels can be collapsed.
 
 ## Technical architecture
 

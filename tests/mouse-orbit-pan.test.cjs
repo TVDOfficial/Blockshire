@@ -1,6 +1,7 @@
 /* Loopback-only browser regression, with disposable v2 fixtures.
    CHROMIUM_PATH=... node --test tests/walk-controls.test.cjs */
 'use strict';
+const {withFixtureUnlocks}=require('./fixture-unlocks.cjs');
 const assert=require('node:assert/strict'), {before,after,test}=require('node:test');
 const {createServer}=require('node:http'), fs=require('node:fs'), path=require('node:path');
 const {chromium}=require('playwright');
@@ -13,7 +14,7 @@ before(async()=>{
  server=createServer((req,res)=>{
   const name=new URL(req.url,'http://loopback').pathname.slice(1)||'index.html';
   if(!/^[a-z0-9-]+\.(html|js|css|svg)$/i.test(name))return res.writeHead(404).end();
-  try{res.writeHead(200,{'Content-Type':mime[name.split('.').at(-1)],'Cache-Control':'no-store'}).end(fs.readFileSync(path.join(root,name)))}
+  try{res.writeHead(200,{'Content-Type':mime[name.split('.').at(-1)],'Cache-Control':'no-store'}).end(withFixtureUnlocks(name,fs.readFileSync(path.join(root,name))))}
   catch(_){res.writeHead(404).end()}
  });
  await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
