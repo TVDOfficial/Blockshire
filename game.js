@@ -7534,7 +7534,7 @@ function depositCargo(w,depot,receipt=null){
  for(const [k,v] of Object.entries(bonus))S.r[k]=(S.r[k]||0)+Math.min(v,storageIntakeFree(k));
  noteStorageQuestFull();
  if(receipt)Object.assign(receipt,{gains,discarded:{}});
- delete w.deepMineCargo;return true
+ w.carry=null;delete w.deepMineCargo;return true
 }
 function smithGearNeeded(){return (S.r.gear||0)+(S.storageOverflow?.gear||0)<Math.max(4,S.workers.filter(w=>['Guard','Archer'].includes(w.primaryRole||w.role)).length*2)}
 function smithArrowsNeeded(){return (S.r.arrows||0)+(S.storageOverflow?.arrows||0)<Math.max(24,S.workers.filter(w=>(w.primaryRole||w.role)==='Archer').length*48)}
