@@ -254,3 +254,11 @@ html.unified-hud.phone-shell{
 #graphicsPreferences .graphics-renderer{font-size:.8rem;margin:.75rem 0 .6rem}
 .graphics-actions{display:flex;justify-content:space-between;gap:9px;align-items:center}
 @media(max-width:350px){.graphics-option{gap:8px;grid-template-columns:minmax(0,1fr) 91px}.graphics-option select{padding-inline:4px}}
+
+/* Storage is a side project, never a replacement for the tracked chapter. */
+.quest-storage-offer{display:grid;grid-template-columns:minmax(0,1fr) auto auto;align-items:center;gap:8px;min-height:44px;width:100%;margin:0 0 4px;padding:6px 10px;text-align:left;border:1px solid #b5955670;border-radius:8px;background:#383426;color:#f4e0aa;font-weight:650}
+.quest-storage-offer small{color:#d9c588;font-size:10px;text-transform:uppercase;letter-spacing:.05em}
+#questGuide.quest-collapsed .quest-storage-offer{width:calc(100% - 8px);margin:4px 4px 0}
+
+#questTrackerToggle.storage-quest-unread{position:relative}
+#questTrackerToggle.storage-quest-unread::after{content:"";position:absolute;top:6px;right:8px;width:7px;height:7px;border-radius:50%;background:#e1b96d;pointer-events:none}

@@ -73,6 +73,9 @@
         ids.add(obj.id);
       }
     }
+    const ruinWork=v=>record(v)&&['restore','dismantle'].includes(v.kind)&&finite(v.progress,0,1)&&
+      Array.isArray(v.crew)&&v.crew.length<=4&&new Set(v.crew).size===v.crew.length&&v.crew.every(i=>integer(i,1))&&
+      countMap(v.paid)&&Object.keys(v.paid).every(k=>['wood','stone','gold'].includes(k)&&v.paid[k]<=50);
     const worker=w=>optional(w.name,v=>text(v,160))&&rulesRoles.has(w.role)&&optional(w.hp,v=>finite(v,0,1e5))&&
       ['parents','children','ancestors'].every(k=>optional(w[k],v=>Array.isArray(v)&&v.every(x=>integer(x,1))))&&
       optional(w.carry,countMap)&&optional(w.ageStage,v=>v==='adult'||v==='child');
@@ -84,7 +87,7 @@
     if(!optional(save.incoming,w=>withRealm(w)&&integer(w.id,1)&&worker(w))||
        !optional(save.trader,w=>withRealm(w)&&integer(w.id,1)&&optional(w.name,v=>text(v,160)))||
        !optional(save.events,v=>Array.isArray(v)&&v.every(e=>withRealm(e)&&integer(e.id,1)&&token(e.kind)&&finite(e.hp,-1e5,1e5)))||
-       !optional(save.discoveries,v=>Array.isArray(v)&&v.every(d=>withRealm(d)&&id(d.id)&&token(d.plot)&&text(d.name,200)&&countMap(d.reward)))||
+       !optional(save.discoveries,v=>Array.isArray(v)&&v.every(d=>withRealm(d)&&id(d.id)&&token(d.plot)&&text(d.name,200)&&countMap(d.reward)&&optional(d.work,ruinWork)&&optional(d.bridgeHint,point)&&optional(d.riverRuin,v=>typeof v==='boolean')&&optional(d.dismantled,v=>typeof v==='boolean')))||
        !optional(save.log,v=>Array.isArray(v)&&v.every(s=>text(s,10000)))||
        !optional(save.patrol,v=>Array.isArray(v)&&v.every(withRealm))||
        !optional(save.unlocks,v=>Array.isArray(v)&&v.every(r=>REALMS.has(r))))rejects();

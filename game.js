@@ -418,7 +418,7 @@ function pathWorkCrosses(nav,w,p){
  for(let i=1;i<=n;i++)if(nav.work.has(Math.round(w.x+(p.x-w.x)*i/n)+','+Math.round(w.z+(p.z-w.z)*i/n)))return true;
  return false
 }
-function walkable(x,z,goalBuilding=null,raider=false,r=ACTOR_RADIUS){if(x<MIN-.5+r||x>MAX-.5-r||z<MIN-.5+r||z>MAX-.5-r)return false;let n=navData();for(let a of [-r,r])for(let b of [-r,r]){let X=Math.round(x+a),Z=Math.round(z+b);if(wet(X,Z)&&n.roads.get(X+','+Z)!=='bridge')return false}for(let o of n.buckets.get(Math.floor(x)+','+Math.floor(z))||[]){if(o.gate&&!raider){let dx=x-o.x,dz=z-o.z;if(o.rotation%2)[dx,dz]=[dz,dx];if(Math.abs(dx-.85)<.275+r&&Math.abs(dz)<.35+r||Math.abs(dx+.85)<.275+r&&Math.abs(dz)<.35+r)return false;continue}if(Math.abs(x-o.x)<o.rx+r&&Math.abs(z-o.z)<o.rz+r)return false}return true}
+function walkable(x,z,goalBuilding=null,raider=false,r=ACTOR_RADIUS,escapeBuilding=null){if(x<MIN-.5+r||x>MAX-.5-r||z<MIN-.5+r||z>MAX-.5-r)return false;let n=navData();for(let a of [-r,r])for(let b of [-r,r]){let X=Math.round(x+a),Z=Math.round(z+b);if(wet(X,Z)&&n.roads.get(X+','+Z)!=='bridge')return false}for(let o of n.buckets.get(Math.floor(x)+','+Math.floor(z))||[]){if(escapeBuilding!=null&&o.buildingId===escapeBuilding)continue;if(o.gate&&!raider){let dx=x-o.x,dz=z-o.z;if(o.rotation%2)[dx,dz]=[dz,dx];if(Math.abs(dx-.85)<.275+r&&Math.abs(dz)<.35+r||Math.abs(dx+.85)<.275+r&&Math.abs(dz)<.35+r)return false;continue}if(Math.abs(x-o.x)<o.rx+r&&Math.abs(z-o.z)<o.rz+r)return false}return true}
 function segmentClear(x,z,X,Z,raider=false){let d=Math.hypot(X-x,Z-z),n=Math.max(1,Math.ceil(d/.15));for(let i=1;i<=n;i++)if(!walkable(x+(X-x)*i/n,z+(Z-z)*i/n,null,raider))return false;return true}
 // A sampled segment can miss a thin box corner, then per-frame walking
 // repeatedly rejects that same supposedly clear route. Sweep actor clearance
@@ -597,7 +597,7 @@ function dropPoint(w){
  w.dropChoice=candidates.find(p=>exactRoute(w,p)!==null)||hallStorageDrop(w,key);
  w.dropAttempted=false;return w.dropChoice
 }
-function finishBuilding(b){delete b.accessRoad;debugLog('construction','Completed '+b.type,{building:b.id,x:b.x,z:b.z,level:levelOf(b)});worldSound('complete',b,.85);b.progress=1;navRevision++;objectsDirty=true;if(b.type==='treefarm'&&!b.relocating)b.timberReady=S.elapsed+3*DAY_SECONDS;delete b.relocating;if(specs[b.type].cat==='Roads'&&!['sign','harbor'].includes(b.type)){S.roads=S.roads.filter(r=>!(r.realm===b.realm&&r.x===b.x&&r.z===b.z));S.roads.push({x:b.x,z:b.z,type:isBridge(b.type)?'bridge':b.type,realm:b.realm,...(isBridge(b.type)?{material:b.type}: {})});S.buildings=S.buildings.filter(r=>r!==b);navRevision++;markDevelopment();terrainDirty=true;if(selected?.id===b.id)selected=null;log(specs[b.type].name+' completed.');return}log(`${specs[b.type].name} completed.`);if(b.type==='nether'&&!S.unlocks.includes('Nether'))S.unlocks.push('Nether');if(b.type==='end'&&!S.unlocks.includes('End'))S.unlocks.push('End');if(b.type==='house'){syncHousing();toast('Cottage ready! A vacant home attracts a new settler.');}else toast(`${specs[b.type].name} completed.`)}
+function finishBuilding(b){delete b.accessRoad;debugLog('construction','Completed '+b.type,{building:b.id,x:b.x,z:b.z,level:levelOf(b)});worldSound('complete',b,.85);b.progress=1;if(b.type==='storage')markVillagePractice('storage');navRevision++;objectsDirty=true;if(b.type==='treefarm'&&!b.relocating)b.timberReady=S.elapsed+3*DAY_SECONDS;delete b.relocating;if(specs[b.type].cat==='Roads'&&!['sign','harbor'].includes(b.type)){S.roads=S.roads.filter(r=>!(r.realm===b.realm&&r.x===b.x&&r.z===b.z));S.roads.push({x:b.x,z:b.z,type:isBridge(b.type)?'bridge':b.type,realm:b.realm,...(isBridge(b.type)?{material:b.type}: {})});S.buildings=S.buildings.filter(r=>r!==b);navRevision++;markDevelopment();terrainDirty=true;if(selected?.id===b.id)selected=null;log(specs[b.type].name+' completed.');return}log(`${specs[b.type].name} completed.`);if(b.type==='nether'&&!S.unlocks.includes('Nether'))S.unlocks.push('Nether');if(b.type==='end'&&!S.unlocks.includes('End'))S.unlocks.push('End');if(b.type==='house'){syncHousing();toast('Cottage ready! A vacant home attracts a new settler.');}else toast(`${specs[b.type].name} completed.`)}
 function nightHours(){return S.time>=BEDTIME||S.time<SUNRISE}
 function lampsOn(){return R()==='Overworld'&&(S.time>=SUNSET||S.time<SUNRISE)}function nightLight(){return lampsOn()?(S.time>=SUNSET?.45+.55*clamp((S.time-SUNSET)/2,0,1):.45+.55*clamp((SUNRISE-S.time)/2,0,1)):0}
 function buildingEntrance(b,offset=.6){let q=specs[b.type].size/2+offset,a=(b.rotation||0)*Math.PI/2;return {x:b.x+Math.sin(a)*q,z:b.z+Math.cos(a)*q}}
@@ -1167,7 +1167,7 @@ function clearingControls(w){if(isChild(w))return '';let o=w.clearOrder,count=vi
 function clearingButtons(w){if(w.role==='Mayor'||isChild(w))return '';return w.clearOrder?'<button class="gold" onclick="cancelVillageClear('+w.id+')">Cancel clearing</button>':'<button class="gold" '+(!villageClearNodes(true).length||w.boatTrip||w.ferryOrder||w.hp<=0?'disabled':'')+' onclick="startVillageClear('+w.id+')">Clear village</button>'}
 function leaveMayorOffice(w){if(!w.insideMayorHall)return;let b=S.buildings.find(b=>b.id===w.insideMayorHall&&b.realm===w.realm),p=b?buildingEntrance(b,.9):townLocal(0,2.6);w.x=p.x;w.z=p.z;delete w.insideMayorHall;clearWorkerRoute(w);w.waitReason=null;uiDirty=true}
 function guardTravelWatch(w){if(!['Guard','Archer'].includes(w.role)||w.station||w.boatTrip||w.ferryOrder||w.sleepState||w.defenceTarget!=null||w.waitReason!=='Patrolling'){delete w.guardTravel;return}let p=w.guardTravel;if(!p||p.realm!==R()||dist2(w,p)>2){w.guardTravel={x:w.x,z:w.z,realm:R(),since:S.elapsed};return}if(S.elapsed-p.since<12)return;let choices=defaultDefencePatrol(w).filter(q=>dist2(w,q)>3).sort((a,b)=>dist2(w,a)-dist2(w,b));let q=choices.find(q=>workers().every(a=>a===w||dist2(a,q)>.8))||choices[0];if(q){let from={x:w.x,z:w.z};w.x=q.x;w.z=q.z;w.lastSafeLand={x:q.x,z:q.z,realm:R()};w.patrol=(w.patrol||0)+1;delete w.guardProgress;w.guardStalls=0;clearWorkerRoute(w);debugLog('navigation','Patrol displacement watchdog recovered guard',{worker:w.id,from,to:q,stalledSeconds:S.elapsed-p.since},'guard-travel-'+w.id,5)}w.guardTravel={x:w.x,z:w.z,realm:R(),since:S.elapsed}}function workerTick(w,dt){if(portalDuty(w))return;if(w.regionalDuty){let scout=regionalWorld().expeditions.find(e=>e.kind==='scout'&&e.units.includes(w.id));if(scout){scoutWorkerTick(w,scout,dt);return}if(regionalWorld().expeditions.some(e=>e.kind==='attack'&&e.units.includes(w.id))){w.waitReason='On regional military expedition';return}delete w.regionalDuty}guardTravelWatch(w);if(w.insideMayorHall&&(w.role!=='Mayor'||nightHours()||w.hp<=0||w.ferryOrder||w.boatTrip||w.carry||activeHostiles(w.realm)||!S.buildings.some(b=>b.id===w.insideMayorHall&&b.realm===w.realm&&complete(b)&&!b.fire)))leaveMayorOffice(w);if(w.herd&&(w.role!=='Herder'||nightHours()||w.hp<=0||w.clearOrder||w.ferryOrder||w.boatTrip||assignedWorkplace(w)?.id!==w.herd.pen))cancelHerd(w);if((w.insideMineId||w.mineEntry)&&(nightHours()||w.role!=='Miner'||w.manualOrder||w.clearOrder||w.ferryOrder||!assignedWorkplace(w)||assignedWorkplace(w).id!==(w.insideMineId||w.mineEntry?.id)))leaveMine(w);if(w.hp<=0){w.hp=100;Object.assign(w,townLocal(0,2.6));setRole(w,'Idle');log(`${w.name} recovered at camp after being injured.`);return}if(w.ferryOrder&&ferryTick(w,dt))return;if(w.boatTrip){boatStep(w,dt);return}if(!w.insideMineId&&!w.mineEntry&&!w.insideMayorHall&&!w.herd&&w.sleepState!=='indoors'&&!w.station&&!recoverWalker(w)){w.waitReason='Blocked terrain · awaiting safe access';return}let defenceAlert=['Guard','Archer'].includes(w.role)&&S.events.some(e=>onrealm(e)&&e.hp>0);if(defenceAlert&&w.sleepState){let home=bedroom(w);if(w.sleepState==='indoors'&&home){let p=buildingEntrance(home,.8);if(walkable(p.x,p.z)){w.x=p.x;w.z=p.z}}delete w.sleepState;delete w.sleepHome;delete w.sleepSince;delete w.sleepFallback;clearWorkerRoute(w);w.waitReason='Emergency defence · responding'}if(!defenceAlert&&sleepTick(w,dt)){if(w.huntOrder?.stage==='swing'){w.huntOrder.stage='travel';delete w.attackAt;delete w.attackAngle}return}if(w.huntOrder&&huntTick(w,dt))return;if(!defenceAlert&&mayorRestTick(w,dt))return;if(!defenceAlert&&storageTradeWorker(w,dt))return;backupProfessionTick(w);if(storagePause(w,dt))return;if(w.clearOrder&&!defenceAlert){villageClearTick(w,dt);return}if(isChild(w)){idleWander(w,dt*.85,'Playing near home',bedroom(w));return}if(w.role==='Mayor'&&w.phase!=='return'){let hall=globalCivic(),usable=hall&&complete(hall)&&!hall.fire&&!activeHostiles(w.realm);if(w.insideMayorHall&&usable){w.waitReason='Inside '+civicName(hall)+' · managing village';return}let p=usable?buildingEntrance(hall,.9):townLocal(0,2.6);w.waitReason=usable?'Walking to '+civicName(hall):'Managing village at camp';if(walk(w,p,dt)&&usable&&dist2(w,p)<.4){w.angle=Math.atan2(hall.x-w.x,hall.z-w.z);w.insideMayorHall=hall.id;w.waitReason='Inside '+civicName(hall)+' · managing village';clearWorkerRoute(w);uiDirty=true}return}if(w.role==='Idle'&&w.phase!=='return'){idleWander(w,dt);return}
-if(w.role==='Builder'&&w.phase!=='return'){builderTick(w,dt);return}
+if(w.role==='Builder'&&w.phase!=='return'){if(!ruinBuilderTick(w,dt))builderTick(w,dt);return}
 if(w.role==='Miner'&&!w.manualOrder&&w.phase!=='return'&&(assignedWorkplace(w)||w.realm!=='Overworld')){mineWorker(w,dt);return}if(w.role==='Hauler'&&w.phase!=='return'){haulWorker(w,dt);return}
 if(advancedWorker(w,dt))return;if(w.role==='Herder'&&w.phase!=='return'){herderTick(w,dt);return}if(w.role==='Fisher'&&w.phase!=='return'){fishWorker(w,dt);return}
 if((w.role==='Guard'||w.role==='Archer')&&(w.phase!=='return'||S.events.some(e=>onrealm(e)&&e.hp>0))){if(!w.equip&&S.r.gear>0){S.r.gear--;w.equip=true}
@@ -2093,12 +2093,12 @@ const CHAPTERS=[
 ];
 function chapterIndex(){let g=S.progression??={chapter:0,goals:{}};g.goals??={};for(let goal of chapterGoals)if(goal.done()&&!g.goals[goal.id]){g.goals[goal.id]=true;debugLog('quest','Objective completed',{id:goal.id,title:goal.title})}let c=globalCivic(),rank=kingdomState().rank,earned=chapterGoals.every(q=>g.goals[q.id])?1:0;if(c&&levelOf(c)>=2&&rank>=1)earned=Math.max(earned,2);if(c&&levelOf(c)>=3&&rank>=2)earned=Math.max(earned,3);if(rank>=4)earned=4;if(rank>=5)earned=5;g.chapter=Math.max(clamp(g.chapter||0,0,5),earned);return g.chapter}
 function progressLimits(){return CHAPTERS[chapterIndex()]}
-function progressLock(type){if(type==='cobblebridge')return progressLock('cobble')||progressLock('bridge');if(type==='quartzbridge')return progressLock('quartz')||progressLock('bridge');let advanced=advancedLock(type);if(advanced)return advanced;if(!specs[type]||['townmove','civic','hall'].includes(type))return '';let c=chapterIndex(),unlock=CHAPTERS.findIndex(ch=>ch.unlocks.includes(type));if(unlock>c)return 'Unlocks in Chapter '+CHAPTERS[unlock].name;if(c===0){let g=S.progression.goals,need=type==='house'?['resources']:['farm','fishdock','mine','storage','lumber','well'].includes(type)?['cottage']:['barracks','tower','wall','gate'].includes(type)?['settler','farm','territory']:['road','bridge','lamp','bench'].includes(type)?['cottage']:[];let missing=need.find(id=>!g[id]);if(missing)return 'Complete: '+chapterGoals.find(q=>q.id===missing).title}return ''}
-function buildLimit(type,count=1){if(devOptions.unlocks)return '';if(R()!=='Overworld')return '';let p=progressLimits(),max=type==='ironfarm'?1:type==='house'?p.homes:specs[type]?.cat==='Production'?p.production:type==='barracks'||type==='tower'||type==='ballista'?p.production:Infinity;if(!Number.isFinite(max))return '';let used=buildings().filter(b=>b.type===type&&b.hp>0).length;return used+count>max?'Chapter limit: '+max+' '+specs[type].name+' buildings':''}
+function progressLock(type){if(type==='cobblebridge')return progressLock('cobble')||progressLock('bridge');if(type==='quartzbridge')return progressLock('quartz')||progressLock('bridge');let advanced=advancedLock(type);if(advanced)return advanced;if(!specs[type]||['townmove','civic','hall'].includes(type))return '';let c=chapterIndex(),unlock=CHAPTERS.findIndex(ch=>ch.unlocks.includes(type));if(unlock>c)return 'Unlocks in Chapter '+CHAPTERS[unlock].name;if(c===0){if(type==='storage'&&R()==='Overworld'&&storageQuestOffered())return '';let g=S.progression.goals,need=type==='house'?['resources']:['farm','fishdock','mine','storage','lumber','well'].includes(type)?['cottage']:['barracks','tower','wall','gate'].includes(type)?['settler','farm','territory']:['road','bridge','lamp','bench'].includes(type)?['cottage']:[];let missing=need.find(id=>!g[id]);if(missing)return 'Complete: '+chapterGoals.find(q=>q.id===missing).title}return ''}
+function buildLimit(type,count=1){if(devOptions.unlocks)return '';if(R()!=='Overworld')return '';let p=progressLimits(),earlyDepot=type==='storage'&&storageQuestOffered()&&S.progression.chapter===0&&!S.progression.goals.cottage,max=(type==='ironfarm'||earlyDepot)?1:type==='house'?p.homes:specs[type]?.cat==='Production'?p.production:type==='barracks'||type==='tower'||type==='ballista'?p.production:Infinity;if(!Number.isFinite(max))return '';let used=buildings().filter(b=>b.type===type&&b.hp>0).length;return used+count>max?'Chapter limit: '+max+' '+specs[type].name+' buildings':''}
 function laterGoals(c){let rank=kingdomState().rank,lv=globalCivic()?levelOf(globalCivic()):0;let next=[null,[['Build Town Hall',lv>=1],['Proclaim Village rank',rank>=1],['Upgrade to Grand Town Hall',lv>=2]],[['Proclaim Town rank',rank>=2],['Upgrade to Civic Palace',lv>=3]],[['Proclaim City rank',rank>=3],['Found another settlement',inhabitedSettlements().length>=2],['Proclaim Kingdom rank',rank>=4]],[['Proclaim Empire rank',rank>=5]],[['Empire established',true]]][c]||[];return next.map(([title,done])=>'<button class="goal-link '+(done?'goal-done':'')+'" onclick="openKingdom()"><span class="goal-status">'+(done?'✓':'○')+'</span><span>'+title+'</span><span class="goal-arrow">›</span></button>').join('')}
 // Optional village tasks never feed chapterIndex() or change a construction unlock.
-const VILLAGE_PRACTICE=[
- {id:'storage',title:'Room to spare',type:'storage',steps:'Build a Storage depot to increase the village’s shared capacity. Villagers can deliver to its entrance.',done:()=>goalBuilding('storage')&&complete(goalBuilding('storage'))},
+const STORAGE_PRACTICE={id:'storage',title:'Room to spare',type:'storage',steps:'Build a Storage depot to increase the village’s shared capacity. Villagers can deliver to its entrance.',done:alreadyBuiltStorage};
+const VILLAGE_PRACTICE=[STORAGE_PRACTICE,
  {id:'paths',title:'Link the village',type:'road',steps:'Lay three touching path tiles on owned land. Use Draw line for a straight stretch, or place them one at a time.',done:()=>{
   const paths=new Set(S.roads.filter(p=>p.realm==='Overworld'&&['road','cobble','quartz'].includes(p.type)).map(p=>p.x+','+p.z));
   for(const tile of paths){const [x,z]=tile.split(',').map(Number);if([[1,0],[-1,0],[0,1],[0,-1]].filter(([dx,dz])=>paths.has((x+dx)+','+(z+dz))).length>=2)return true}
@@ -2109,19 +2109,82 @@ const VILLAGE_PRACTICE=[
 ];
 function practiceDone(q){return !!S.progression?.journal?.['villagePractice_'+q.id]||!!q.done()}
 function markVillagePractice(id){const p=S.progression??={};(p.journal??={})['villagePractice_'+id]=true}
-function villagePracticeVisible(q){return practiceDone(q)||(R()==='Overworld'&&(!techLocked(q.type)||q.id==='storage'&&storageFree()<=0))}
+function storageQuestOffered(){return S.progression?.journal?.villagePractice_storageOffered===true}
+function storageQuestPending(){return R()==='Overworld'&&storageQuestOffered()&&!practiceDone(STORAGE_PRACTICE)}
+let newStorageQuestWorld=null;
+function alreadyBuiltStorage(){return S.buildings.some(b=>b.type==='storage'&&(complete(b)||b.relocating===true&&b.hp>0))}
+function noteStorageQuestFull(){
+ if(R()!=='Overworld'||devOptions.storage||storageQuestOffered()||S.progression?.journal?.villagePractice_storage||
+    storageFree()>0||alreadyBuiltStorage())return;
+ markVillagePractice('storageOffered');
+ newStorageQuestWorld=S;uiDirty=true;
+ debugLog('quest','Optional quest offered: Build Storage');
+}
+function syncStorageQuest(){
+ // Older records may predate the journal entry, including a depot being moved.
+ if(!S.progression?.journal?.villagePractice_storage&&alreadyBuiltStorage()){
+  markVillagePractice('storage');saveGame(true)
+ }
+ noteStorageQuestFull();
+ if(newStorageQuestWorld!==S)return;
+ // Save at the UI boundary, not halfway through depositing a cargo transaction.
+ newStorageQuestWorld=null;saveGame(true);
+ if(renderer&&questTrackerHidden&&!player&&!$('modal').classList.contains('show'))toast('Optional quest: Build Storage · see Quests');
+}
+function readStorageQuest(){
+ if(storageQuestPending()&&!S.progression.journal.villagePractice_storageSeen){
+  markVillagePractice('storageSeen');saveGame(true)
+ }
+}
+function storageQuestButton(where){
+ return '<button type="button" class="quest-storage-offer" data-storage-quest="'+where+'" onclick="openStorageQuest()"><span>Build Storage</span><small>Optional</small><span aria-hidden="true">›</span></button>'
+}
+function villagePracticeVisible(q){return practiceDone(q)||(R()==='Overworld'&&(!techLocked(q.type)||q.id==='storage'&&storageQuestOffered()))}
 function villagePracticeLink(){return VILLAGE_PRACTICE.some(villagePracticeVisible)?'<button onclick="openVillagePractice()">Optional village quests</button> ':''}
+function villagePracticeCard(q){
+ const done=practiceDone(q),lock=techLocked(q.type);
+ if(done&&!S.progression?.journal?.['villagePractice_'+q.id])markVillagePractice(q.id);
+ let detail='',buttons='';
+ if(q.id==='storage'&&!done){
+  const project=goalBuilding('storage'),full=storageFree()<=0;
+  const missing=Object.fromEntries(Object.entries(specs.storage.cost).filter(([k,n])=>(S.r[k]||0)<n).map(([k,n])=>[k,n-(S.r[k]||0)]));
+  if(project&&!complete(project)){
+   detail='<p class="muted">'+Math.floor(project.progress*100)+'% constructed. A Builder can finish the depot.</p>';
+   if(project.realm===R())buttons='<button onclick="focusStorageQuestBuild()">Show construction</button>'
+  }else{
+   detail='<p class="muted">'+(full?'Storage is full. ':'')+'Build cost: '+costText(specs.storage.cost)+'.'+
+    (Object.keys(missing).length?' Still needed: '+costText(missing)+'.':'')+'</p>';
+   if(!lock){
+    if(!Object.keys(missing).length)buttons='<button class="gold" onclick="questNavigate(\'storage\')">Open Storage blueprint</button>';
+    else{
+     detail+='<p class="muted">'+(full?'Spend available supplies, or sell some to a trader to make room. Then gather the missing materials.':'Gather the missing materials, then return here.')+'</p>';
+     if(full)buttons='<button onclick="questNavigate(\'trade\')">Open Trading post</button>'
+    }
+   }
+  }
+ }else if(!done&&!lock)buttons='<button onclick="questNavigate(\''+q.type+'\')">Open '+specs[q.type].name+' blueprint</button>';
+ return '<section class="upgrade-box"><b>'+(done?'✓ ':'○ ')+q.title+'</b><p>'+q.steps+'</p>'+detail+
+  (!done&&lock?'<p class="muted">'+escapeText(lock)+'</p>':'')+buttons+
+  (q.id==='fishing'&&!done&&!lock?'<button onclick="questNavigate(\'people\')">Choose a villager</button>':'')+
+  (q.id==='grinder'&&!done&&!lock?'<button onclick="openRedstoneWorkshop()">Wiring help</button>':'')+'</section>'
+}
+window.openStorageQuest=()=>{
+ syncStorageQuest();readStorageQuest();
+ modal('<div class="eyebrow">Optional quest · Village projects</div><h1>Build Storage</h1>'+
+  '<p>This project is optional. Your chapter quest stays as it is.</p>'+villagePracticeCard(STORAGE_PRACTICE)+
+  '<button onclick="openObjectives()">‹ Quest journal</button>');
+};
+window.focusStorageQuestBuild=()=>{
+ const b=goalBuilding('storage');
+ if(b?.realm===R()&&!complete(b))onboardingAction({kind:'construction',building:b})
+};
 window.openVillagePractice=()=>{
- const visible=VILLAGE_PRACTICE.filter(villagePracticeVisible);
- modal('<div class="eyebrow">Optional quests</div><h1>Village projects</h1><p>Try these whenever you like. They are not required for the story.</p>'+visible.map(q=>{
-   const done=practiceDone(q),lock=techLocked(q.type);
-   if(done&&!S.progression?.journal?.['villagePractice_'+q.id])markVillagePractice(q.id);
-   const tip=q.id==='storage'&&storageFree()<=0?'<p class="muted">Storage is full. Spend available supplies on your cottage or other construction to make room. Builders can use materials already in stock.</p>':'';
-   return '<section class="upgrade-box"><b>'+(done?'✓ ':'○ ')+q.title+'</b><p>'+q.steps+'</p>'+tip+(!done&&lock?'<p class="muted">'+escapeText(lock)+'</p>':'')+(!done&&!lock?'<button onclick="questNavigate(\''+q.type+'\')">Open '+specs[q.type].name+' blueprint</button>':'')+(q.id==='fishing'&&!done&&!lock?'<button onclick="questNavigate(\'people\')">Choose a villager</button>':'')+(q.id==='grinder'&&!done&&!lock?'<button onclick="openRedstoneWorkshop()">Wiring help</button>':'')+'</section>'
- }).join('')+'<button onclick="openObjectives()">‹ Quest journal</button>');
+ syncStorageQuest();readStorageQuest();
+ modal('<div class="eyebrow">Optional quests</div><h1>Village projects</h1><p>Try these whenever you like. They are not required for the story.</p>'+
+  VILLAGE_PRACTICE.filter(villagePracticeVisible).map(villagePracticeCard).join('')+'<button onclick="openObjectives()">‹ Quest journal</button>');
 };
 function recordPracticeFishing(w,k,n){if(k==='food'&&n>0&&w.fishCargo)markVillagePractice('fishing')}
-window.openObjectives=()=>{renderGoals();let el=$('goals');modal('<div class="eyebrow">Kingdom progression</div><h1>'+escapeText(el.parentElement.querySelector('h3').textContent)+'</h1>'+el.innerHTML+villagePracticeLink()+redstoneJournalLink()+(chapterIndex()>=1?'<button onclick="openDeepMining()">Deep Mining · side quest</button> ':'')+'<button class="gold" onclick="openKingdom()">Kingdom ranks</button>')};
+window.openObjectives=()=>{renderGoals();let el=$('goals');modal('<div class="eyebrow">Kingdom progression</div><h1>'+escapeText(el.parentElement.querySelector('h3').textContent)+'</h1>'+(storageQuestPending()?storageQuestButton('journal'):'')+el.innerHTML+villagePracticeLink()+redstoneJournalLink()+riverRuinQuestLink()+(chapterIndex()>=1?'<button onclick="openDeepMining()">Deep Mining · side quest</button> ':'')+'<button class="gold" onclick="openKingdom()">Kingdom ranks</button>')};
 
 // A permanent quest journal. Completed milestones are never reintroduced by later losses.
 function storyQuests(){
@@ -2375,7 +2438,9 @@ function syncQuestTrackerButton(){
  const showing=widget.getClientRects().length>0;
  button.setAttribute('aria-pressed',String(showing));
  button.classList.toggle('active',showing);
- button.title=showing?'Hide quest tracker':'Show quest tracker';
+ const storageNew=storageQuestPending()&&!S.progression.journal.villagePractice_storageSeen;
+ button.classList.toggle('storage-quest-unread',storageNew);
+ button.title=(showing?'Hide quest tracker':'Show quest tracker')+(storageNew?' · Optional: Build Storage':'');
 }
 window.toggleQuestTracker=()=>{
  const widget=$('questGuide'),panel=document.body.dataset.hudPanel;
@@ -2401,13 +2466,14 @@ function renderQuestGuide(){let el=$('questGuide');if(!el)return;el.hidden=quest
   if(questCollapsed)html+='<div id="questInlineHint" class="onboard-next"><p>'+escapeText(plan.tip)+'</p>'+skip+'</div>';
   else html=html.replace('<div class="onboard-next">','<div id="questInlineHint" class="onboard-next">').replace('</div><div class="quest-buttons">',skip+'</div><div class="quest-buttons">');
  }
+ if(storageQuestPending()&&!S.progression.journal.villagePractice_storageSeen)html=storageQuestButton('tracker')+html;
  updateMarkup(el,html);
  let dock=$('managementDock');if(dock){for(let [selector,show] of [['[onclick="openGovernance()"]',!!globalCivic()&&complete(globalCivic())&&(mayorTestMode()||kingdomState().rank>=1)],['[onclick="openResearch()"]',c>=1],['[onclick="openEconomy()"]',c>=1],['[onclick="openMilitary()"]',!techLocked('barracks')],['[onclick="openTrader()"]',!!S.progression.goals.cottage||c>0],['[onclick="openRegionalWorld()"]',explorationUnlocked()]]){let b=dock.querySelector(selector);if(b)b.hidden=!show}}
  document.documentElement.classList.toggle('early-game',c===0);
  let expand=$('expandTool');if(expand)expand.hidden=c===0&&!S.progression.goals.farm;
  let coverage=$('coverage');if(coverage)coverage.hidden=!!techLocked('barracks');
 }
-function renderGoals(){questRefreshAt=performance.now();renderQuestGuide();tutorialGuide();let c=chapterIndex(),all=storyQuests(),current=activeQuest(),limits=progressLimits(),rows=all.filter(q=>q.chapter<=c&&!q.done),past=all.filter(q=>q.done),row=q=>'<button class="goal-link '+(q.done?'goal-done':q.id===current?.id?'quest-current':'')+'" onclick="openStoryQuest(\''+q.id+'\')"><span class="goal-status">'+(q.done?'✓':'○')+'</span><span>'+escapeText(q.title)+'</span><span class="goal-arrow">›</span></button>';
+function renderGoals(){questRefreshAt=performance.now();syncStorageQuest();renderQuestGuide();tutorialGuide();let c=chapterIndex(),all=storyQuests(),current=activeQuest(),limits=progressLimits(),rows=all.filter(q=>q.chapter<=c&&!q.done),past=all.filter(q=>q.done),row=q=>'<button class="goal-link '+(q.done?'goal-done':q.id===current?.id?'quest-current':'')+'" onclick="openStoryQuest(\''+q.id+'\')"><span class="goal-status">'+(q.done?'✓':'○')+'</span><span>'+escapeText(q.title)+'</span><span class="goal-arrow">›</span></button>';
  let html=rows.map(row).join('')+(past.length?'<details class="quest-history"><summary>Completed quests · '+past.length+'</summary>'+past.map(row).join('')+'</details>':'')+'<p class="muted">Population limit '+limits.population+' · Territory limit '+limits.plots+'</p>';
  let el=$('goals');el.parentElement.querySelector('h3').textContent='CHAPTER '+limits.name.toUpperCase();if(renderGoals.last!==html){el.innerHTML=html;renderGoals.last=html}
 }
@@ -2570,7 +2636,7 @@ function patchInspectorParts(oldBody,newBody,opened){
  }
  for(let old of existing.values())old.remove()
 }
-function renderSelectionContent(el){if(removePathMode){el.innerHTML='<b>Remove paths</b><p>Click a path or drag over multiple tiles. Confirm before removing.</p>';return}if(mode&&specs[mode]){let t=specs[mode];el.innerHTML=`<b>${t.icon} ${moveId!==null?'Move ':''}${t.name}</b><p>${t.desc}</p><p class="muted">${moveId!==null?'No extra material cost':costText(sizedPath(mode)?pathCost(mode):t.cost)} · ${constructionTime(mode)*(sizedPath(mode)?pathSize:1)}s builder work</p>${canRotateBlueprint(mode)?`<button onclick="rotateBlueprint()" aria-keyshortcuts="R">↻ Rotate 90° <kbd>R</kbd></button><p class="muted">Orientation: ${rotation*90}° · Rotate before placing</p>`:''}`;return}if(mode==='patrol'){el.innerHTML='Click owned land to place guard patrol waypoints. <button class="tiny" onclick="clearPatrol()">Clear route</button>';return}if(!selected){if(expandMode){el.innerHTML='<div class="inspect-kicker">EXPAND YOUR KINGDOM</div><b>Claim neighbouring land</b><p>Gold plots are available. Green is owned; grey is locked. Click a plot to inspect its price.</p>';return}if(flattenMode){el.innerHTML='<div class="inspect-kicker">TERRAIN TOOL</div><b>Flatten land</b><p>'+ (flattenLevel===null?'Select a reference tile to copy its height.':'Height '+flattenLevel+' · click to level a 3 × 3 area.')+'</p><p class="muted">Owned dry, clear land only. No cost.</p><button onclick="resetFlattenHeight()">Pick new height</button>';return}el.innerHTML=inspectTool?'Inspect mode: click a terrain block, tree, animal, chest or structure.':'Click a villager to change their job, or a building to manage it.';return}if(selected.kind==='discovery'){let d=discoveries().find(d=>d.id===selected.id&&!d.claimed);el.innerHTML=d?'<div class="inspect-kicker">DISCOVERY</div><b>'+d.name+'</b><p>Found while expanding your territory.</p><p>'+costText(d.reward)+'</p><button class="gold" onclick="claimDiscovery(\''+d.id+'\')">Collect reward</button>':'Discovery collected.';return}if(selected.kind==='hostile'){let e=S.events.find(e=>e.id===selected.id&&e.hp>0);el.innerHTML=e?'<div class="inspect-kicker">HOSTILE</div><b>'+hostileName(e)+'</b><p>Health '+Math.ceil(e.hp)+' / '+e.maxhp+'</p><div class="meter"><i style="width:'+Math.max(0,e.hp/e.maxhp*100)+'%"></i></div><p class="muted">Defenders respond automatically.</p>':'Threat eliminated.';return}if(selected.kind==='town'){el.innerHTML=civicInspector();return}if(selected.kind==='block'){let {x,z}=selected,r=pathAt(x,z),name=r?specs[r.type].name:wet(x,z)?R()==='Nether'?'Lava':'Water':R()==='Nether'?'Nether rock':R()==='End'?'End stone':'Grass block';el.innerHTML=`<div class="inspect-kicker">BLOCK</div><b>${name}</b><p>Coordinates: X ${x} · Y ${ground(x,z)} · Z ${z}</p><p class="muted">${R()} · ${own(x,z)?'Owned territory':'Unclaimed territory'}</p>${r?`<button class="demolish-action" onclick="removeSinglePath(${x},${z})">Remove path</button>`:''}`;return}if(selected.kind==='resource'){el.innerHTML=renderHarvestResource(makeNodes(R()).find(n=>n.id===selected.id));return}if(selected.kind==='animal'){let a=animalList().find(a=>a.id===selected.id);el.innerHTML=a?`<div class="inspect-kicker">ANIMAL</div><b>${a.kind[0].toUpperCase()+a.kind.slice(1)}</b><p>${a.pen?'Livestock':'Wild animal'} · ${a.moving?'Walking':'Resting'}</p><p class="muted">X ${a.x.toFixed(1)} · Z ${a.z.toFixed(1)}</p>${huntActionMarkup(a)}`:'Animal no longer here';return}if(selected.kind==='chest'){el.innerHTML='<div class="inspect-kicker">STORAGE</div><b>Village supply chest</b><p class="muted">Shared kingdom inventory · capacity provided by completed storage buildings.</p>'+storageSummary()+''+Object.entries(S.r).map(([k,v])=>'<div class="row line"><span>'+icons[k]+' '+k+'</span><b>'+Math.floor(v)+'</b></div>').join('');return}if(selected.kind==='territory'){let k=selected.key,owned=S.owned[R()].includes(k),near=validPlot(k)&&adjacent(k),cost=territoryCost(k),rs=makeNodes(R()).filter(n=>tile(n.x,n.z)===k&&!resourceHidden(n)),count=t=>rs.filter(n=>n.type===t).length;el.innerHTML=`<div class="inspect-kicker">TERRITORY · 16 × 16</div><b>${owned?'Owned land':near?'Available plot':'Locked plot'}</b><p class="muted">${owned?'Build freely within this plot.':near?'Connect this land to your kingdom.':'Claim an adjacent plot first.'}</p><p>🪵 ${count('wood')} trees · 🪨 ${count('stone')} deposits</p><p>Treasury: ${Math.floor(S.r.gold)} gold</p>${owned?'':`<button class="gold" ${!near||S.r.gold<cost?'disabled':''} onclick="claimTerritory('${k}')">Claim territory · ${cost} gold</button>${near&&S.r.gold<cost?`<p class="muted">Need ${cost-S.r.gold} more gold.</p>`:''}`}`;return}if(selected.kind==='trader'){el.innerHTML=traderVisible()?`<div class="trader-inspector"><b>${escapeText(ensureIdentity(S.trader).name)} · Wandering trader</b><p>${escapeText(traderLabel())}</p><div class="trader-actions"><button onclick="focusTrader()">Focus camera</button>${traderHere()?'<button class="gold" onclick="openTrader()">Trade</button>':''}</div></div>`:'Trader has left.';return}if(selected.kind==='worker'){
+function renderSelectionContent(el){if(removePathMode){el.innerHTML='<b>Remove paths</b><p>Click a path or drag over multiple tiles. Confirm before removing.</p>';return}if(mode&&specs[mode]){let t=specs[mode];el.innerHTML=`<b>${t.icon} ${moveId!==null?'Move ':''}${t.name}</b><p>${t.desc}</p><p class="muted">${moveId!==null?'No extra material cost':costText(sizedPath(mode)?pathCost(mode):t.cost)} · ${constructionTime(mode)*(sizedPath(mode)?pathSize:1)}s builder work</p>${canRotateBlueprint(mode)?`<button onclick="rotateBlueprint()" aria-keyshortcuts="R">↻ Rotate 90° <kbd>R</kbd></button><p class="muted">Orientation: ${rotation*90}° · Rotate before placing</p>`:''}`;return}if(mode==='patrol'){el.innerHTML='Click owned land to place guard patrol waypoints. <button class="tiny" onclick="clearPatrol()">Clear route</button>';return}if(!selected){if(expandMode){el.innerHTML='<div class="inspect-kicker">EXPAND YOUR KINGDOM</div><b>Claim neighbouring land</b><p>Gold plots are available. Green is owned; grey is locked. Click a plot to inspect its price.</p>';return}if(flattenMode){el.innerHTML='<div class="inspect-kicker">TERRAIN TOOL</div><b>Flatten land</b><p>'+ (flattenLevel===null?'Select a reference tile to copy its height.':'Height '+flattenLevel+' · click to level a 3 × 3 area.')+'</p><p class="muted">Owned dry, clear land only. No cost.</p><button onclick="resetFlattenHeight()">Pick new height</button>';return}el.innerHTML=inspectTool?'Inspect mode: click a terrain block, tree, animal, chest or structure.':'Click a villager to change their job, or a building to manage it.';return}if(selected.kind==='discovery'){let d=discoveries().find(d=>d.id===selected.id&&d.realm===R()&&!d.dismantled&&(d.landmark||!d.claimed));el.innerHTML=d?.landmark?ruinInspect(d):d?'<div class="inspect-kicker">DISCOVERY</div><b>'+escapeText(d.name)+'</b><p>Found while expanding your territory.</p><p>'+costText(d.reward)+'</p><button class="gold" onclick="claimDiscovery(\''+escapeText(d.id)+'\')">Collect reward</button>':'Discovery collected.';return}if(selected.kind==='hostile'){let e=S.events.find(e=>e.id===selected.id&&e.hp>0);el.innerHTML=e?'<div class="inspect-kicker">HOSTILE</div><b>'+hostileName(e)+'</b><p>Health '+Math.ceil(e.hp)+' / '+e.maxhp+'</p><div class="meter"><i style="width:'+Math.max(0,e.hp/e.maxhp*100)+'%"></i></div><p class="muted">Defenders respond automatically.</p>':'Threat eliminated.';return}if(selected.kind==='town'){el.innerHTML=civicInspector();return}if(selected.kind==='block'){let {x,z}=selected,r=pathAt(x,z),name=r?specs[r.type].name:wet(x,z)?R()==='Nether'?'Lava':'Water':R()==='Nether'?'Nether rock':R()==='End'?'End stone':'Grass block';el.innerHTML=`<div class="inspect-kicker">BLOCK</div><b>${name}</b><p>Coordinates: X ${x} · Y ${ground(x,z)} · Z ${z}</p><p class="muted">${R()} · ${own(x,z)?'Owned territory':'Unclaimed territory'}</p>${r?`<button class="demolish-action" onclick="removeSinglePath(${x},${z})">Remove path</button>`:''}`;return}if(selected.kind==='resource'){el.innerHTML=renderHarvestResource(makeNodes(R()).find(n=>n.id===selected.id));return}if(selected.kind==='animal'){let a=animalList().find(a=>a.id===selected.id);el.innerHTML=a?`<div class="inspect-kicker">ANIMAL</div><b>${a.kind[0].toUpperCase()+a.kind.slice(1)}</b><p>${a.pen?'Livestock':'Wild animal'} · ${a.moving?'Walking':'Resting'}</p><p class="muted">X ${a.x.toFixed(1)} · Z ${a.z.toFixed(1)}</p>${huntActionMarkup(a)}`:'Animal no longer here';return}if(selected.kind==='chest'){el.innerHTML='<div class="inspect-kicker">STORAGE</div><b>Village supply chest</b><p class="muted">Shared kingdom inventory · capacity provided by completed storage buildings.</p>'+storageSummary()+''+Object.entries(S.r).map(([k,v])=>'<div class="row line"><span>'+icons[k]+' '+k+'</span><b>'+Math.floor(v)+'</b></div>').join('');return}if(selected.kind==='territory'){let k=selected.key,owned=S.owned[R()].includes(k),near=validPlot(k)&&adjacent(k),cost=territoryCost(k),rs=makeNodes(R()).filter(n=>tile(n.x,n.z)===k&&!resourceHidden(n)),count=t=>rs.filter(n=>n.type===t).length;el.innerHTML=`<div class="inspect-kicker">TERRITORY · 16 × 16</div><b>${owned?'Owned land':near?'Available plot':'Locked plot'}</b><p class="muted">${owned?'Build freely within this plot.':near?'Connect this land to your kingdom.':'Claim an adjacent plot first.'}</p><p>🪵 ${count('wood')} trees · 🪨 ${count('stone')} deposits</p><p>Treasury: ${Math.floor(S.r.gold)} gold</p>${owned?'':`<button class="gold" ${!near||S.r.gold<cost?'disabled':''} onclick="claimTerritory('${k}')">Claim territory · ${cost} gold</button>${near&&S.r.gold<cost?`<p class="muted">Need ${cost-S.r.gold} more gold.</p>`:''}`}`;return}if(selected.kind==='trader'){el.innerHTML=traderVisible()?`<div class="trader-inspector"><b>${escapeText(ensureIdentity(S.trader).name)} · Wandering trader</b><p>${escapeText(traderLabel())}</p><div class="trader-actions"><button onclick="focusTrader()">Focus camera</button>${traderHere()?'<button class="gold" onclick="openTrader()">Trade</button>':''}</div></div>`:'Trader has left.';return}if(selected.kind==='worker'){
  let w=S.workers.find(w=>w.id===selected.id);if(!w){el.innerHTML='No villager selected.';return}
  let child=isChild(w),step=onboardingPlan(activeQuest()),suggestion=step?.kind==='role'&&step.worker?.id===w.id?step:null;
  el.innerHTML=workerInspectorMarkup(w,child,suggestion);return
@@ -2870,11 +2936,142 @@ function animalKind(n,i=0){return animalSpecies[Math.floor(hash(n.x??n.id,n.z??i
 let animalWorld=null,animalStates=new Map(),animalClock=0;
 function getAnimal(id,x,z,kind,pen=null){if(animalWorld!==S){animalWorld=S;animalStates.clear();animalClock=S.elapsed}let a=animalStates.get(id);if(!a){a={id,x,z,homeX:x,homeZ:z,kind,pen,angle:hash(x*10,z*10,63)*Math.PI*2,goal:null,wait:S.elapsed+hash(x*10,z*10,67)*3,distance:0,moving:false,last:S.elapsed,step:0};animalStates.set(id,a)}return a}
 function penKinds(b){b.livestock??=[];if(b.livestock.length>(b.animals||0))b.livestock.length=b.animals||0;while(b.livestock.length<(b.animals||0))b.livestock.push(animalKind(b,b.livestock.length));return b.livestock}
-let animalListMemo=null;function animalList(){if(R()!=='Overworld')return [];let penKey=buildings().filter(b=>b.type==='pen'&&complete(b)).map(b=>b.id+':'+b.animals+':'+levelOf(b)).join('|'),key=navRevision+'|'+detailOrigin.join(',')+'|'+penKey;if(animalListMemo?.state===S&&animalListMemo.key===key)return animalListMemo.list;let list=[];for(let n of makeNodes(R()))if(n.type==='animals'&&!S.cleared?.[n.id]&&!S.depleted[n.id]&&!blocked(n.x,n.z)&&(own(n.x,n.z)||detailedAt(n.x,n.z)||workers().some(w=>w.herd?.animal===n.id||w.huntOrder?.animal===n.id)))list.push(getAnimal(n.id,n.x,n.z,animalKind(n)));for(let b of buildings().filter(b=>b.type==='pen'&&complete(b)))for(let i=0;i<Math.min(5+5*levelOf(b),b.animals||0);i++){let a=getAnimal('pen:'+b.id+':'+i,b.x+(i%4-1.5)*.91,b.z+(Math.floor(i/4)-2)*.76,penKinds(b)[i],b.id);list.push(a)}animalListMemo={state:S,key,list};return list}
-function animalClear(a,x,z){if(a.pen){let b=buildings().find(b=>b.id===a.pen&&complete(b));return !!b&&Math.abs(x-b.x)<specs[b.type].size/2-.52&&Math.abs(z-b.z)<specs[b.type].size/2-.52&&!wet(x,z)}return inside(x,z)&&walkable(x,z,null,false,.24)&&Math.abs(ground(Math.round(x),Math.round(z))-ground(Math.round(a.x),Math.round(a.z)))<.75}
+let animalListMemo=null;function animalList(){if(R()!=='Overworld')return [];let penKey=buildings().filter(b=>b.type==='pen'&&complete(b)).map(b=>b.id+':'+b.animals+':'+levelOf(b)).join('|'),key=navRevision+'|'+detailOrigin.join(',')+'|'+penKey;if(animalListMemo?.state===S&&animalListMemo.key===key)return animalListMemo.list;let list=[];for(let n of makeNodes(R()))if(n.type==='animals'&&!S.cleared?.[n.id]&&!S.depleted[n.id]&&(own(n.x,n.z)||detailedAt(n.x,n.z)||workers().some(w=>w.herd?.animal===n.id||w.huntOrder?.animal===n.id)))list.push(getAnimal(n.id,n.x,n.z,animalKind(n)));for(let b of buildings().filter(b=>b.type==='pen'&&complete(b)))for(let i=0;i<Math.min(5+5*levelOf(b),b.animals||0);i++){let a=getAnimal('pen:'+b.id+':'+i,b.x+(i%4-1.5)*.91,b.z+(Math.floor(i/4)-2)*.76,penKinds(b)[i],b.id);list.push(a)}animalListMemo={state:S,key,list};return list}
+// Animal centres alone used to leave cattle clipping into foundations. Reserve room
+// for the body in any heading, without tightening ordinary villager navigation.
+function wildSite(a,x,z,escapeBuilding=null){
+ const pad=a.kind==='cow'?.94:a.kind==='sheep'?.73:a.kind==='pig'?.68:.40;
+ return (navData().buckets.get(Math.floor(x)+','+Math.floor(z))||[]).find(o=>
+  o.buildingId!=null&&o.buildingId!==escapeBuilding&&!o.gate&&!OPEN_DOOR_TILES.has(o.buildingType)&&
+  Math.abs(x-o.x)<o.rx+pad&&Math.abs(z-o.z)<o.rz+pad);
+}
+function animalGroundClear(a,x,z,from=a,escapeBuilding=null){
+ return inside(x,z)&&walkable(x,z,null,false,.24,escapeBuilding)&&!wildSite(a,x,z,escapeBuilding)&&
+  Math.abs(ground(Math.round(x),Math.round(z))-ground(Math.round(from.x),Math.round(from.z)))<.75;
+}
+function animalClear(a,x,z){if(a.pen){let b=buildings().find(b=>b.id===a.pen&&complete(b));return !!b&&Math.abs(x-b.x)<specs[b.type].size/2-.52&&Math.abs(z-b.z)<specs[b.type].size/2-.52&&!wet(x,z)}return animalGroundClear(a,x,z)}
+function animalSegmentClear(a,from,to,escapeBuilding=null){
+ const steps=Math.max(1,Math.ceil(dist2(from,to)/.12));
+ let last=from;
+ for(let i=1;i<=steps;i++){const p={x:from.x+(to.x-from.x)*i/steps,z:from.z+(to.z-from.z)*i/steps};if(!animalGroundClear(a,p.x,p.z,last,escapeBuilding))return false;last=p}
+ return true;
+}
+function animalEscapePlan(a,site){
+ const id=site.buildingId,b=S.buildings.find(b=>b.id===id&&onrealm(b)),half=site.rx;
+ if(!b)return null;
+ const dx=a.x-b.x,dz=a.z-b.z,inFootprint=Math.abs(dx)<half&&Math.abs(dz)<half;
+ const fronts=buildingEntrance(b,1.07);
+ if(inFootprint&&(complete(b)||b.type==='barracks'&&constructionStage(b)>=3)){
+  // The Barracks has a visibly open entrance. Line up inside, then pass through
+  // that opening; don't animate an animal through the finished side walls.
+  const yaw=(b.rotation||0)*Math.PI/2,forward=dx*Math.sin(yaw)+dz*Math.cos(yaw);
+  const mouth=buildingEntrance(b,Math.min(forward, .30)-half);
+  if(b.type==='barracks'&&animalClear(a,fronts.x,fronts.z)&&animalSegmentClear(a,a,mouth,id)&&animalSegmentClear(a,mouth,fronts,id))return [mouth,fronts];
+  return null;
+ }
+ const gap=half+1.06,edge=[{x:b.x-gap,z:a.z,near:-dx},{x:b.x+gap,z:a.z,near:dx},{x:a.x,z:b.z-gap,near:-dz},{x:a.x,z:b.z+gap,near:dz}];
+ edge.sort((p,q)=>q.near-p.near);
+ // If only the body overlaps, prefer the side the centre is already outside of.
+ for(const p of edge){if(!inFootprint&&p.near<half)continue;if(animalClear(a,p.x,p.z)&&animalSegmentClear(a,a,p,id))return [p]}
+ if(!inFootprint||complete(b))return null;
+ // Queued sites can still be crossed outwards through a clear corner when
+ // the closest straight edge contains a tree or meets the river.
+ for(const p of edge)for(const shift of [-.45,.45,-.9,.9]){
+  const q=Math.abs(Math.abs(p.x-b.x)-gap)<1e-6?{x:p.x,z:p.z+shift}:{x:p.x+shift,z:p.z};
+  if(animalClear(a,q.x,q.z)&&animalSegmentClear(a,a,q,id))return [q];
+ }
+ return null;
+}
+function animalSafeExterior(a,crowded){
+ // This rare fallback is for old, closed or obstructed sites. Only use dry
+ // exterior connected to another walkable tile, preferring the nearest spot.
+ const origin=ground(Math.round(a.x),Math.round(a.z));
+ for(let ring=1;ring<=12;ring++){
+  let best=null,score=Infinity;
+  for(let dx=-ring;dx<=ring;dx++)for(let dz=-ring;dz<=ring;dz++){
+   if(Math.max(Math.abs(dx),Math.abs(dz))!==ring)continue;
+   const x=Math.round(a.x)+dx,z=Math.round(a.z)+dz,p={x,z};
+   if(wet(x,z)||!animalGroundClear(a,x,z,p)||crowded(a,x,z)||
+    !PATH_WORK_STEPS.some(([u,v])=>!wet(x+u,z+v)&&animalSegmentClear(a,p,{x:x+u,z:z+v})))continue;
+   const d=dist2(a,p)+Math.abs(ground(x,z)-origin)*3;
+   if(d<score){best=p;score=d}
+  }
+  if(best)return best;
+ }
+ return null;
+}
 let animalVillageMemo=null;function animalVillagePressure(x,z){if(animalVillageMemo?.state!==S||animalVillageMemo.rev!==navRevision||animalVillageMemo.realm!==R()){animalVillageMemo={state:S,rev:navRevision,realm:R(),sites:buildings().filter(b=>b.hp>0&&specs[b.type].size>=3).map(b=>({x:b.x,z:b.z,r:specs[b.type].size/2+3})),roads:new Set(S.roads.filter(r=>onrealm(r)).map(r=>r.x+','+r.z))}}let m=animalVillageMemo,t=townPosition(),pressure=Math.max(0,1-dist2({x,z},t)/8)*2;for(let b of m.sites)pressure+=Math.max(0,1-Math.hypot(x-b.x,z-b.z)/b.r);if(m.roads.has(Math.round(x)+','+Math.round(z)))pressure+=.65;return pressure}
-function wildAnimalGoal(a){let current=animalVillagePressure(a.x,a.z),best=null,score=Infinity,visit=hash(a.step,a.homeX+a.homeZ,93)<.08;for(let i=0;i<12;i++){let angle=hash(a.step*13+i,a.homeX*31+a.homeZ,79)*Math.PI*2,range=1.4+hash(a.step*13+i,a.homeZ,80)*(current>.45?7:4),origin=current>.45?a:{x:a.homeX,z:a.homeZ},p={x:origin.x+Math.sin(angle)*range,z:origin.z+Math.cos(angle)*range};if(!animalClear(a,p.x,p.z)||!segmentClear(a.x,a.z,p.x,p.z))continue;let pressure=animalVillagePressure(p.x,p.z);if(!visit&&pressure>Math.max(.35,current-.12))continue;let s=(visit?.15:4)*pressure+dist2(a,p)*.04+hash(a.step,i,91)*.6;if(s<score){best=p;score=s}}return best}
-function tickAnimals(step){if(R()!=='Overworld')return;let list=animalList();let dt=clamp(step??S.elapsed-animalClock,0,.05);animalClock=S.elapsed;if(dt<=0)return;let active=new Set(list.map(a=>a.id));for(let k of animalStates.keys())if(!active.has(k))animalStates.delete(k);let reserved=new Set(workers().flatMap(w=>[w.herd?.animal,w.huntOrder?.stage==='swing'?w.huntOrder.animal:null]).filter(Boolean)),bins=new Map(),bin=(x,z)=>Math.floor(x)+','+Math.floor(z);for(let a of list){let k=bin(a.x,a.z);if(!bins.has(k))bins.set(k,new Set());bins.get(k).add(a)}let crowded=(a,x,z)=>{for(let i=Math.floor(x-.46);i<=Math.floor(x+.46);i++)for(let j=Math.floor(z-.46);j<=Math.floor(z+.46);j++)for(let b of bins.get(i+','+j)||[])if(b!==a&&(x-b.x)**2+(z-b.z)**2<.46**2)return true;return false};for(let a of list){if(reserved.has(a.id))continue;a.gait??=0;a.gait=Math.max(0,a.gait-dt*3);a.moving=false;if(!a.goal){if(S.elapsed<a.wait)continue;a.step++;let angle=hash(a.step,a.homeX*31+a.homeZ,79)*6.283,range=a.pen?.6+hash(a.step,a.homeZ,80)*1.5:1.4+hash(a.step,a.homeZ,80)*3.2;let p={x:a.homeX+Math.sin(angle)*range,z:a.homeZ+Math.cos(angle)*range};if(a.pen){let b=buildings().find(b=>b.id===a.pen);if(b){p.x=clamp(p.x,b.x-1.65,b.x+1.65);p.z=clamp(p.z,b.z-1.65,b.z+1.65)}}else{p=wildAnimalGoal(a);if(!p){a.wait=S.elapsed+3;continue}}if(!animalClear(a,p.x,p.z)){a.wait=S.elapsed+1;continue}a.goal=p}let dx=a.goal.x-a.x,dz=a.goal.z-a.z,d=Math.hypot(dx,dz);if(d<.08){a.goal=null;a.wait=S.elapsed+(a.pen?1.4:animalVillagePressure(a.x,a.z)>.45?.8:2.5)+hash(a.step,a.homeX,81)*(a.pen?5:3);continue}let want=Math.atan2(dx,dz),delta=Math.atan2(Math.sin(want-a.angle),Math.cos(want-a.angle));a.angle+=clamp(delta,-dt*4.2,dt*4.2);if(Math.abs(delta)>.45)continue;let amount=Math.min(d,dt*(a.kind==='chicken'?1.05:.78)*Math.min(1,d/.35+.25)),x=a.x+Math.sin(a.angle)*amount,z=a.z+Math.cos(a.angle)*amount;if(!animalClear(a,x,z)||crowded(a,x,z)){a.goal=null;a.wait=S.elapsed+1.4;continue}let prev=bin(a.x,a.z),next=bin(x,z);if(prev!==next){bins.get(prev)?.delete(a);if(!bins.has(next))bins.set(next,new Set());bins.get(next).add(a)}a.x=x;a.z=z;a.distance+=amount;a.moving=true;a.gait=Math.min(1,a.gait+dt*8)}}
+function wildAnimalGoal(a){let current=animalVillagePressure(a.x,a.z),best=null,score=Infinity,visit=hash(a.step,a.homeX+a.homeZ,93)<.08;for(let i=0;i<12;i++){let angle=hash(a.step*13+i,a.homeX*31+a.homeZ,79)*Math.PI*2,range=1.4+hash(a.step*13+i,a.homeZ,80)*(current>.45?7:4),origin=current>.45||wildSite(a,a.homeX,a.homeZ)?a:{x:a.homeX,z:a.homeZ},p={x:origin.x+Math.sin(angle)*range,z:origin.z+Math.cos(angle)*range};if(!animalClear(a,p.x,p.z)||!animalSegmentClear(a,a,p))continue;let pressure=animalVillagePressure(p.x,p.z);if(!visit&&pressure>Math.max(.35,current-.12))continue;let s=(visit?.15:4)*pressure+dist2(a,p)*.04+hash(a.step,i,91)*.6;if(s<score){best=p;score=s}}return best}
+function tickAnimals(step){
+ if(R()!=='Overworld')return;
+ const list=animalList(),dt=clamp(step??S.elapsed-animalClock,0,.05);animalClock=S.elapsed;
+ if(dt<=0)return;
+ const active=new Set(list.map(a=>a.id));
+ for(const k of animalStates.keys())if(!active.has(k))animalStates.delete(k);
+ const crew=workers(),reserved=new Map(crew.filter(w=>w.herd?.animal).map(w=>[w.herd.animal,w]));
+ const hunting=new Set(crew.filter(w=>w.huntOrder?.stage==='swing').map(w=>w.huntOrder.animal));
+ const bins=new Map(),bin=(x,z)=>Math.floor(x)+','+Math.floor(z);
+ function put(a){const k=bin(a.x,a.z);if(!bins.has(k))bins.set(k,new Set());bins.get(k).add(a)}
+ for(const a of list)put(a);
+ function place(a,x,z){const prev=bin(a.x,a.z),next=bin(x,z);if(prev!==next)bins.get(prev)?.delete(a);a.x=x;a.z=z;if(prev!==next)put(a)}
+ function crowded(a,x,z){for(let i=Math.floor(x-.46);i<=Math.floor(x+.46);i++)for(let j=Math.floor(z-.46);j<=Math.floor(z+.46);j++)for(const b of bins.get(i+','+j)||[])if(b!==a&&(x-b.x)**2+(z-b.z)**2<.46**2)return true;return false}
+ for(const a of list){
+  const leader=reserved.get(a.id);
+  // A deliberately escorted animal may cross its own pen gate.
+  if(leader?.herd?.stage==='enter')continue;
+  const currentSite=!a.pen&&wildSite(a,a.x,a.z);
+  if(leader){if(!currentSite)continue;cancelHerd(leader)}
+  if(hunting.has(a.id)&&!currentSite&&!a.escape)continue;
+  a.gait=Math.max(0,(a.gait||0)-dt*3);a.moving=false;
+  if(currentSite||a.escape){
+   const id=currentSite?.buildingId??a.escape.id;
+   if(a.escape?.revision!==navRevision||a.escape.id!==id){
+    a.goal=null;
+    a.escape={id,revision:navRevision,route:currentSite?animalEscapePlan(a,currentSite):[],retry:S.elapsed+1.4};
+   }
+   const e=a.escape,route=e.route,p=route?.[0];
+   if(!currentSite&&!p){a.escape=null;a.wait=S.elapsed+1;continue}
+   if(p){
+    const d=dist2(a,p),amount=Math.min(d,dt*1.34),x=d?a.x+(p.x-a.x)*amount/d:p.x,z=d?a.z+(p.z-a.z)*amount/d:p.z;
+    if(animalGroundClear(a,x,z,a,e.id)&&!crowded(a,x,z)){
+     if(amount>.0001){a.angle=Math.atan2(p.x-a.x,p.z-a.z);place(a,x,z);a.distance+=amount;a.moving=true;a.gait=Math.min(1,a.gait+dt*8)}
+     if(amount>=d)route.shift();
+     e.retry=S.elapsed+1;
+     continue;
+    }
+    if(S.elapsed<e.retry)continue;
+    e.route=null;
+   }
+   if(S.elapsed>=e.retry||!p&&e.route===null&&!e.attempted){
+    e.attempted=true;
+    const q=animalSafeExterior(a,crowded);
+    if(q){place(a,q.x,q.z);a.escape=null;a.wait=S.elapsed+1;continue}
+    e.retry=S.elapsed+2;
+   }
+   continue;
+  }
+  if(!a.goal){
+   if(S.elapsed<a.wait)continue;
+   a.step++;
+   let p;
+   if(a.pen){
+    const angle=hash(a.step,a.homeX*31+a.homeZ,79)*6.283,range=.6+hash(a.step,a.homeZ,80)*1.5,b=buildings().find(b=>b.id===a.pen);
+    p={x:a.homeX+Math.sin(angle)*range,z:a.homeZ+Math.cos(angle)*range};
+    if(b){p.x=clamp(p.x,b.x-1.65,b.x+1.65);p.z=clamp(p.z,b.z-1.65,b.z+1.65)}
+   }else{p=wildAnimalGoal(a);if(!p){a.wait=S.elapsed+3;continue}}
+   if(!animalClear(a,p.x,p.z)){a.wait=S.elapsed+1;continue}
+   a.goal=p;
+  }
+  const dx=a.goal.x-a.x,dz=a.goal.z-a.z,d=Math.hypot(dx,dz);
+  if(d<.08){a.goal=null;a.wait=S.elapsed+(a.pen?1.4:animalVillagePressure(a.x,a.z)>.45?.8:2.5)+hash(a.step,a.homeX,81)*(a.pen?5:3);continue}
+  const want=Math.atan2(dx,dz),delta=Math.atan2(Math.sin(want-a.angle),Math.cos(want-a.angle));
+  a.angle+=clamp(delta,-dt*4.2,dt*4.2);
+  if(Math.abs(delta)>.45)continue;
+  const amount=Math.min(d,dt*(a.kind==='chicken'?1.05:.78)*Math.min(1,d/.35+.25)),x=a.x+Math.sin(a.angle)*amount,z=a.z+Math.cos(a.angle)*amount;
+  if(!animalClear(a,x,z)||crowded(a,x,z)){a.goal=null;a.wait=S.elapsed+1.4;continue}
+  place(a,x,z);a.distance+=amount;a.moving=true;a.gait=Math.min(1,a.gait+dt*8);
+ }
+}
 // Silhouette first: cattle are tall, long and high-contrast; sheep read as round fleece
 // and a charcoal face even at the normal settlement zoom. The LOD uses six boxes at most.
 const CATTLE_COATS=['#2c3032','#594237','#352c2c'], SHEEP_FLEECE=['#eee7d4','#e5dbc1','#efe4cd'];
@@ -4930,7 +5127,7 @@ function toggleExpansion(force){let next=typeof force==='boolean'?force:!expandM
 function toggleFlatten(){stopFollowing();if(expandMode)toggleExpansion(false);let next=!flattenMode;resetTools();flattenMode=next;inspectTool=false;$('inspectTool').classList.remove('active');$('flattenTool').classList.toggle('active',next);$('inspectTool').setAttribute('aria-pressed','false');selected=null;window.gameHUD?.hidePanels();renderUI();if(next)toast('Pick a reference tile, select an area, then Apply.')}window.toggleFlatten=toggleFlatten;
 let inspectTool=false;function toggleInspect(){if(expandMode)toggleExpansion(false);resetTools();inspectTool=!inspectTool;mode=null;hover=null;selected=null;window.gameHUD?.hidePanels();$('inspectTool').classList.toggle('active',inspectTool);$('inspectTool').setAttribute('aria-pressed',String(inspectTool));renderUI();toast(inspectTool?'Inspect mode · click any block, resource or creature':'Inspect mode off')}window.toggleInspect=toggleInspect;
 function pickWorld(cx,cy,reach=Infinity){let ray=screenRay(cx,cy),hits=[];function test(kind,id,x,z,y,rx,rz,height){if(Math.abs(x-ray.eye[0])>reach+rx||Math.abs(z-ray.eye[2])>reach+rz)return;let d=rayBox(ray,[x-rx,y,z-rz],[x+rx,y+height,z+rz]);if(Number.isFinite(d)&&d<=reach)hits.push({kind,id,d})}
-for(let d of discoveries().filter(d=>d.realm===R()&&!d.claimed))test('discovery',d.id,d.x,d.z,ground(d.x,d.z),.55,.55,.9);for(let e of S.events.filter(e=>onrealm(e)&&e.hp>0))test('hostile',e.id,e.x,e.z,e.kind==='dragon'?5:ground(Math.round(e.x),Math.round(e.z)),e.kind==='dragon'?2:.5,e.kind==='dragon'?2:.5,e.kind==='dragon'?3:1.9);for(let w of workers()){if(w.sleepState==='indoors'||w.insideMineId||w.insideMayorHall)continue;if(w.sleepState==='camp'){const b=campSleepBounds(w);test('worker',w.id,b.x,b.z,b.y,b.rx,b.rz,b.h);continue}let tower=w.station&&buildings().find(b=>b.id===w.station&&complete(b));let x=tower?tower.x:w.x,z=tower?tower.z:w.z,y=tower?ground(x,z)+3.9:bridgeAt(x,z)?bridgeDeckHeight(x,z):Math.max(-.35,ground(Math.round(x),Math.round(z)));test('worker',w.id,x,z,y,isChild(w)?.30:.45,isChild(w)?.28:.4,isChild(w)?1.15:1.85)}
+for(let d of discoveries().filter(d=>d.realm===R()&&!d.dismantled&&(d.landmark||!d.claimed)))test('discovery',d.id,d.x,d.z,ground(d.x,d.z),.55,.55,.9);for(let e of S.events.filter(e=>onrealm(e)&&e.hp>0))test('hostile',e.id,e.x,e.z,e.kind==='dragon'?5:ground(Math.round(e.x),Math.round(e.z)),e.kind==='dragon'?2:.5,e.kind==='dragon'?2:.5,e.kind==='dragon'?3:1.9);for(let w of workers()){if(w.sleepState==='indoors'||w.insideMineId||w.insideMayorHall)continue;if(w.sleepState==='camp'){const b=campSleepBounds(w);test('worker',w.id,b.x,b.z,b.y,b.rx,b.rz,b.h);continue}let tower=w.station&&buildings().find(b=>b.id===w.station&&complete(b));let x=tower?tower.x:w.x,z=tower?tower.z:w.z,y=tower?ground(x,z)+3.9:bridgeAt(x,z)?bridgeDeckHeight(x,z):Math.max(-.35,ground(Math.round(x),Math.round(z)));test('worker',w.id,x,z,y,isChild(w)?.30:.45,isChild(w)?.28:.4,isChild(w)?1.15:1.85)}
 if(traderVisible()){let t=S.trader;test('trader',t.id,t.x,t.z,Math.max(-.35,ground(Math.round(t.x),Math.round(t.z))),.43,.38,1.85)}
 {let p=campChest();test('chest','camp',p.x,p.z,townHeight(),.51,.51,.72);if(R()==='Overworld'){let c=townPosition(),y=townHeight(),q=S.townPosition?2:1.48;test('town','core',c.x,c.z,y,q,q,.20);if(!civicCore()){for(let [x,z,rx,height] of [[0,.24,.36,.65],[.7,-.7,.36,.6],[-1.5,.8,.19,2.5]]){let p=townLocal(x,z);test('town','core',p.x,p.z,y,rx,rx,height)}}}for(let a of visiblePenLivestock())test('animal',a.id,a.x,a.z,...renderedAnimalBounds(a));for(let n of makeNodes(R())){if(resourceHidden(n)||blocked(n.x,n.z)||n.type==='animals'||S.depleted[n.id]&&n.type!=='wood'||n.type==='wood'&&growStage(n)===0)continue;let tree=n.type==='wood';test('resource',n.id,n.x,n.z,ground(n.x,n.z),tree?.85:.48,tree?.85:.48,tree?3.8:.9)}}
 for(let b of buildings()){let q=specs[b.type].size/2,height=b.hp<=0?.7:!complete(b)?Math.max(.65,b.progress*3):['farm','melon','pen','road','cobble','quartz','bridge','fishdock','redwire','lever'].includes(b.type)?1.0:['tower','ballista','hall'].includes(b.type)?5.5:b.type==='wall'?2.2:b.type==='lamp'?2.5:b.type==='well'?2.8:4.8;test(b.type==='civic'?'town':'building',b.type==='civic'?'core':b.id,b.x,b.z,b.type==='civic'?townHeight():foundationHeight(b.x,b.z,specs[b.type].size),q,q,['civic','castle','palace'].includes(b.type)?7.5:height+Math.max(0,levelOf(b)-1)*.7)}
@@ -5876,10 +6073,15 @@ function drawRuinedLandmark(d){
  }
  yOffset=0;
 }
-function drawDiscoveries(){for(let d of discoveries())if(d.realm===R()&&d.landmark&&!d.restored&&!blocked(d.x,d.z))drawRuinedLandmark(d);for(let d of discoveries().filter(d=>d.realm===R()&&d.restored)){yOffset=ground(d.x,d.z);if(d.landmark===2){for(let a of [-1,1]){cube(d.x+a*.65,0,d.z,.28,.65,1.5,'#8a9387');cube(d.x,0,d.z+a*.65,1.5,.65,.28,'#8a9387')}cube(d.x,.1,d.z,.95,.15,.95,'#5c9ea8')}else{let h=d.landmark===3?2.8:1.8;for(let a of [-1,1])cube(d.x+a*.6,0,d.z,.45,h,.6,'#92978c');cube(d.x,h,d.z,1.7,.4,.75,'#a5a79c')}yOffset=0}for(let d of discoveries().filter(d=>d.realm===R()&&!d.claimed)){yOffset=ground(d.x,d.z);cube(d.x,0,d.z,.75,.48,.54,'#93673e');cube(d.x,.48,d.z,.80,.13,.58,'#b39159');for(let q of [-1,1])cube(d.x+q*.23,.15,d.z+.28,.07,.4,.035,'#777e79');cube(d.x,.35,d.z+.30,.12,.13,.045,'#f2ca65');yOffset=0}}
+function drawDiscoveries(){for(let d of discoveries())if(d.realm===R()&&d.landmark&&!d.restored&&!d.dismantled&&!blocked(d.x,d.z))drawRuinedLandmark(d);for(let d of discoveries().filter(d=>d.realm===R()&&d.restored)){yOffset=ground(d.x,d.z);if(d.landmark===2){for(let a of [-1,1]){cube(d.x+a*.65,0,d.z,.28,.65,1.5,'#8a9387');cube(d.x,0,d.z+a*.65,1.5,.65,.28,'#8a9387')}cube(d.x,.1,d.z,.95,.15,.95,'#5c9ea8')}else if(d.landmark===3){
+ cube(d.x,.01,d.z,1.58,.16,1.39,'#7a847a');
+ for(const a of [-1,1])for(const b of [-1,1]){cube(d.x+a*.55,.16,d.z+b*.49,.28,2.4,.28,'#8e968c');cube(d.x+a*.55,2.47,d.z+b*.49,.28,.47,.28,'#69513d')}
+ cube(d.x,2.38,d.z,1.61,.17,1.46,'#8a6c4b');cube(d.x,2.92,d.z,1.63,.18,1.39,'#5f6250');
+ cube(d.x+.52,2.65,d.z+.58,.23,.46,.033,'#8a4b41');
+}else{for(let a of [-1,1])cube(d.x+a*.6,0,d.z,.45,1.8,.6,'#92978c');cube(d.x,1.8,d.z,1.7,.4,.75,'#a5a79c')}yOffset=0}for(let d of discoveries().filter(d=>d.realm===R()&&!d.claimed)){yOffset=ground(d.x,d.z);cube(d.x,0,d.z,.75,.48,.54,'#93673e');cube(d.x,.48,d.z,.80,.13,.58,'#b39159');for(let q of [-1,1])cube(d.x+q*.23,.15,d.z+.28,.07,.4,.035,'#777e79');cube(d.x,.35,d.z+.30,.12,.13,.045,'#f2ca65');yOffset=0}}
 window.claimDiscovery=id=>{let d=discoveries().find(q=>q.id===id&&!q.claimed&&q.realm===R());if(!d||!own(d.x,d.z))return;if(storageUnits(d.reward)>storageFree())return toast('Make room in storage before collecting this discovery.');d.claimed=true;for(let [k,v] of Object.entries(d.reward))add(k,v);let blueprint=lifeChest();if(blueprint)log('Blueprint recovered: '+blueprint);if(d.landmark)lifeLog(lifeLandmark(d)+' discovered.');objectsDirty=true;selected=null;log('Recovered '+d.name.toLowerCase()+'.');saveGame(true);renderUI();toast('Recovered '+costText(d.reward)+(blueprint?' · '+blueprint+' blueprint':''))};
-window.focusDiscovery=id=>{let d=discoveries().find(q=>q.id===id&&!q.claimed&&q.realm===R());if(!d)return;closeModal();resetTools();stopFollowing();target=[d.x,ground(d.x,d.z),d.z];distance=14;selected={kind:'discovery',id};revealInspector();renderUI()};
-function villageAlerts(){let out=[],p=S.workers.length,local=workers();if(storageUsed()>=storageCapacity()*.9)out.push(['Storage nearly full',storageUsed()+' / '+storageCapacity()+' units · build or upgrade storage.','storage']);if(S.r.food<p*4)out.push(['Food supplies low','Assign a Farmer, Fisher or Forager.','people']);if(local.some(w=>!isChild(w)&&!houseFor(w)))out.push(['Villagers need homes','Build cottages for homeless villagers.','house']);if(buildings().some(b=>b.fire>0&&b.hp>0))out.push(['Building fire','Build wells and assign firefighters.','well']);if(activeHostiles())out.push(['Hostiles nearby','Your defenders are responding.','defence']);if(buildings().some(buildJob)&&!local.some(w=>w.role==='Builder'&&!w.clearOrder))out.push(['Construction needs a builder','Assign a Builder to finish queued work.','people']);if(local.some(w=>w.route===null&&w.waitReason?.includes('blocked')))out.push(['Access blocked','Check paths and clear obstructions.','people']);return out}
+window.focusDiscovery=id=>{let d=discoveries().find(q=>q.id===id&&!q.dismantled&&(q.landmark||!q.claimed)&&q.realm===R());if(!d)return;closeModal();resetTools();stopFollowing();target=[d.x,ground(d.x,d.z),d.z];distance=14;selected={kind:'discovery',id};revealInspector();renderUI()};
+function villageAlerts(){let out=[],p=S.workers.length,local=workers();if(storageUsed()>=storageCapacity()*.9)out.push([storageFree()<=0?'Storage full':'Storage nearly full',storageUsed()+' / '+storageCapacity()+' units · build or upgrade storage.','storage']);if(S.r.food<p*4)out.push(['Food supplies low','Assign a Farmer, Fisher or Forager.','people']);if(local.some(w=>!isChild(w)&&!houseFor(w)))out.push(['Villagers need homes','Build cottages for homeless villagers.','house']);if(buildings().some(b=>b.fire>0&&b.hp>0))out.push(['Building fire','Build wells and assign firefighters.','well']);if(activeHostiles())out.push(['Hostiles nearby','Your defenders are responding.','defence']);if(buildings().some(buildJob)&&!local.some(w=>w.role==='Builder'&&!w.clearOrder))out.push(['Construction needs a builder','Assign a Builder to finish queued work.','people']);if(local.some(w=>w.route===null&&w.waitReason?.includes('blocked')))out.push(['Access blocked','Check paths and clear obstructions.','people']);return out}
 function updateVillageAlerts(){let el=$('villageAlerts');if(!el){el=document.createElement('div');el.id='villageAlerts';el.style.cssText='margin:6px 0;font-size:12px';$('goals').insertAdjacentElement('beforebegin',el)}let a=villageAlerts();let html=a.length?'<button class="tiny" onclick="openVillageOverview()" title="View village needs">'+a.length+' village '+(a.length===1?'alert':'alerts')+' · '+a[0][0]+'</button>':'<span class="muted">Village running smoothly</span>';let shortcut=$('managementAlert');if(shortcut){shortcut.textContent=a.length?String(a.length):'';shortcut.hidden=!a.length;shortcut.parentElement.title=a.length?a.map(q=>q[0]).join(' · '):'Village overview'}if(el.innerHTML!==html)el.innerHTML=html}
 let villageOverviewTab='summary';
 window.setOverviewTab=t=>{if(['summary','construction','discoveries'].includes(t)){villageOverviewTab=t;window.openVillageOverview()}};
@@ -6150,7 +6352,7 @@ function storageUnits(c){return Object.entries(c||{}).reduce((n,[k,v])=>n+(store
 function storageUsed(){return storageUnits(S.r)}
 function storageFree(){return Math.max(0,storageCapacity()-storageUsed())}
 function storageCanExchange(a,n,b,m){return !storedResource(b)||m<=storageFree()+(storedResource(a)?Math.min(n,Math.max(0,storageUsed()-storageCapacity()+storageFree()+n)):0)&&storageUsed()-(storedResource(a)?n:0)+m<=storageCapacity()}
-function storeResource(k,v){let n=storedResource(k)&&v>0?Math.min(v,storageFree()):v;S.r[k]=(S.r[k]||0)+n;if(n<v){S.storageOverflow??={};S.storageOverflow[k]=(S.storageOverflow[k]||0)+v-n;debugLog('game','Storage full · supplies waiting',{resource:k,amount:v-n},'storage-full-'+k,10)}return n}
+function storeResource(k,v){let n=storedResource(k)&&v>0?Math.min(v,storageFree()):v;S.r[k]=(S.r[k]||0)+n;if(n>0&&storedResource(k))noteStorageQuestFull();if(n<v){S.storageOverflow??={};S.storageOverflow[k]=(S.storageOverflow[k]||0)+v-n;debugLog('game','Storage full · supplies waiting',{resource:k,amount:v-n},'storage-full-'+k,10)}return n}
 function flushStorageOverflow(){for(let [k,v] of Object.entries(S.storageOverflow||{})){let n=Math.min(v,storageFree());if(n<=0)continue;S.r[k]=(S.r[k]||0)+n;S.storageOverflow[k]-=n;if(S.storageOverflow[k]<=0)delete S.storageOverflow[k]}}
 // Stocks share a single cap. Only ordinary local harvest leftovers can be discarded
 // after a real arrival; special orders, rare finds and disconnected routes retain cargo.
@@ -6174,6 +6376,7 @@ function depositCargo(w,depot,receipt=null){
  }
  // Optional building/harvest bonus gets only leftover space, after all real cargo.
  for(let [k,v] of Object.entries(bonus))S.r[k]=(S.r[k]||0)+Math.min(v,storageFree());
+ noteStorageQuestFull();
  if(receipt)Object.assign(receipt,{gains,discarded});
  if(Object.keys(discarded).length)debugLog('worker','Overflow discarded at full storage',{worker:w.id,cargo:discarded});
  if(Object.keys(remaining).length){markCarriedSource(remaining,carriedSource.get(original));w.carry=remaining;w.waitReason='Storage full · waiting with supplies';if(Object.keys(gains).length)uiDirty=true;return false}
@@ -6183,7 +6386,7 @@ function smithGearNeeded(){return (S.r.gear||0)+(S.storageOverflow?.gear||0)<Mat
 function smithArrowsNeeded(){return (S.r.arrows||0)+(S.storageOverflow?.arrows||0)<Math.max(24,S.workers.filter(w=>(w.primaryRole||w.role)==='Archer').length*48)}
 function smithNeedsProduction(){return storageFree()>0&&(smithGearNeeded()||smithArrowsNeeded())}
 function storagePause(w,dt){if(!storageFree()&&['Woodcutter','Miner','Hauler','Forager','Farmer','Fisher','Herder','Carrier'].includes(w.role)&&!w.manualOrder&&!w.clearOrder&&!w.carry){if(w.insideMineId||w.mineEntry)leaveMine(w);if(w.waitReason!=='Storage full · waiting for space'){clearWorkerRoute(w);w.target=null;w.timer=0;w.phase='seek';uiDirty=true}w.waitReason='Storage full · waiting for space';return true}return false}
-function storageSummary(){let cap=storageCapacity(),used=storageUsed(),pending=storageUnits(S.storageOverflow);return '<div class="upgrade-box"><b>'+Math.floor(used).toLocaleString()+' / '+cap.toLocaleString()+' storage units</b><div class="meter"><i style="width:'+Math.min(100,used/cap*100)+'%"></i></div><p class="muted">'+(used>=cap?'Storage full · deliveries paused':Math.floor(storageFree())+' units available')+(pending?' · '+pending+' supplies awaiting space':'')+'</p>'+(used>=cap&&R()==='Overworld'?'<button onclick="openVillagePractice()">Storage help</button>':'')+'</div>'}
+function storageSummary(){let cap=storageCapacity(),used=storageUsed(),pending=storageUnits(S.storageOverflow);return '<div class="upgrade-box"><b>'+Math.floor(used).toLocaleString()+' / '+cap.toLocaleString()+' storage units</b><div class="meter"><i style="width:'+Math.min(100,used/cap*100)+'%"></i></div><p class="muted">'+(used>=cap?'Storage full · deliveries paused':Math.floor(storageFree())+' units available')+(pending?' · '+pending+' supplies awaiting space':'')+'</p>'+(storageQuestPending()?storageQuestButton('inventory'):used>=cap&&R()==='Overworld'?'<button onclick="openVillagePractice()">Storage help</button>':'')+'</div>'}
 const AUTO_TRADER_VISIT_CAP=3;
 const MARKET_SELLER_GOODS=new Set(['wood','stone','food','grain']);
 function wheatReserve(){
@@ -6929,8 +7132,155 @@ function lifeTrade(k,buy,n){let l=life();l.pressure[k]=clamp((l.pressure[k]||0)+
 window.openLifeEconomy=()=>modal('<h1>Living economy</h1><p>Market prices respond to stock levels, seasons and recent trading. Capital prosperity improves your offers.</p>'+['wood','stone','food','ore','redstone','gear','arrows','quartz','emerald'].map(k=>lifeCard(k,'<p>'+Math.round(lifePrice(k)*100)+'% of standard price · '+(lifePrice(k)>1.1?'Scarce':lifePrice(k)<.9?'Surplus':'Stable')+'</p>')).join('')+lifeButton('Trading post','openTrader()')+lifeBack());
 function lifeLandmark(d){return ['','Ancient stone arch','Forgotten sacred well','Ruined watchtower'][d.landmark]||'Ancient ruins'}
 function lifeLandmarkCost(d){return [{},{stone:35,wood:15},{stone:25,wood:10},{stone:50,wood:20,gold:15}][d.landmark]||{}}
-window.lifeRestore=i=>{let d=discoveries()[i];if(!d||!d.landmark||!d.claimed||d.restored||d.realm!==R()||!own(d.x,d.z)||blocked(d.x,d.z)||!can(lifeLandmarkCost(d)))return toast('Clear the site and gather restoration materials.');pay(lifeLandmarkCost(d));d.restored=true;add('gold',40);lifeLog(lifeLandmark(d)+' restored.');objectsDirty=true;saveGame(true);window.openLifeLandmarks()};
-window.openLifeLandmarks=()=>modal('<h1>World landmarks</h1><p>Claim new territory to find ancient monuments. Recover their cache, then restore the site for a lasting monument and a one-time reward.</p>'+(discoveries().map((d,i)=>d.landmark?lifeCard(lifeLandmark(d),'<p>Plot '+escapeText(d.plot)+' · '+(d.restored?'Restored':d.claimed?'Ready for restoration':'Unexplored cache')+'</p>'+(d.restored?'':d.claimed?'<p>'+costText(lifeLandmarkCost(d))+'</p>'+lifeButton('Restore','lifeRestore('+i+')',d.realm!==R()||!can(lifeLandmarkCost(d))):lifeButton('Locate discovery','lifeFocusLandmark('+i+')'))):'').join('')||'<p>No landmarks found yet.</p>')+lifeBack());
+const RUIN_WORK_SECONDS=12;
+let riverRuinPlanner=null;
+function riverRuinPlan(){
+ if(R()!=='Overworld'||!worldBuildings('house').some(complete)||techLocked('bridge'))return null;
+ if(riverRuinPlanner?.state===S&&riverRuinPlanner.rev===navRevision)return riverRuinPlanner.plan;
+ const home=townPosition(),starts=[],bounds=20;
+ const populated=new Set(makeNodes(R()).filter(n=>n.type!=='animals'&&!resourceHidden(n)).map(n=>n.x+','+n.z));
+ const wetAt=(x,z)=>inside(x,z)&&wet(x,z);
+ for(let x=Math.floor(home.x)-bounds;x<=home.x+bounds;x++)for(let z=Math.floor(home.z)-bounds;z<=home.z+bounds;z++){
+  if(!inside(x,z)||!own(x,z)||wetAt(x,z)||!walkable(x,z))continue;
+  for(const [dx,dz] of [[0,1],[0,-1],[1,0],[-1,0]]){
+   if(!wetAt(x+dx,z+dz))continue;
+   let len=1;while(len<=7&&wetAt(x+dx*len,z+dz*len))len++;
+   if(len>7||!inside(x+dx*len,z+dz*len)||!walkable(x+dx*len,z+dz*len))continue;
+   if(Math.hypot(x+dx*len-home.x,z+dz*len-home.z)<Math.hypot(x-home.x,z-home.z)+1)continue;
+   const water=[];for(let i=1;i<len;i++)water.push({x:x+i*dx,z:z+i*dz});
+   if(!water.every(p=>own(p.x,p.z)||dist2(p,home)<20))continue;
+   for(const inset of [3,4,2]){
+    const far={x:x+dx*(len+inset),z:z+dz*(len+inset)};
+    if(inside(far.x,far.z)&&!wet(far.x,far.z)&&walkable(far.x,far.z)&&
+       segmentClear(x+dx*len,z+dz*len,far.x,far.z)&&!populated.has(far.x+','+far.z)){
+     starts.push({near:{x,z},far,water,score:dist2({x,z},home)+len*.8});break;
+    }
+   }
+  }
+ }
+ starts.sort((a,b)=>a.score-b.score);
+ let plan=null,origin=townLocal(0,2.6);
+ function hasWaterEdge(route){
+  let last=origin;for(const p of route||[]){for(let i=1;i<=Math.ceil(dist2(last,p)*4);i++){let t=i/Math.ceil(dist2(last,p)*4);if(wet(Math.round(last.x+(p.x-last.x)*t),Math.round(last.z+(p.z-last.z)*t)))return true}last=p}
+  return false;
+ }
+ let pending=false;
+ for(const p of starts.slice(0,12)){
+  const dry=requestLandRoute(origin,p.near);
+  if(!dry?.done){pending=true;continue}
+  if(!dry.result?.final||hasWaterEdge(dry.result.route))continue;
+  const other=requestLandRoute(origin,p.far);
+  if(!other?.done){pending=true;continue}
+  // A land route must not already bypass the proposed crossing on the same bank.
+  if(other.result?.final&&!hasWaterEdge(other.result.route))continue;
+  plan=p;break;
+ }
+ if(plan||!pending)riverRuinPlanner={state:S,rev:navRevision,plan};
+ return plan;
+}
+function riverRuin(){return discoveries().find(d=>d.riverRuin===true&&d.realm==='Overworld')}
+function ruinAccess(d,from=townLocal(0,2.6)){
+ if(!d||d.realm!==R()||wet(d.x,d.z)||blocked(d.x,d.z)||!walkable(d.x,d.z))return 'blocked';
+ const to={x:d.x,z:d.z},route=requestLandRoute(from,to);
+ if(!route?.done)return 'checking';
+ if(!route.result?.final)return 'blocked';
+ if(!d.riverRuin||from?.role==='Builder')return 'ready';
+ let prev=from,bridge=false;
+ for(const p of route.result.route||[]){
+  const n=Math.max(1,Math.ceil(dist2(prev,p)*5));
+  for(let i=0;i<=n;i++){
+   const x=Math.round(prev.x+(p.x-prev.x)*i/n),z=Math.round(prev.z+(p.z-prev.z)*i/n);
+   if(wet(x,z)&&bridgeAt(x,z))bridge=true;
+  }
+  prev=p;
+ }
+ return bridge?'ready':'blocked';
+}
+function ruinWorkCost(d){return d.riverRuin?{wood:6,stone:12}:lifeLandmarkCost(d)}
+function ruinSalvage(d){return d.landmark===3?{stone:12,wood:6}:d.landmark===2?{stone:9,wood:3}:{stone:8,wood:4}}
+function ruinWorkerAvailable(w){return !!w&&w.role==='Builder'&&w.hp>0&&!isChild(w)&&!w.regionalDuty&&!w.clearOrder&&!w.manualOrder&&!w.autoBuild&&!w.sleepState&&!w.carry&&!w.boatTrip&&!w.ferryOrder}
+function ruinCrew(d){return workers().filter(w=>ruinWorkerAvailable(w)&&d.work?.crew?.includes(w.id)).slice(0,BUILD_CREW_LIMIT)}
+function actionableRuin(id){return discoveries().find(d=>d.id===id&&d.realm===R()&&d.landmark&&!d.dismantled)}
+function ruinInspect(d){
+ const title=lifeLandmark(d),args=escapeText(JSON.stringify(d.id));
+ if(d.restored)return '<div class="inspect-kicker">RESTORED LANDMARK</div><b>'+title+'</b><p>Restored by your builders. The old stonework is now a permanent landmark.</p>'+(d.landmark===3?'<button onclick="viewRuinLookout('+args+')">View from the lookout</button>':'');
+ const access=ruinAccess(d);
+ if(d.work){
+  const active=ruinCrew(d),verb=d.work.kind==='restore'?'Restoration':'Dismantling';
+  let note=access==='checking'?'Checking the walking route…':access!=='ready'?'Paused · restore access to the ruin.':d.work.progress>=1?'Paused · make room in storage for salvage.':!active.length?'Waiting for assigned Builders. Change crew if none return.':'Builders travel to the ruin before work begins.';
+  return '<div class="inspect-kicker">RUIN WORK ORDER</div><b>'+verb+' · '+Math.floor(d.work.progress*100)+'%</b><p>'+note+'</p><p>'+active.map(w=>escapeText(w.name)).join(', ')+'</p>'+
+   '<button type="button" onclick="openRuinCrew('+args+')">Change builders</button> <button type="button" onclick="cancelRuinWork('+args+')">Cancel work</button>';
+ }
+ if(access!=='ready')return '<div class="inspect-kicker">RUIN</div><b>'+title+'</b><p>'+ (access==='checking'?'Checking the walking route…':d.riverRuin?'Build or reconnect a bridge from town to the far bank to reach this ruin.':'This ruin needs a walkable approach before work can start.')+'</p>';
+ if(!d.claimed&&!d.riverRuin)return '<div class="inspect-kicker">RUIN</div><b>'+title+'</b><p>Recover the cache before assigning work.</p><p>'+costText(d.reward)+'</p><button class="gold" onclick="claimDiscovery('+args+')">Collect reward</button>';
+ return '<div class="inspect-kicker">RUIN · ACCESS OPEN</div><b>'+title+'</b><p>Choose one outcome. Builders must travel here to do the work.</p><p>Restore: '+costText(ruinWorkCost(d))+' → permanent monument and 40 gold.</p><p>Dismantle: removes the ruin → '+costText(ruinSalvage(d))+'.</p>'+
+  '<button type="button" onclick="openRuinCrew('+args+',\'restore\')">Restore ruin…</button> <button type="button" onclick="openRuinCrew('+args+',\'dismantle\')">Dismantle ruin…</button>';
+}
+window.viewRuinLookout=id=>{
+ const d=actionableRuin(id);if(!d?.restored||d.landmark!==3)return;
+ closeModal();resetTools();stopFollowing();window.gameHUD?.hidePanels();
+ target=[d.x,ground(d.x,d.z)+2.2,d.z];distance=13;el=.38;
+};
+window.openRuinCrew=(id,kind)=>{
+ const d=actionableRuin(id);kind=d?.work?.kind||kind;if(!d||d.restored||!['restore','dismantle'].includes(kind)||!d.claimed&&!d.riverRuin)return;
+ const args=escapeText(JSON.stringify(id)),crew=workers().filter(ruinWorkerAvailable);
+ const task=kind==='restore'?'Restore the ruin':'Dismantle the ruin';
+ modal('<h1>'+task+'</h1><p>'+ (kind==='restore'?'Cost: '+costText(ruinWorkCost(d))+' · Keep a restored monument and earn 40 gold.':'Removes the landmark · Recover '+costText(ruinSalvage(d))+'.')+'</p><p>Choose up to '+BUILD_CREW_LIMIT+' Builders. If their route closes or they change jobs, work pauses.</p>'+
+ (crew.length?crew.map(w=>'<label class="row line"><span>'+escapeText(w.name)+'</span><input type="checkbox" name="ruinCrew" value="'+w.id+'" '+(d.work?.crew?.includes(w.id)?'checked':'')+'></label>').join(''):'<p>No available Builders. Use People to assign one, then return.</p>')+
+ '<button class="gold" onclick="confirmRuinCrew('+args+',\''+kind+'\')" '+(!crew.length?'disabled':'')+'>'+(d.work?'Save crew':'Assign builders')+'</button> <button onclick="closeModal()">Back</button>');
+};
+window.confirmRuinCrew=(id,kind)=>{
+ const d=actionableRuin(id);if(!d||d.restored||!['restore','dismantle'].includes(kind)||!d.claimed&&!d.riverRuin||d.work&&d.work.kind!==kind)return false;
+ const requested=[...document.querySelectorAll('input[name="ruinCrew"]:checked')].map(el=>+el.value);
+ const valid=workers().filter(w=>requested.includes(w.id)&&ruinWorkerAvailable(w)&&!discoveries().some(q=>q!==d&&q.work?.crew?.includes(w.id)));
+ if(!valid.length||valid.length>BUILD_CREW_LIMIT)return toast('Choose '+(valid.length?'at most '+BUILD_CREW_LIMIT:'available')+' Builders.');
+ if(ruinAccess(d)!=='ready')return toast('Builders need a clear walking route to the ruin.');
+ if(!d.work){const cost=kind==='restore'?ruinWorkCost(d):{};if(!can(cost))return toast('Gather restoration materials first.');pay(cost);d.work={kind,progress:0,crew:[],paid:{...cost}}}
+ d.work.crew=valid.map(w=>{clearBuildJob(w);return w.id});
+ closeModal();selected={kind:'discovery',id};revealInspector();renderUI();saveGame(true);return true
+};
+window.cancelRuinWork=id=>{
+ const d=actionableRuin(id);if(!d?.work)return;
+ for(const w of workers().filter(w=>d.work.crew.includes(w.id)))clearBuildJob(w);
+ if(d.work.kind==='restore')for(const [key,amount] of Object.entries(ruinWorkCost(d)))if(d.work.paid?.[key]===amount)add(key,amount);
+ delete d.work;toast('Ruin work cancelled. Reserved materials returned or queued for storage.');renderUI();saveGame(true)
+};
+function ruinBuilderTick(w,dt){
+ const d=discoveries().find(d=>d.realm===R()&&d.work?.crew?.includes(w.id));if(!d||!ruinWorkerAvailable(w))return false;
+ if(ruinAccess(d)!=='ready'){w.waitReason='Ruin work paused · walking access blocked';return true}
+ if(dist2(w,d)>.58){w.waitReason='Walking to the ruin';walk(w,d,dt);return true}
+ const order=d.work;w.waitReason=order.kind==='restore'?'Restoring the ruin':'Dismantling the ruin';w.workingAt=S.elapsed;
+ order.progress=Math.min(1,order.progress+dt/RUIN_WORK_SECONDS);
+ if(order.progress<1)return true;
+ const result=order.kind==='restore'?{gold:40}:ruinSalvage(d);
+ if(storageUnits(result)>storageFree()){w.waitReason='Ruin work complete · make room in storage';return true}
+ const paid=d.work;delete d.work;
+ if(paid.kind==='restore')d.restored=true;else d.dismantled=true;
+ for(const [k,v] of Object.entries(result))add(k,v);
+ for(const mate of workers().filter(m=>paid.crew.includes(m.id)))clearBuildJob(mate);
+ if(d.dismantled&&selected?.id===d.id)selected=null;
+ objectsDirty=true;lastDynamic=0;lifeLog(lifeLandmark(d)+(d.restored?' restored':' dismantled')+'.');saveGame(true);renderUI();
+ return true
+}
+function riverRuinQuestLink(){
+ if(R()!=='Overworld'||!worldBuildings('house').some(complete)||techLocked('bridge'))return '';
+ const d=riverRuin(),done=d?.restored||d?.dismantled;
+ return '<button type="button" onclick="openRiverRuinQuest()">Across the River · '+(done?'complete':'side quest')+'</button> ';
+}
+window.openRiverRuinQuest=()=>{
+ let d=riverRuin(),plan=null;
+ if(!d&&(plan=riverRuinPlan())){
+  d={id:'river-ruin-'+S.seq++,realm:'Overworld',plot:tile(plan.far.x,plan.far.z),...plan.far,landmark:3,name:'Ruined watchtower',reward:{},claimed:true,riverRuin:true,bridgeHint:plan.near};
+  discoveries().push(d);objectsDirty=true;saveGame(true);
+ }
+ const button=(label,call)=>'<button type="button" class="gold" onclick="'+call+'">'+label+'</button>';
+ if(!d){modal('<h1>Across the River</h1><p>No suitable far-bank ruin has been confirmed yet. Try again after the map survey, or expand along the river. This optional quest never blocks chapter progress.</p>'+button('Check again','openRiverRuinQuest()'));return}
+ if(d.dismantled||d.restored){modal('<h1>Across the River · Complete</h1><p>You '+(d.restored?'restored the old watchtower.':'dismantled the old watchtower and recovered its materials.')+'</p>');return}
+ modal('<h1>Across the River</h1><p>Reach the ruined watchtower on the far bank. Complete a bridge that gives a real walking route from town, not just any bridge. Existing crossings count. Claim land along the route if the Build tool needs it.</p><p>Once connected, inspect the ruin and assign Builders to restore it or recover the materials.</p>'+button('Locate the far-bank ruin','focusDiscovery('+escapeText(JSON.stringify(d.id))+')')+' '+(d.bridgeHint?button('Show suggested bank','focusRiverRuinBank()'):''));
+};
+window.focusRiverRuinBank=()=>{const d=riverRuin();if(!d?.bridgeHint)return;closeModal();resetTools();stopFollowing();const p=d.bridgeHint;target=[p.x,ground(p.x,p.z),p.z];distance=14;toast('Start a bridge here and continue to dry land.')};
+window.lifeRestore=i=>{const d=discoveries()[i];if(d)window.focusDiscovery(d.id)};
+window.openLifeLandmarks=()=>modal('<h1>World landmarks</h1><p>Inspect ruins with walking access, then choose what your Builders should do.</p>'+riverRuinQuestLink()+(discoveries().map((d,i)=>d.landmark&&!d.dismantled?lifeCard(lifeLandmark(d),'<p>Plot '+escapeText(d.plot)+' · '+(d.restored?'Restored':d.work?'Work ordered':d.claimed?'Ready to inspect':'Unexplored cache')+'</p>'+lifeButton('Locate landmark','lifeFocusLandmark('+i+')')):'').join('')||'<p>No landmarks found yet.</p>')+lifeBack());
 window.lifeFocusLandmark=i=>{let d=discoveries()[i];if(d)window.focusDiscovery(d.id)};
 function lifeProjectReady(i){return i===1?S.roads.filter(r=>r.realm==='Overworld').length>=35:i===2?worldBuildings('library').length>0:i===3?regionalWorld().factions.filter(f=>['trade','alliance'].includes(f.status)).length>=2:i===4?worldBuildings('palace').length>0:true}
 window.lifeFund=i=>{let p=LIFE_PROJECTS[i],l=life(),n=l.projects[i]||0;if(!p||kingdomState().rank<p[1]||n>=p[2].length||!lifeProjectReady(i)||!can(p[2][n]))return;pay(p[2][n]);l.projects[i]=++n;lifeLog(p[0]+' stage '+n+' funded.');if(n===p[2].length){add('gold',p[3]);lifeLog('Honour earned: '+p[4]);toast(p[0]+' completed!')}saveGame(true);window.openLifeProjects()};

@@ -193,3 +193,14 @@ if(process.env.BLOCKSHIRE_DAY5_EXPORT)test('the real played Day 5 export round-t
   assert.deepEqual(w.realmGovernment.regional.factions.filter(f=>f.discovered).map(f=>f.name),['Westmere']);
   console.log('real Day 5 save code length:',code.length);
 });
+
+test('a river ruin work order survives portable save and rejects malformed crew lists',async()=>{
+  const world=fixture();
+  world.discoveries=[{id:'river-ruin-12',plot:'0,-1',realm:'Overworld',x:1,z:-10,
+    name:'Ruined watchtower',reward:{},landmark:3,claimed:true,riverRuin:true,bridgeHint:{x:1,z:-3},
+    work:{kind:'restore',progress:.35,crew:[1],paid:{wood:6,stone:12}}}];
+  const result=await codec.decode(await codec.encode(world,rules),rules);
+  assert.deepEqual(JSON.parse(result.raw).discoveries,world.discoveries);
+  world.discoveries[0].work.crew=[1,1];
+  assert.throws(()=>codec.readWorld(JSON.stringify(world),rules),/not a valid/);
+});
