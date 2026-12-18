@@ -1,0 +1,182 @@
+'use strict';
+
+const {before,after,test}=require('node:test'), assert=require('node:assert/strict');
+const {chromium}=require('playwright');
+const path=require('node:path'),http=require('node:http'),fs=require('node:fs/promises');
+const root=path.resolve(process.env.BLOCKSHIRE_DIR||path.join(__dirname,'..'));
+const allowed=new Set(['index.html','game.js','audio.js','tree-lod.js','phone-ui.css','arrival-ui.css',
+ 'hud-layout.js','walk-ui.css','save-transfer.css','save-transfer-ui.js','save-preview.js','save-code.js','simulation-clock.js','pathfinding.worker.js','favicon.svg','logo.svg']);
+const mime={html:'text/html',js:'text/javascript',css:'text/css',svg:'image/svg+xml'};
+let server,browser,origin;
+before(async()=>{
+ server=http.createServer(async(req,res)=>{
+  const name=new URL(req.url,'http://127.0.0.1').pathname.slice(1)||'index.html';
+  if(req.method!=='GET'||!allowed.has(name))return res.writeHead(404).end();
+  try{res.writeHead(200,{'Content-Type':mime[name.split('.').at(-1)],'Cache-Control':'no-store'}).end(await fs.readFile(path.join(root,name)))}
+  catch{res.destroy()}
+ });
+ await new Promise(r=>server.listen(0,'127.0.0.1',r));
+ origin='http://127.0.0.1:'+server.address().port;
+ browser=await chromium.launch({headless:true,executablePath:process.env.CHROMIUM_PATH||undefined,args:['--disable-dev-shm-usage','--disable-background-networking','--disable-gpu']});
+});
+after(async()=>{await browser?.close();if(server)await new Promise(r=>server.close(r))});
+
+async function launch(t,mobile=false){
+ const ctx=await browser.newContext({viewport:mobile?{width:844,height:390}:{width:1120,height:720},hasTouch:mobile,isMobile:mobile,serviceWorkers:'block'});
+ t.after(()=>ctx.close());
+ await ctx.route('**/*',r=>new URL(r.request().url()).origin===origin?r.continue():r.abort());
+ const p=await ctx.newPage(),errors=[];p.setDefaultTimeout(8000);
+ p.on('pageerror',e=>errors.push(e.message));
+ await p.addInitScript(()=>{localStorage.setItem('blockshire-save-v2-background','off');if(!localStorage.getItem('blockshire-save-v2-graphics'))localStorage.setItem('blockshire-save-v2-graphics','{"preset":"Low"}')});
+ await p.goto(origin+'/?cpu=1&offline=1',{waitUntil:'domcontentloaded'});
+ await p.getByRole('heading',{name:'Welcome to Blockshire',exact:true}).waitFor({timeout:30000});
+ await p.getByRole('button',{name:'Start guided game',exact:true}).click();
+ await p.waitForFunction(()=>renderer?.name);
+ await p.evaluate(()=>{speed=0;closeModal()}); // simulation is advanced explicitly inside the tests.
+ return {p,errors,mobile}
+}
+const evidence=process.env.BLOCKSHIRE_EVIDENCE;
+async function shot(p,name){
+ if(!evidence)return;
+ await fs.mkdir(evidence,{recursive:true});
+ await p.screenshot({path:path.join(evidence,name+'.png')})
+}
+
+const title='Appoint an Assistant Mayor';
+const questButton=(p,where)=>p.locator('[data-assistant-quest="'+where+'"]');
+const journal=async p=>{
+ const direct=p.getByRole('button',{name:'Open quest journal',exact:true});
+ if(!await direct.isVisible())await p.getByRole('button',{name:'Expand current quest',exact:true}).click();
+ await direct.click();
+};
+async function chapterOneComplete(p){
+ await p.evaluate(()=>{
+  for(const q of chapterGoals)S.progression.goals[q.id]=true;
+  S.progression.onboardingGraduated=true;S.progression.tutorialDismissed=true;
+  S.r.wood=40;S.r.stone=25;S.r.gold=15;S.r.food=20;
+  S.buildings.push({id:S.seq++,type:'house',realm:'Overworld',hp:100,level:1,progress:1,x:-4,z:3,rotation:0});
+  for(let i=1;i<4;i++)S.workers.push(newWorker(i));
+  renderUI();
+ });
+}
+for(const mobile of [false,true])test('Town Hall to real Adviser appointment and persistent completion '+(mobile?'on phone':'on desktop'),async t=>{
+ const {p,errors}=await launch(t,mobile);
+ const act=h=>mobile?h.tap():h.click();
+ await journal(p);assert.equal(await questButton(p,'journal').count(),0);
+ await p.evaluate(()=>{closeModal()});
+ await chapterOneComplete(p);await journal(p);
+ await act(questButton(p,'journal'));
+ await p.getByRole('heading',{name:title,exact:true}).waitFor();
+ assert.match(await p.locator('#modal').innerText(),/Complete Town Hall Level 1.*Proclaim Village rank/s);
+ assert.equal(await p.getByRole('button',{name:/& policies/}).count(),0);
+ await act(p.getByRole('button',{name:'View Town Square'}));
+ await act(p.locator('[onclick="upgradeTownCore()"]').first());
+ assert(await p.evaluate(()=>!!civicCore()&&!complete(civicCore())));
+ assert.equal(await questButton(p,'tracker').count(),0);
+ await p.evaluate(()=>{finishBuilding(civicCore());if(selected)selected=null;renderUI()});
+ await p.getByRole('button',{name:'Build',exact:true}).click();
+ await act(p.locator('button.build-shortcut').filter({hasText:'Town Hall'}));
+ await p.getByText('Next: Village',{exact:true}).waitFor();
+ await act(p.getByRole('button',{name:'Proclaim Village',exact:true}));
+ assert(await p.evaluate(()=>kingdomState().rank===1&&!electedMayor()));
+ await p.getByRole('button',{name:'Close window'}).click();
+ const tracker=questButton(p,'tracker');
+ assert.deepEqual(await p.evaluate(()=>[assistantQuestReady(),assistantQuestNew(),storageQuestPending(),questTrackerHidden]),[true,true,false,false]);
+ await tracker.waitFor();
+ await shot(p,mobile?'assistant-quest-phone':'assistant-quest-desktop');
+ const box=await tracker.boundingBox();assert(box.width<=p.viewportSize().width&&box.y+box.height<=p.viewportSize().height);
+ await act(tracker);
+ assert.equal(await p.evaluate(()=>assistantQuestDone()),false);
+ await p.getByRole('button',{name:'Open Adviser & policies'}).waitFor();
+ await p.getByRole('button',{name:'Close window'}).click();
+ await p.getByRole('button',{name:'Build',exact:true}).click();
+ await act(p.locator('button.build-shortcut').filter({hasText:'Town Hall'}));
+ await act(p.getByRole('button',{name:'Appoint an Adviser'}));
+ await p.getByRole('heading',{name:'Adviser & policies',exact:true}).waitFor();
+ await p.locator('#mayorCandidate').selectOption('3');
+ await act(p.getByRole('button',{name:'Appoint',exact:true}));
+ assert.deepEqual(await p.evaluate(()=>[electedMayor()?.id,assistantQuestDone(),storyQuests().some(q=>q.id==='mayor')]),[3,true,false]);
+ await p.getByRole('button',{name:'Close window'}).click();
+ for(const [rank,role] of [[1,'Adviser'],[2,'Deputy Mayor'],[4,'Capital Mayor']]){
+  await p.evaluate(r=>{kingdomState().rank=r;renderUI()},rank);
+  await act(p.locator('[data-mobile-tab="people"]'));
+  const appointed=p.locator('#people [data-person="3"]');
+  assert.match(await appointed.locator('.people-profession span').innerText(),new RegExp(role+'$'));
+  await act(appointed.locator('.worker-name'));
+  await p.locator('#selection .resident-title').getByText(role+' · Adult',{exact:true}).waitFor();
+  if(mobile)await act(p.locator('.worker-overview-jobs button'));
+  assert.equal(await p.locator('#selection [data-profession="Mayor"] b').innerText(),role);
+  await p.evaluate(()=>window.gameHUD.dismiss());
+ }
+ await p.evaluate(()=>{kingdomState().rank=1;window.openGovernance()});
+ await p.locator('.gov-election summary').click();
+ await act(p.getByRole('button',{name:'Dismiss',exact:true}));
+ await p.evaluate(()=>{closeModal()});
+ assert.equal(await tracker.count(),0);
+ await p.reload();
+ await p.waitForFunction(()=>renderer?.name);
+ await p.evaluate(()=>{speed=0;closeModal()});
+ assert.deepEqual(await p.evaluate(()=>[!!electedMayor(),assistantQuestDone()]),[false,true]);
+ assert.equal(await tracker.count(),0);
+ await journal(p);await act(questButton(p,'journal'));
+ assert.match(await p.locator('#modal').innerText(),/✓ Completed/);
+ assert.deepEqual(errors,[]);
+});
+test('Migrates real legacy history, ignores an unappointed rank gate and queues optional tracker behind Storage',async t=>{
+ const {p,errors}=await launch(t,true);
+ await chapterOneComplete(p);
+ await p.evaluate(()=>{
+  S.buildings.push({id:S.seq++,type:'civic',realm:'Overworld',hp:100,level:1,progress:1,x:0,z:0,rotation:0});
+  kingdomState().rank=1;markVillagePractice('storageOffered');renderUI();
+ });
+ assert.equal(await p.locator('[data-storage-quest="tracker"]').count(),1);
+ assert.equal(await questButton(p,'tracker').count(),0);
+ await journal(p);assert.equal(await questButton(p,'journal').count(),1);
+ await p.evaluate(()=>{closeModal();markVillagePractice('storageSeen');renderUI()});
+ assert.equal(await questButton(p,'tracker').count(),1);
+ await p.evaluate(()=>{S.progression.journal.mayor=true;renderUI()});
+ assert.deepEqual(await p.evaluate(()=>[assistantQuestDone(),!!electedMayor()]),[true,false]);
+ assert.equal(await questButton(p,'tracker').count(),0);
+ await p.evaluate(()=>{delete S.progression.journal.villagePractice_assistantMayor;delete S.progression.journal.mayor;governance().mayorId=4;renderUI()});
+ assert.deepEqual(await p.evaluate(()=>[assistantQuestDone(),electedMayor()?.id]),[true,4]);
+ assert.deepEqual(errors,[]);
+});
+
+test('Town Hall rank card reviews real missing requirements and promotes to Town without an appointee',async t=>{
+ const {p,errors}=await launch(t);
+ await p.evaluate(()=>{
+  S.progression.tutorialDismissed=true;
+  S.buildings.push({id:S.seq++,type:'civic',realm:'Overworld',hp:100,level:1,progress:1,x:0,z:0,rotation:0});
+  for(let i=1;i<4;i++)S.workers.push(newWorker(i));
+  renderUI();
+ });
+ const hall=async()=>{
+  if(await p.locator('#modal.show').count())await p.keyboard.press('Escape');
+  await p.getByRole('button',{name:'Build',exact:true}).click();
+  await p.locator('button.build-shortcut').filter({hasText:/Town Hall/}).click();
+ };
+ await hall();
+ await p.getByText(/Still needed: Complete Chapter I objectives/).waitFor();
+ await p.getByRole('button',{name:'Review Village requirements'}).click();
+ assert(await p.getByRole('button',{name:'Proclaim Village',exact:true}).isDisabled());
+ assert.equal(await p.evaluate(()=>kingdomState().rank),0);
+ await p.keyboard.press('Escape');
+ await chapterOneComplete(p);
+ await hall();await p.getByRole('button',{name:'Proclaim Village',exact:true}).click();
+ await hall();
+ await p.getByRole('button',{name:'Review Town requirements'}).waitFor();
+ assert.equal(await p.evaluate(()=>kingdomState().rank),1);
+ await p.evaluate(()=>{
+  civicCore().level=2;
+  S.owned.Overworld.push('1,0','0,1','0,-1','-1,0');
+  for(let i=4;i<RANKS[2].pop;i++)S.workers.push(newWorker(i));
+  for(const [type,x,z] of [['market',5,5],['forge',-5,-5]])S.buildings.push({id:S.seq++,type,realm:'Overworld',hp:100,level:1,progress:1,x,z,rotation:0});
+  assertTownFixture();
+  renderUI();
+  function assertTownFixture(){if(rankRequirements(2).some(r=>!r.ok))throw Error(JSON.stringify(rankRequirements(2)))}
+ });
+ await p.getByRole('button',{name:'Proclaim Town',exact:true}).click();
+ await p.getByRole('heading',{name:'Town of Blockshire',exact:true}).waitFor();
+ assert.deepEqual(await p.evaluate(()=>[kingdomState().rank,!!electedMayor(),storyQuests().some(q=>q.id==='mayor'),activeQuest()?.id]),[2,false,false,'palacecore']);
+ assert.deepEqual(errors,[]);
+});

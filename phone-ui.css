@@ -286,3 +286,21 @@ html.unified-hud.phone-shell{
 @media(max-width:360px){
  #questGuide .quest-short-summary{grid-template-columns:minmax(0,1fr) minmax(0,82px) auto}
 }
+
+.dialog[data-window="chronicle"] .chronicle-switch{display:flex;gap:8px;flex:none;padding:7px 16px;border-bottom:1px solid #9cbc9a2b;background:#172720}
+.dialog[data-window="chronicle"] .chronicle-switch button{min-height:44px;min-width:92px;margin:0}
+.dialog[data-window="chronicle"] .chronicle-summary{display:flex;flex-wrap:wrap;align-items:center;gap:6px 20px;padding:10px 12px;background:#bac99b0c;border:1px solid #a7bea541;border-radius:9px}
+.dialog[data-window="chronicle"] h2{font-size:14px;margin:0 0 5px}
+.dialog[data-window="chronicle"] .chronicle-summary h2{font-size:19px;margin:0}
+.dialog[data-window="chronicle"] .chronicle-summary small{color:#d4be85;font-weight:700;letter-spacing:.06em}
+.dialog[data-window="chronicle"] .chronicle-summary p{margin:2px 0}
+.dialog[data-window="chronicle"] .chronicle-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:12px 0}
+.dialog[data-window="chronicle"] .chronicle-links{min-width:0;border:1px solid #9cbc9a32;border-radius:9px;padding:9px}
+.dialog[data-window="chronicle"] .chronicle-links .menu-row{min-height:46px}
+.dialog[data-window="chronicle"] .chronicle-links .menu-row:last-child{border-bottom:0}
+.dialog[data-window="chronicle"] .chronicle-recent{border-top:1px solid #9cbc9a32;padding-top:10px}
+.dialog[data-window="chronicle"] .chronicle-day{margin:0 0 10px}
+.dialog[data-window="chronicle"] .chronicle-day h3{color:#d7bf88;font-size:12px;margin:7px 0 3px}
+.dialog[data-window="chronicle"] .chronicle-day ul{padding-left:20px;margin:0}
+.dialog[data-window="chronicle"] .chronicle-day li{margin:4px 0;overflow-wrap:anywhere}
+@media(max-width:560px){.dialog[data-window="chronicle"] .chronicle-grid{grid-template-columns:1fr;gap:8px}.dialog[data-window="chronicle"] .chronicle-switch{padding:4px 10px}}
