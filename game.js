@@ -2961,8 +2961,9 @@ function tutorialFrame(t){
  if(t>=riverBankMarkerUntil&&!(mode&&isBridge(mode)))riverBankMarkerUntil=0;
  const guideCrossing=riverBankMarkerUntil>0&&!player&&!modalOpen&&!expandMode&&!flattenMode&&R()==='Overworld';
  const ruin=guideCrossing?riverRuin():null;
- const bank=ruin&&!ruin.dismantled&&!ruin.restored?ruin.bridgeHint:null;
- const far=bank&&ruin?.bridgeBank;
+ const bankHint=ruin&&!ruin.dismantled&&!ruin.restored?ruin.bridgeHint:null;
+ const bank=bankHint&&!wet(bankHint.x,bankHint.z)?bankHint:null;
+ const farHint=bank&&ruin?.bridgeBank,far=farHint&&!wet(farHint.x,farHint.z)?farHint:null;
  if(bank&&!riverCrossingMarker){
   const make=label=>{
    const m=document.createElement('span');m.className='river-narrative-marker';m.textContent=label;m.hidden=true;document.body.append(m);return m
@@ -8125,23 +8126,30 @@ function riverTownApproach(){
  for(const r of [4,5,6])for(let i=0;i<8;i++)points.push([Math.cos(i*Math.PI/4)*r,Math.sin(i*Math.PI/4)*r]);
  return points.map(([x,z])=>townLocal(x,z,home)).find(p=>own(p.x,p.z)&&walkable(p.x,p.z))||null
 }
-function riverRuinPlan(){
+function riverRuinPlan(fixed=null){
  if(R()!=='Overworld')return null;
- if(riverRuinPlanner?.state===S&&riverRuinPlanner.rev===navRevision)return riverRuinPlanner.plan;
+ if(riverRuinPlanner?.state===S&&riverRuinPlanner.rev===navRevision&&riverRuinPlanner.fixed===fixed)return riverRuinPlanner.plan;
  const home=townPosition(),origin=riverTownApproach(),nearTown=tile(home.x,home.z);
- if(!origin){riverRuinPlanner={state:S,rev:navRevision,plan:null};return null}
+ if(!origin){riverRuinPlanner={state:S,rev:navRevision,fixed,plan:null};return null}
  let starts;
- if(riverRuinSurveySites?.state===S&&riverRuinSurveySites.rev===navRevision)starts=riverRuinSurveySites.starts;
+ if(riverRuinSurveySites?.state===S&&riverRuinSurveySites.rev===navRevision&&riverRuinSurveySites.fixed===fixed)starts=riverRuinSurveySites.starts;
  else{
   starts=[];
   const bounds=22,resources=makeNodes(R()).filter(n=>n.type!=='animals'&&!resourceHidden(n));
-  const populated=new Set(resources.map(n=>n.x+','+n.z)),trees=new Set(resources.filter(n=>n.type==='wood').map(n=>n.x+','+n.z));
+  const populated=new Set(resources.filter(n=>!S.depleted[n.id]||n.type==='wood'&&growStage(n)>0).map(n=>n.x+','+n.z)),trees=new Set(resources.filter(n=>n.type==='wood').map(n=>n.x+','+n.z));
   const entrances=buildings().filter(b=>b.hp>0&&!NO_FRONT_DOOR.has(b.type)).flatMap(b=>[buildingEntrance(b,.68),...entranceRoadTiles(b)]);
   const occupied=new Set(discoveries().filter(d=>d.realm==='Overworld'&&!d.dismantled).map(d=>d.x+','+d.z));
   const plotAvailable=p=>own(p.x,p.z)||[...S.owned.Overworld,nearTown].some(k=>{
    const [cx,cz]=tilecenter(k),[x,z]=tilecenter(tile(p.x,p.z));return Math.abs(x-cx)+Math.abs(z-cz)===16
   });
   const riverSide=(x,z)=>z-river(x)>0?1:-1;
+  const started=new Set(buildings().filter(b=>b.hp>0&&isBridge(b.type)).map(b=>b.x+','+b.z));
+  const key=p=>p.x+','+p.z;
+  const deck=p=>bridgeAt(p.x,p.z)||started.has(key(p));
+  const landing=(p,dx,dz)=>[[dx,dz],[dz,-dx],[-dz,dx]].map(([a,b])=>({x:p.x+a,z:p.z+b}))
+   .filter(q=>inside(q.x,q.z)&&!wet(q.x,q.z)&&walkable(q.x,q.z)&&Math.abs(ground(q.x,q.z)-ground(p.x,p.z))<=1.05).length;
+  const previous=fixed?.bridgeHint&&fixed.bridgeBank;
+
   for(let x=Math.floor(home.x)-bounds;x<=home.x+bounds;x++)for(let z=Math.floor(home.z)-bounds;z<=home.z+bounds;z++){
    const near={x,z};
    if(!inside(x,z)||wet(x,z)||!walkable(x,z)||!plotAvailable(near))continue;
@@ -8153,30 +8161,44 @@ function riverRuinPlan(){
     if(riverSide(x,z)!==riverSide(home.x,home.z)||riverSide(x,z)===riverSide(bank.x,bank.z))continue;
     const water=[];for(let i=1;i<len;i++)water.push({x:x+i*dx,z:z+i*dz});
     // Keep the recommended bridge physically available after claiming nearby plots.
-    if(!water.every(p=>plotAvailable(p)&&(!blocked(p.x,p.z)||bridgeAt(p.x,p.z))))continue;
-    for(const inset of [3,2,4,5])for(const side of [0,-1,1]){
-     const far={x:bank.x+dx*inset+dz*side,z:bank.z+dz*inset-dx*side};
+    if(!water.every(p=>plotAvailable(p)&&(deck(p)||!blocked(p.x,p.z)&&!populated.has(key(p)))))continue;
+    const nearLanding=landing(near,-dx,-dz),farLanding=landing(bank,dx,dz);
+    if(!nearLanding||!farLanding)continue;
+    const rise=Math.abs(ground(near.x,near.z)-ground(bank.x,bank.z)),slope=(river(x+2)-river(x-2))/4;
+    // Align with the bank normal, not the long axis of the river.
+    const skew=dx?1/Math.sqrt(1+slope*slope):Math.abs(slope)/Math.sqrt(1+slope*slope);
+    const heads=[water,water.slice().reverse()].map(l=>{
+     const stop=l.findIndex(p=>!deck(p));return stop<0?l.length:stop
+    });
+    const begun=Math.max(heads[0]+(deck(near)?.5:0),heads[1]+(deck(bank)?.5:0)),existing=water.every(p=>bridgeAt(p.x,p.z));
+    const retained=!!(previous&&fixed.bridgeHint.x===near.x&&fixed.bridgeHint.z===near.z&&previous.x===bank.x&&previous.z===bank.z);
+    const destinations=fixed?[fixed]:[3,2,4,5].flatMap(inset=>[0,-1,1].map(side=>({x:bank.x+dx*inset+dz*side,z:bank.z+dz*inset-dx*side})));
+    for(const far of destinations){
+     if(fixed&&(dist2(bank,far)>13||(far.x-bank.x)*dx+(far.z-bank.z)*dz<-.1))continue;
      if(!inside(far.x,far.z)||wet(far.x,far.z)||!walkable(far.x,far.z)||!segmentClear(bank.x,bank.z,far.x,far.z))continue;
      const farPlot=tile(far.x,far.z),footprint=footprintCells(far.x,far.z,2.25);
-     if(!validPlot(farPlot)||!plotAvailable(far)||footprint.some(p=>tile(p.x,p.z)!==farPlot))continue;
-     if(footprint.some(p=>{const k=p.x+','+p.z;return wet(p.x,p.z)||blocked(p.x,p.z)||populated.has(k)||occupied.has(k)||pathAt(p.x,p.z)})||
+     if(!fixed&&(!validPlot(farPlot)||!plotAvailable(far)||footprint.some(p=>tile(p.x,p.z)!==farPlot)))continue;
+     if(!fixed&&(footprint.some(p=>{const k=p.x+','+p.z;return wet(p.x,p.z)||blocked(p.x,p.z)||populated.has(k)||occupied.has(k)||pathAt(p.x,p.z)})||
         discoveries().some(d=>d.realm==='Overworld'&&!d.dismantled&&dist2(d,far)<2)||
-        entrances.some(p=>dist2(p,far)<1.4))continue;
+        entrances.some(p=>dist2(p,far)<1.4)))continue;
      const foliage=[...footprintCells(far.x,far.z,5)].filter(p=>trees.has(p.x+','+p.z)).length;
      const unseen=water.filter(p=>!own(p.x,p.z)).length;
      const claims=new Set(water.filter(p=>!own(p.x,p.z)).map(p=>tile(p.x,p.z)));
      const extra=[...claims].reduce((cost,k)=>cost+territoryCost(k),0);
      const aligned=own(far.x,far.z)||claims.has(farPlot);
-     starts.push({near,bank,far,water,existing:water.every(p=>bridgeAt(p.x,p.z)),
-      score:dist2(far,home)+len*.55+foliage*.85+unseen*.2+claims.size*5+extra*.012+(aligned?0:3)});
+     const landingCost=(6-nearLanding-farLanding)*.7+rise*3;
+     const alignment=fixed?Math.abs((far.x-bank.x)*dz-(far.z-bank.z)*dx):0;
+     starts.push({near,bank,far,water,existing,begun,retained,
+      score:dist2(near,origin)*.42+dist2(far,home)*.35+dist2(bank,far)*1.1+alignment*.6+
+       len*2.25+skew*6+landingCost+foliage*.9+unseen*.25+claims.size*7+extra*.018+(aligned?0:3)-(retained?1.4:0)});
     }
    }
   }
-  starts.sort((a,b)=>Number(b.existing)-Number(a.existing)||a.score-b.score);
+  starts.sort((a,b)=>Number(b.existing)-Number(a.existing)||Number(b.begun>0)-Number(a.begun>0)||b.begun-a.begun||a.score-b.score);
   // Vary crossings before trying multiple footprints on the same bank.
   const distinct=new Set();
   starts=starts.filter(p=>{const key=p.near.x+','+p.near.z+'>'+p.bank.x+','+p.bank.z;if(distinct.has(key))return false;distinct.add(key);return true});
-  riverRuinSurveySites={state:S,rev:navRevision,starts,index:0};
+  riverRuinSurveySites={state:S,rev:navRevision,fixed,starts,index:0};
  }
  let plan=null;
  // Sequential short queue: surveys cannot monopolize the shared route worker.
@@ -8189,22 +8211,35 @@ function riverRuinPlan(){
    const other=requestLandRoute(origin,p.far,55);
    if(!other?.done)return null;
    if(other.result?.final&&!waterCrossed(origin,other.result.route)||p.existing&&!other.result?.final){survey.index++;continue}
+   if(fixed){
+    const finish=requestLandRoute(p.bank,fixed,18);
+    if(!finish?.done)return null;
+    if(!finish.result?.final||waterCrossed(p.bank,finish.result.route)){survey.index++;continue}
+   }
    plan=p;break
   }
  }
- riverRuinPlanner={state:S,rev:navRevision,plan};
+ riverRuinPlanner={state:S,rev:navRevision,fixed,plan};
  return plan
 }
 function riverSurveySettled(){return riverRuinPlanner?.state===S&&riverRuinPlanner.rev===navRevision}
+function riverSuggestionStable(d){
+ return d&&(d.restored||d.dismantled||d.work||mode&&isBridge(mode)||riverBankMarkerUntil>performance.now()&&riverMarkerState===S);
+}
 function queueRiverSurvey(){
- if(R()!=='Overworld'||riverRuin()||riverSurveySettled()||riverSurveyTimer!==null)return;
- const world=S;
+ if(R()!=='Overworld'||riverSurveyTimer!==null)return;
+ const world=S,d=riverRuin()||null;
+ if(riverSuggestionStable(d)||riverSurveySettled()&&riverRuinPlanner.fixed===d)return;
+ if(d&&ruinAccess(d)==='ready')return; // A usable player-built crossing already wins.
  function run(){
   riverSurveyTimer=null;
-  if(R()!=='Overworld'||riverRuin())return;
-  if(S!==world){queueRiverSurvey();return}
-  const plan=riverRuinPlan();
-  if(plan){finishRiverRuinSurvey(plan);renderUI();return}
+  if(R()!=='Overworld'||S!==world||(riverRuin()||null)!==d||riverSuggestionStable(d))return;
+  const plan=riverRuinPlan(d);
+  if(plan){
+   if(!d){finishRiverRuinSurvey(plan);riverRuinPlanner.fixed=riverRuin();renderUI();return}
+   if(!plan.retained){d.bridgeHint=plan.near;d.bridgeBank=plan.bank;d.bridgeWater=plan.water;saveGame(true);renderUI()}
+   return
+  }
   if(!riverSurveySettled())riverSurveyTimer=setTimeout(run,90);
  }
  riverSurveyTimer=setTimeout(run,0);
@@ -8215,6 +8250,9 @@ function riverQuestPlan(d){
  if(R()!=='Overworld')return {action:'riverRuin',label:'View river quest',detail:'Return to the Overworld',steps:'The watchtower is in the Overworld.'};
  const access=ruinAccess(d),water=d.bridgeWater||[];
  if(access==='ready')return {action:'riverFind',label:'Locate ruin',detail:'Restore or salvage the ruin',steps:'The bridge is usable. Locate the ruin and assign Builders to restore it or recover the materials.'};
+ if(riverSurveySettled()&&riverRuinPlanner.fixed===d&&!riverRuinPlanner.plan)
+  return {action:'riverRuin',label:'View river quest',detail:access==='far'?'Route is too far from the village':'No safe suggested crossing',
+   steps:'No suitable nearby line is available at the moment. Clear the riverbank approaches, or build another usable crossing. The ruin stays where it is.'};
  if(access==='far')return {action:d.bridgeHint?'riverBank':'riverRuin',label:d.bridgeHint?'Locate a shorter crossing':'View river quest',detail:'Route is too far from the village',
   steps:'The bridge is walkable, but the route travels more than about '+MAX_RUIN_OUTSIDE+' blocks outside claimed land. Use a closer crossing or extend the village along the route.'};
  if(access==='checking'&&S.roads.some(r=>r.realm==='Overworld'&&r.type==='bridge'&&wet(r.x,r.z)))
@@ -8344,7 +8382,7 @@ function riverRuinButtons(d,plan){
  const button=(label,call,primary=false)=>'<button type="button" '+(primary?'class="gold" ':'')+'onclick="'+call+'">'+label+'</button>';
  const focus='focusDiscovery('+escapeText(JSON.stringify(d.id))+')';
  if(plan.action==='riverFind'||d.work)return button('Locate ruin',focus,true);
- const plot=plan.claim,locate=d.bridgeHint?button('Locate crossing','focusRiverRuinBank()',!plot&&plan.action!=='riverBuild'):'';
+ const plot=plan.claim,usableHint=!(riverSurveySettled()&&riverRuinPlanner.fixed===d&&!riverRuinPlanner.plan),locate=d.bridgeHint&&usableHint?button('Locate crossing','focusRiverRuinBank()',!plot&&plan.action!=='riverBuild'):'';
  return (plot?button('Review crossing plot','focusRiverPlot('+escapeText(JSON.stringify(plot))+')',true):plan.action==='riverBuild'?button('Choose wood bridge','prepareRiverBridge()',true):'')+
   locate+' '+button('Locate ruin',focus)
 }
@@ -8393,7 +8431,8 @@ window.focusRiverRuinBank=()=>{
  closeModal();resetTools();stopFollowing();
  const near=d.bridgeHint,far=d.bridgeBank||d;
  target=[(near.x+far.x)/2,.35,(near.z+far.z)/2];distance=18;riverMarkerState=S;riverBankMarkerUntil=performance.now()+15000;
- toast('Build from this bank across the river to dry land.');
+ const started=S.roads.some(r=>r.realm==='Overworld'&&r.type==='bridge'&&d.bridgeWater?.some(p=>p.x===r.x&&p.z===r.z))||buildings().some(b=>b.hp>0&&isBridge(b.type)&&d.bridgeWater?.some(p=>p.x===b.x&&p.z===b.z));
+ toast(started?'Continue this bridge to the marked far bank.':'Build from this bank across the river to dry land.');
 };
 window.lifeRestore=i=>{const d=discoveries()[i];if(d)window.focusDiscovery(d.id)};
 window.openLifeLandmarks=()=>modal('<h1>World landmarks</h1><p>Inspect ruins with walking access, then choose what your Builders should do.</p>'+riverRuinQuestLink()+(discoveries().map((d,i)=>d.landmark&&!d.dismantled?lifeCard(lifeLandmark(d),'<p>Plot '+escapeText(d.plot)+' · '+(d.restored?'Restored':d.work?'Work ordered':d.claimed?'Ready to inspect':'Unexplored cache')+'</p>'+lifeButton('Locate landmark','lifeFocusLandmark('+i+')')):'').join('')||'<p>No landmarks found yet.</p>')+lifeBack());

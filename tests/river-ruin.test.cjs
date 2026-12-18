@@ -112,6 +112,7 @@ for(const mobile of [false,true])test('Actual bank route, crew and '+(mobile?'sa
  await p.getByRole('button',{name:'Locate crossing',exact:true}).click();
  await p.locator('.river-narrative-marker',{hasText:'Suggested crossing'}).waitFor({state:'visible'});
  await p.locator('.river-narrative-marker',{hasText:'Far bank'}).waitFor({state:'visible'});
+ await shot(p,'crossing-banks-'+(mobile?'phone':'desktop'));
  await p.evaluate(({water})=>{
   window.openRiverRuinQuest();
  },plan);
@@ -332,4 +333,65 @@ for(const flavor of ['village-unworked','village-active','town-active'])test('Le
  if(r.rank===1){assert.equal(r.active,'riverRuin');assert.equal(r.exempt,false)}
  else assert.equal(r.exempt,true);
  assert.deepEqual(errors,[])
+});
+
+test('Fresh crossing is short, straight and connects two dry landings in a single claim',async t=>{
+ const {p,errors}=await launch(t);
+ await p.waitForFunction(()=>!!riverRuin(),null,{timeout:18000});
+ const plan=await p.evaluate(()=>{
+  const d=riverRuin(),a=d.bridgeHint,b=d.bridgeBank,dx=Math.sign(b.x-a.x),dz=Math.sign(b.z-a.z),water=d.bridgeWater;
+  return {axis:[dx,dz],span:water.length,sameAxis:water.every((q,i)=>q.x===a.x+dx*(i+1)&&q.z===a.z+dz*(i+1)&&wet(q.x,q.z)),
+   endpoints:[a,b].every(q=>!wet(q.x,q.z)&&walkable(q.x,q.z)),
+   claims:new Set(water.filter(q=>!own(q.x,q.z)).map(q=>tile(q.x,q.z))).size,distance:dist2(b,d),a,b};
+ });
+ assert.deepEqual([plan.axis[0],Math.abs(plan.axis[1])],[0,1],JSON.stringify(plan));
+ assert(plan.span<=6&&plan.sameAxis&&plan.endpoints&&plan.claims===1&&plan.distance<=6,JSON.stringify(plan));
+ assert.deepEqual(errors,[]);
+});
+
+test('Legacy partial bridge beside the ruin takes precedence; no saved construction or ruin moves',async t=>{
+ const {p,errors}=await launch(t);
+ await p.waitForFunction(()=>!!riverRuin(),null,{timeout:18000});
+ const baseline=await p.evaluate(()=>{
+  const d=riverRuin();
+  riverRuinPlan(d);
+  const a=riverRuinSurveySites.starts.find(q=>q.near.x!==d.bridgeHint.x&&q.near.x===q.bank.x&&
+   dist2(q.bank,d)<6&&offlinePath(q.bank,d)&&!q.existing&&q.water.length>=3);
+  if(!a)throw Error('No second legitimate near-ruin lane for fixture');
+  const raw=JSON.parse(JSON.stringify(S));raw.terrainVersion=1;raw.offlineEligible=false;
+  raw.roads.push({...a.water[0],type:'bridge',material:'bridge',realm:'Overworld'});
+  raw.buildings.push({...a.water[1],id:999,type:'bridge',realm:'Overworld',hp:100,level:1,progress:.37,paidCost:{wood:3}});
+  for(const q of a.water){const k=tile(q.x,q.z);if(!raw.owned.Overworld.includes(k))raw.owned.Overworld.push(k)}
+  loadingReplacementSave=true;localStorage.setItem(KEY,JSON.stringify(raw));
+  return {x:d.x,z:d.z,plot:d.plot,id:d.id,near:a.near,bank:a.bank,road:raw.roads.at(-1),paid:raw.buildings.at(-1),before:d.bridgeHint};
+ });
+ assert.notDeepEqual(baseline.near,baseline.before);
+ await p.reload({waitUntil:'domcontentloaded'});await p.locator('#loading.hidden').waitFor({state:'attached',timeout:30000});
+ await p.waitForFunction(a=>riverRuin()?.bridgeHint?.x===a.x&&riverRuin()?.bridgeHint?.z===a.z,baseline.near,{timeout:20000});
+ const refreshed=await p.evaluate(()=>{
+  const d=riverRuin();return {x:d.x,z:d.z,plot:d.plot,id:d.id,near:d.bridgeHint,bank:d.bridgeBank,road:S.roads.at(-1),paid:S.buildings.find(b=>b.id===999),count:S.discoveries.filter(r=>r.riverRuin).length};
+ });
+ const {before,...rest}=baseline;
+ assert.deepEqual(refreshed,{...rest,count:1});
+ assert.deepEqual(errors,[]);
+});
+
+test('An existing ruin rescans a blocked bank while preserving its footprint and safe walking approach',async t=>{
+ const {p,errors}=await launch(t);
+ await p.waitForFunction(()=>!!riverRuin(),null,{timeout:18000});
+ const state=await p.evaluate(()=>{
+  const d=riverRuin(),a=d.bridgeHint,b=d.bridgeBank,w=riverTownApproach();
+  S.terrainEdits['Overworld:'+a.x+','+a.z]=4;
+  navRevision++;renderUI();
+  return {id:d.id,x:d.x,z:d.z,a,b,w};
+ });
+ await p.waitForFunction(old=>riverRuin().bridgeHint.x!==old.x||riverRuin().bridgeHint.z!==old.z,state.a,{timeout:18000});
+ const fixed=await p.evaluate(()=>{
+  const d=riverRuin(),a=d.bridgeHint,b=d.bridgeBank;
+  const proof=requestLandRoute(riverTownApproach(),a);
+  return {id:d.id,x:d.x,z:d.z,a,b,near:!wet(a.x,a.z)&&!!proof?.result?.final,far:!wet(b.x,b.z),short:dist2(b,d)<13,water:d.bridgeWater.length};
+ });
+ assert.deepEqual([fixed.id,fixed.x,fixed.z],[state.id,state.x,state.z]);
+ assert(fixed.near&&fixed.far&&fixed.short&&fixed.water>0,JSON.stringify(fixed));
+ assert.deepEqual(errors,[]);
 });
