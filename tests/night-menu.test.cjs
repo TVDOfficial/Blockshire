@@ -49,6 +49,9 @@ for(const [width,height,touch] of [[1280,780,false],[390,844,true],[568,320,true
  await click(auto);assert.equal(await auto.getAttribute('aria-pressed'),'false');
  await page.evaluate(()=>{S.time=21.05;S.workers.forEach(w=>delete w.sleepState);renderUI()});
  assert.equal(await skip.isVisible(),false,'awake villagers');
+ await page.locator('#sleepStatus').waitFor({state:'visible'});
+ assert.match(await page.locator('#sleepStatus').innerText(),/^0\/\d+ asleep$/);
+
  await page.evaluate(()=>{S.workers.forEach(w=>w.sleepState='camp');S.events.push({realm:'Overworld',hp:5,maxhp:5,id:99999,x:1,z:1,kind:'mob',mobType:'zombie'});renderUI()});
  assert.equal(await skip.isVisible(),false,'hostile threat');
  assert.equal(await page.locator('#sleepStatus').textContent(),'Night skip blocked · hostiles active');
@@ -78,5 +81,38 @@ for(const [width,height,touch] of [[1280,780,false],[390,844,true],[568,320,true
  assert.equal(await page.evaluate(()=>speed),0);
  if(!touch)assert.equal(await auto.evaluate(b=>document.activeElement===b),true);
  assert.equal(await page.evaluate(()=>{const s=JSON.parse(localStorage.getItem('blockshire-save-v2'));return s.time===6&&s.autoSkipNight===false}),true);
+ // The sole patrol does not hold the town awake or lose its route when night is skipped.
+ const sleepy=await page.evaluate(()=>{
+   S.time=22;S.events=[];
+   const guard=S.workers[0];
+   Object.assign(guard,{role:'Guard',primaryRole:'Guard',route:[{x:guard.x+1,z:guard.z}],patrol:3});
+   S.workers.slice(1).forEach(w=>w.sleepState='camp');
+   const before=JSON.stringify(guard.route);
+   if(sleepTick(guard,.05)||guard.sleepState)throw Error('Guard retired instead of taking watch');
+   const readiness=sleepReadiness();
+   renderClock();
+   return {id:guard.id,before,readiness};
+ });
+ assert.equal(sleepy.readiness.onWatch,1);
+ assert.equal(sleepy.readiness.asleep,sleepy.readiness.total);
+ assert.equal(sleepy.readiness.ready,true);
+ const display=await page.locator('#sleepStatus').innerText();
+ assert.equal(display,sleepy.readiness.total?(sleepy.readiness.asleep+'/'+sleepy.readiness.total+' asleep'):'Guards on watch');
+ const positions=await page.evaluate(()=>{
+   const s=document.getElementById('sleepStatus').getBoundingClientRect(),a=document.getElementById('autoNight').getBoundingClientRect();
+   return s.top>=a.bottom-.1&&s.right<=innerWidth&&s.left>=0&&s.height>0;
+ });
+ assert.equal(positions,true);
+ await click(skip);
+ assert.deepEqual(await page.evaluate(id=>{
+   const w=S.workers.find(w=>w.id===id);
+   return {patrol:w.patrol,sleeping:!!w.sleepState,route:JSON.stringify(w.route)};
+ },sleepy.id),{patrol:3,sleeping:false,route:sleepy.before});
+ const empty=await page.evaluate(()=>{
+   const roster=S.workers;S.workers=[];S.time=22;
+   const ready=sleepReadiness().ready;
+   S.workers=roster;return ready;
+ });
+ assert.equal(empty,false,'an empty settlement cannot skip');
  assert.deepEqual(errors,[]);assert.deepEqual(external,[]);
 });

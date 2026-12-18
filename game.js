@@ -1020,7 +1020,7 @@ function sleepDoorApproaches(home){
 }
 function sleepTick(w,dt){
  const emergency=w.role==='Firefighter'&&buildings().some(b=>b.fire>0&&b.hp>0),hostile=activeHostiles(w.realm);
- if(!nightHours()||emergency||(['Guard','Archer'].includes(w.role)&&hostile)){
+ if(!nightHours()||emergency||nightWatch(w)||(['Guard','Archer'].includes(w.role)&&hostile)){
   if(w.sleepState){delete w.sleepState;delete w.sleepHome;delete w.sleepSince;delete w.sleepFallback;delete w.sleepRouteStatus;delete w.sleepJourney;w.dropAttempted=false;delete w.deliveryWatch;clearWorkerRoute(w);uiDirty=true}
   return false
  }
@@ -1929,27 +1929,33 @@ window.focusTrader=()=>{if(!traderVisible())return toast('The trader is not in t
 window.openTrader=()=>tradeUI();
 function beginCalendarDay(){S.day++;advancedDay();seasonDay();villageMilestones();communityDay();for(let b of S.buildings.filter(b=>b.type==='pen'&&complete(b))){let l=levelOf(b),count=b.animals||0;if(count>=2){add('food',Math.floor(count/2)*l);if(l>=2&&count<5+5*l&&S.day%(l===3?2:3)===0){let kinds=penKinds(b),pair=kinds.find(k=>kinds.filter(a=>a===k).length>=2);if(pair){kinds.push(pair);b.animals=kinds.length;log('A new '+pair+' was born in the animal pen.')}}}}let food=Math.ceil((adults().length*2+S.workers.filter(isChild).length)*(seasonName()==='Winter'?1.25:1));S.r.food=Math.max(0,S.r.food-food);if(S.r.food===0)log('Food shortage: gather food before inviting more settlers.');else add('gold',S.buildings.filter(b=>complete(b)&&['house','hall','civic'].includes(b.type)).reduce((n,b)=>n+(b.type==='house'?4*levelOf(b):4*(levelOf(b)-1)),0));log('Day '+S.day+' begins. '+food+' food consumed.');lifeDay()}
 function advanceClock(dt){let before=lampsOn(),remaining=dt;while(remaining>1e-8){let rate=nightHours()?NIGHT_RATE:DAY_RATE,bound=S.time<SUNRISE?SUNRISE:S.time<BEDTIME?BEDTIME:24;let to=(bound-S.time)/rate;if(remaining+1e-8>=to){S.time=bound;remaining=Math.max(0,remaining-to);if(bound===24){S.time=0;beginCalendarDay()}}else{S.time+=remaining*rate;remaining=0}}if(before!==lampsOn())objectsDirty=true}
-function sleepReadiness(){let people=workers().filter(w=>w.hp>0),hostiles=activeHostiles(),fire=buildings().some(b=>b.hp>0&&b.fire>0),danger=hostiles||fire,asleep=people.filter(w=>['indoors','camp'].includes(w.sleepState)).length;return {total:people.length,asleep,danger,hostiles,fire,ready:nightHours()&&people.length>0&&asleep===people.length&&!danger}}
+function nightWatch(w){return !isChild(w)&&w.role==='Guard'&&!w.regionalDuty&&!w.boatTrip&&!w.ferryOrder}
+function sleepReadiness(){
+ const people=workers().filter(w=>w.hp>0),sleepers=people.filter(w=>!nightWatch(w));
+ const hostiles=activeHostiles(),fire=buildings().some(b=>b.hp>0&&b.fire>0),danger=hostiles||fire;
+ const asleep=sleepers.filter(w=>['indoors','camp'].includes(w.sleepState)).length,total=sleepers.length,onWatch=people.length-total;
+ return {total,asleep,onWatch,danger,hostiles,fire,ready:nightHours()&&people.length>0&&asleep===total&&!danger}
+}
 function skipNight(){let r=sleepReadiness();if(!r.ready)return false;let beforeMidnight=S.time>=BEDTIME,skipped=(beforeMidnight?24-S.time+SUNRISE:SUNRISE-S.time)/NIGHT_RATE;
  for(let id of Object.keys(S.depleted))if(S.depleted[id]>S.elapsed)S.depleted[id]=Math.max(S.elapsed+.001,S.depleted[id]-skipped);
  for(let b of S.buildings)if(b.type==='treefarm'&&b.timberReady>S.elapsed)b.timberReady=Math.max(S.elapsed,b.timberReady-skipped);
  for(let k of ['nextMerchant','nextEvent'])if(S[k]>S.elapsed)S[k]=Math.max(S.elapsed,S[k]-skipped);
  if(S.trader?.phase==='trading'&&S.trader.leaveAt>S.elapsed)S.trader.leaveAt=Math.max(S.elapsed,S.trader.leaveAt-skipped);
  if(beforeMidnight)beginCalendarDay();S.time=SUNRISE;
- for(let w of S.workers){delete w.sleepState;delete w.sleepHome;delete w.sleepSince;delete w.sleepFallback;clearWorkerRoute(w)}
- objectsDirty=true;navRevision++;log('The village rested until sunrise.');saveGame(true);return true
+ for(const w of S.workers)if(w.sleepState){delete w.sleepState;delete w.sleepHome;delete w.sleepSince;delete w.sleepFallback;delete w.sleepJourney;delete w.sleepRouteStatus;clearWorkerRoute(w)}
+ objectsDirty=true;log('The village rested until sunrise.');saveGame(true);return true
 }
 window.skipVillageNight=()=>{if(skipNight()){renderUI();toast('Good morning! Day '+S.day+' · 06:00')}else toast(activeHostiles()?'Cannot skip night · hostile threat active':'Wait until everyone is asleep and the village is safe.')};
 window.toggleAutoNight=()=>{S.autoSkipNight=!S.autoSkipNight;saveGame(true);renderClock()};
 function formatWorldTime(hour){let min=Math.floor((hour%24+24)%24*60+1e-6)%1440;return String(Math.floor(min/60)).padStart(2,'0')+':'+String(min%60).padStart(2,'0')}
 function renderClock(){let r=sleepReadiness(),night=nightHours(),phase=night?'Night':S.time>=SUNSET?'Evening':'Daylight';$('day').textContent='Day '+S.day+' · '+['Spring','Summer','Autumn','Winter'][Math.floor((S.day-1)/7)%4];$('clock').textContent=formatWorldTime(S.time);$('dayPhase').textContent=phase+' · '+weatherType()+' · '+(night?'Sunrise 06:00':S.time>=SUNSET?'Bedtime 21:00':'Sunset 19:00');
- const auto=$('autoNight'),skip=$('skipNight'),on=!!S.autoSkipNight,label='Auto-skip: '+(on?'On':'Off'),pressed=String(on),status=night?(r.hostiles?'Night skip blocked · hostiles active':r.fire?'Night skip blocked · fire':r.asleep+'/'+r.total+' asleep'):'Bedtime 21:00';
+ const auto=$('autoNight'),skip=$('skipNight'),on=!!S.autoSkipNight,label='Auto-skip: '+(on?'On':'Off'),pressed=String(on),status=night?(r.hostiles?'Night skip blocked · hostiles active':r.fire?'Night skip blocked · fire':r.total?r.asleep+'/'+r.total+' asleep':r.onWatch?'Guards on watch':'No villagers here'):'Bedtime 21:00';
  if($('autoNightLabel').textContent!==label)$('autoNightLabel').textContent=label;
  auto.title='Auto-skip night: '+(on?'On':'Off');auto.classList.toggle('active',on);
  if(auto.getAttribute('aria-pressed')!==pressed)auto.setAttribute('aria-pressed',pressed);
  if(!r.ready&&document.activeElement===skip)auto.focus({preventScroll:true});
  skip.hidden=!r.ready;skip.disabled=!r.ready;
- if($('sleepStatus').textContent!==status)$('sleepStatus').textContent=status
+ const sleep=$('sleepStatus');sleep.hidden=!night;if(sleep.textContent!==status)sleep.textContent=status
 }
 let jobSyncAt=-Infinity,jobSyncState=null;
 /* The player is the decision-maker; residents and appointed officials bring requests. */
