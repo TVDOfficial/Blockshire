@@ -211,3 +211,71 @@ for(const mobile of [false,true])test('Town Square shows exact resource shortfal
  assert(await p.evaluate(()=>!!civicCore()&&!complete(civicCore())));
  assert.deepEqual(errors,[]);
 });
+for(const mobile of [false,true])test('Optional family recognizes a naturally arriving resident and normal pairing without changing story '+(mobile?'on phone':'on desktop'),async t=>{
+ const {p,errors}=await launch(t,mobile);
+ const act=h=>mobile?h.tap():h.click();
+ await chapterOneComplete(p);
+ await p.evaluate(()=>{
+  S.workers.splice(1);
+  const adult=S.workers[0],a=S.buildings.find(b=>b.type==='house');
+  a.level=2;adult.homeId=a.id;adult.joinedOn=0;
+  S.buildings.push({id:S.seq++,type:'house',realm:'Overworld',hp:100,level:1,progress:1,x:4,z:3,rotation:0});
+  S.buildings.push({id:S.seq++,type:'civic',realm:'Overworld',hp:100,level:1,progress:1,x:0,z:0,rotation:0});
+  S.day=3;S.time=9;kingdomState().rank=1;S.progression.chapter=1;S.r.food=100;S.arrivalDue=calendarNow()-.01;renderUI();
+ });
+ const play=()=>p.locator('button[data-speed="1"]:visible').first().press('Enter');
+ const pause=()=>p.locator('button[data-speed="0"]:visible').first().press('Enter');
+ await play();
+ await p.waitForFunction(()=>!!S.incoming,null,{timeout:22000});
+ await p.waitForFunction(()=>adults().length===2&&!S.incoming,null,{timeout:35000});
+ await pause();
+ const read=()=>p.evaluate(()=>{
+  const a=S.workers[0],b=S.workers[1];
+  return {adults:adults().length,children:S.workers.filter(isChild).length,rank:kingdomState().rank,quest:activeQuest()?.id,known:!!S.progression.journal?.villagePractice_startFamily,a:{id:a.id,home:a.homeId,partner:a.partnerId},b:{id:b.id,home:b.homeId,partner:b.partnerId,distance:b.walkDistance||0}};
+ });
+ const before=await read();assert.ok(before.b.distance>=4);assert.notEqual(before.a.home,before.b.home);assert.equal(before.known,false);
+ const openOptional=async()=>{await journal(p);await act(p.getByRole('button',{name:'Optional village quests',exact:true}));await act(p.getByRole('button',{name:/^Start a Family ·/}));};
+ await openOptional();
+ assert.match(await p.locator('#modal').innerText(),/Children are not required/);
+ await act(p.getByRole('button',{name:'Locate cottage',exact:true}));
+ // Advance a disposable save's calendar, not the pairing routine or relationship fields.
+ await p.evaluate(()=>{
+  if(S.workers[0].gender===S.workers[1].gender)S.workers[0].gender=S.workers[1].gender==='female'?'male':'female';
+  S.day+=1;S.time=Math.min(18,S.time+1);closeModal();renderUI();
+ });
+ await play();
+ await p.waitForFunction(()=>S.workers[0].partnerId===S.workers[1].id&&S.workers[1].partnerId===S.workers[0].id,null,{timeout:15000});
+ await pause();
+ const after=await read();assert.equal(after.a.home,after.b.home);assert.equal(after.children,0);assert.equal(after.known,true);assert.equal(after.rank,before.rank);assert.equal(after.quest,before.quest);
+ if(mobile)await p.evaluate(()=>window.gameHUD.dismiss());
+ await openOptional();assert.match(await p.locator('#modal').innerText(),/Completed/);
+ await p.evaluate(()=>saveGame(true));await p.reload({waitUntil:'domcontentloaded'});await p.waitForFunction(()=>renderer?.name&&S.workers[0]?.partnerId);
+ assert.equal((await read()).known,true);assert.deepEqual(errors,[]);
+});
+
+test('Legacy real parent and child sharing a cottage count, unrelated housemates do not',async t=>{
+ const {p,errors}=await launch(t);
+ await chapterOneComplete(p);
+ await p.evaluate(()=>{
+   S.workers.splice(2);
+   const h=S.buildings.find(v=>v.type==='house');h.level=3;
+   S.workers.forEach(w=>{w.homeId=h.id;w.partnerId=null;w.parents=[];w.children=[]});
+   const [a,b]=S.workers;
+   b.ageStage='child';b.bornOn=calendarNow();b.parents=[];
+   S.day=3;S.time=9;S.progression.chapter=1;saveGame(true);renderUI();
+ });
+ await p.reload({waitUntil:'domcontentloaded'});
+ await p.waitForFunction(()=>renderer?.name&&S.workers.length===2);
+ assert.equal(await p.evaluate(()=>startFamilyDone()),false);
+ // Install a compatible pre-feature household record, without a completion flag.
+ await p.evaluate(()=>{
+   const [a,b]=S.workers; a.children=[b.id];b.parents=[a.id];b.bornOn=calendarNow();
+   delete S.progression.journal.villagePractice_startFamily;saveGame(true);
+ });
+ await p.reload({waitUntil:'domcontentloaded'});await p.waitForFunction(()=>renderer?.name&&S.workers.length===2);
+ await journal(p);
+ await p.getByRole('button',{name:'Optional village quests',exact:true}).click();
+ await p.getByRole('button',{name:'Start a Family · Complete',exact:true}).click();
+ assert.match(await p.locator('#modal').innerText(),/Completed/);
+ assert.deepEqual(errors,[]);
+});
