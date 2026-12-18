@@ -1,0 +1,190 @@
+'use strict';
+
+const {before,after,test}=require('node:test'), assert=require('node:assert/strict');
+const {chromium}=require('playwright');
+const path=require('node:path'),http=require('node:http'),fs=require('node:fs/promises');
+const root=path.resolve(process.env.BLOCKSHIRE_DIR||path.join(__dirname,'..'));
+const allowed=new Set(['index.html','game.js','audio.js','tree-lod.js','phone-ui.css','arrival-ui.css',
+ 'hud-layout.js','world-touch-selection.js','walk-ui.css','save-transfer.css','save-transfer-ui.js','save-preview.js','save-code.js','simulation-clock.js','pathfinding.worker.js','favicon.svg','logo.svg']);
+const mime={html:'text/html',js:'text/javascript',css:'text/css',svg:'image/svg+xml'};
+let server,browser,origin;
+const gpu=process.env.BRIDGE_GPU||'';
+before(async()=>{
+ server=http.createServer(async(req,res)=>{
+  const name=new URL(req.url,'http://127.0.0.1').pathname.slice(1)||'index.html';
+  if(req.method!=='GET'||!allowed.has(name))return res.writeHead(404).end();
+  try{res.writeHead(200,{'Content-Type':mime[name.split('.').at(-1)],'Cache-Control':'no-store'}).end(await fs.readFile(path.join(root,name)))}
+  catch{res.destroy()}
+ });
+ await new Promise(r=>server.listen(0,'127.0.0.1',r));
+ origin='http://127.0.0.1:'+server.address().port;
+ browser=await chromium.launch({headless:true,executablePath:process.env.CHROMIUM_PATH||undefined,args:['--disable-dev-shm-usage','--disable-background-networking',...(gpu?['--enable-unsafe-swiftshader','--use-gl=angle','--use-angle=swiftshader']:['--disable-gpu'])]});
+});
+after(async()=>{await browser?.close();if(server)await new Promise(r=>server.close(r))});
+
+async function launch(t,mobile=false){
+ const ctx=await browser.newContext({viewport:mobile?{width:320,height:640}:{width:1120,height:720},hasTouch:mobile,isMobile:mobile,serviceWorkers:'block'});
+ t.after(()=>ctx.close());
+ await ctx.route('**/*',r=>{
+  const url=r.request().url();
+  if(gpu==='three'&&url==='https://cdn.jsdelivr.net/npm/three@0.160.1/build/three.module.js')return r.fulfill({path:process.env.THREE_BUNDLE,contentType:'text/javascript',headers:{'access-control-allow-origin':'*'}});
+  return new URL(url).origin===origin?r.continue():r.abort()
+ });
+ const p=await ctx.newPage(),errors=[];
+ p.on('pageerror',e=>errors.push(e.message));
+ await p.addInitScript(()=>{localStorage.setItem('blockshire-save-v2-background','off');if(!localStorage.getItem('blockshire-save-v2-graphics'))localStorage.setItem('blockshire-save-v2-graphics','{"preset":"Low"}')});
+ await p.goto(origin+(gpu==='three'?'/?graphics=1':gpu==='native'?'/?native=1&offline=1':'/?cpu=1&offline=1'),{waitUntil:'domcontentloaded'});
+ await p.getByRole('heading',{name:'Welcome to Blockshire',exact:true}).waitFor({timeout:30000});
+ await p.getByRole('button',{name:'Start guided game',exact:true}).click();
+ await p.waitForFunction(()=>renderer?.name);
+ await p.evaluate(()=>{speed=0;closeModal()});
+ if(gpu)assert.equal(await p.evaluate(()=>renderer.name),gpu==='native'?'WebGL2 offline':'Three.js'); // simulation is advanced explicitly inside the tests.
+ return {p,errors,mobile}
+}
+
+
+
+async function fitCrossing(p,touch){
+ return p.evaluate(touch=>{
+  const w=S.workers[0];S.time=12;S.autoSkipNight=false;
+  for(const q of chapterGoals)S.progression.goals[q.id]=true;
+  S.progression.tutorialDismissed=true;S.progression.onboardingGraduated=true;
+  S.r.wood=110;S.r.stone=24;S.r.food=16;
+  for(const n of makeNodes(R()))if(n.type!=='animals')permanentlyClear(n);
+  const width=touch?3:1,lanes=Array.from({length:width},(_,i)=>i-4);
+  const wetTiles=[];for(let z=-25;z<=25;z++)for(const x of lanes)if(wet(x,z))wetTiles.push({x,z});
+  const lo=Math.min(...wetTiles.map(q=>q.z))-1,hi=Math.max(...wetTiles.map(q=>q.z))+1,dir=touch?-1:1;
+  const ordered=touch?lanes.slice().reverse():lanes,cells=[];
+  for(let i=0;i<ordered.length;i++)for(let k=0;k<=hi-lo;k++)cells.push({x:ordered[i],z:dir*(-1)**i>0?lo+k:hi-k});
+  for(const c of cells){const k=tile(c.x,c.z);if(!S.owned.Overworld.includes(k))S.owned.Overworld.push(k)}
+  S.buildings=[];S.roads=[];setRole(w,'Builder');
+  const start=cells[0];Object.assign(w,{x:start.x,z:start.z-dir});
+  navRevision++;
+  if(cells.some(c=>canBuild('bridge',c.x,c.z)))throw Error('Fixture: '+cells.map(c=>canBuild('bridge',c.x,c.z)).filter(Boolean));
+  renderUI();return {cells,lo,hi,dir,width,cx:(lanes[0]+lanes.at(-1))/2}
+ },touch)
+}
+async function proofShot(p,plan,name){
+ if(!process.env.BRIDGE_WORK_EVIDENCE)return;
+ await p.evaluate(({lo,hi,cx,dir})=>{
+  resetTools();window.gameHUD.hidePanels();$('toast').hidden=true;
+  graphicsEffects.resolution='HD';target=[cx,.20,(lo+hi)/2];distance=15;az=dir>0?2.56:.64;el=.72;
+  renderer.update('objects',worldObjects());syncBridgeGhost(renderer);renderer.render(performance.now()/1000);
+ },plan);
+ await fs.mkdir(process.env.BRIDGE_WORK_EVIDENCE,{recursive:true});
+ await p.screenshot({path:path.join(process.env.BRIDGE_WORK_EVIDENCE,name+'.png')});
+}
+function measurements(p){
+ return p.evaluate(()=>{
+  const plan=bridgeWorkPlan(),data=bridgeGhostGeometry(),positions=[];
+  for(let i=0;i<data.length;i+=54){
+   const x=(data[i]+data[i+18])/2,z=(data[i+2]+data[i+20])/2;
+   positions.push({id:Math.round(x)+','+Math.round(z),above:data[i+1]>-.44,deck:Math.abs(data[i+1]-bridgeDeckHeight(x,z))<.056})
+  }
+  return {ghost:[...new Set(positions.map(x=>x.id))],positions,tape:plan.tape,
+   colors:[...new Set(Array.from(batches(drawBridgeWorkTape)).filter((_,i)=>i%9===6).map(x=>x.toFixed(3)))],
+   built:S.roads.filter(r=>isBridge(r.type)).map(r=>r.x+','+r.z),blocked:plan.queued.filter(q=>wet(q.x,q.z)).every(q=>!bridgeAt(q.x,q.z)&&!walkable(q.x,q.z)),
+   queued:plan.queued.length,work:[...navData().work]}
+ })
+}
+for(const touch of [false,true])test((touch?'touch three-lane reverse':'desktop forward')+' paid bridge marks starting bank and fades only finished tiles, retaining old saves',{timeout:70000},async t=>{
+ const {p,errors}=await launch(t,touch);p.setDefaultTimeout(10000);
+ const plan=await fitCrossing(p,touch),act=loc=>touch?loc.tap():loc.click();
+ await p.evaluate(()=>window.changeTab('Roads'));
+ await act(p.locator('#mobileNav [data-mobile-tab=build]'));
+ const blueprint=p.locator('#tiles [onclick="choose(\'bridge\')"]').first();
+ if(!await blueprint.isVisible())await act(p.getByRole('button',{name:'Roads',exact:true}).first());
+ await act(blueprint);
+ const price=await p.evaluate(({cells,lo,hi,cx,dir,touch})=>{
+  const begin=cells[0];lineDraw={type:mode,realm:R(),start:begin,last:cells.at(-1),cells:new Map(cells.map(c=>[c.x+','+c.z,c]))};
+  target=[cx,.2,(lo+hi)/2];az=dir>0?2.8:.38;el=.72;distance=17;
+  hover={...begin,rawX:begin.x,rawZ:begin.z};lineVersion++;renderTouchPlacement();
+  if(!touch)confirmLine();
+  return {wood:S.r.wood,cost:lineCheck().cost.wood,err:lineCheck().err,mode,day:S.day};
+ },{...plan,touch});
+ assert.equal(price.err,'',JSON.stringify(price));
+ if(touch){
+  const confirm=p.locator('#touchBuildConfirm');
+  if(!await confirm.isEnabled()&&await p.locator('#touchBuildFind').isVisible())await p.locator('#touchBuildFind').tap();
+  await confirm.tap()
+ }else await p.getByRole('button',{name:'Build selection',exact:true}).click();
+ const queued=await measurements(p);
+ assert.equal(await p.evaluate(()=>S.r.wood),price.wood-price.cost);
+ assert.equal(queued.ghost.length,plan.cells.length);
+ assert.equal(new Set(queued.tape.map(t=>t.key)).size,1,JSON.stringify(queued.tape));
+ assert.ok(queued.tape.every(t=>plan.dir>0?t.edge<(plan.lo+plan.hi)/2:t.edge>(plan.lo+plan.hi)/2));
+ assert.ok(queued.colors.includes('0.949')&&queued.colors.includes('0.157'),JSON.stringify(queued.colors));
+ assert.ok(queued.positions.every(x=>x.above&&x.deck)&&queued.blocked);
+ await proofShot(p,plan,touch?'phone-queued-three-wide':'desktop-queued');
+ await p.waitForFunction(()=>{
+  const w=S.workers[0];
+  for(let i=0;i<7;i++){S.elapsed+=.07;workerTick(w,.07)}
+  return S.roads.some(r=>isBridge(r.type)&&wet(r.x,r.z));
+ },null,{polling:20,timeout:26000});
+ const part=await measurements(p);
+ assert.ok(part.ghost.length>0&&part.ghost.length<queued.ghost.length,JSON.stringify(part));
+ assert.ok(part.built.every(k=>!part.ghost.includes(k))&&part.blocked);
+ assert.equal(part.tape[0].edge,queued.tape[0].edge);
+ await proofShot(p,plan,touch?'phone-partly-built':'desktop-partly-built');
+ await p.evaluate(()=>saveGame(true));
+ await p.reload({waitUntil:'domcontentloaded'});await p.locator('#loading.hidden').waitFor({state:'attached'});
+ await p.evaluate(()=>{speed=0;closeModal();renderUI()});
+ const restored=await measurements(p);
+ assert.deepEqual(restored.ghost.sort(),part.ghost.sort());assert.equal(restored.tape[0].edge,queued.tape[0].edge);
+ await p.evaluate(()=>{for(const b of buildings())delete b.bridgeOrder;navRevision++;saveGame(true)});
+ await p.reload({waitUntil:'domcontentloaded'});await p.locator('#loading.hidden').waitFor({state:'attached'});
+ await p.evaluate(()=>{speed=0;closeModal();renderUI()});
+ assert.ok((await measurements(p)).tape.length>0);
+ const count=await p.evaluate(()=>{
+  const remaining=bridgeWorkPlan().queued.slice();
+  if(!remaining.length)throw Error('No orders to remove');
+  return remaining.length;
+ });
+ p.on('dialog',d=>d.accept());
+ if(touch)await p.evaluate(()=>{
+  for(const b of bridgeWorkPlan().queued.slice())window.cancelBuildOrder(b.id);
+ });
+ else await p.evaluate(()=>{for(const b of bridgeWorkPlan().queued.slice())finishBuilding(b)});
+ const final=await measurements(p);
+ assert.ok(count>0);assert.equal(final.ghost.length,0);assert.equal(final.tape.length,0);
+ assert.ok(final.built.length>0);
+ await proofShot(p,plan,touch?'phone-after-cancel':'desktop-finished');
+ assert.deepEqual(errors,[]);
+});
+
+test('separate queued jobs retain separate warning tape, including an east-to-west entry',async t=>{
+ const {p,errors}=await launch(t);
+ const result=await p.evaluate(()=>{
+  const work=(id,x,z,order)=>({id,x,z,type:'bridge',realm:R(),hp:100,progress:.2,rotation:0,bridgeOrder:order});
+  const horizontal=[work(51,6,-14,[51,6,-14,-1,0]),work(52,5,-14,[51,6,-14,-1,0]),work(53,4,-14,[51,6,-14,-1,0])];
+  const vertical=[work(61,-7,-18,[61,-7,-18,0,1]),work(62,-7,-17,[61,-7,-18,0,1])];
+  S.buildings.push(...horizontal,...vertical);navRevision++;
+  const jobs=bridgeWorkPlan(),p=jobs.tape.find(q=>q.key===51),q=jobs.tape.find(q=>q.key===61);
+  const records=JSON.stringify(S.buildings),v=bridgeGhostGeometry();
+  const same=JSON.stringify(S.buildings)===records&&bridgeGhostGeometry()===v;
+  return {p,q,count:jobs.tape.length,same,queued:jobs.queued.length}
+ });
+ assert.equal(result.count,2,JSON.stringify(result));
+ assert.equal(result.p.dx,1);assert.ok(result.p.edge>5);
+ assert.equal(result.q.dz,1);assert.ok(result.q.edge<-17);
+ assert.ok(result.same);assert.equal(result.queued,5);
+ assert.deepEqual(errors,[]);
+});
+
+test('selected graphics renderer actually composites unfinished deck pixels',async t=>{
+ const {p,errors}=await launch(t,true),plan=await fitCrossing(p,true);
+ const stats=await p.evaluate(({cells,lo,hi,cx})=>{
+  for(const [i,c] of cells.entries())if(wet(c.x,c.z))S.buildings.push({...c,id:500+i,type:'bridge',realm:R(),hp:100,progress:.25});
+  navRevision++;
+  resetTools();window.gameHUD.hidePanels();
+  graphics.water=false;graphics.shadows=false;graphicsEffects.resolution='Low';
+  target=[cx,0,(lo+hi)/2];distance=14;az=.72;el=.77;
+  const mesh=bridgeGhostGeometry();const now=performance.now()/1000;
+  renderer.update('objects',worldObjects());
+  renderer.update('bridgeGhost',new Float32Array());renderer.render(now);const empty=renderer.surface.toDataURL('image/png');
+  renderer.update('bridgeGhost',mesh);renderer.render(now+.04);const ghost=renderer.surface.toDataURL('image/png');
+  return {length:mesh.length,changed:empty!==ghost,engine:renderer.name};
+ },plan);
+ assert.ok(stats.length>0&&stats.changed,JSON.stringify(stats));
+ assert.deepEqual(errors,[]);
+});
