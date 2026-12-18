@@ -75,7 +75,6 @@ async function launch(t,mobile,mode='full'){
 }
 for(const [realm,mobile] of [['Nether',false],['End',true]])test(realm+' dispatches, scouts, founds and visits by trusted '+(mobile?'touch':'desktop')+' controls',{timeout:100000},async t=>{
  const {p,click,button,card,menu,close,portal,check,ready}=await launch(t,mobile);
- await p.evaluate(()=>{speed=0;const w=S.workers.find(w=>w.id===1); if(!assignPrimaryRole(w,'Woodcutter'))throw Error('assign Woodcutter failed');});
  await portal(realm);
  const initial=await status(p,realm);
  await click(card(realm).getByRole('button',{name:'View realm quest',exact:true}));
@@ -89,11 +88,9 @@ for(const [realm,mobile] of [['Nether',false],['End',true]])test(realm+' dispatc
  await click(card(realm).getByRole('button',{name:'View realm quest',exact:true}));
  await click(button('Choose a scout'));
  await click(card(realm).getByRole('button',{name:'Send scout',exact:true}));
- assert.match(await p.locator('#realmTraveller option[value="1"]').textContent(),/Rowan.*Woodcutter/);
  await p.locator('#realmTraveller').selectOption('1');
  await click(button('Dispatch scout'));
  assert.ok((await status(p,realm)).trip,await p.locator('#toast').textContent());
- await p.evaluate(()=>{speed=1});
  if(!mobile){
   await p.waitForFunction(realm=>S.workers[0].realm===realm&&!!realmJournal().trips[realm],realm,{timeout:22000});
   const routed=await p.evaluate(()=>({moves:S.workers[2].walkDistance||0,viaWorker:!!routeWorker&&!routeWorkerBroken,staff:workerStatus(S.workers[2]),routeMetrics:{...routeMetrics},t:S.time,speed}));
@@ -104,7 +101,6 @@ for(const [realm,mobile] of [['Nether',false],['End',true]])test(realm+' dispatc
  await p.waitForFunction(realm=>!!realmJournal().reports[realm]&&!realmJournal().trips[realm],realm,{timeout:35000});
  const surveyed=await status(p,realm);
  assert.deepEqual(surveyed.people,initial.people,'scouting must preserve both the scout’s home and other housing');
- assert.equal(surveyed.people[0].job,'Woodcutter','employed scout resumes the same profession');
  assert.ok(Object.keys(surveyed.report.supplies).length);
  await portal(realm);
  assert.match(await card(realm).innerText(),/Survey · day/);
@@ -305,6 +301,26 @@ test('Portal quests appear on their original chapter unlocks, without adding sto
  assert.equal(await p.evaluate(()=>S.r.quartz),0);
  assert.equal(await p.evaluate(()=>buildings().some(b=>b.type==='end')),false);
  check();
+});
+
+for(const mobile of [false,true])test('An employed realm scout returns to the same job and home on '+(mobile?'phone':'desktop'),async t=>{
+ const {p,menu,click,card,button,check,ready}=await launch(t,mobile);
+ const before=await p.evaluate(()=>{speed=0;const w=S.workers[0];if(!assignPrimaryRole(w,'Woodcutter'))throw Error('assign Woodcutter failed');return [w.role,w.primaryRole,w.homeId]});
+ await menu();
+ await click(card('Nether').getByRole('button',{name:'Send scout',exact:true}));
+ assert.match(await p.locator('#realmTraveller option[value="1"]').textContent(),/Rowan.*Woodcutter/);
+ await p.locator('#realmTraveller').selectOption('1');await click(button('Dispatch scout'));
+ const departed=await p.evaluate(()=>{
+  const w=S.workers[0];for(let i=0;i<500&&w.realm==='Overworld';i++){S.elapsed+=.05;realmTripsTick(.05)}
+  saveGame(true);return [w.realm,portalDuty(w),jobStaff('Woodcutter','Overworld').includes(w),jobStaff('Woodcutter','Nether').includes(w)];
+ });
+ assert.deepEqual(departed,['Nether',true,true,false]);
+ if(!mobile){await p.reload({waitUntil:'domcontentloaded'});await ready()}
+ const returned=await p.evaluate(()=>{
+  speed=0;const w=S.workers[0];for(let i=0;i<950&&portalDuty(w);i++){S.elapsed+=.05;realmTripsTick(.05)}
+  return {job:[w.role,w.primaryRole,w.homeId],realm:w.realm,report:!!realmJournal().reports.Nether,done:!portalDuty(w)};
+ });
+ assert.deepEqual(returned,{job:before,realm:'Overworld',report:true,done:true});check();
 });
 
 test('Realm scout choices explain blocks and recheck that cargo stays with its villager',async t=>{
