@@ -6873,7 +6873,9 @@ function drawNetherFortresses(){
   cube(f.x,gy+3.55,mouth,.5,.38,1.02,'#9c624f');
  }
 }
-function worldObjects(){let terrain=JSON.stringify(S.terrainEdits||{});if(buildingMeshState!==S||buildingMeshTerrain!==terrain){buildingMeshCache.clear();buildingMeshState=S;buildingMeshTerrain=terrain}let ids=new Set(S.buildings.map(b=>b.id));for(let id of buildingMeshCache.keys())if(!ids.has(id))buildingMeshCache.delete(id);return batches(()=>{drawDiscoveries();drawNetherFortresses();drawNetherLoot();drawPathWorkTape();drawBridgeWorkTape();stableSeed(0,0,105);if(moveId!=='town')camp();for(let r of S.roads.filter(onrealm)){stableSeed(r.x,r.z,72);yOffset=r.type==='bridge'?Math.max(0,ground(r.x,r.z)):ground(r.x,r.z);if(isBridge(r.type)){bridgeSurface(r);continue}roadSurface(r)}for(let b of buildings())if(b.id!==moveId&&!(moveId==='town'&&b.type==='civic'))cachedBuilding(b);if(S.merchant>S.elapsed){yOffset=ground(2,0);cube(2,0,0,1.4,.9,.85,'#91704c');cube(2,1.65,0,1.65,.15,1.05,'#6f94a3');for(let a of [-1,1])for(let b of [-1,1])cube(2+a*.6,.8,b*.35,.09,.9,.09,'#755538');yOffset=0}})}
+// Selection shares the exact uploaded mesh; per-building ranges don't duplicate geometry.
+let buildingPickGeometry=null;
+function worldObjects(){const pickRanges=[];let terrain=JSON.stringify(S.terrainEdits||{});if(buildingMeshState!==S||buildingMeshTerrain!==terrain){buildingMeshCache.clear();buildingMeshState=S;buildingMeshTerrain=terrain}let ids=new Set(S.buildings.map(b=>b.id));for(let id of buildingMeshCache.keys())if(!ids.has(id))buildingMeshCache.delete(id);const mesh=batches(()=>{drawDiscoveries();drawNetherFortresses();drawNetherLoot();drawPathWorkTape();drawBridgeWorkTape();stableSeed(0,0,105);if(moveId!=='town')camp();for(let r of S.roads.filter(onrealm)){stableSeed(r.x,r.z,72);yOffset=r.type==='bridge'?Math.max(0,ground(r.x,r.z)):ground(r.x,r.z);if(isBridge(r.type)){bridgeSurface(r);continue}roadSurface(r)}for(let b of buildings())if(b.id!==moveId&&!(moveId==='town'&&b.type==='civic')){const start=v.length;cachedBuilding(b);if(v.length>start)pickRanges.push({start,end:v.length,kind:b.type==='civic'?'town':'building',id:b.type==='civic'?'core':b.id})}if(S.merchant>S.elapsed){yOffset=ground(2,0);cube(2,0,0,1.4,.9,.85,'#91704c');cube(2,1.65,0,1.65,.15,1.05,'#6f94a3');for(let a of [-1,1])for(let b of [-1,1])cube(2+a*.6,.8,b*.35,.09,.9,.09,'#755538');yOffset=0}});buildingPickGeometry={world:S,realm:R(),mesh,ranges:pickRanges};return mesh}
 // Articulated voxel characters: local-space limbs rotate about joints; heading follows movement.
 const actorUniforms={Woodcutter:'#98704b',Miner:'#647e94',Hauler:'#8b7656',Farmer:'#bea065',Fisher:'#4c8691',Builder:'#b87748',Forager:'#71954a',Herder:'#8c6c94',Smith:'#696967',Firefighter:'#b7553b',Mayor:'#354f80','Market Seller':'#51715d'};
 const actorSkins=['#edc6a1','#d6a17b','#a66e4e','#865539','#c58b64'],actorHair=['#60422c','#342a26','#b18a4f','#855038','#a69a87'];
@@ -7747,8 +7749,46 @@ for(let d of discoveries().filter(d=>d.realm===R()&&!d.dismantled&&(d.landmark||
 for(const g of localIronGolems())test('golem',g.id,g.x,g.z,guardGround(g.x,g.z),.78,.50,2.45);
 if(traderVisible()){let t=S.trader;test('trader',t.id,t.x,t.z,Math.max(-.35,ground(Math.round(t.x),Math.round(t.z))),.43,.38,1.85)}
 {if(R()!=='Nether'){let p=campChest();test('chest','camp',p.x,p.z,townHeight(),.51,.51,.72)}if(R()==='Overworld'){let c=townPosition(),y=townHeight(),q=S.townPosition?2:1.48;test('town','core',c.x,c.z,y,q,q,.20);if(!civicCore()){for(let [x,z,rx,height] of [[0,.24,.36,.65],[.7,-.7,.36,.6],[-1.5,.8,.19,2.5]]){let p=townLocal(x,z);test('town','core',p.x,p.z,y,rx,rx,height)}}}for(let a of visiblePenLivestock())test('animal',a.id,a.x,a.z,...renderedAnimalBounds(a));for(let n of makeNodes(R())){if(resourceHidden(n)||blocked(n.x,n.z)||n.type==='animals'||S.depleted[n.id]&&n.type!=='wood'||n.type==='wood'&&growStage(n)===0)continue;let tree=n.type==='wood';test('resource',n.id,n.x,n.z,ground(n.x,n.z),tree?.85:.48,tree?.85:.48,tree?3.8:.9)}}
-for(let b of buildings()){let q=specs[b.type].size/2,height=b.hp<=0?.7:!complete(b)?Math.max(.65,b.progress*3):['farm','melon','pen','road','cobble','quartz','bridge','fishdock','redwire','lever'].includes(b.type)?1.0:['tower','ballista','hall'].includes(b.type)?5.5:b.type==='wall'?2.2:b.type==='lamp'?2.5:b.type==='well'?2.8:4.8;test(b.type==='civic'?'town':'building',b.type==='civic'?'core':b.id,b.x,b.z,b.type==='civic'?townHeight():foundationHeight(b.x,b.z,specs[b.type].size),q,q,['civic','castle','palace'].includes(b.type)?7.5:height+Math.max(0,levelOf(b)-1)*.7)}
-hits.sort((a,b)=>a.d-b.d);return hits[0]||null}
+let best=null;
+// Keep existing tolerances for small targets. Only a visible, foreground building surface can win.
+const terrainD=pickTerrainDepth(ray,Math.min(reach,340)),cutoff=Math.min(reach,terrainD+.015);
+for(const hit of hits)if(hit.d<=terrainD+.10&&(!best||hit.d<best.d))best=hit;
+const geometry=buildingPickGeometry;
+if(geometry?.world!==S||geometry.realm!==R())return best;
+for(const range of geometry.ranges){
+ const mesh=geometry.mesh;
+ const {lo,hi}=range.bounds??=meshBounds(mesh,range.start,range.end);
+ const max=Math.min(cutoff,best?.d??Infinity);
+ if(rayBox(ray,lo,hi)>max)continue;
+ const d=rayMeshDepth(ray,mesh,range.start,range.end,max);
+ if(Number.isFinite(d)&&(!best||d<best.d))best={kind:range.kind,id:range.id,d}
+}
+return best}
+function meshBounds(mesh,start,end){
+ const lo=[Infinity,Infinity,Infinity],hi=[-Infinity,-Infinity,-Infinity];
+ for(let i=start;i<end;i+=9)for(let j=0;j<3;j++){
+  const q=mesh[i+j];if(q<lo[j])lo[j]=q;if(q>hi[j])hi[j]=q;
+ }
+ return {lo,hi};
+}
+// Walk only the terrain tiles crossed by this ray, testing tops and front edges.
+function pickTerrainDepth(ray,limit){
+ const {eye:[ox,oy,oz],dir:[dx,dy,dz]}=ray;
+ if(dy>=0)return Infinity;
+ let enter=rayBox(ray,[MIN-.5,-10000,MIN-.5],[MAX-.5,10000,MAX-.5]);
+ if(!Number.isFinite(enter)||enter>limit)return Infinity;
+ const stepX=Math.sign(dx),stepZ=Math.sign(dz),deltaX=dx?Math.abs(1/dx):Infinity,deltaZ=dz?Math.abs(1/dz):Infinity;
+ let x=Math.floor(ox+dx*(enter+1e-7)+.5),z=Math.floor(oz+dz*(enter+1e-7)+.5);
+ let nextX=dx?(x+stepX*.5-ox)/dx:Infinity,nextZ=dz?(z+stepZ*.5-oz)/dz:Infinity;
+ while(enter<=limit&&x>=MIN&&x<MAX&&z>=MIN&&z<MAX){
+  const height=wet(x,z)?-.49:ground(x,z),top=(height-oy)/dy,leave=Math.min(nextX,nextZ);
+  if(top<=Math.min(leave,limit))return Math.max(enter,top);
+  if(nextX<=leave){x+=stepX;nextX+=deltaX}
+  if(nextZ<=leave){z+=stepZ;nextZ+=deltaZ}
+  enter=leave;
+ }
+ return Infinity;
+}
 
 /* Touch construction: preview first, commit only from the dedicated action bar. */
 let touchBuildDrawing=false,touchBuildStatusKey='';
@@ -7768,8 +7808,8 @@ function touchPlacementCheck(){
 }
 // A phone gesture grabs only the actual ghost mesh or its marked footprint.
 function touchCanGrabPreview(){return touchPlacement()&&!lineTool()&&!lineDraw&&!expandMode&&!flattenMode}
-function rayHitsPreview({eye:[ox,oy,oz],dir:[dx,dy,dz]},vertices){
- for(let i=0;i<vertices.length;i+=27){
+function rayMeshDepth({eye:[ox,oy,oz],dir:[dx,dy,dz]},vertices,start=0,end=vertices.length,limit=340,first=false){
+ let best=Infinity;for(let i=start;i<end;i+=27){
   const x=vertices[i],y=vertices[i+1],z=vertices[i+2];
   const ax=vertices[i+9]-x,ay=vertices[i+10]-y,az=vertices[i+11]-z;
   const bx=vertices[i+18]-x,by=vertices[i+19]-y,bz=vertices[i+20]-z;
@@ -7780,10 +7820,11 @@ function rayHitsPreview({eye:[ox,oy,oz],dir:[dx,dy,dz]},vertices){
   const qx=sy*az-sz*ay,qy=sz*ax-sx*az,qz=sx*ay-sy*ax,w=(dx*qx+dy*qy+dz*qz)/det;
   if(w<0||u+w>1)continue;
   const t=(bx*qx+by*qy+bz*qz)/det;
-  if(t>=.15&&t<=360)return true
+  if(t>=.15&&t<=limit){if(first)return t;if(t<best)best=t}
  }
- return false
+ return best
 }
+function rayHitsPreview(ray,vertices){return Number.isFinite(rayMeshDepth(ray,vertices,0,vertices.length,360,true))}
 function pickTouchGhost(e){
  if(!touchCanGrabPreview()||!hover)return null;
  const at=placementPoint(mode,hover),q=specs[mode].size/2,anchor=placementScreenPoint(at);
