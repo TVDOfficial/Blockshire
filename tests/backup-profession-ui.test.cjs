@@ -1,0 +1,79 @@
+'use strict';
+const {test,before,after}=require('node:test'), A=require('node:assert/strict');
+const fs=require('node:fs'), path=require('node:path'), http=require('node:http'), {chromium}=require('playwright');
+const app=path.resolve(process.env.BLOCKSHIRE_DIR||path.join(__dirname,'..')), save0=require('./fixtures/town-hall-supplies.json');
+const MIME={html:'text/html',js:'text/javascript',css:'text/css',svg:'image/svg+xml'};
+let server,browser,origin;
+before(async()=>{
+ server=http.createServer((req,res)=>{
+  const f=new URL(req.url,'http://127.0.0.1').pathname.slice(1)||'index.html',m=MIME[f.split('.').at(-1)];
+  if(!m||!/^[\w.-]+$/.test(f))return res.writeHead(404).end();
+  try{const b=fs.readFileSync(path.join(app,f));res.writeHead(200,{'Content-Type':m,'Cache-Control':'no-store'}).end(b)}
+  catch{res.writeHead(404).end()}
+ });
+ await new Promise(r=>server.listen(0,'127.0.0.1',r));origin='http://127.0.0.1:'+server.address().port;
+ browser=await chromium.launch({headless:true,executablePath:process.env.CHROMIUM_PATH,args:['--no-sandbox','--disable-gpu','--disable-dev-shm-usage','--disable-background-networking']});
+});
+after(async()=>{await browser?.close();if(server)await new Promise(r=>server.close(r))});
+
+async function boot(t,touch){
+ const ctx=await browser.newContext({viewport:touch?{width:390,height:844}:{width:1280,height:800},isMobile:touch,hasTouch:touch,deviceScaleFactor:1});
+ t.after(()=>ctx.close());
+ const save=structuredClone(save0),base=save.workers[0];
+ const person=(id,name,role,extra={})=>({...structuredClone(base),id,name,role,primaryRole:role,homeId:90,ageStage:'adult',phase:'seek',waitReason:null,clearOrder:null,manualOrder:null,autoBuild:false,backupActive:false,sleepState:null,...extra});
+ save.buildings.push({id:90,type:'house',x:4.5,z:-2.5,realm:'Overworld',hp:100,progress:1,level:3});
+ save.workers=[person(81,'New settler','Forager',{backupRole:'Builder',mayorBackup:false}),person(82,'Resting miner','Miner',{sleepState:'indoors'}),person(83,'Child resident','Idle',{ageStage:'child',bornOn:save.day}),person(84,'Temporary builder','Builder',{autoBuild:true,previous:'Woodcutter'})];
+ save.events=[];save.incoming=null;save.offlineEligible=false;save.progression.tutorialDismissed=true;save.seq=99;
+ await ctx.route('**/*',r=>new URL(r.request().url()).origin===origin?r.continue():r.abort());
+ await ctx.addInitScript(f=>{const k='blockshire-save-v2';if(!localStorage.getItem(k))localStorage.setItem(k,JSON.stringify(f));localStorage.setItem(k+'-graphics','{"preset":"Low"}');},save);
+ const p=await ctx.newPage(),errors=[];p.on('pageerror',e=>errors.push(e.message));await p.goto(origin+'/?cpu=1&offline=1');
+ await p.locator('#loading.hidden').waitFor({state:'attached'});await p.evaluate(()=>{speed=0;closeModal();S.time=23;S.workers.find(w=>w.id===82).sleepState='indoors';renderUI()});
+ return {p,errors};
+}
+
+for(const touch of [false,true])test((touch?'Phone':'Desktop')+' exposes backup, keeps Mayor permission and atomically swaps roles',async t=>{
+ const {p,errors}=await boot(t,touch),act=e=>touch?e.tap():e.click();
+ await act(p.locator('#mobileNav [data-mobile-tab=people]'));
+ await act(p.locator('[data-person="81"] .worker-name'));
+ const control=()=>p.locator('#selection .backup-profession');
+ const state=()=>p.evaluate(()=>{const w=S.workers.find(w=>w.id===81);return [w.role,w.primaryRole,w.backupRole,w.mayorBackup]});
+ A.deepEqual(await state(),['Forager','Forager','Builder',false]);
+ A.equal(await control().isVisible(),true);
+ A.match(await control().innerText(),/Primary: Forager/);
+ const roles=control().locator('select');
+ A.equal(await roles.inputValue(),'Builder');A.equal(await roles.locator('option[value=Smith]').count(),0);
+ A.equal(await roles.locator('option[value=Forager]').count(),0);
+ A.equal(await control().getByRole('checkbox').isChecked(),false);
+ await act(control().getByRole('checkbox'));A.equal(await control().getByRole('checkbox').isChecked(),true);
+ await act(control().getByRole('checkbox'));A.equal(await control().getByRole('checkbox').isChecked(),false);
+ if(touch)await act(p.locator('.worker-overview-jobs button'));
+ await act(p.locator('#inspectorJob [data-profession=Builder]'));
+ A.deepEqual(await state(),['Builder','Builder','Forager',false]);
+ A.equal(await roles.inputValue(),'Forager');
+ await p.evaluate(()=>{assign(81,'Smith');setBackupRole(81,'Smith')});
+ A.deepEqual(await state(),['Builder','Builder','Forager',false]);
+ A.equal(await roles.inputValue(),'Forager');
+ await p.reload();await p.locator('#loading.hidden').waitFor({state:'attached'});
+ A.deepEqual(await state(),['Builder','Builder','Forager',false]);A.deepEqual(errors,[]);
+});
+test('a temporary cargo delivery preserves the current plan until a valid swap can commit',async t=>{
+ const {p}=await boot(t,false);
+ const v=await p.evaluate(()=>{
+  const w=S.workers.find(w=>w.id===81);w.role='Miner';w.clearOrder={previous:'Forager',cleared:1};w.carry={stone:1};
+  assign(81,'Builder');
+  const queued=[w.role,w.primaryRole,w.backupRole,w.clearOrder?.requestedProfession,w.carry?.stone];
+  w.carry=null;finishVillageClear(w,true);
+  return {queued,after:[w.role,w.primaryRole,w.backupRole,w.clearOrder]};
+ });
+ A.deepEqual(v.queued,['Miner','Forager','Builder','Builder',1]);
+ A.deepEqual(v.after,['Builder','Builder','Forager',undefined]);
+});
+test('promoting a currently active backup swaps with the assigned primary, not the temporary activity',async t=>{
+ const {p}=await boot(t,false);
+ const result=await p.evaluate(()=>{
+  const w=S.workers.find(w=>w.id===81);w.role='Builder';w.backupActive=true;
+  assign(81,'Builder');
+  return [w.role,w.primaryRole,w.backupRole,!!w.backupActive];
+ });
+ A.deepEqual(result,['Builder','Builder','Forager',false]);
+});

@@ -24,6 +24,22 @@ test('three-wide bridge and mixed paths retain crossing and grade in both direct
    for(let z=hi-2;z<=hi+4;z++)for(const x of ids)if(!wet(x,z))S.terrainEdits['Overworld:'+x+','+z]=.5;
    navRevision++;buildingMeshCache.clear();
    const p=bridgeProfile(cx,Math.round((lo+hi)/2)),z=Math.round((lo+hi)/2);
+   if(typeof roadDoorstep==='function'){
+    for(let rot=0;rot<4;rot++){
+     const dx=Math.round(Math.sin(rot*Math.PI/2)),dz=Math.round(Math.cos(rot*Math.PI/2));
+     const b={id:9900+rot,type:'house',x:16,z:-16,realm:'Overworld',rotation:rot,hp:100,progress:1};
+     const cell=entranceRoadTiles(b)[0],road=r('road',cell.x,cell.z);
+     if(wet(cell.x,cell.z))throw Error('Wet doorstep test fixture');
+     S.buildings.push(b);S.roads.push(road);navRevision++;
+     const beforeDoor=JSON.stringify([b,road]),terrain=ground(cell.x,cell.z);
+     const g=batches(()=>roadDoorstep(road,terrain)),edge=dx?b.x+dx*specs.house.size/2:b.z+dz*specs.house.size/2;
+     if(!Array.from(g).some((q,i)=>i%9===(dx?0:2)&&Math.abs(q-edge)<1e-5))throw Error('Door apron leaves a gap at rotation '+rot);
+     const out={x:cell.x+dx,z:cell.z+dz},entry=buildingEntrance(b);
+     if(!segmentClear(out.x,out.z,entry.x,entry.z))throw Error('Doorway route failed at rotation '+rot);
+     if(beforeDoor!==JSON.stringify([b,road]))throw Error('Render changed save records');
+     S.buildings.pop();S.roads.pop();navRevision++;
+    }
+   }
    const before=JSON.stringify(S.roads),originTerrain=JSON.stringify(S.terrainEdits),L=lo-1,H=hi+1;
    const cross=ids.map(x=>[segmentClear(x,L,x,H),segmentClear(x,H,x,L)]);
    const grades=ids.map(x=>Array.from({length:(hi-lo)*4+1},(_,i)=>bridgeDeckHeight(x,lo+i*.25)));

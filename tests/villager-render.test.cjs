@@ -195,3 +195,51 @@ for(const mobile of [false,true])test('seeded female silhouettes stay distinct a
   await shot(p,'female-silhouettes-walking');
  }
 });
+
+for(const mobile of [false,true])test('builder workwear and hair fit the walking rig '+(mobile?'on phone':'on desktop'),async t=>{
+ const {p,errors}=await launch(t,mobile);
+ const result=await p.evaluate(()=>{
+  const lineup=[0,1,2].map((hairStyle,i)=>Object.assign(newWorker(i),{
+   id:[30,31,33][i],x:(i-1)*.89,z:2.6,gender:'female',hairStyle,hairColor:i,skinTone:i*2,
+   angle:.91,role:'Builder',primaryRole:'Builder',name:'Elara',walkDistance:.15,movedAt:S.elapsed
+  }));
+  S.workers=lineup; S.time=11; closeModal(); selected=null;
+  target=[0,.83,2.6];az=.30;el=.27;distance=4.5;
+  const now=performance.now()/1000;
+  const results=lineup.map(w=>{
+   const measure=(dist,moving)=>{
+    speed=moving?1:0; w.walkDistance=dist;
+    const mesh=batches(()=>actor(w,now));
+    let max=0;for(let i=1;i<mesh.length;i+=9)max=Math.max(max,mesh[i]);
+    return {mesh, max, verts:mesh.length/9};
+   };
+   const motion=measure(.15,true),opposite=measure(.39,true);
+   const settled=measure(.15,false);
+   const motionDelta=Array.from(motion.mesh.slice(0,36*9)).some((v,i)=>Math.abs(v-opposite.mesh[i])>.001);
+   return {verts:motion.verts,motionDelta,height:settled.max-supportHeight(w.x,w.z,.33),style:w.hairStyle,skin:w.skinTone};
+  });
+  speed=0;lastDynamic=0;
+  return results
+ });
+ assert.deepEqual(result.map(r=>r.style),[0,1,2]);
+ assert.deepEqual(result.map(r=>r.skin),[0,2,4]);
+ for(const a of result){
+  assert(a.motionDelta,JSON.stringify(a));
+  assert(a.height<1.86 && a.height>1.58,JSON.stringify(a));
+  assert(a.verts<=2500,JSON.stringify(a));
+ }
+ assert.deepEqual(errors,[]);
+ await p.waitForTimeout(500);
+ await shot(p,mobile?'builder-workwear-phone':'builder-workwear-desktop');
+ if(!mobile){
+  await p.evaluate(()=>{for(const w of S.workers)w.angle=2.71; poseCache.clear();lastDynamic=0;});
+  await p.waitForTimeout(450);
+  await shot(p,'builder-workwear-rear-three-quarter');
+  await p.evaluate(()=>{for(const w of S.workers)w.angle=1.87; poseCache.clear();lastDynamic=0;});
+  await p.waitForTimeout(450);
+  await shot(p,'builder-workwear-side');
+  await p.evaluate(()=>{speed=1;for(const w of S.workers){w.angle=.30; w.walkDistance=.15; w.movedAt=S.elapsed;} poseCache.clear();lastDynamic=0;});
+  await p.waitForTimeout(180);
+  await shot(p,'builder-workwear-walking');
+ }
+});
