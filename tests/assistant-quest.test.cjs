@@ -43,7 +43,7 @@ async function shot(p,name){
 }
 
 const title='Appoint an Assistant Mayor';
-const questButton=(p,where)=>p.locator('[data-assistant-quest="'+where+'"]');
+const questButton=p=>p.locator('#dialog .goal-link').filter({hasText:title});
 const journal=async p=>{
  const direct=p.getByRole('button',{name:'Open quest journal',exact:true});
  if(!await direct.isVisible())await p.getByRole('button',{name:'Expand current quest',exact:true}).click();
@@ -67,10 +67,10 @@ async function riverQuestComplete(p){
 for(const mobile of [false,true])test('Town Hall to real Adviser appointment and persistent completion '+(mobile?'on phone':'on desktop'),async t=>{
  const {p,errors}=await launch(t,mobile);
  const act=h=>mobile?h.tap():h.click();
- await journal(p);assert.equal(await questButton(p,'journal').count(),0);
+ await journal(p);assert.equal(await questButton(p).count(),0);
  await p.evaluate(()=>{closeModal()});
  await chapterOneComplete(p);await journal(p);
- assert.equal(await questButton(p,'journal').count(),0);
+ assert.equal(await questButton(p).count(),0);
  await p.evaluate(()=>window.openAssistantQuest());
  await p.getByRole('heading',{name:title,exact:true}).waitFor();
  assert.match(await p.locator('#modal').innerText(),/Complete Town Hall Level 1.*Proclaim Village rank/s);
@@ -78,40 +78,24 @@ for(const mobile of [false,true])test('Town Hall to real Adviser appointment and
  await act(p.getByRole('button',{name:'View Town Square'}));
  await act(p.locator('[onclick="upgradeTownCore()"]').first());
  assert(await p.evaluate(()=>!!civicCore()&&!complete(civicCore())));
- assert.equal(await questButton(p,'tracker').count(),0);
+ assert.equal(await p.locator('[data-assistant-quest]').count(),0);
  await p.evaluate(()=>{finishBuilding(civicCore());if(selected)selected=null;renderUI()});
  await p.getByRole('button',{name:'Build',exact:true}).click();
  await act(p.locator('button.build-shortcut').filter({hasText:'Town Hall'}));
  await p.getByText('Next: Village',{exact:true}).waitFor();
  await act(p.locator('#selection [onclick="proclaimRank()"]:visible').first());
  assert(await p.evaluate(()=>kingdomState().rank===1&&!electedMayor()&&activeQuest()?.id==='villageMine'));
- const tracker=questButton(p,'tracker');
- assert.deepEqual(await p.evaluate(()=>[assistantQuestReady(),assistantQuestNew(),storageQuestPending(),questTrackerHidden]),[true,true,false,false]);
- await p.evaluate(()=>{window.gameHUD.dismiss();renderUI()});
- // A faster-than-normal fixture can leave earlier notices unreviewed. Dismiss
- // them through the real accessible button before expecting the Adviser offer.
- const notice=p.locator('.quest-optional-notice'),dismiss=notice.getByRole('button',{name:'Dismiss optional quest notice'});
- const priorities=['#toast','#arrivalJobNotice','#builderRosterNotice'];
- for(let i=0;i<5&&!await tracker.isVisible();i++){
-  for(const el of priorities)await p.locator(el).waitFor({state:'hidden',timeout:8000});
-  await p.evaluate(()=>{S.elapsed+=OPTIONAL_OFFER_GAP+1;renderUI()});
-  if(await tracker.isVisible())break;
-  if(await dismiss.isVisible())await act(dismiss);
- }
- await tracker.waitFor();
- await shot(p,mobile?'assistant-quest-phone':'assistant-quest-desktop');
- const box=await tracker.boundingBox();assert(box.width<=p.viewportSize().width&&box.y+box.height<=p.viewportSize().height);
- await act(tracker);
+ assert.deepEqual(await p.evaluate(()=>[assistantQuestReady(),assistantQuestDone(),availableOptionalQuests().some(q=>q.id==='assistant'),civicRequirements(civicCore()).find(r=>r.text==='Appoint an Adviser')?.ok]),[true,false,false,false]);
+ await p.evaluate(()=>window.gameHUD.dismiss());
+ await journal(p);await act(questButton(p));
+ await p.getByRole('heading',{name:title,exact:true}).waitFor();
+ assert.match(await p.locator('#modal').innerText(),/Main quest.*Grand Town Hall/is);
  assert.equal(await p.evaluate(()=>assistantQuestDone()),false);
- await p.getByRole('button',{name:'Open Adviser & policies'}).waitFor();
- await p.getByRole('button',{name:'Close window'}).click();
- await p.getByRole('button',{name:'Build',exact:true}).click();
- await act(p.locator('button.build-shortcut').filter({hasText:'Town Hall'}));
- await act(p.getByRole('button',{name:'Appoint an Adviser'}));
+ await act(p.getByRole('button',{name:'Open Adviser & policies'}));
  await p.getByRole('heading',{name:'Adviser & policies',exact:true}).waitFor();
  await p.locator('#mayorCandidate').selectOption('3');
  await act(p.getByRole('button',{name:'Appoint',exact:true}));
- assert.deepEqual(await p.evaluate(()=>[electedMayor()?.id,assistantQuestDone(),storyQuests().some(q=>q.id==='mayor')]),[3,true,false]);
+ assert.deepEqual(await p.evaluate(()=>[electedMayor()?.id,assistantQuestDone(),storyQuests().find(q=>q.id==='assistant')?.done,civicRequirements(civicCore()).find(r=>r.text==='Appoint an Adviser')?.ok]),[3,true,true,true]);
  await p.getByRole('button',{name:'Close window'}).click();
  for(const [rank,role] of [[1,'Adviser'],[2,'Deputy Mayor'],[4,'Capital Mayor']]){
   await p.evaluate(r=>{kingdomState().rank=r;renderUI()},rank);
@@ -128,46 +112,36 @@ for(const mobile of [false,true])test('Town Hall to real Adviser appointment and
  await p.locator('.gov-election summary').click();
  await act(p.getByRole('button',{name:'Dismiss',exact:true}));
  await p.evaluate(()=>{closeModal()});
- assert.equal(await tracker.count(),0);
+ assert.equal(await p.locator('[data-assistant-quest]').count(),0);
  await p.reload();
  await p.waitForFunction(()=>renderer?.name);
  await p.evaluate(()=>{speed=0;closeModal()});
  assert.deepEqual(await p.evaluate(()=>[!!electedMayor(),assistantQuestDone()]),[false,true]);
- assert.equal(await tracker.count(),0);
- await journal(p);await act(questButton(p,'journal'));
+ assert.equal(await p.locator('[data-assistant-quest]').count(),0);
+ await journal(p);
+ await act(p.locator('#dialog .quest-history summary'));
+ await act(questButton(p));
  assert.match(await p.locator('#modal').innerText(),/✓ Completed/);
  assert.deepEqual(errors,[]);
 });
-test('Migrates real legacy history, ignores an unappointed rank gate and queues optional tracker behind Storage',async t=>{
+test('Legacy history is respected and Chapter II teaches the animal pen without another mandatory gate',async t=>{
  const {p,errors}=await launch(t,true);
  await chapterOneComplete(p);
  await p.evaluate(()=>{
   S.buildings.push({id:S.seq++,type:'civic',realm:'Overworld',hp:100,level:1,progress:1,x:0,z:0,rotation:0});
-  kingdomState().rank=1;markVillagePractice('storageOffered');renderUI();
+  kingdomState().rank=1;renderUI();
  });
- const notice=p.locator('.quest-optional-notice'),dismiss=notice.getByRole('button',{name:'Dismiss optional quest notice'});
- for(let i=0;i<5&&!await p.locator('[data-storage-quest="tracker"]').isVisible();i++){
-   await p.evaluate(()=>{S.elapsed+=OPTIONAL_OFFER_GAP+1;renderUI()});
-   if(!await p.locator('[data-storage-quest="tracker"]').isVisible()&&await dismiss.isVisible())await dismiss.tap();
- }
- assert.equal(await p.locator('[data-storage-quest="tracker"]').count(),1);
- assert.equal(await questButton(p,'tracker').count(),0);
- await journal(p);assert.equal(await questButton(p,'journal').count(),1);
- await p.evaluate(()=>{closeModal();window.gameHUD.dismiss();markVillagePractice('storageSeen');S.elapsed+=OPTIONAL_OFFER_GAP+1;renderUI()});
- for(let i=0;i<5&&!await questButton(p,'tracker').isVisible();i++){
-  await p.evaluate(()=>{S.elapsed+=OPTIONAL_OFFER_GAP+1;renderUI()});
-  if(!await questButton(p,'tracker').isVisible()&&await dismiss.isVisible())await dismiss.tap();
- }
- await questButton(p,'tracker').waitFor({state:'visible'});
+ assert.deepEqual(await p.evaluate(()=>[assistantQuestDone(),assistantQuestSatisfied(),availableOptionalQuests().some(q=>q.id==='assistant'),availableOptionalQuests().some(q=>q.id==='pen')]),[false,false,false,true]);
+ await p.evaluate(()=>window.openVillagePractice('pen'));
+ assert.match(await p.locator('#modal').innerText(),/Raise farm animals.*Animal pen.*Herder/s);
  await p.evaluate(()=>{S.progression.journal.mayor=true;renderUI()});
  assert.deepEqual(await p.evaluate(()=>[assistantQuestDone(),!!electedMayor()]),[true,false]);
- assert.equal(await questButton(p,'tracker').count(),0);
  await p.evaluate(()=>{delete S.progression.journal.villagePractice_assistantMayor;delete S.progression.journal.mayor;governance().mayorId=4;renderUI()});
  assert.deepEqual(await p.evaluate(()=>[assistantQuestDone(),electedMayor()?.id]),[true,4]);
  assert.deepEqual(errors,[]);
 });
 
-test('Town Hall rank card reviews real missing requirements and promotes to Town without an appointee',async t=>{
+test('Town Hall rank card reviews real missing requirements and promotes to Town from a grandfathered hall without an appointee',async t=>{
  const {p,errors}=await launch(t);
  await p.evaluate(()=>{
   S.progression.tutorialDismissed=true;

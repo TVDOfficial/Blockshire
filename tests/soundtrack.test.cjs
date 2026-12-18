@@ -73,3 +73,46 @@ for(const mobile of [false,true])test('Original soundtrack starts lazily, shuffl
  await p.reload({waitUntil:'domcontentloaded'});await p.locator('#loading.hidden').waitFor({state:'attached'});
  assert.deepEqual(await p.evaluate(()=>[BlockshireAudio.settings.music,BlockshireAudio.settings.effects]),[false,false]);assert.equal(hits.length,prior);assert.deepEqual(errors,[]);
 });
+
+test('Raid warning and combat stings use the music slider, do not overlap album playback, and recover',async t=>{
+ const c=await browser.newContext({viewport:{width:1280,height:760},serviceWorkers:'block'});
+ t.after(()=>c.close());
+ await c.route('**/*',r=>new URL(r.request().url()).origin===origin?r.continue():r.abort());
+ await c.addInitScript(()=>{
+  const ctor=window.Audio;window.Audio=new Proxy(ctor,{construct(target,args){const m=Reflect.construct(target,args);window.__album=m;return m}});
+  let voices=0;const start=OscillatorNode.prototype.start;
+  OscillatorNode.prototype.start=function(...args){voices++;return start.apply(this,args)};
+  window.__raidVoiceCount=()=>voices;
+  localStorage.setItem('blockshire-audio-v1','{"music":true,"effects":false,"musicVolume":35}');
+  let hidden=false;Object.defineProperty(document,'hidden',{get:()=>hidden,configurable:true});
+  window.__raidHide=v=>{hidden=v;document.dispatchEvent(new Event('visibilitychange'))};
+ });
+ const p=await c.newPage(),errors=[];p.on('pageerror',e=>errors.push(e.message));
+ await p.goto(origin+'/?cpu=1&offline=1',{waitUntil:'domcontentloaded'});await p.locator('#loading.hidden').waitFor({state:'attached'});
+ assert.equal(await p.evaluate(()=>__raidVoiceCount()),0);
+ await p.locator('#beginGuided').click();
+ await p.waitForFunction(()=>window.__album?.currentTime>.12&&!__album.paused);
+ const warning=await p.evaluate(()=>{
+  audioUpdateAt=Infinity;
+  const count=__raidVoiceCount(),pos=__album.currentTime;
+  for(let i=0;i<4;i++)BlockshireAudio.updateScene({warning:true,danger:false,paused:false});
+  return {paused:__album.paused,count:__raidVoiceCount()-count,pos};
+ });
+ assert.equal(warning.paused,true);assert.equal(warning.count,3,'one warning, even under repeated scene updates');
+ await p.waitForFunction(pos=>!__album.paused&&__album.currentTime>pos,warning.pos);
+ const combat=await p.evaluate(()=>{
+  const before=__raidVoiceCount(),pos=__album.currentTime;
+  BlockshireAudio.updateScene({warning:false,danger:true});
+  return {paused:__album.paused,before,pos};
+ });
+ assert.equal(combat.paused,true);
+ await p.waitForFunction(count=>__raidVoiceCount()>=count+4,combat.before);
+ assert.equal(await p.evaluate(()=>__album.paused),true);
+ const muted=await p.evaluate(()=>{BlockshireAudio.set('musicVolume',0);return __raidVoiceCount()});
+ await p.waitForTimeout(400);assert.equal(await p.evaluate(()=>__raidVoiceCount()),muted);
+ await p.evaluate(()=>{BlockshireAudio.set('musicVolume',35);__raidHide(true)});
+ const hidden=await p.evaluate(()=>__raidVoiceCount());await p.waitForTimeout(400);assert.equal(await p.evaluate(()=>__raidVoiceCount()),hidden);
+ await p.evaluate(()=>{__raidHide(false);BlockshireAudio.updateScene({danger:false,warning:false})});
+ await p.waitForFunction(pos=>!__album.paused&&__album.currentTime>pos,combat.pos);
+ assert.deepEqual(errors,[]);
+});

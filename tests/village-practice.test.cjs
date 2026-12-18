@@ -67,8 +67,8 @@ for(const mobile of [false,true])test('optional village projects follow the stor
  assert.ok(await p.evaluate(()=>mode==='storage'));
  const stages=await p.evaluate(()=>{
   const b=(id,type,x,z,extra={})=>({id,type,x,z,realm:'Overworld',hp:100,progress:1,level:1,...extra});
-  const ids=['storage','paths','fishing','grinder'];
-  const read=()=>Object.fromEntries(VILLAGE_PRACTICE.map(q=>[q.id,practiceDone(q)]));
+
+  const read=()=>({...Object.fromEntries(VILLAGE_PRACTICE.map(q=>[q.id,practiceDone(q)])),grinder:grinderStoryComplete()});
   S.buildings=[b(901,'storage',0,0),b(902,'fishdock',2,0)];
   S.roads=[0,2,4].map(x=>({x,z:3,realm:'Overworld',type:'road'}));const scattered=read();
   S.roads=[0,1,2].map(x=>({x,z:3,realm:'Overworld',type:'road'}));
@@ -82,7 +82,7 @@ for(const mobile of [false,true])test('optional village projects follow the stor
  assert.equal(stages.scattered.paths,false);assert.equal(stages.farm.paths,true);
  assert.equal(stages.farm.fishing,false);assert.equal(stages.off.fishing,true);
  assert.equal(stages.off.grinder,false);assert.equal(stages.on.grinder,true);
- assert.deepEqual(stages.on,{storage:true,treefarm:false,paths:true,fishing:true,grinder:true});
+ assert.deepEqual(stages.on,{storage:true,treefarm:false,paths:true,fishing:true,pen:false,grinder:true});
  assert.equal(stages.stored.villagePractice_paths,true);assert.equal(stages.stored.villagePractice_grinder,true);
  assert.equal(stages.story.defence,undefined);assert.deepEqual(errors,[]);
 });

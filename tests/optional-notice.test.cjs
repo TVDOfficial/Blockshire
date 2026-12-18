@@ -164,3 +164,29 @@ for(const profile of [{name:'desktop',w:1280,h:800},{name:'small phone',w:320,h:
  assert.equal(await shortcut.count(),0);
  assert.deepEqual(errors,[]);
 });
+
+for(const mobile of [false,true])test('Chapter III offers the real cottage household lesson without repeating it '+(mobile?'on touch':'on desktop'),{timeout:80000},async t=>{
+ const {p,errors}=await launch(t,mobile),act=x=>mobile?x.tap():x.click();
+ await chapterOneComplete(p);
+ const chapter=await p.evaluate(()=>{
+  S.progression.chapter=1; Object.assign(S.workers[0],{homeId:S.buildings.find(b=>b.type==='house').id,ageStage:'adult'});S.workers[1].ageStage='adult';
+  const two=startFamilyReady();
+  S.progression.chapter=2; const three=startFamilyReady();openVillagePractice();return {two,three};
+ });
+ assert.deepEqual(chapter,{two:false,three:true});
+ const dialog=p.locator('#dialog');
+ await act(dialog.getByRole('button',{name:/Start a Family/}).first());
+ await dialog.getByRole('heading',{name:'Start a Family',exact:true}).waitFor();
+ assert.match(await dialog.innerText(),/Chapter III/);
+ assert.match(await dialog.innerText(),/Level 1 houses one adult.*Level 2 makes room for a couple.*Level 3 adds room for up to two children/s);
+ await act(dialog.getByRole('button',{name:'Locate cottage',exact:true}));
+ assert.equal(await p.evaluate(()=>selected?.kind),'building');
+ const completed=await p.evaluate(()=>{
+  const b=S.buildings.find(b=>b.type==='house'),[a,c]=S.workers;
+  b.level=2;Object.assign(a,{homeId:b.id,partnerId:c.id});Object.assign(c,{homeId:b.id,partnerId:a.id});
+  const done=startFamilyDone();saveGame(true);openStartFamilyQuest();return done;
+ });
+ assert.equal(completed,true);
+ assert.match(await dialog.innerText(),/Completed/);
+ assert.deepEqual(errors,[]);
+});

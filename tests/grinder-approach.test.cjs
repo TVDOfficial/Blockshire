@@ -137,3 +137,71 @@ test('existing completed grinder is still selectable by touch and caches both it
  A.deepEqual(loaded,{objectKeys:caches.on.keys,version:2,complete:true,powered:true,rotation:2});
  A.deepEqual(errors,[]);
 });
+
+for(const mobile of [false,true])test('Production builds a cottage-door Mob grinder without expanding legacy grinders on '+(mobile?'touch':'desktop'),{timeout:85000},async t=>{
+ const {p,errors}=await open(t,mobile,0);
+ const setup=await p.evaluate(()=>{
+  speed=0;S.progression.chapter=3;redstoneStory().plans=true;
+  S.owned.Overworld=['0,0','-1,0','1,0','0,-1','-1,-1','1,-1','0,1','-1,1','1,1'];worldBounds();
+  Object.assign(S.r,{wood:200,stone:200,ore:100,redstone:100,gold:500});
+  const old=S.buildings.find(b=>b.id===90),oldLever=S.buildings.find(b=>b.id===91);oldLever.on=true;
+  const forge={id:S.seq++,type:'forge',realm:R(),x:-10.5,z:5.5,hp:100,progress:1,level:1};
+  S.buildings.push(forge);
+  for(let i=0;i<8;i++)S.workers.push({...newWorker(),id:200+i,realm:R(),ageStage:'adult',hp:100});
+  for(const n of makeNodes(R()))if(n.type!=='animals')permanentlyClear(n);
+  for(let x=-18;x<=20;x++)for(let z=-10;z<=20;z++)S.terrainEdits[R()+':'+x+','+z]=0;
+  navRevision++;renderUI();
+  const candidates=[];for(let x=-13.5;x<=15;x++)for(let z=-5.5;z<=7;z++)candidates.push({x,z});
+  const dest=candidates.find(({x,z})=>!canBuild('grinder',x,z,null,null,0)&&!canBuild('lever',x+3.5,z,null,null,0));
+  if(!dest)throw Error('Fixture cannot place new grinder: '+techLocked('grinder'));
+  return {dest,oldSize:structureSize(old),legacyPower:isPowered(old)}
+ });
+ A.equal(setup.oldSize,4);A.equal(setup.legacyPower,true);
+ const click=element=>mobile?element.tap():element.click();
+ await click(p.locator('#mobileNav [data-mobile-tab="build"]'));
+ await click(p.getByRole('button',{name:'Redstone',exact:true}));
+ A.equal(await p.locator('#tiles').getByRole('button',{name:/^Mob grinder/}).count(),0);
+ await click(p.getByRole('button',{name:'Production',exact:true}));
+ await click(p.locator('#tiles').getByRole('button',{name:/^Mob grinder/}));
+ await p.evaluate(({dest})=>{
+  const {x,z}=dest;hover={x,z,rawX:x,rawZ:z};target=[x,ground(Math.round(x),Math.round(z)),z];distance=20;az=.33;el=.98;
+  overlayKey='';touchBuildStatusKey='';drawPlacementOverlay();renderTouchPlacement();
+ },setup);
+ if(mobile)await p.locator('#touchBuildConfirm').tap();
+ else{
+  const hit=await p.evaluate(()=>{
+   const b=canvas.getBoundingClientRect(),x=b.left+b.width/2,y=b.top+b.height/2;
+   return {x,y,target:document.elementFromPoint(x,y)?.id,at:placementPoint(mode,rayGround(x,y))}
+  });
+  A.equal(hit.target,'view');A.deepEqual(hit.at,setup.dest);await p.mouse.click(hit.x,hit.y)
+ }
+ const built=await p.evaluate(({dest})=>{
+  const old=S.buildings.find(b=>b.id===90),b=S.buildings.find(q=>q.type==='grinder'&&q.id!==90&&q.x===dest.x&&q.z===dest.z);
+  if(!b)throw Error('Grinder was not placed: '+$('toast').textContent);
+  const stage=b.progress,variant=b.grinderDesign,realSize=structureSize(b);
+  finishBuilding(b);
+  const bounds=(mesh,shade=null)=>{
+   const lo=[Infinity,Infinity,Infinity],hi=[-Infinity,-Infinity,-Infinity],colorValue=shade&&color(shade);
+   for(let i=0;i<mesh.length;i+=9){
+    if(colorValue&&colorValue.some((v,j)=>Math.abs(mesh[i+6+j]-v)>.0002))continue;
+    for(let j=0;j<3;j++){lo[j]=Math.min(lo[j],mesh[i+j]);hi[j]=Math.max(hi[j],mesh[i+j])}
+   }
+   return hi.map((v,i)=>v-lo[i]);
+  };
+  const mesh=batches(()=>modelBuilding(b)),oldMesh=batches(()=>modelBuilding(old));
+  const dimensions=bounds(mesh),legacy=bounds(oldMesh),door=bounds(mesh,'#30342c');
+  const cottage=bounds(batches(()=>house(0,0,3.7,3.7,2.7)),'#5a3927');
+  const newSideBlocked=canBuild('wall',b.x+2.5,b.z,null,null,0);
+  const lever={id:S.seq++,type:'lever',realm:R(),x:b.x+3.5,z:b.z,hp:100,progress:1,level:1,on:true};
+  S.buildings.push(lever);navRevision++;
+  const powered=isPowered(b),both=isPowered(b)&&isPowered(old);
+  lever.x=b.x+2.5;
+  const insideNotEdge=!isPowered(b)&&isPowered(old);
+  return {stage,variant,realSize,dimensions,legacy,door,cottage,newSideBlocked,powered,both,insideNotEdge};
+ },setup);
+ A.equal(built.stage,0);A.equal(built.variant,2);A.equal(built.realSize,6);
+ A.ok(built.dimensions[0]>5.85&&built.dimensions[0]<6.10,JSON.stringify(built));
+ A.ok(built.dimensions[1]>8.2&&built.legacy[1]<5.2,JSON.stringify(built));
+ A.ok(Math.abs(built.door[0]-built.cottage[0])<.015&&Math.abs(built.door[1]-built.cottage[1])<.018,JSON.stringify(built));
+ A.equal(built.newSideBlocked,'Space occupied');A.ok(built.powered&&built.both&&built.insideNotEdge,JSON.stringify(built));A.deepEqual(errors,[]);
+});

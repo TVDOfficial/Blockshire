@@ -284,19 +284,28 @@ test('old unpaid idle founding safely recalls, and paid foundations retain progr
  assert.equal(await card('Nether').getByRole('button',{name:/Found outpost/}).count(),0);
 });
 
-test('Portal quests appear on their original chapter unlocks, without adding story objectives',async t=>{
+test('Nether is a Chapter IV main objective; the End opens independently in Chapter VI',async t=>{
  const {p,click,button,check}=await launch(t,false,'locked');
  const set=chapter=>p.evaluate(chapter=>{
   speed=0;S.progression.chapter=chapter;S.realmGovernment.rank=0;
   S.unlocks=['Overworld'];S.buildings=S.buildings.filter(b=>!['nether','end'].includes(b.type));
   S.r.quartz=0;navRevision++;renderUI();
-  return {chapter:chapterIndex(),open:realmQuestOpenings().filter(q=>q.ready).map(q=>q.id),story:storyQuests().map(q=>q.id)};
+  return {chapter:chapterIndex(),open:['Nether','End'].filter(r=>realmQuestState(r).opened),optional:availableOptionalQuests().map(q=>q.id),
+   story:storyQuests().filter(q=>q.chapter<=chapterIndex()&&/Expedition$/.test(q.id)).map(q=>q.id),
+   netherGate:rankRequirements(4).find(q=>q.text==='Complete Into the Nether')?.ok,
+   endGate:rankRequirements(5).some(q=>/End portal/.test(q.text))};
  },chapter);
- const early=await set(1),nether=await set(2),end=await set(3);
- assert.deepEqual([early.open,nether.open,end.open],[[],['netherQuest'],['netherQuest','endQuest']]);
- assert(!end.story.some(id=>/netherQuest|endQuest/.test(id)));
- await p.evaluate(()=>window.openObjectives());
- await click(button('Beyond the End portal'));
+ const early=await set(2),nether=await set(3);
+ assert.deepEqual(early.open,[]);assert.deepEqual(early.story,[]);
+ assert.deepEqual(nether.open,['Nether']);assert.deepEqual(nether.story,['netherExpedition']);
+ assert.equal(nether.netherGate,false);assert.equal(nether.endGate,false);
+ assert.ok(!nether.optional.some(id=>/nether|end/i.test(id)));
+ await p.evaluate(()=>window.openObjectives());await click(p.locator('#dialog .goal-link').filter({hasText:'Into the Nether'}));
+ assert.match(await p.locator('#dialog').innerText(),/MAIN REALM QUEST.*Build → Realms/s);
+ assert.equal(await p.getByRole('button',{name:'Visit Nether',exact:true}).count(),0);
+ const end=await set(5);assert.deepEqual(end.open,['Nether','End']);assert.deepEqual(end.story,['netherExpedition','endExpedition']);
+ assert.equal(end.endGate,false,'the Empire cannot require a portal whose blueprint is in Chapter VI');
+ await p.evaluate(()=>window.openObjectives());await click(p.locator('#dialog .goal-link').filter({hasText:'Beyond the End portal'}));
  await p.getByRole('heading',{name:'Beyond the End portal'}).waitFor();
  assert.equal(await p.getByRole('button',{name:'Visit End',exact:true}).count(),0);
  await click(button('Review End portal blueprint'));
@@ -342,6 +351,29 @@ test('Realm scout choices explain blocks and recheck that cargo stays with its v
  await click(button('Dispatch scout'));
  assert.match(await p.locator('#toast').textContent(),/no longer available/i);
  assert.deepEqual(await p.evaluate(()=>({carry:S.workers[0].carry,trip:realmJournal().trips.Nether||null})),{carry:{wood:7},trip:null});
+ check();
+});
+
+test('Previously completed realm steps count, with a permanent story result and no duplicate optional quest',async t=>{
+ const {p,check}=await launch(t,false);
+ const stages=await p.evaluate(()=>{
+  speed=0;S.progression.chapter=3;S.realmGovernment.rank=3;
+  const j=S.progression.journal;
+  const worker=S.workers[1],nether=realmQuestState('Nether');
+  Object.assign(worker,{realm:'Nether',x:2,z:2});
+  S.buildings.push({id:933,type:'house',hp:100,progress:1,level:1,realm:'Nether',x:2,z:2,portalOutpost:true});
+  realmJournal().reports.Nether={day:1,supplies:{quartz:3}};
+  Object.assign(j[nether.id]??={}, {visited:true,founded:true});
+  const before=realmStorySatisfied('Nether');
+  recordRealmQuestDelivery(worker,'quartz',1);renderUI();
+  const done=realmStorySatisfied('Nether'),rank=rankRequirements(4).find(q=>q.text==='Complete Into the Nether')?.ok;
+  S.buildings=S.buildings.filter(b=>b.id!==933);
+  delete realmJournal().reports.Nether;
+  const retained=realmStorySatisfied('Nether');
+  const oldEndAccessible=!techLocked('end')&&!!realmPortal('End');
+  return {before,done,rank,retained,oldEndAccessible,optional:availableOptionalQuests().some(q=>/nether|end/i.test(q.id)),sameLedger:j.netherQuest.founded===true&&j.netherQuest.delivered===true};
+ });
+ assert.deepEqual(stages,{before:false,done:true,rank:true,retained:true,oldEndAccessible:true,optional:false,sameLedger:true});
  check();
 });
 

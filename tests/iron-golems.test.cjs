@@ -108,3 +108,24 @@ test('Reachable nearby golems intercept attackers and defend without chasing acr
  await p.locator('#selection').getByText(/Golems never sleep/).waitFor();
  assert.deepEqual(errors,[]);
 });
+
+test('Chapter III intro raiders target a reachable golem but still retreat and resolve on time', {timeout:90000},async t=>{
+ const {p,errors}=await launch(t);
+ const result=await p.evaluate(()=>{
+  S.time=22;
+  const c=townPosition(),p=golemGroundPoint({...c,id:0},0,[]);
+  if(!p)throw Error('No safe defender fixture');
+  const q=[{x:p.x+.95,z:p.z},{x:p.x-.95,z:p.z},{x:p.x,z:p.z+.95},{x:p.x,z:p.z-.95}].find(q=>walkable(q.x,q.z)&&segmentClear(q.x,q.z,p.x,p.z,true));
+  if(!q)throw Error('No adjacent attacker fixture');
+  const g={...p,id:410,realm:'Overworld',settlementId:0,hp:180,timer:0,patrolIndex:0};
+  const raider={...q,id:411,realm:'Overworld',kind:'raid',introHazard:'griefers',hp:30,maxhp:30,age:1,timer:0};
+  S.golems=[g];S.events=[raider];S.growingTownThreat={firstRaidActive:[raider.id]};
+  eventTick(.05,null);
+  const targeted=raider.golemTargetId===g.id&&g.hp<180&&!S.growingTownThreat.firstRaidResolved;
+  raider.age=42;
+  eventTick(.05,null);
+  return {targeted,retreated:!S.events.includes(raider),resolved:!!S.growingTownThreat.firstRaidResolved};
+ });
+ assert.deepEqual(result,{targeted:true,retreated:true,resolved:true});
+ assert.deepEqual(errors,[]);
+});

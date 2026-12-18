@@ -118,3 +118,64 @@ for(const [width,height,touch] of [[1280,780,false],[390,844,true],[568,320,true
  assert.equal(empty,false,'an empty settlement cannot skip');
  assert.deepEqual(errors,[]);assert.deepEqual(external,[]);
 });
+
+test('Growing Town warns before non-skippable creature nights, caps Griefer damage and keeps calm nights skippable',async t=>{
+ const ctx=await browser.newContext({viewport:{width:1280,height:780},serviceWorkers:'block'});
+ t.after(()=>ctx.close());await ctx.route('**/*',r=>new URL(r.request().url()).origin===origin?r.continue():r.abort());
+ await ctx.addInitScript(seed=>{
+  Object.assign(seed,{offlineEligible:false,offlineAt:Date.now(),time:12,events:[],autoSkipNight:false});
+  localStorage.setItem('blockshire-save-v2',JSON.stringify(seed));
+  localStorage.setItem('blockshire-audio-v1','{"music":false,"effects":false}');
+ },fixture);
+ const page=await ctx.newPage(),errors=[];page.on('pageerror',e=>errors.push(e.message));
+ await page.goto(origin+'/?cpu=1&offline=1',{waitUntil:'domcontentloaded'});
+ await page.locator('#loading.hidden').waitFor({state:'attached',timeout:30000});
+ const warning=await page.evaluate(()=>{
+  speed=0;closeModal();S.realm='Overworld';S.progression.chapter=2;S.day=5;S.time=BEDTIME+.1;
+  S.growingTownThreat={version:1,nextDay:5,cycle:0};S.events=[];
+  S.workers.forEach(w=>w.sleepState='camp');
+  growingTownThreatTick();renderClock();
+  const ready=sleepReadiness();return {kind:ready.scheduled,skip:skipNight(),danger:ready.danger,spawned:S.events.length,logged:S.log.filter(l=>l.includes('restless mobs')).length};
+ });
+ assert.deepEqual(warning,{kind:'mobs',skip:false,danger:true,spawned:0,logged:1});
+ assert.equal(await page.locator('#sleepStatus').innerText(),'Hostile mobs expected tonight');
+ const catchup=await page.evaluate(()=>{
+  S.progression.chapter=3;S.progression.archerLesson={completed:true};const rushed=townThreatType();
+  S.progression.archerLesson={grandfathered:true};const legacy=townThreatType();S.progression.chapter=2;
+  const before=S.buildings;S.buildings=before.filter(b=>b.type!=='house');const noTargets=!startTownThreat('griefer',{x:1,z:-2});S.buildings=before;
+  return {rushed,legacy,noTargets,resolved:!!S.growingTownThreat.firstRaidResolved};
+ });
+ assert.deepEqual(catchup,{rushed:'mobs',legacy:'',noTargets:true,resolved:false});
+ const wave=await page.evaluate(()=>{
+  S.time=BEDTIME+.36;growingTownThreatTick();growingTownThreatTick();renderClock();
+  return {units:S.events.map(e=>[e.mobType,e.hp]),next:S.growingTownThreat.nextDay,skip:skipNight(),logs:S.log.filter(l=>l.includes('restless mobs')).length,resolved:!!S.growingTownThreat.firstRaidResolved};
+ });
+ assert.deepEqual(wave,{units:[['zombie',20],['skeleton',16]],next:8,skip:false,logs:1,resolved:false});
+ assert.match(await page.locator('#sleepStatus').innerText(),/hostiles active/);
+ const defence=await page.evaluate(()=>{
+  const mob=S.events[1],guard=S.workers[0];Object.assign(guard,{role:'Guard',primaryRole:'Guard',hp:47,x:mob.x+.1,z:mob.z});
+  mob.timer=0;for(let i=0;i<8;i++){mob.timer=0;mobCombat(mob,.1)}
+  const guardHealth=guard.hp;
+  S.events[0].hp=0;eventTick(.05,null);const partial=!!S.growingTownThreat.firstRaidResolved;
+  S.events[0].hp=0;eventTick(.05,null);const resolved=S.growingTownThreat.firstRaidResolved;
+  S.events=[];S.day=8;S.time=BEDTIME+.36;S.seq=9000;
+  const house=(id,x,z,hp)=>({id,type:'house',realm:'Overworld',x,z,hp,progress:1,level:1,rotation:0});
+  S.buildings=[house(801,-4,-4,57),house(802,4,-4,100),house(803,4,3,93),{...house(804,-4,3,100),type:'storage'}];
+  navRevision++;
+  const started=startTownThreat('griefer',{x:0,z:-3});
+  for(const e of S.events){Object.assign(e,e.approach);e.timer=0}
+  eventTick(.1,null);const damage=S.buildings.map(b=>[b.id,b.hp,b.fire||0]);
+  const initial=damage.map(v=>v[1]);S.events=[];S.day=9;S.time=BEDTIME+.36;
+  S.growingTownThreat.nextDay=12;S.workers.forEach(w=>w.sleepState='camp');
+  const calm=skipNight();
+  return {started,guardHealth,damage,calm,initial,noAttack:S.events.length===0,partial,resolved,persisted:JSON.parse(localStorage.getItem('blockshire-save-v2')).growingTownThreat.firstRaidResolved};
+ });
+ assert.deepEqual([defence.partial,defence.resolved,defence.persisted],[false,true,true]);
+ assert.equal(defence.started,true);
+ assert.equal(defence.guardHealth,45,'training enemies cannot take a defender below 45 HP');
+ assert.equal(defence.damage.filter(([id,hp])=>hp!==({801:57,802:100,803:93,804:100}[id])).length,2);
+ assert.equal(defence.damage[3][1],100,'commercial buildings are untouched');
+ assert.ok(defence.damage.every(([,hp,fire])=>hp>=55&&fire===0),'intro Griefers do not destroy homes or start fires');
+ assert.equal(defence.calm,true);assert.equal(defence.noAttack,true);
+ assert.deepEqual(errors,[]);
+});

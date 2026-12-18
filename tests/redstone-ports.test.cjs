@@ -5,9 +5,9 @@ const source=fs.readFileSync(require.resolve('../game.js'),'utf8');
 const engine=source.slice(source.indexOf('function electrical(b)'),source.indexOf('function redstoneWorkshopUnlocked()'));
 function circuit(){
  const state={buildings:[],realm:'Overworld'},window={};
- const box=vm.createContext({S:state,window,moveId:null,saveGame(){},renderSelection(){},objectsDirty:false,uiDirty:false,
+ const box=vm.createContext({S:state,window,moveId:null,isPiston:()=>false,samplePressurePlates(){},saveGame(){},renderSelection(){},objectsDirty:false,uiDirty:false,
   complete:b=>b.hp>0&&b.progress>=1,buildings:()=>state.buildings.filter(b=>b.realm===state.realm),R:()=>state.realm,
-  specs:{redwire:{size:1},lever:{size:1},redlamp:{size:1},lamp:{size:1},grinder:{size:4},ironfarm:{size:5}}});
+  specs:{redwire:{size:1},lever:{size:1},redlamp:{size:1},lamp:{size:1},grinder:{size:6},ironfarm:{size:5}},structureSize:b=>b.type==='grinder'?(b.grinderDesign===2?6:4):b.type==='ironfarm'?5:1});
  vm.runInContext(engine,box);
  const put=(type,x,z,extra={})=>{
   const b={id:state.buildings.length+1,type,x,z,hp:100,progress:1,realm:'Overworld',rotation:0,...extra};

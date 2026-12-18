@@ -58,13 +58,13 @@ async function stage(p,old=false){
  },old);
 }
 const questId='villageUpgrades',title='Upgrade a cottage and wheat farm';
-const questState=p=>p.evaluate(()=>({active:activeQuest()?.id,all:storyQuests().filter(q=>['scout','villageUpgrades','grand'].includes(q.id)),tasks:villageUpgradeTasks().map(v=>[v.type,v.done,v.target?.level,v.target?.upgrade?.progress]),rank:kingdomState().rank}));
+const questState=p=>p.evaluate(()=>({active:activeQuest()?.id,all:storyQuests().filter(q=>['scout','villageUpgrades','archerLesson','grand'].includes(q.id)),tasks:villageUpgradeTasks().map(v=>[v.type,v.done,v.target?.level,v.target?.upgrade?.progress]),rank:kingdomState().rank}));
 
 for(const mobile of [false,true])test((mobile?'touch':'desktop')+' finishes both actual paid upgrades, not just queued orders',{timeout:65000},async t=>{
  const {p,errors}=await launch(t,mobile);p.setDefaultTimeout(8500);const act=l=>mobile?l.tap():l.click();
  await stage(p);
  const initial=await questState(p);assert.equal(initial.active,questId);
- assert.deepEqual(initial.all.map(q=>q.id),['scout',questId,'grand']);
+ assert.deepEqual(initial.all.map(q=>q.id),['scout',questId,'archerLesson','grand']);
  const open=async first=>{
   if(first)await act(p.locator('#questGuide [onclick="questQuickAction()"]'));
   else{
@@ -89,7 +89,7 @@ for(const mobile of [false,true])test((mobile?'touch':'desktop')+' finishes both
   assert.equal(await p.evaluate(type=>!!S.progression.journal['villageUpgrade_'+type],type),true);
   await p.evaluate(()=>{window.gameHUD.hidePanels();renderUI();saveGame(true)});
  }
- const final=await questState(p);assert.equal(final.active,'grand');assert.equal(final.rank,1);
+ const final=await questState(p);assert.equal(final.active,'assistant');assert.equal(final.rank,1);
  await p.reload({waitUntil:'domcontentloaded'});await p.locator('#loading.hidden').waitFor({state:'attached'});
  assert.equal((await questState(p)).all.find(q=>q.id===questId).done,true);
  assert.deepEqual(errors,[]);
@@ -103,4 +103,35 @@ test('older advanced villages gain no new active gate; real high-level wheat and
  await p.evaluate(()=>{S.buildings.find(b=>b.type==='house').level=2;saveGame(true)});
  await p.reload({waitUntil:'domcontentloaded'});await p.locator('#loading.hidden').waitFor({state:'attached'});
  const done=await questState(p);assert.equal(done.rank,2);assert.equal(done.all.find(q=>q.id===questId).done,true);assert.notEqual(done.active,questId);
+});
+
+test('The Village watch offers one discounted tower, teaches staffing, and unlocks the civic upgrade once ready',async t=>{
+ const {p,errors}=await launch(t,false);await stage(p);
+ const ready=await p.evaluate(()=>{
+  const house=S.buildings.find(b=>b.type==='house'),farm=S.buildings.find(b=>b.type==='farm');
+  house.level=farm.level=2;recordVillageUpgrade(house);recordVillageUpgrade(farm);
+  renderUI();return {active:activeQuest()?.id,quote:localConstructionQuote('tower'),watch:civicRequirements().find(q=>q.text.includes('staff')),adviser:civicRequirements().find(q=>q.text==='Appoint an Adviser')?.ok};
+ });
+ assert.deepEqual(ready,{active:'assistant',quote:{wood:16,stone:8},watch:{ok:false,text:'Prepare the village watch: staff an Archer Tower'},adviser:false});
+ await p.evaluate(()=>openStoryQuest('archerLesson'));
+ await p.getByRole('heading',{name:'Prepare the village watch',exact:true}).waitFor();
+ assert.match(await p.locator('#dialog').innerText(),/Defence.*Archer tower/is);
+ await p.getByRole('button',{name:'Open Defence blueprints'}).click();
+ assert.equal(await p.evaluate(()=>tab),'Defence');
+ assert.ok(await p.locator('#buildDock [data-build-type="tower"]').count()||await p.getByRole('button',{name:/Archer tower/}).count()>0);
+ const done=await p.evaluate(()=>{
+  const b={id:S.seq++,type:'tower',realm:'Overworld',x:4,z:-5,rotation:0,hp:100,progress:1,level:1};
+  S.buildings.push(b);
+  const adult=S.workers[1],before=S.r.arrows;window.assign(adult.id,'Archer');
+  const watch=civicRequirements().find(q=>q.text.includes('staff')),gift=S.r.arrows-before;
+  storyQuests();civicRequirements();
+  const still=S.r.arrows-before;
+  return {watch,gift,still,job:adult.role,workplace:adult.workplaceId===b.id,active:activeQuest()?.id,adviser:civicRequirements().find(q=>q.text==='Appoint an Adviser').ok};
+ });
+ assert.deepEqual(done,{watch:{ok:true,text:'Prepare the village watch: staff an Archer Tower'},gift:16,still:16,job:'Archer',workplace:true,active:'assistant',adviser:false});
+ const candidate=await p.evaluate(()=>{window.openMayorAppointment();return String(S.workers[0].id)});await p.locator('#mayorCandidate').selectOption(candidate);await p.locator('[onclick="electMayor()"]').click();
+ assert.deepEqual(await p.evaluate(()=>[civicRequirements().find(q=>q.text==='Appoint an Adviser').ok,civicRequirements().find(q=>q.text.includes('staff')).ok,activeQuest()?.id]),[true,true,'grand']);
+ const legacy=await p.evaluate(()=>{delete S.progression.archerLesson;S.progression.chapter=1;S.buildings.find(b=>b.type==='civic').upgrade={to:2,progress:.3};return {watch:archerLesson(),required:civicRequirements().some(q=>q.text.includes('staff'))};});
+ assert.deepEqual(legacy,{watch:{grandfathered:true,completed:false},required:false});
+ assert.deepEqual(errors,[]);
 });

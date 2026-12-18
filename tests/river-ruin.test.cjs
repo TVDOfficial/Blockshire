@@ -73,7 +73,7 @@ async function survey(p,mobile=false){
  await act(proclaim);
  assert.equal(await p.evaluate(()=>kingdomState().rank),1);
  assert.equal(await p.evaluate(()=>activeQuest()?.id),'riverRuin');
- await p.locator('[data-assistant-quest="tracker"]').waitFor();
+ assert.equal(await p.evaluate(()=>storyQuests().some(q=>q.id==='assistant'&&!q.done)),true);
  assert.equal(await p.evaluate(()=>rankRequirements(2).find(r=>r.text==='Complete Across the River')?.ok),false);
  await p.evaluate(()=>window.openObjectives());
  await act(p.locator('#dialog').getByRole('button',{name:/Across the River/}));
