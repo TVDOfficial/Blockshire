@@ -84,14 +84,15 @@ for(const [width,height,touch] of [[1280,780,false],[390,844,true],[568,320,true
  assert.equal(await page.evaluate(()=>{const s=JSON.parse(localStorage.getItem('blockshire-save-v2'));return s.time===6&&s.autoSkipNight===false}),true);
  // The sole patrol does not hold the town awake or lose its route when night is skipped.
  const sleepy=await page.evaluate(()=>{
-   S.time=22;S.events=[];
+   S.time=3;S.events=[];
+   S.buildings.push({id:923,type:'barracks',x:7,z:4,realm:'Overworld',hp:100,progress:1,level:1,rotation:0});
    const guard=S.workers[0];
-   Object.assign(guard,{role:'Guard',primaryRole:'Guard',route:[{x:guard.x+1,z:guard.z}],patrol:3});
+   Object.assign(guard,{role:'Guard',primaryRole:'Guard',workplaceId:923,route:[{x:guard.x+1,z:guard.z}],patrol:3});
    S.workers.slice(1).forEach(w=>w.sleepState='camp');
    const before=JSON.stringify(guard.route);
    if(sleepTick(guard,.05)||guard.sleepState)throw Error('Guard retired instead of taking watch');
    const readiness=sleepReadiness();
-   renderClock();
+   renderUI();
    return {id:guard.id,before,readiness};
  });
  assert.equal(sleepy.readiness.onWatch,1);
