@@ -109,7 +109,9 @@ for(const mobile of [false,true])test('explicit backup Builder finishes paid cot
  },null,{polling:25,timeout:12000});
  await placeCottage(p,mobile);
  await act(p.locator('#selection button:visible').filter({hasText:'Assign Builder'}).or(p.locator('#builderRosterNotice button:visible')).first());
- await p.locator('.backup-profession select').selectOption('Builder');
+ await act(p.locator('[data-job-control=backup]'));
+ await act(p.locator('#inspectorJob [data-profession=Builder]'));
+ await act(p.locator('[data-job-control=main]'));
  assert.equal(await p.locator('#builderRosterNotice').isVisible(),false);
  assert.equal(await p.locator('#selection [data-profession="Builder"][aria-pressed="true"]').count(),0);
  await p.waitForFunction(()=>['ready','checking'].includes(wildJobStatus(S.workers[0],'Woodcutter')));

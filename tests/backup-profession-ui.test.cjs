@@ -40,20 +40,19 @@ for(const touch of [false,true])test((touch?'Phone':'Desktop')+' exposes backup,
  A.deepEqual(await state(),['Forager','Forager','Builder',false]);
  A.equal(await control().isVisible(),true);
  A.match(await control().innerText(),/Primary: Forager/);
- const roles=control().locator('select');
+ const sel=p.locator('#selection'), roles=sel.locator('#inspectorJob');
  const name='Allow '+await p.evaluate(()=>deputyTitle().toLowerCase())+' to manage backup';
- A.equal(await roles.inputValue(),'Builder');A.equal(await roles.locator('option[value=Smith]').count(),0);
- A.equal(await roles.locator('option[value=Forager]').count(),0);
+ A.match(await control().innerText(),/Selected: Builder/);
  A.equal(await control().getByRole('checkbox',{name}).isChecked(),false);
  await act(control().getByRole('checkbox',{name}));A.equal(await control().getByRole('checkbox',{name}).isChecked(),true);
  await act(control().getByRole('checkbox',{name}));A.equal(await control().getByRole('checkbox',{name}).isChecked(),false);
  if(touch)await act(p.locator('.worker-overview-jobs button'));
  await act(p.locator('#inspectorJob [data-profession=Builder]'));
  A.deepEqual(await state(),['Builder','Builder','Forager',false]);
- A.equal(await roles.inputValue(),'Forager');
+ A.match(await control().innerText(),/Selected: Forager/);
  await p.evaluate(()=>{assign(81,'Smith');setBackupRole(81,'Smith')});
  A.deepEqual(await state(),['Builder','Builder','Forager',false]);
- A.equal(await roles.inputValue(),'Forager');
+ A.match(await control().innerText(),/Selected: Forager/);
  await p.reload();await p.locator('#loading.hidden').waitFor({state:'attached'});
  A.deepEqual(await state(),['Builder','Builder','Forager',false]);A.deepEqual(errors,[]);
 });
@@ -89,11 +88,16 @@ for(const touch of [false,true])test((touch?'Phone':'Desktop')+' Guard stays a d
  const read=()=>p.evaluate(()=>{const w=S.workers.find(w=>w.id===81);return [w.role,w.primaryRole,w.backupRole||null]});
  await act(p.locator('#mobileNav [data-mobile-tab=people]'));
  await act(p.locator('[data-person="81"] .worker-name'));
- const sel=p.locator('#selection'),backup=sel.locator('.backup-profession select');
- A.equal(await backup.inputValue(),'Builder');
- A.equal(await backup.locator('option[value=Guard]').count(),0);
- A.equal(await backup.locator('option[value=Archer]').count(),1);
+ const sel=p.locator('#selection'),backup=sel.locator('[data-job-control=backup]');
  if(touch)await act(p.locator('.worker-overview-jobs button'));
+ await act(backup);
+ const filter=sel.getByRole('textbox',{name:'Search professions'});
+ await filter.fill('Guard');
+ A.equal(await sel.locator('#inspectorJob [data-profession=Guard]').count(),0);
+ await filter.fill('Archer');
+ A.equal(await sel.locator('#inspectorJob [data-profession=Archer]').isEnabled(),true);
+ await act(sel.locator('[data-job-control=main]'));
+ await filter.fill('Guard');
  await act(p.locator('#inspectorJob [data-profession=Guard]'));
  A.deepEqual(await read(),['Guard','Guard',null]);
  A.equal(await backup.count(),0);
@@ -102,11 +106,13 @@ for(const touch of [false,true])test((touch?'Phone':'Desktop')+' Guard stays a d
   const w=S.workers.find(w=>w.id===81);setBackupRole(w.id,'Forager');
   return [switchBackup(w,'Builder'),startVillageClear(w.id),w.backupRole||null];
  }),[false,false,null]);
+ await filter.fill('Forager');
  let roles=p.locator('#inspectorJob [data-profession=Forager]');
  if(touch&&!await roles.isVisible())await act(p.locator('.worker-overview-jobs button'));
  await act(roles);
  A.deepEqual(await read(),['Forager','Forager',null]);
- A.equal(await backup.locator('option[value=Guard]').count(),0);
+ await act(backup);await filter.fill('Guard');
+ A.equal(await sel.locator('#inspectorJob [data-profession=Guard]').count(),0);
  A.deepEqual(errors,[]);
 });
 
@@ -122,5 +128,37 @@ test('Legacy reciprocal Guard plans normalize at load without losing cargo, slee
  A.deepEqual(state[0],[81,'Guard','Guard',null,false,{wood:3},71,null,null,null]);
  A.deepEqual(state[1],[82,'Forager','Forager',null,false,{food:2},82,'indoors',null,null]);
  A.deepEqual(state[2].slice(0,5),[84,'Builder','Builder','Woodcutter',false]);
+ A.deepEqual(errors,[]);
+});
+
+for(const touch of [false,true])test((touch?'Phone':'Desktop')+' paginates, searches all jobs and persists favorites and both assignments',async t=>{
+ const {p,errors}=await boot(t,touch,save=>{
+  for(const [i,type] of ['farm','fishdock','pen','forge','market','windmill','bakery','sawmill','smelter','library'].entries())
+   save.buildings.push({id:100+i,type,x:9+i,z:5,realm:'Overworld',hp:100,level:1,progress:1});
+ });
+ const act=l=>touch?l.tap():l.click(), panel=p.locator('#selection .job-picker'), roles=panel.locator('[data-profession]');
+ const open=async()=>{await act(p.locator('#mobileNav [data-mobile-tab=people]'));await act(p.locator('[data-person="81"] .people-profession'));};
+ await open();
+ A.equal(await roles.count(),9);
+ await act(panel.getByRole('button',{name:'Next page'}));
+ A.match(await panel.getByRole('status').innerText(),/Page 2 of 3/);
+ const query=panel.getByRole('textbox',{name:'Search professions'});
+ await query.fill('Blacksmith');
+ // Search names and descriptions; Smith is the profession name.
+ await query.fill('Smith');
+ A.equal(await roles.count(),1);
+ await act(panel.getByRole('button',{name:'Favorite Smith'}));
+ A.equal(await panel.getByRole('button',{name:'Favorite Smith'}).getAttribute('aria-pressed'),'true');
+ await query.fill('');
+ A.equal(await roles.nth(1).getAttribute('data-profession'),'Smith');
+ await act(roles.nth(1));
+ await act(panel.getByRole('button',{name:'Backup',exact:true}));
+ await query.fill('Seller');
+ await act(roles.first());
+ const read=()=>p.evaluate(()=>{const w=S.workers.find(w=>w.id===81);return [w.role,w.primaryRole,w.backupRole]});
+ A.deepEqual(await read(),['Smith','Smith','Market Seller']);
+ await p.reload();await p.locator('#loading.hidden').waitFor({state:'attached'});
+ A.deepEqual(await read(),['Smith','Smith','Market Seller']);
+ await open();A.equal(await panel.getByRole('button',{name:'Favorite Smith'}).getAttribute('aria-pressed'),'true');
  A.deepEqual(errors,[]);
 });

@@ -44,8 +44,7 @@ for(const mobile of [false,true])test((mobile?'phone':'desktop')+' Seller throug
  });
  await act(p.locator('#mobileNav [data-mobile-tab=people]'));
  await act(p.locator('#people .people-profession').first());
- const more=p.locator('#selection summary').filter({hasText:'More professions'}).first();
- if(!mobile&&await more.isVisible())await act(more);
+ await p.getByRole('textbox',{name:'Search professions'}).fill('Market Seller');
  await act(p.locator('#inspectorJob [data-profession="Market Seller"],.profession-more [data-profession="Market Seller"]').first());
  if(mobile)await act(p.getByRole('button',{name:'Details',exact:true}));
  assert.match(await p.locator('.resident-title').innerText(),/Market Seller/);

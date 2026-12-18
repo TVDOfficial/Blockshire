@@ -428,6 +428,15 @@ body:has(#modal.show) #tutorialHint,body:has(#modal.show) #tutorialWorldMarker{d
 .worker-selection>.worker-inspector{flex:1 1 auto;min-height:0;overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;touch-action:pan-y;padding:0 2px 6px;scrollbar-width:thin;overflow-anchor:none}
 .worker-inspector .resident-title{padding:3px 0 9px}.worker-inspector .resident-title b{font-size:19px;line-height:1.15}.worker-inspector .resident-title small{font-size:12px}.worker-inspector .resident-health{color:#b8cfa9;font-size:12px}
 .profession-panel{margin:5px 0 10px}.profession-heading{display:flex;justify-content:space-between;align-items:center;gap:6px;margin:0 0 7px}.profession-heading b{font-size:14px}.profession-heading small{font-size:11px;color:var(--game-muted)}
+.job-picker-list{display:grid;gap:5px;margin:6px 0}
+.job-picker-row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:5px}
+#selection .job-picker-row .profession-choice{min-height:42px}
+.job-picker-row .job-favorite{min-width:44px;font-size:19px}
+.job-picker [aria-pressed=true].job-favorite,.job-picker-tools [aria-pressed=true]{color:#253421;background:#cbe2a4}
+.job-picker input{box-sizing:border-box;width:100%;min-height:42px;margin:5px 0;padding:6px 8px}
+.job-picker-tools{display:flex;align-items:center;gap:6px}
+.job-picker-tools button{min-height:42px;min-width:44px}
+.job-picker-tools.job-picker-pages{justify-content:space-between}
 .profession-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
 .unified-hud #selection .profession-choice{display:flex;align-items:center;text-align:left;gap:6px;min-width:0;min-height:44px;padding:7px 8px;margin:0;width:100%;white-space:normal;border:1px solid #53645199;border-radius:8px;background:#26382e;line-height:1.2;color:#e5eadd}
 .profession-choice>span:nth-child(2){min-width:0;flex:1}.profession-choice b{font-size:12px!important;overflow-wrap:anywhere}.profession-choice small{display:block;font-size:10px;line-height:1.2;color:#c1cbb8;margin-top:3px}.profession-icon{font-size:17px;flex:none}.role-tick{color:#d4e9b5;font-weight:bold}

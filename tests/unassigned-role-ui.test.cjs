@@ -52,7 +52,7 @@ for(const touch of [false,true])test((touch?'Phone':'Desktop')+' People count, n
  await act(p.locator('.worker-overview-jobs').getByRole('button',{name:/Assign role/}));
  const job=p.locator('#inspectorJob [data-profession=Forager]');
  await job.waitFor({state:'visible'});
- if(!touch)A.equal(await p.locator('#inspectorJob').evaluate(e=>e.contains(document.activeElement)),true);
+ if(!touch)A.equal(await p.locator('#selection .profession-panel').evaluate(e=>e.contains(document.activeElement)),true);
  await act(job);
  await p.waitForFunction(()=>S.workers.find(w=>w.id===81).role==='Forager');
  await act(people);

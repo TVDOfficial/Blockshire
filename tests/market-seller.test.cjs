@@ -49,10 +49,7 @@ for(const mobile of [false,true])test('Market Seller is assignable, with a waiti
   S.buildings.push({id:901,type:'market',x:4,z:4,realm:'Overworld',level:1,progress:1,hp:100});
   syncJobs();window.openWorkerProfession(S.workers[0].id);
  });
- if(!mobile){
-  const more=p.locator('summary').filter({hasText:'More professions'}).first();
-  if(await more.isVisible())await more.click();
- }
+ await p.getByRole('textbox',{name:'Search professions'}).fill('Market Seller');
  const pick=p.locator('button[data-profession="Market Seller"]');
  await pick.waitFor({timeout:8000});
  if(mobile)await pick.tap();else await pick.click();
