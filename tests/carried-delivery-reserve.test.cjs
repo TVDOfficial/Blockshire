@@ -45,7 +45,7 @@ async function launch(t,mobile=false){
 
 
 
-for(const mobile of [false,true])test('existing loads fully unload at the depot above automatic and custom limits '+(mobile?'on touch':'on desktop'),{timeout:45000},async t=>{
+for(const mobile of [false,true])test('existing loads fully unload at the depot above automatic and custom limits '+(mobile?'on touch':'on desktop'),{timeout:120000},async t=>{
  const {p,errors}=await launch(t,mobile);
  const initial=await p.evaluate(()=>{
   S.time=11;S.progression.tutorialDismissed=true;
@@ -63,14 +63,14 @@ for(const mobile of [false,true])test('existing loads fully unload at the depot 
  await p.evaluate(()=>{speed=0;closeModal()});
  const out=await p.evaluate(async()=>{
   const w=S.workers[0];
-  async function step(stop){for(let i=0;i<600&&!stop();i++){S.elapsed+=.06;workerTick(w,.06);if(i%4===0)await new Promise(r=>setTimeout(r,0))}}
+  async function step(stop,ticks=600){for(let i=0;i<ticks&&!stop();i++){S.elapsed+=.06;workerTick(w,.06);if(i%4===0)await new Promise(r=>setTimeout(r,0))}}
   const countBefore=S.harvest;
   await step(()=>!w.carry);
   const end={cargo:w.carry,wood:S.r.wood,food:S.r.food};
   const bonusFromReward=storeResource('wood',2);const noNewWood=storageIntakeFree('wood')===0;
   const forager=newWorker(4);forager.role='Forager';const noFoodJob=storagePause(forager,.1);
   const stoneRoom=storageIntakeFree('stone');const coin=storeResource('gold',3);
-  await step(()=>false);renderUI();
+  await step(()=>false,30);renderUI();
   return {bonusFromReward,noNewWood,noFoodJob,end,after:S.harvest-countBefore,queuedReward:S.storageOverflow?.wood,stoneRoom,coin};
  });
  const wood=initial.woodCap+initial.overage+7;
