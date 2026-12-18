@@ -94,3 +94,100 @@ test('The real mobile placement ghost uses the finished Barracks silhouette',asy
  await p.waitForTimeout(500);await shot(p,'barracks-phone-placement');
  assert.deepEqual(errors,[]);
 });
+
+test('An existing Barracks keeps its levels, equipment bay and guard slots on reload',async t=>{
+ const {p,errors}=await launch(t);
+ const info=await p.evaluate(()=>{
+  const data=()=>S.buildings.filter(b=>b.type==='barracks').map(b=>[b.id,b.x,b.z,b.level,b.rotation,b.progress]);
+  const seeded=[[-5,-3,1,2],[1,3,2,0],[7,3,3,1]].map(([x,z,level,rotation],i)=>
+   ({id:930+i,type:'barracks',realm:R(),x,z,level,rotation,progress:1,hp:100}));
+  S.buildings=seeded;navRevision++;window.skipGuidedGame();saveGame(true);
+  const rgb=(data,i)=>Array.from(data.slice(i+6,i+9)).map(n=>Math.round(n*255).toString(16).padStart(2,'0')).join('');
+  const pieceCounts=[];
+  for(const b of seeded){
+   const display=batches(()=>barracksArmourDisplay((x,y,z,w,h,d,c)=>cube(x,y,z,w,h,d,c),b.level));
+   const same=batches(()=>barracksArmourDisplay((x,y,z,w,h,d,c)=>cube(x,y,z,w,h,d,c),b.level));
+   const bounds={minX:Infinity,maxX:-Infinity,minY:Infinity,maxY:-Infinity,minZ:Infinity,maxZ:-Infinity};
+   const palette=new Set();
+   for(let i=0;i<display.length;i+=9){
+    const x=display[i],y=display[i+1],z=display[i+2];
+    bounds.minX=Math.min(bounds.minX,x);bounds.maxX=Math.max(bounds.maxX,x);
+    bounds.minY=Math.min(bounds.minY,y);bounds.maxY=Math.max(bounds.maxY,y);
+    bounds.minZ=Math.min(bounds.minZ,z);bounds.maxZ=Math.max(bounds.maxZ,z);palette.add(rgb(display,i))
+   }
+   const full=batches(()=>modelBuilding(b));
+   const early=batches(()=>modelBuilding({...b,progress:.85}));
+   const has=(mesh,code)=>{
+    for(let i=0;i<mesh.length;i+=9)if(rgb(mesh,i)===code)return true;
+    return false
+   };
+   const plate=['728b9b','678296','7594a3'][b.level-1];
+   pieceCounts.push({bounds,verts:display.length/9,same:same.every((v,i)=>display[i]===v),
+    weighted:palette.has('606862'),visor:palette.has('27363c'),full:has(full,plate),early:has(early,plate),
+    metal:plate,route:buildingEntrance(b,.8),guardSlots:jobSlots(b,b.level,'Guard')});
+  }
+  return {pieces:pieceCounts,records:data(),capacity:jobCapacity('Guard')};
+ });
+ assert.deepEqual(info.pieces.map(x=>x.guardSlots),[2,3,4]);
+ assert.equal(info.capacity,9);
+ assert.deepEqual(info.pieces.map(x=>x.visor),[false,true,true]);
+ assert.equal(new Set(info.pieces.map(x=>x.metal)).size,3);
+ for(const a of info.pieces){
+  assert(a.same&&a.weighted&&a.full&&!a.early&&a.verts<950,JSON.stringify(a));
+  assert(a.bounds.maxX<-.82&&a.bounds.minX>-2.06&&a.bounds.maxZ<1.35,JSON.stringify(a));
+  assert(a.bounds.minY<.17&&a.bounds.maxY<2.03,JSON.stringify(a));
+ }
+ await p.reload({waitUntil:'domcontentloaded'});
+ await p.locator('#loading.hidden').waitFor({state:'attached',timeout:38000});
+ const loaded=await p.evaluate(()=>({records:S.buildings.filter(b=>b.type==='barracks').map(b=>[b.id,b.x,b.z,b.level,b.rotation,b.progress]),capacity:jobCapacity('Guard')}));
+ assert.deepEqual(loaded,{records:info.records,capacity:info.capacity});
+ assert.deepEqual(errors,[]);
+});
+
+test('Trusted phone taps choose, rotate and place the Barracks with the dressed preview',async t=>{
+ const {p,errors}=await launch(t,true);
+ const site=await p.evaluate(()=>{
+  window.skipGuidedGame();devOptions.unlocks=true;S.r.wood=120;S.r.stone=120;renderTabs();renderTiles(true);
+  const options=[];
+  for(let x=-11;x<=11;x++)for(let z=-11;z<=10;z++){
+   if([0,1,2,3].every(r=>!canBuild('barracks',x,z,null,null,r)))options.push({x,z})
+  }
+  const b=options.sort((a,b)=>Math.hypot(a.x,a.z)-Math.hypot(b.x,b.z))[0];
+  if(!b)throw Error('No clear location for four prospective rotations');
+  target=[b.x,ground(b.x,b.z)+.7,b.z];az=.22;el=.54;distance=12;
+  return {...b,wood:S.r.wood,stone:S.r.stone};
+ });
+ await p.locator('#mobileNav [data-mobile-tab="build"]').tap();
+ await p.locator('#tabs').getByRole('button',{name:'Defence',exact:true}).tap();
+ await p.locator('#tiles [onclick="choose(\'barracks\')"]').tap();
+ await p.waitForFunction(()=>mode==='barracks');
+ const prior=await p.evaluate(({x,z})=>{
+  hover={x,z,rawX:x,rawZ:z};touchBuildStatusKey='';overlayKey='';updatePlacementControls();
+  return rotation;
+ },site);
+ await p.locator('#touchBuildRotate').tap();
+ const angle=(prior+1)%4;
+ await p.waitForFunction(angle=>rotation===angle,angle);
+ await p.locator('#touchBuildFind').tap();
+ await p.waitForFunction(()=>!document.getElementById('touchBuildConfirm').disabled);
+ const plan=await p.evaluate(()=>{
+  const spot=placementPoint(mode,hover),mesh=placementGeometry(spot.x,spot.z);
+  const plate=[0x72,0x8b,0x9b];
+  let armour=0;
+  for(let i=0;i<mesh.length;i+=9)if(plate.every((n,j)=>Math.round(mesh[i+6+j]*255)===n))armour++;
+  return {spot,armour,vertices:mesh.length/9};
+ });
+ assert.ok(plan.armour>=36&&plan.vertices<3000,JSON.stringify(plan));
+ assert.deepEqual(plan.spot,{x:site.x,z:site.z});
+ await shot(p,'armour-preview-trusted');
+ await p.locator('#touchBuildConfirm').tap();
+ const result=await p.evaluate(({x,z})=>{
+  const b=buildings().find(b=>b.type==='barracks'&&b.x===x&&b.z===z);
+  return {exists:!!b,rotation:b?.rotation,progress:b?.progress,wood:S.r.wood,stone:S.r.stone,cost:specs.barracks.cost};
+ },site);
+ assert.ok(result.exists&&result.progress<1,JSON.stringify(result));
+ assert.equal(result.rotation,angle);
+ assert.equal(site.wood-result.wood,result.cost.wood);
+ assert.equal(site.stone-result.stone,result.cost.stone);
+ assert.deepEqual(errors,[]);
+});
