@@ -19,7 +19,8 @@ function fixture(){
  vm.runInContext([
   segment('function storageInfrastructure(', 'function buildLimit('),
   segment('function upgradeRequirements(', '\nfunction'),
-  segment('function storedResource(', 'function storageRemovalPlan(').split('\n').filter(l=>l.startsWith('function storedResource(')||l.startsWith('function storageBuildingCapacity(')||l.startsWith('function storageCapacity(')||l.startsWith('function storageRoster(')).join('\n'),
+  segment('function storedResource(', 'function storageRemovalPlan(').split('\n').filter(l=>l.startsWith('function storedResource(')||l.startsWith('function storageBuildingCapacity(')||l.startsWith('function netherLegacyHall(')||l.startsWith('function storageCapacity(')||l.startsWith('function storageRoster(')).join('\n'),
+  source.split(/\r?\n/).find(l=>l.startsWith('const NETHER_RELICS=')),
   segment('const STORAGE_SHARES=', 'function storageIntakeFree('),
  ].join('\n'),context);
  const add=(type='storage',properties={})=>{

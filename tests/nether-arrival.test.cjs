@@ -7,7 +7,7 @@ function fixture(realm){
  const context=vm.createContext({S:state,R:()=>state.realm,buildings:()=>state.buildings,complete:b=>b.progress===1,hypot:Math.hypot,
   campChest:()=>({x:0,z:0}),townPosition:()=>({rotation:0}),civicCore:()=>null,townLocal:(x,z)=>({x,z}),STARTER_CAMP_FIRE_Z:1,
   depotFrontApproaches:b=>[{x:b.x,z:b.z+2,depot:b.id}],levelOf:b=>b.level||1,dist2:(x,y)=>Math.hypot(x.x-y.x,x.z-y.z)});
- vm.runInContext(['storageSites','campObstacles','netherLegacyHall','storageBuildingCapacity','storageCapacity'].map(pick).join('\n'),context);
+ vm.runInContext(['storageSites','campObstacles','netherLegacyHall','storageBuildingCapacity','storageRoster','storageCapacity'].map(pick).join('\n'),context);
  return {state,...context};
 }
 test('Nether has no fallback chest or camp obstacles; a real depot remains a valid delivery site',()=>{
