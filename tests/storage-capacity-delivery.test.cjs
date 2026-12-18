@@ -179,3 +179,56 @@ for(const phone of [false,true])test('storage deliveries use real rotated front 
  A.ok(setup.candidates.some(a=>Math.hypot(a.x-actual.x,a.z-actual.z)<.6));
  A.deepEqual(o.errors,[]);
 });
+
+test('desktop cottage demolition returns only 10% of paid material, once, after explicit confirmation',{timeout:45000},async t=>{
+ const o=await boot(t,real,{viewport:{width:1200,height:780}}),p=o.page;
+ await p.evaluate(()=>{
+  speed=0;for(const k of Object.keys(S.r))if(storedResource(k))S.r[k]=0;
+  S.r.gold=100;S.buildings.push({id:990,type:'house',x:0,z:0,hp:100,progress:1,realm:R(),level:1,paidCost:{wood:19,stone:21,planks:1,gold:80}});
+  selectBuilding(990);
+ });
+ const button=p.getByRole('button',{name:'Demolish',exact:true}),dialog=p.getByRole('dialog');
+ await button.click();
+ const copy=await dialog.innerText();A.match(copy,/10%/);A.match(copy,/Wood × 1/);A.match(copy,/Stone × 2/);A.doesNotMatch(copy,/Gold ×|Planks ×/);
+ await dialog.getByRole('button',{name:'Cancel',exact:true}).click();
+ A.deepEqual(await p.evaluate(()=>[S.buildings.some(b=>b.id===990),S.r.wood,S.r.stone,S.r.gold]),[true,0,0,100]);
+ await p.evaluate(()=>selectBuilding(990));await button.click();await dialog.getByRole('button',{name:'Confirm',exact:true}).click();
+ A.deepEqual(await p.evaluate(()=>{window.confirmStorageRemoval();return[S.buildings.some(b=>b.id===990),S.r.wood,S.r.stone,S.r.gold]}),[false,1,2,100]);
+ A.deepEqual(o.errors,[]);
+});
+
+test('phone storage demolition shows returned and unavailable salvage and confirms only current quote',{timeout:45000},async t=>{
+ const o=await boot(t,real),p=o.page;
+ const cap=await p.evaluate(()=>{
+  speed=0;for(const k of Object.keys(S.r))if(storedResource(k))S.r[k]=0;
+  const cap=storageCapacity();S.r.food=cap-1;
+  S.buildings.push({id:990,type:'storage',x:0,z:0,hp:100,progress:1,realm:R(),level:1,paidCost:{wood:28,stone:12}});
+  selectBuilding(990);return cap
+ });
+ const dialog=p.getByRole('dialog');await p.getByRole('button',{name:'Demolish',exact:true}).tap();
+ let copy=await dialog.innerText();A.match(copy,/you’ll recover:[\s\S]*Wood × 1[\s\S]*won’t fit:[\s\S]*Wood × 1[\s\S]*Stone × 1/);
+ await p.evaluate(()=>{S.r.food+=2});
+ await dialog.getByRole('button',{name:'Confirm',exact:true}).tap();
+ copy=await dialog.innerText();A.match(copy,/numbers changed/i);A.match(copy,/Food × 1/);A.match(copy,/No recovered materials fit/);
+ A.equal(await p.evaluate(()=>S.buildings.some(b=>b.id===990)),true);
+ await dialog.getByRole('button',{name:'Confirm',exact:true}).tap();
+ A.deepEqual(await p.evaluate(()=>[S.buildings.some(b=>b.id===990),storageUsed(),S.r.food,S.r.wood,S.r.stone,S.storageOverflow?.wood||0]),[false,cap,cap,0,0,0]);
+ A.deepEqual(o.errors,[]);
+});
+test('known paid upgrades count only when completed; no legacy guess, free tier, or ruin refund',{timeout:45000},async t=>{
+ const o=await boot(t,real),p=o.page;
+ const actual=await p.evaluate(()=>{
+  speed=0;const b={id:990,type:'house',x:0,z:0,hp:100,progress:1,realm:R(),level:1,paidCost:{wood:19,stone:5}};
+  const old=demolitionSalvage(b),legacy=demolitionSalvage({...b,level:3,paidCost:undefined});
+  b.upgrade={progress:.5,to:2,paidCost:{wood:11,stone:5,gold:100}};
+  const inProgress=demolitionSalvage(b);finishUpgrade(b);S.buildings.push(b);saveGame(true);
+  const recorded=demolitionSalvage(b);
+  b.upgrade={progress:1,to:3};finishUpgrade(b);
+  const devUpgrade=demolitionSalvage(b),ruin=demolitionSalvage({...b,hp:0}),relocating=demolitionSalvage({...b,progress:0,relocating:true});
+  return {old,legacy,inProgress,recorded,devUpgrade,ruin,relocating};
+ });
+ A.deepEqual(actual,{old:{wood:1},legacy:{},inProgress:{wood:1},recorded:{wood:3,stone:1},devUpgrade:{wood:3,stone:1},ruin:{},relocating:{}});
+ await p.reload({waitUntil:'domcontentloaded'});await p.locator('#loading.hidden').waitFor({state:'attached'});
+ A.deepEqual(await p.evaluate(()=>demolitionSalvage(S.buildings.find(b=>b.id===990))),{wood:3,stone:1});
+ A.deepEqual(o.errors,[]);
+});
