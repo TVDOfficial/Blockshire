@@ -64,7 +64,7 @@ test('capacity excludes unfinished Storage but survives relocation; construction
  const o=await boot(t,real);
  const result=await o.page.evaluate(()=>{
   const start=storageCapacity();for(const k of Object.keys(S.r))if(storedResource(k))S.r[k]=0;
-  S.r.wood=Math.floor(start*.72);S.r.stone=Math.floor(start*.60);
+  S.r.wood=storageAutoCap('wood');S.r.stone=storageAutoCap('stone');
   const room=()=>[storageFree('wood'),storageFree('stone')],full=room();pay(specs.storage.cost);
   const b={id:999999,type:'storage',hp:100,progress:.55,realm:R(),level:1};S.buildings.push(b);
   const unfinished=[storageCapacity(),...room()];
@@ -73,7 +73,7 @@ test('capacity excludes unfinished Storage but survives relocation; construction
   b.hp=0;const ruined=[storageCapacity(),...room()];
   return {start,full,unfinished,completed,moving,ruined};
  });
- const {start}=result;A.deepEqual(result,{start,full:[0,0],unfinished:[start,18,5],completed:[start+750,558,455],moving:[start+750,558,455],ruined:[start,18,5]});
+ const {start}=result;A.deepEqual(result,{start,full:[0,0],unfinished:[start,18,5],completed:[start+750,168,155],moving:[start+750,168,155],ruined:[start,18,5]});
  A.deepEqual(o.errors,[]);
 });
 
