@@ -7141,29 +7141,40 @@ function drawFlyingBirds(){
 let fishWaterCache;
 function drawJumpingFish(){drawFlyingBirds();if(!graphics.fish||weatherMotion.matches||R()!=='Overworld')return;let cycle=Math.floor(S.elapsed/5),phase=S.elapsed%5;if(phase>1.1)return;if(!fishWaterCache){fishWaterCache=[];for(let x=MIN+1;x<MAX-1;x++)for(let z=MIN+1;z<MAX-1;z++)if(wet(x,z)&&wet(x+1,z)&&wet(x,z+1))fishWaterCache.push({x,z})}let near=fishWaterCache.filter(p=>Math.hypot(p.x-target[0],p.z-target[2])<22&&!bridgeAt(p.x,p.z));if(!near.length)return;let p=near[Math.floor(hash(cycle,3,291)*near.length)],u=phase/1.1,y=-.49+Math.sin(Math.PI*u)*.75;cube(p.x+(u-.5)*.75,y,p.z,.32,.13,.15,'#b9c7b9');cube(p.x+(u-.5)*.75-.19,y-.01,p.z,.12,.20,.035,'#7e9eaa')}
 // Local ambience only: no dolphin is added to the world, save, or animal simulation.
-const dolphinWindow=76,dolphinDuration=2.6,dolphinWaterY=-.49;
+const dolphinDuration=2.7,dolphinWaterY=-.49;
 const dolphinMotion=matchMedia('(prefers-reduced-motion: reduce)');
 let dolphinBeat=null;
-function dolphinStart(cycle){return cycle*dolphinWindow+17+hash(cycle,43,713)*31}
-function openDolphinWater(x,z,dx,dz,roads){
- // Check the swept body/flukes and a water margin as well as the flight centre.
- for(let along=-2;along<=2;along+=.5)for(let side of [-1.3,0,1.3]){
-  const gx=Math.round(x+along*dx-side*dz),gz=Math.round(z+along*dz+side*dx);
-  if(!inside(gx,gz)||!wet(gx,gz)||roads.has(gx+','+gz))return false;
+function dolphinPointInView(x,y,z,margin){
+ const {eye,f,r,u,tan}=dynamicView,v=[x-eye[0],y-eye[1],z-eye[2]],d=dot(v,f);
+ const aspect=canvas.clientWidth/Math.max(1,canvas.clientHeight);
+ return d>3&&d<52&&Math.abs(dot(v,r))<d*tan*aspect*margin&&Math.abs(dot(v,u))<d*tan*margin;
+}
+function dolphinFlightClear(d,roads,pending){
+ const {x,z,run,rise}=d,dx=Math.sin(d.yaw),dz=Math.cos(d.yaw);
+ // Water uses tile centers. Sample the swept body, flukes and splash margin.
+ for(let f=-.5;f<=.5;f+=.125)for(let along of [-1.25,-.65,0,.65,1.25])for(let side of [-1.12,-.56,0,.56,1.12]){
+  const gx=Math.round(x+run*f+along*dx-side*dz),gz=Math.round(z+rise*f+along*dz+side*dx);
+  if(!inside(gx,gz)||!wet(gx,gz)||roads.has(gx+','+gz)||pending?.has(gx+','+gz))return false;
  }
  return true;
 }
+function dolphinFlightInView(d,margin=.86){
+ return dolphinPointInView(d.x-d.run*.5,dolphinWaterY,d.z-d.rise*.5,margin)
+  && dolphinPointInView(d.x,1.36,d.z,margin)
+  && dolphinPointInView(d.x+d.run*.5,dolphinWaterY,d.z+d.rise*.5,margin);
+}
 function dolphinSite(cycle){
- const {eye}=dynamicView,roads=roadLookup().roads,structures=buildings(),sites=[];
- for(let x=Math.max(MIN+7,Math.floor((eye[0]-36)/4)*4);x<=Math.min(MAX-7,eye[0]+36);x+=4){
-  if(riverHalfWidth(x)<4.2)continue;
-  const z=river(x),dist=Math.hypot(x-eye[0],z-eye[2]);
-  if(dist<2||dist>39||!dynamicVisible(x,z,0))continue;
-  if(structures.some(b=>Math.hypot(b.x-x,b.z-z)<(specs[b.type]?.size||1)/2+4))continue;
-  const dir=hash(cycle,x,814)<.5?1:-1,run=3.7*dir,rise=river(x+run/2)-river(x-run/2),len=Math.hypot(run,rise);
-  const dx=run/len,dz=rise/len;
-  if(![-.5,-.25,0,.25,.5].every(f=>openDolphinWater(x+run*f,z+rise*f,dx,dz,roads)))continue;
-  sites.push({x,z,run,rise,yaw:Math.atan2(dx,dz)});
+ const {roads,pending}=roadLookup(),structures=buildings(),sites=[];
+ for(let x=Math.max(MIN+4,Math.round(target[0]/2)*2-42);x<=Math.min(MAX-4,target[0]+42);x+=2){
+  const z=river(x);
+  for(const offset of [0,-.5,.5]){
+   const dir=hash(cycle,x,814)<.5?1:-1,run=3.5*dir,rise=river(x+run/2)-river(x-run/2);
+   const d={x,z:z+offset,run,rise,yaw:Math.atan2(run,rise)};
+   if(!dolphinFlightInView(d))continue;
+   if(structures.some(b=>Math.hypot(b.x-d.x,b.z-d.z)<(specs[b.type]?.size||1)/2+3.2))continue;
+   if(!dolphinFlightClear(d,roads,pending))continue;
+   sites.push(d);break;
+  }
  }
  sites.sort((a,b)=>Math.hypot(a.x-target[0],a.z-target[2])-Math.hypot(b.x-target[0],b.z-target[2]));
  return sites.length?sites[Math.floor(hash(cycle,19,727)*Math.min(3,sites.length))]:null;
@@ -7198,19 +7209,33 @@ function dolphinMesh(x,y,z,yaw,pitch,p){
 }
 function dolphinSplash(x,z,p){
  if(p<0||p>1)return;
- const spread=.12+p*.92,low=dolphinWaterY+.02;
- for(let i=0;i<5;i++){
-  const a=i*2*Math.PI/5,s=.085*(1-p)+.025;
+ const spread=.14+p*.96,low=dolphinWaterY+.045;
+ for(let i=0;i<8;i++){
+  const a=i*2*Math.PI/8,s=.14*(1-p)+.035;
   cube(x+Math.cos(a)*spread,low+Math.sin(Math.PI*p)*(.17+i*.045),z+Math.sin(a)*spread,s,s,s,i%2?'#9bc5d3':'#d6e4dc');
  }
 }
-function drawJumpingDolphin(){
- if(!graphics.water||!graphics.fish||dolphinMotion.matches||R()!=='Overworld')return;
- const cycle=Math.floor(S.elapsed/dolphinWindow),when=dolphinStart(cycle),t=S.elapsed-when;
- if(t<0||t>=dolphinDuration)return;
- if(dolphinBeat?.world!==S||dolphinBeat.cycle!==cycle)dolphinBeat={world:S,cycle,site:dolphinSite(cycle)};
+function drawJumpingDolphin(now){
+ if(!graphics.water||!graphics.fish||qualityMode==='Low'||dolphinMotion.matches||player?.firstPerson||R()!=='Overworld'){
+  if(dolphinBeat?.site){dolphinBeat.site=null;dolphinBeat.next=Math.max(dolphinBeat.next,now+2)}
+  return;
+ }
+ if(dolphinBeat?.world!==S)dolphinBeat={world:S,next:now+9,cycle:0,site:null};
+ if(!dolphinBeat.site&&now>=dolphinBeat.next){
+  const d=dolphinSite(dolphinBeat.cycle);
+  if(!d)dolphinBeat.next=now+2;
+  else{
+   dolphinBeat.site=d;dolphinBeat.started=now;dolphinBeat.roads=roadLookup().roads;
+   dolphinBeat.next=now+30+hash(++dolphinBeat.cycle,43,713)*30;
+  }
+ }
  const d=dolphinBeat.site;
- if(!d||!dynamicVisible(d.x,d.z,3))return;
+ if(!d)return;
+ const t=now-dolphinBeat.started,{roads,pending}=roadLookup();
+ if(t<0||t>=dolphinDuration||!dolphinFlightInView(d,.99)||(roads!==dolphinBeat.roads&&!dolphinFlightClear(d,roads,pending))){
+  dolphinBeat.site=null;return;
+ }
+ dolphinBeat.roads=roads;
  yOffset=0;
  const p=clamp(t/1.92,0,1);
  if(p>.035&&p<.965){
@@ -7428,7 +7453,7 @@ function drawNetherNative(e,now){
  }
  transformGeometry(start,e.x,y,e.z,e.angle||0)
 }
-function dynamicGeometry(now){const gateCrew=workers(),cropGateCrew=new Map();for(const w of gateCrew)if(w.role==='Farmer'&&w.workplaceId!=null&&w.route?.length){if(!cropGateCrew.has(w.workplaceId))cropGateCrew.set(w.workplaceId,[]);cropGateCrew.get(w.workplaceId).push(w)}actorOverlayFrame={state:S,realm:R(),bounds:new Map()};prepareDynamicView();weatherProps=sampleWeatherProps();return batches(()=>{drawFogLanternGlass();drawSnowTraces();drawMerchantTent();campFlame(now);drawWalkTorches(now);netherPortalEffects(now);drawNetherBridgeWarnings(now);for(let b of buildings())if(b.id!==moveId&&b.type==='mine'&&complete(b)&&levelOf(b)>=2)mineCartModel(b);drawJumpingFish();drawJumpingDolphin();for(let b of buildings())if(b.id!==moveId&&complete(b)&&['pen','farm','melon'].includes(b.type)){let o=b.type==='pen'?gateCrew.find(w=>w.herd?.pen===b.id&&['enter','exit'].includes(w.herd.stage))?.herd:null,open=cropField(b.type)?fieldGateOpenness(b,cropGateCrew.get(b.id)||[]):o?(o.stage==='enter'?Math.min(1,o.progress*5):Math.min(1,(1-o.progress)*4)):0;gateLeaves(b,open)}if(player&&!player.firstPerson)actor(player,now);if(R()==='Overworld'&&S.incoming)actor(S.incoming,now);if(traderVisible()&&S.trader.phase!=='camping')actor(S.trader,now);for(let w of workers()){if(w.regionalDuty&&!portalDuty(w)&&!regionalWorld().expeditions.some(e=>e.kind==='scout'&&e.units.includes(w.id)&&e.phase!=='survey'))continue;if(w.boatTrip){boatModel(w);continue}if(w.sleepState==='indoors'||w.insideMineId||w.insideMayorHall){campRestCache.delete(w);continue}if(!w.station&&!w.herd&&!dynamicVisible(w.x,w.z)){dynamicCounts.culled++;continue}const rest=campRestPose(w,now);if(rest){const lod=rest.p>.99&&selected?.id!==w.id&&distantWorker(w);campSleeper(w,now,rest,lod);dynamicCounts[lod?'lod':'full']++;continue}let t=w.role==='Archer'&&assignedWorkplace(w);if(!t&&!w.herd&&!w.huntOrder&&!mountedScout(w)&&w.transport?.stage!=='ready'&&selected?.id!==w.id&&distantWorker(w)){farWorker(w);dynamicCounts.lod++}else{transportActorModel(w);actor(w,now,t&&w.station===t.id?t:null);dynamicCounts.full++}if(w.herd)leashModel(w)}for(const g of localIronGolems())if(dynamicVisible(g.x,g.z))ironGolemModel(g);animateAnimals(now);for(let e of S.events.filter(onrealm)){if(e.kind==='dragon')dragonModel(e,now);else if(netherSpecies(e))drawNetherNative(e,now);else if(e.mobType==='spider')spiderModel(e,now);else actor({...e,role:e.mobType==='skeleton'?'Archer':'Guard',equip:false,id:e.id},now)}for(let b of buildings())if(b.fire>0&&b.hp>0){yOffset=ground(b.x,b.z);for(let i=0;i<7;i++){let a=hash(i,b.id,1)*2-1,c=hash(i,b.id,2)*2-1,h=.5+Math.sin(now*9+i)*.25;cube(b.x+a*specs[b.type].size*.35,.8+hash(i,b.id,3)*2.6,b.z+c*specs[b.type].size*.35,.24,h,.23,i%2?'#ffb534':'#ed6332');cube(b.x+a*.6+Math.sin(now+i)*.3,2.8+(now*.7+i*.7)%3,b.z+c*.6,.37,.32,.38,'#89857c')}yOffset=0}for(let f of fx){let a=1-f.ttl/f.max,x=f.x+(f.tx-f.x)*a,z=f.z+(f.tz-f.z)*a,y=f.y+(f.ty-f.y)*a;cube(x,y,z,f.kind==='fire'?.6:.10,f.kind==='fire'?.5:.1,f.kind==='fire'?.6:.35,f.kind==='fire'?'#ff9033':'#e6d5a1')}if(cover){for(let b of buildings().filter(b=>complete(b)&&specs[b.type].range)){let range=defenceRange(b);for(let i=0;i<64;i++){let a=i*Math.PI/32,x=b.x+Math.cos(a)*range,z=b.z+Math.sin(a)*range;if(inside(x,z))cube(x,ground(x,z)+.05,z,.27,.045,.27,'#bce789')}}for(let p of S.patrol.filter(onrealm))cube(p.x,ground(p.x,p.z)+.09,p.z,.4,.09,.4,'#e6cc6b')}})}
+function dynamicGeometry(now){const gateCrew=workers(),cropGateCrew=new Map();for(const w of gateCrew)if(w.role==='Farmer'&&w.workplaceId!=null&&w.route?.length){if(!cropGateCrew.has(w.workplaceId))cropGateCrew.set(w.workplaceId,[]);cropGateCrew.get(w.workplaceId).push(w)}actorOverlayFrame={state:S,realm:R(),bounds:new Map()};prepareDynamicView();weatherProps=sampleWeatherProps();return batches(()=>{drawFogLanternGlass();drawSnowTraces();drawMerchantTent();campFlame(now);drawWalkTorches(now);netherPortalEffects(now);drawNetherBridgeWarnings(now);for(let b of buildings())if(b.id!==moveId&&b.type==='mine'&&complete(b)&&levelOf(b)>=2)mineCartModel(b);drawJumpingFish();drawJumpingDolphin(now);for(let b of buildings())if(b.id!==moveId&&complete(b)&&['pen','farm','melon'].includes(b.type)){let o=b.type==='pen'?gateCrew.find(w=>w.herd?.pen===b.id&&['enter','exit'].includes(w.herd.stage))?.herd:null,open=cropField(b.type)?fieldGateOpenness(b,cropGateCrew.get(b.id)||[]):o?(o.stage==='enter'?Math.min(1,o.progress*5):Math.min(1,(1-o.progress)*4)):0;gateLeaves(b,open)}if(player&&!player.firstPerson)actor(player,now);if(R()==='Overworld'&&S.incoming)actor(S.incoming,now);if(traderVisible()&&S.trader.phase!=='camping')actor(S.trader,now);for(let w of workers()){if(w.regionalDuty&&!portalDuty(w)&&!regionalWorld().expeditions.some(e=>e.kind==='scout'&&e.units.includes(w.id)&&e.phase!=='survey'))continue;if(w.boatTrip){boatModel(w);continue}if(w.sleepState==='indoors'||w.insideMineId||w.insideMayorHall){campRestCache.delete(w);continue}if(!w.station&&!w.herd&&!dynamicVisible(w.x,w.z)){dynamicCounts.culled++;continue}const rest=campRestPose(w,now);if(rest){const lod=rest.p>.99&&selected?.id!==w.id&&distantWorker(w);campSleeper(w,now,rest,lod);dynamicCounts[lod?'lod':'full']++;continue}let t=w.role==='Archer'&&assignedWorkplace(w);if(!t&&!w.herd&&!w.huntOrder&&!mountedScout(w)&&w.transport?.stage!=='ready'&&selected?.id!==w.id&&distantWorker(w)){farWorker(w);dynamicCounts.lod++}else{transportActorModel(w);actor(w,now,t&&w.station===t.id?t:null);dynamicCounts.full++}if(w.herd)leashModel(w)}for(const g of localIronGolems())if(dynamicVisible(g.x,g.z))ironGolemModel(g);animateAnimals(now);for(let e of S.events.filter(onrealm)){if(e.kind==='dragon')dragonModel(e,now);else if(netherSpecies(e))drawNetherNative(e,now);else if(e.mobType==='spider')spiderModel(e,now);else actor({...e,role:e.mobType==='skeleton'?'Archer':'Guard',equip:false,id:e.id},now)}for(let b of buildings())if(b.fire>0&&b.hp>0){yOffset=ground(b.x,b.z);for(let i=0;i<7;i++){let a=hash(i,b.id,1)*2-1,c=hash(i,b.id,2)*2-1,h=.5+Math.sin(now*9+i)*.25;cube(b.x+a*specs[b.type].size*.35,.8+hash(i,b.id,3)*2.6,b.z+c*specs[b.type].size*.35,.24,h,.23,i%2?'#ffb534':'#ed6332');cube(b.x+a*.6+Math.sin(now+i)*.3,2.8+(now*.7+i*.7)%3,b.z+c*.6,.37,.32,.38,'#89857c')}yOffset=0}for(let f of fx){let a=1-f.ttl/f.max,x=f.x+(f.tx-f.x)*a,z=f.z+(f.tz-f.z)*a,y=f.y+(f.ty-f.y)*a;cube(x,y,z,f.kind==='fire'?.6:.10,f.kind==='fire'?.5:.1,f.kind==='fire'?.6:.35,f.kind==='fire'?'#ff9033':'#e6d5a1')}if(cover){for(let b of buildings().filter(b=>complete(b)&&specs[b.type].range)){let range=defenceRange(b);for(let i=0;i<64;i++){let a=i*Math.PI/32,x=b.x+Math.cos(a)*range,z=b.z+Math.sin(a)*range;if(inside(x,z))cube(x,ground(x,z)+.05,z,.27,.045,.27,'#bce789')}}for(let p of S.patrol.filter(onrealm))cube(p.x,ground(p.x,p.z)+.09,p.z,.4,.09,.4,'#e6cc6b')}})}
 // Shared geometry is rendered by Three.js where available, with an offline WebGL2 renderer.
 const DEFAULT_CAMERA_PITCH=.86;
 let touchTiltUsed=false;
