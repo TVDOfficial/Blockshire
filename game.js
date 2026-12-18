@@ -62,7 +62,16 @@ function netherPoolTile(x,z,state=S){return state.netherPoolsVersion===1?(nether
 function wet(x,z,r=R(),state=S){if(r==='Overworld')return Math.abs(z-river(x))<riverHalfWidth(x,state)||(x<-23&&Math.abs(x+27+Math.sin(z*.17)*2)<2&&z<12);if(r==='Nether')return Math.abs(z-13-Math.sin(x*.19)*3)<2.8||netherPoolTile(x,z,state)===1;return false}
 function ground(x,z,r=R(),state=S){if(wet(x,z,r,state))return -.85;let edited=state.terrainEdits?.[r+':'+Math.round(x)+','+Math.round(z)];if(Number.isFinite(edited))return edited;if(Math.abs(x)<10&&Math.abs(z)<10)return 0;let edge=Math.max(Math.abs(x)-12,Math.abs(z)-12,0),n=(Math.sin(x*.18)+Math.cos(z*.16)+Math.sin((x+z)*.12))*0.45;return Math.max(0,Math.min(5,Math.floor((edge*.11+n)*2)*.5))}
 const SUNRISE=6,SUNSET=19,BEDTIME=21,DAY_RATE=15/480,NIGHT_RATE=9/120,DAY_SECONDS=(BEDTIME-SUNRISE)/DAY_RATE+(24-BEDTIME+SUNRISE)/NIGHT_RATE;
-const nodes={};function worldBounds(){let extent=0;for(let plots of Object.values(S.owned))for(let k of plots){let [x,z]=k.split(',').map(Number);extent=Math.max(extent,Math.abs(x),Math.abs(z))}let radius=Math.min(12,Math.max(4,extent+2));if(radius===PLOT_RADIUS)return;PLOT_RADIUS=radius;PLOT_COUNT=(radius*2+1)**2;MIN=-radius*16-8;MAX=radius*16+8;WORLD_SIZE=MAX-MIN;for(let k of Object.keys(nodes))delete nodes[k];navRevision++;terrainDirty=objectsDirty=true;mapBaseKey='';fishWaterCache=null}function makeNodes(r){if(nodes[r])return nodes[r];let a=[];for(let x=MIN+1;x<MAX-1;x+=2)for(let z=MIN+1;z<MAX-1;z+=2){if(wet(x,z,r)||Math.abs(x)<2&&Math.abs(z)<2)continue;let h=hash(x,z,r==='Overworld'?1:r==='Nether'?9:19),type=h<.21?'wood':h<.34?'stone':h<.40?'food':h<.425?'animals':null;if(r==='Overworld'&&type==='stone'&&hash(x,z,177)<.14)type='redstone';if(r!=='Overworld'&&type==='wood')type='ore';if(r==='Nether'&&type==='stone')type='quartz';if(r==='End'&&type==='stone')type='gems';if(type)a.push({x,z,type,id:r+':'+x+','+z})}return nodes[r]=a}
+const nodes={};function worldBounds(){let extent=0;for(let plots of Object.values(S.owned))for(let k of plots){let [x,z]=k.split(',').map(Number);extent=Math.max(extent,Math.abs(x),Math.abs(z))}let radius=Math.min(12,Math.max(4,extent+2));if(radius===PLOT_RADIUS)return;PLOT_RADIUS=radius;PLOT_COUNT=(radius*2+1)**2;MIN=-radius*16-8;MAX=radius*16+8;WORLD_SIZE=MAX-MIN;for(let k of Object.keys(nodes))delete nodes[k];navRevision++;terrainDirty=objectsDirty=true;mapBaseKey='';fishWaterCache=null}function baseNodes(r){if(nodes[r])return nodes[r];let a=[];for(let x=MIN+1;x<MAX-1;x+=2)for(let z=MIN+1;z<MAX-1;z+=2){if(wet(x,z,r)||Math.abs(x)<2&&Math.abs(z)<2)continue;let h=hash(x,z,r==='Overworld'?1:r==='Nether'?9:19),type=h<.21?'wood':h<.34?'stone':h<.40?'food':h<.425?'animals':null;if(r==='Overworld'&&type==='stone'&&hash(x,z,177)<.14)type='redstone';if(r!=='Overworld'&&type==='wood')type='ore';if(r==='Nether'&&type==='stone')type='quartz';if(r==='End'&&type==='stone')type='gems';if(type)a.push({x,z,type,id:r+':'+x+','+z})}return nodes[r]=a}
+const STARTER_STONE_ID='Overworld:tutorial-stone';
+let tutorialNodeMemo;
+function makeNodes(realm){
+ const base=baseNodes(realm),stone=realm==='Overworld'&&S.progression?.tutorialStone;
+ if(!Number.isInteger(stone?.x)||!Number.isInteger(stone?.z)||!inside(stone.x,stone.z))return base;
+ if(tutorialNodeMemo?.base===base&&tutorialNodeMemo.stone===stone)return tutorialNodeMemo.nodes;
+ const list=[...base,{x:stone.x,z:stone.z,type:'stone',id:STARTER_STONE_ID}];
+ tutorialNodeMemo={base,stone,nodes:list};return list
+}
 // A developed settlement excludes wild trees; buying land alone does not clear its forest.
 let villageBoundsCache=null;
 function villageBounds(){if(villageBoundsCache?.revision===navRevision&&villageBoundsCache.realm===R()&&villageBoundsCache.state===S)return villageBoundsCache;let p=townPosition(),minX=p.x-3,maxX=p.x+3,minZ=p.z-3,maxZ=p.z+3;for(let b of buildings()){let p=specs[b.type].size/2+1.3;minX=Math.min(minX,b.x-p);maxX=Math.max(maxX,b.x+p);minZ=Math.min(minZ,b.z-p);maxZ=Math.max(maxZ,b.z+p)}for(let r of S.roads.filter(onrealm)){minX=Math.min(minX,r.x-1.6);maxX=Math.max(maxX,r.x+1.6);minZ=Math.min(minZ,r.z-1.6);maxZ=Math.max(maxZ,r.z+1.6)}return villageBoundsCache={revision:navRevision,realm:R(),state:S,minX,maxX,minZ,maxZ}}
@@ -77,7 +86,7 @@ function houseBeds(b){return [0,1,2,4][Math.min(3,levelOf(b))]}
 function bestLevel(type){return Math.max(0,...buildings().filter(b=>b.type===type&&complete(b)).map(levelOf))}
 let blockedIndex=null;function blocked(x,z,ignore=null){if(blockedIndex?.state!==S||blockedIndex.rev!==navRevision||blockedIndex.realm!==R()){let cells=new Map();for(let b of buildings()){if(b.hp<=0)continue;let h=specs[b.type].size*.5;for(let X=Math.floor((b.x-h)/4);X<=Math.floor((b.x+h)/4);X++)for(let Z=Math.floor((b.z-h)/4);Z<=Math.floor((b.z+h)/4);Z++){let k=X+','+Z;if(!cells.has(k))cells.set(k,[]);cells.get(k).push(b)}}blockedIndex={state:S,rev:navRevision,realm:R(),cells}}return (blockedIndex.cells.get(Math.floor(x/4)+','+Math.floor(z/4))||[]).some(b=>b!==ignore&&b.hp>0&&Math.abs(b.x-x)<specs[b.type].size*.5&&Math.abs(b.z-z)<specs[b.type].size*.5)}
 function resourceDelay(n){let variation=hash(n.x,n.z,81);return DAY_SECONDS*(n.type==='wood'?5+Math.floor(variation*3):n.type==='food'?2+variation:n.type==='animals'?3+variation:10+variation*4)}
-let sceneryDirty=false;function depleteNode(n,manual=false){worldSound(n.type==='wood'?'chop':['stone','ore','redstone','quartz','gems'].includes(n.type)?'mine':'step',n,.8);migrateClearing();if(n.type!=='animals'&&(developedLand(n)||manual&&resourceOverlapsOwned(n)))permanentlyClear(n);else S.depleted[n.id]=S.elapsed+resourceDelay(n);if(manual&&S.cleared[n.id])recordStarterObstacleClear(n);navRevision++;sceneryDirty=true}
+let sceneryDirty=false;function depleteNode(n,manual=false){worldSound(n.type==='wood'?'chop':['stone','ore','redstone','quartz','gems'].includes(n.type)?'mine':'step',n,.8);migrateClearing();const lesson=n.id===S.progression?.starterObstacleTarget||n.id===STARTER_STONE_ID;if(n.type!=='animals'&&(developedLand(n)||(manual||lesson)&&resourceOverlapsOwned(n)))permanentlyClear(n);else S.depleted[n.id]=S.elapsed+resourceDelay(n);if((manual||lesson)&&S.cleared[n.id])recordStarterObstacleClear(n);navRevision++;sceneryDirty=true}
 function growStage(n){let due=S.depleted[n.id];if(!due)return 3;if(n.type!=='wood')return 0;let age=1-(due-S.elapsed)/resourceDelay(n);return age<.25?0:age<.65?1:2}
 function migrateGrowth(){if(S.growthVersion===1)return;for(let r of ['Overworld','Nether','End'])for(let n of makeNodes(r))if(S.depleted[n.id])S.depleted[n.id]=S.elapsed+resourceDelay(n);S.growthVersion=1}
 migrateGrowth();let growthVisualAt=-1;
@@ -1848,20 +1857,69 @@ function goalPlotCost(){let prices=[];for(let x=-PLOT_RADIUS;x<=PLOT_RADIUS;x++)
 const gatheringRoles=['Woodcutter','Miner','Forager'];
 function gatheringAssigned(){return !!S.progression?.goals?.resources||S.harvest>0||adults().some(w=>gatheringRoles.includes(w.primaryRole||w.role))}
 const STARTER_OBSTACLES={stone:['stone deposit','Mine deposit'],wood:['tree','Cut down tree'],food:['berry bush','Harvest berries']};
-let starterObstacleCache;
-function starterObstacle(){
- if(R()!=='Overworld')return null;
- if(starterObstacleCache?.state===S&&starterObstacleCache.revision===navRevision)return starterObstacleCache.node;
- const home=townLocal(0,2.6),local=makeNodes(R()).filter(n=>Object.hasOwn(STARTER_OBSTACLES,n.type)&&dist2(n,home)<=11&&own(n.x,n.z)&&validNode(n));
- const result=(node=null)=>(starterObstacleCache={state:S,revision:navRevision,node},node);
- if(!walkable(home.x,home.z))return result();
- for(const type of Object.keys(STARTER_OBSTACLES)){
-  const accessible=local.filter(n=>n.type===type).sort((a,b)=>dist2(a,home)-dist2(b,home))
-   .filter(n=>gatheringApproaches(home,n).slice(0,4).some(p=>exactRoute(home,p)!==null));
-  // Never point a new player at the last accessible source of a starter resource.
-  if(accessible.length>=2)return result(accessible[0]);
+let starterObstacleCache,explicitStarterMarker=null;
+function starterObstacleOpen(){
+ const g=S.progression;
+ return R()==='Overworld'&&!!g?.goals?.resources&&!g.goals.clearObstacle&&!g.goals.cottage&&!(g.chapter>0)&&!goalBuilding('house')
+}
+function starterRoute(home,n){
+ return gatheringApproaches(home,n).some(p=>own(p.x,p.z)&&exactRoute(home,p)!==null)
+}
+function starterDeliveryRoute(home){return storageSites({...home,carry:{stone:1}}).some(p=>exactRoute(home,p)!==null)}
+function placeStarterStone(home,local){
+ const story=S.progression;if(story.tutorialStone)return null;
+ const town=townPosition(),chest=campChest(),sites=buildings(),roads=S.roads.filter(onrealm),residents=workers(),spots=[];
+ for(let x=Math.ceil(home.x-10);x<=home.x+10;x++)for(let z=Math.ceil(home.z-10);z<=home.z+10;z++){
+  const p={x,z},d=dist2(p,home);if(d<2.25||d>10||dist2(p,town)<3.5||dist2(p,chest)<2.5)continue;
+  if(!inside(x,z)||![-.65,.65].every(dx=>[-.65,.65].every(dz=>own(x+dx,z+dz)))||wet(x,z)||!walkable(x,z))continue;
+  if([[1,0],[-1,0],[0,1],[0,-1]].some(([dx,dz])=>wet(x+dx,z+dz)||Math.abs(ground(x+dx,z+dz)-ground(x,z))>.55))continue;
+  if(sites.some(b=>Math.abs(x-b.x)<specs[b.type].size/2+1.5&&Math.abs(z-b.z)<specs[b.type].size/2+1.5||
+     dist2(p,buildingEntrance(b,.75))<2)||roads.some(r=>dist2(p,r)<1.7)||local.some(n=>dist2(p,n)<(n.type==='wood'?1.9:1.45))||
+     residents.some(w=>dist2(p,w)<1.65))continue;
+  if(gatheringApproaches(home,p).filter(q=>own(q.x,q.z)).length<2)continue;
+  spots.push(p)
  }
- return result();
+ spots.sort((a,b)=>dist2(a,home)-dist2(b,home)||a.x-b.x||a.z-b.z);
+ for(const p of spots.slice(0,12)){
+  const stone={...p,type:'stone',id:STARTER_STONE_ID};
+  story.tutorialStone=p;navRevision++;
+  // Re-test with the stone actually in collision/navigation, and keep a way
+  // between the town/chest and every nearby door we might otherwise isolate.
+  const clear=walkable(home.x,home.z)&&starterRoute(home,stone)&&starterDeliveryRoute(home)&&sites.filter(b=>complete(b)&&dist2(b,p)<5).every(b=>{
+   const door=buildingEntrance(b,.75);
+   return !walkable(door.x,door.z)||exactRoute(home,door)!==null
+  });
+  if(clear){sceneryDirty=objectsDirty=uiDirty=true;return stone}
+  delete story.tutorialStone;navRevision++
+ }
+ return null
+}
+function starterObstacle(){
+ if(!starterObstacleOpen())return null;
+ if(starterObstacleCache?.state===S&&starterObstacleCache.revision===navRevision)return starterObstacleCache.node;
+ const home=townLocal(0,2.6),story=S.progression;
+ const all=makeNodes('Overworld').filter(n=>dist2(n,home)<=12);
+ const local=all.filter(n=>Object.hasOwn(STARTER_OBSTACLES,n.type)&&dist2(n,home)<=11&&own(n.x,n.z)&&validNode(n))
+  .sort((a,b)=>dist2(a,home)-dist2(b,home)||a.x-b.x||a.z-b.z);
+ const result=(node=null)=>{
+  starterObstacleCache={state:S,revision:navRevision,node};
+  if(node&&story.starterObstacleTarget!==node.id){story.starterObstacleTarget=node.id;saveGame(true)}
+  return node
+ };
+ if(!walkable(home.x,home.z)||!starterDeliveryRoute(home))return result();
+ const stones=local.filter(n=>n.type==='stone');
+ const marked=stones.find(n=>n.id===story.starterObstacleTarget);
+ if(marked&&starterRoute(home,marked))return result(marked);
+ const natural=stones.find(n=>starterRoute(home,n));
+ if(natural)return result(natural);
+ const extra=placeStarterStone(home,all);if(extra)return result(extra);
+ // When there truly is no place for a stone, retain the old spare-resource
+ // fallback, or allow cottage teaching to advance rather than trapping a save.
+ for(const type of ['wood','food']){
+  const others=local.filter(n=>n.type===type&&starterRoute(home,n));
+  if(others.length>=2)return result(others[0]);
+ }
+ return result()
 }
 function recordStarterObstacleClear(n){
  if(R()!=='Overworld'||!Object.hasOwn(STARTER_OBSTACLES,n.type)||goalBuilding('house')||S.progression.goals.clearObstacle)return;
@@ -2034,7 +2092,7 @@ function onboardingAction(p){if(!p)return false;closeModal();
  case 'waitWorker':if(touchGame())window.peekWorker(p.worker.id);else window.focusWorker(p.worker.id);break;
  case 'clearObstacle':{
   if(expandMode)toggleExpansion(false);resetTools();stopFollowing();selected=null;window.gameHUD?.hidePanels();
-  const n=p.node;target=[n.x,ground(n.x,n.z)+(n.type==='wood'?1:.35),n.z];distance=9;el=.9;renderUI();if(!onboardingActive())toast((touchGame()?'Tap':'Click')+' the '+STARTER_OBSTACLES[n.type][0]+' in the centre, then choose '+STARTER_OBSTACLES[n.type][1]+'.');break;
+  const n=p.node;explicitStarterMarker={state:S,id:n.id};target=[n.x,ground(n.x,n.z)+(n.type==='wood'?1:.35),n.z];distance=9;el=.9;renderUI();if(!onboardingActive())toast((touchGame()?'Tap':'Click')+' the '+STARTER_OBSTACLES[n.type][0]+' in the centre, then choose '+STARTER_OBSTACLES[n.type][1]+'.');break;
  }
  case 'people':window.goalAction('people');break;
  case 'build':if(expandMode)toggleExpansion(false);resetTools();window.changeTab(specs[p.type].cat);if(touchGame()&&!techLocked(p.type)&&!buildLimit(p.type)&&can(specs[p.type].cost)){window.choose(p.type);break}if(window.gameHUD)window.gameHUD.open('build');else $('buildDock').classList.add('mobile-open');renderUI();break;
@@ -2057,7 +2115,7 @@ function tutorialRectOverlaps(a,b,pad=6){return a.left<b.right+pad&&a.right>b.le
 function tutorialFrame(t){
  if(t-tutorialFrameAt<55)return;tutorialFrameAt=t;
  let m=$('tutorialWorldMarker');if(!m)return;
- if(!tutorialWorldPoint||tutorialMobile()&&!m.classList.contains('starter-obstacle')||S.progression?.tutorialDismissed||$('modal').classList.contains('show')){m.hidden=true;return}
+ if(!tutorialWorldPoint||tutorialMobile()&&!m.classList.contains('starter-obstacle')||S.progression?.tutorialDismissed&&!explicitStarterMarker||$('modal').classList.contains('show')){m.hidden=true;return}
  let r=canvas.getBoundingClientRect(),p=projectionOverlay(r.width,r.height)(tutorialWorldPoint);if(!p||p[0]<18||p[0]>r.width-18||p[1]<20||p[1]>r.height-30){m.hidden=true;return}
  let s=m.querySelector('span');if(s.textContent!==tutorialWorldLabel)s.textContent=tutorialWorldLabel;
  m.style.left=(r.left+p[0])+'px';m.style.top=(r.top+p[1])+'px';m.hidden=false;
@@ -2099,7 +2157,13 @@ function tutorialModalGuide(q){let d=$('dialog'),h=d.querySelector('#gameWindowT
  tutorialMark(targetEl)
 }
 function tutorialGuide(){
- let el=$('tutorialHint');if(!el)return;let p=S.progression;if(!p||!onboardingActive()){el.hidden=true;$('dialog').querySelector('.guide-modal-tip')?.remove();tutorialClear();return}
+ let el=$('tutorialHint');if(!el)return;let p=S.progression;if(!p||!onboardingActive()){
+  el.hidden=true;$('dialog').querySelector('.guide-modal-tip')?.remove();tutorialClear();
+  const n=explicitStarterMarker?.state===S?starterObstacle():null;
+  if(n&&n.id===explicitStarterMarker.id&&selected?.id!==n.id){$('tutorialWorldMarker')?.classList.add('starter-obstacle');tutorialPoint(n,STARTER_OBSTACLES[n.type][0],n.type==='wood'?1.45:.63)}
+  else explicitStarterMarker=null;
+  return
+ }
  let q=activeQuest(),plan=onboardingPlan(q),targetEl=null,tip='',world=null,worldLabel='',height=1;let sel=$('selection'),right=$('right').classList.contains('show'),left=$('left').classList.contains('show'),build=$('buildDock'),nav=s=>document.querySelector('#mobileNav [data-mobile-tab="'+s+'"]'),find=s=>Array.from(document.querySelectorAll(s)).find(tutorialVisible);
  tutorialWorldPoint=null;
  $('tutorialWorldMarker')?.classList.toggle('starter-obstacle',plan?.kind==='clearObstacle');

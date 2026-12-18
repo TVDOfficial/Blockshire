@@ -161,7 +161,8 @@ test('legacy desktop guided job remains in its inspector and saves the existing 
 for(const [kind,viewport,mobile,firstRole,resource] of [
  ['desktop',{width:1280,height:800},false,'Woodcutter'],
  ['phone portrait',{width:390,height:844},true,'Miner'],
- ['phone landscape fallback',{width:844,height:390},true,'Woodcutter','wood'],
+ ['desktop with depleted stone and guided tips off',{width:1280,height:800},false,'Woodcutter','generated'],
+ ['phone landscape with depleted stone',{width:844,height:390},true,'Woodcutter','generated'],
 ])test('fresh '+kind+' orders a real obstacle removal before Cottage teaching',{timeout:120000},async t=>{
  const {p,clean}=await fresh(t,viewport,mobile),click=l=>mobile?l.tap():l.click();
  await click(p.locator(go));
@@ -170,17 +171,28 @@ for(const [kind,viewport,mobile,firstRole,resource] of [
    const close=p.locator('#right button[aria-label="Close inspector"],#right button[aria-label="Close"]').first();
    if(await close.isVisible())await click(close);else await p.keyboard.press('Escape');
  }
- if(resource==='wood')await p.evaluate(()=>{
-  // Fixture shortcut: leave only one reachable stone, so the lesson must
-  // preserve that source and point to a spare tree. Actual clearing is played.
-  const stones=makeNodes(R()).filter(n=>n.type==='stone'&&own(n.x,n.z)&&validNode(n));
-  for(const n of stones.slice(1))S.depleted[n.id]=S.elapsed+150;
+ if(resource==='generated')await p.evaluate(()=>{
+  // Deplete all ordinary owned stone before the real first delivery.
+  for(const n of makeNodes(R()))if(n.type==='stone'&&own(n.x,n.z))S.cleared[n.id]=true;
   navRevision++;
  });
  await click(p.locator('button[data-speed="1"]:visible').first());
  await p.waitForFunction(()=>activeQuest()?.id==='clearObstacle',null,{timeout:45000});
  const before=await p.evaluate(()=>({progress:!!S.progression.goals.clearObstacle,wood:S.r.wood,food:S.r.food}));
  assert.equal(before.progress,false);
+ if(resource==='generated'){
+  const generated=await p.evaluate(()=>{
+   const s=starterObstacle(),p=S.progression.tutorialStone,stored=JSON.parse(localStorage.getItem(KEY)).progression.tutorialStone;
+   return {id:s?.id,site:p,stored,owned:p&&own(p.x,p.z),dry:p&&!wet(p.x,p.z),count:makeNodes('Overworld').filter(n=>n.id===STARTER_STONE_ID).length,terrain:S.terrainEdits}
+  });
+  assert.equal(generated.id,'Overworld:tutorial-stone');assert.equal(generated.owned&&generated.dry,true);
+  assert.equal(generated.count,1);assert.deepEqual(generated.site,generated.stored);
+  await p.reload({waitUntil:'domcontentloaded'});await p.locator('#loading.hidden').waitFor({state:'attached',timeout:30000});
+  assert.deepEqual(await p.evaluate(()=>S.progression.tutorialStone),generated.site);
+  assert.deepEqual(await p.evaluate(()=>S.terrainEdits),generated.terrain);
+  assert.equal(await p.evaluate(()=>makeNodes('Overworld').filter(n=>n.id===STARTER_STONE_ID).length),1);
+  if(!mobile)await p.evaluate(()=>{S.progression.tutorialDismissed=true;renderUI()});
+ }else assert.equal(await p.evaluate(()=>!!S.progression.tutorialStone),false);
  await click(p.locator(go));
  try{await p.locator('#tutorialWorldMarker.starter-obstacle').waitFor({state:'visible',timeout:6000})}
  catch(e){t.diagnostic(JSON.stringify(await p.evaluate(()=>{
@@ -197,7 +209,8 @@ for(const [kind,viewport,mobile,firstRole,resource] of [
   }
   throw Error('Marked obstacle is occluded');
  });
- if(resource)assert.equal(point.type,resource);
+ assert.equal(point.type,'stone');
+ if(resource==='generated')assert.equal(point.id,'Overworld:tutorial-stone');
  if(mobile)await p.touchscreen.tap(point.x,point.y);else await p.mouse.click(point.x,point.y);
  const order=p.locator('#selection').getByRole('button',{name:point.order,exact:true});
  await order.waitFor({state:'visible'});
@@ -211,6 +224,8 @@ for(const [kind,viewport,mobile,firstRole,resource] of [
  await p.waitForFunction(id=>S.progression.goals.clearObstacle&&S.cleared[id]&&activeQuest()?.id==='cottage',point.id,{timeout:35000});
  assert.equal(await p.evaluate(()=>S.buildings.some(b=>b.type==='house')),false);
  assert.equal(await p.evaluate(()=>S.progression.goals.cottage??false),false);
+ await p.waitForFunction(()=>S.workers.every(w=>!w.manualOrder)&&S.r.stone>0,null,{timeout:20000});
+ assert.equal(await p.evaluate(()=>starterObstacle()),null);
  t.diagnostic('Actual cleared resource: '+point.type);
  clean();
 });
@@ -234,7 +249,23 @@ test('pre-existing cottages and an exhausted site do not hold Chapter I saves ba
   speed=0;S.buildings=S.buildings.filter(b=>b.type!=='house');
   S.progression={chapter:0,goals:{profession:true,resources:true}};
   for(const n of makeNodes('Overworld'))if(own(n.x,n.z))S.cleared[n.id]=true;
-  navRevision++;return {target:starterObstacle(),active:activeQuest()?.id,cleared:S.progression.goals.clearObstacle,lock:progressLock('house')};
+  const home=townLocal(0,2.6);
+  S.buildings.push({id:12345,type:'wall',x:home.x,z:home.z,realm:'Overworld',progress:1,hp:100,level:1});
+  navRevision++;return {target:starterObstacle(),active:activeQuest()?.id,cleared:S.progression.goals.clearObstacle,spawn:S.progression.tutorialStone??null,lock:progressLock('house')};
  });
- assert.deepEqual(noObstacle,{target:null,active:'cottage',cleared:true,lock:''});
+ assert.deepEqual(noObstacle,{target:null,active:'cottage',cleared:true,spawn:null,lock:''});
+});
+
+test('the last reachable ordinary deposit counts if cleared before Locate is used; no extra resource arrives',async t=>{
+ const {p,clean}=await fresh(t,{width:1280,height:800},false);
+ const r=await p.evaluate(()=>{
+  S.harvest=1;S.progression.goals.profession=true;S.progression.goals.resources=true;
+  const ordinary=starterObstacle();
+  if(!ordinary)return null;
+  for(const n of makeNodes('Overworld'))if(own(n.x,n.z)&&n.type==='stone'&&n.id!==ordinary.id)S.cleared[n.id]=true;
+  navRevision++;
+  const only=starterObstacle();depleteNode(only);
+  return {kind:only.type,starter:only.id,expected:ordinary.id,done:S.progression.goals.clearObstacle,cleared:S.cleared[only.id],next:activeQuest()?.id,extra:S.progression.tutorialStone??null,revived:starterObstacle()};
+ });
+ assert.ok(r);assert.deepEqual(r,{kind:'stone',starter:r.expected,expected:r.expected,done:true,cleared:true,next:'cottage',extra:null,revived:null});clean();
 });
