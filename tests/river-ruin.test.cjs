@@ -54,7 +54,8 @@ async function survey(p,mobile=false){
   S.r.wood=70;S.r.stone=70;S.r.gold=300;S.time=13;
   for(let i=1;i<4;i++)S.workers.push(newWorker(i));
   const builder=S.workers[0];if(!setRole(builder,'Builder'))throw Error('test builder');
-  S.buildings.push({id:902,type:'civic',realm:'Overworld',hp:100,level:1,progress:.9,x:0,z:0,rotation:0});
+  S.buildings.push({id:902,type:'civic',realm:'Overworld',hp:100,level:1,progress:.9,x:0,z:0,rotation:0},
+   {id:903,type:'mine',realm:'Overworld',hp:100,level:1,progress:1,x:-5,z:-5,rotation:0});
   renderUI();
  });
  assert.equal(await p.evaluate(()=>storyQuests().some(q=>q.id==='riverRuin')),false);
@@ -232,7 +233,7 @@ test('Old game on Chapter III is not pushed back, but gains a single ruin',async
 test('Existing resolved river ruin survives migration without duplicate',async t=>{
  const {p,errors}=await launch(t);
  await p.waitForFunction(()=>!!riverRuin(),null,{timeout:15000});
- const save=await p.evaluate(()=>{const raw=JSON.parse(JSON.stringify(S));delete raw.riverStory;raw.offlineEligible=false;raw.discoveries.find(d=>d.riverRuin).dismantled=true;return raw});
+ const save=await p.evaluate(()=>{const raw=JSON.parse(JSON.stringify(S));delete raw.riverStory;delete raw.mineStory;raw.offlineEligible=false;raw.discoveries.find(d=>d.riverRuin).dismantled=true;return raw});
  await p.evaluate(raw=>{loadingReplacementSave=true;localStorage.setItem(KEY,JSON.stringify(raw))},save);
  await p.reload({waitUntil:'domcontentloaded'});await p.locator('#loading.hidden').waitFor({state:'attached',timeout:30000});
  assert.deepEqual(await p.evaluate(()=>({id:riverRuin()?.id,done:riverStoryComplete(),count:discoveries().filter(d=>d.riverRuin).length})),{id:save.discoveries.find(d=>d.riverRuin).id,done:true,count:1});
@@ -243,7 +244,7 @@ for(const occupied of [false,true])test(occupied?'Legacy occupied ruin footprint
  const {p,errors}=await launch(t);
  await p.waitForFunction(()=>!!riverRuin());
  const save=await p.evaluate(occupied=>{
-  const d=riverRuin(),raw=JSON.parse(JSON.stringify(S)); delete raw.riverStory;
+  const d=riverRuin(),raw=JSON.parse(JSON.stringify(S)); delete raw.riverStory;delete raw.mineStory;
   raw.offlineEligible=false; raw.discoveries=[];raw.realmGovernment={rank:1};
   raw.progression={chapter:1,goals:Object.fromEntries(chapterGoals.map(q=>[q.id,true])),journal:{}};
   raw.buildings.push({id:910,type:'civic',realm:'Overworld',hp:100,level:1,progress:1,x:0,z:0,rotation:0});
@@ -268,7 +269,7 @@ test('An alternate bridge counts, but an actual long outside detour is distingui
  const bridge=async choose=>p.evaluate(choose=>{
   const d=riverRuin(),x=choose==='close'?d.bridgeHint.x+9:d.x<0?40:-40;
   if(!globalCivic())S.buildings.push({id:920,type:'civic',realm:'Overworld',hp:100,level:1,progress:1,x:0,z:0,rotation:0});
-  kingdomState().rank=1;
+  kingdomState().rank=1;villageMineStory().grandfathered=true;
   S.roads=S.roads.filter(r=>r.type!=='bridge');
   for(let z=2;z<32;z++)if(wet(x,z))S.roads.push({x,z,type:'bridge',material:'bridge',realm:'Overworld'});
   navRevision++;renderUI();
@@ -317,7 +318,7 @@ for(const flavor of ['village-unworked','village-active','town-active'])test('Le
  await p.waitForFunction(()=>!!riverRuin());
  const save=await p.evaluate(flavor=>{
   const raw=JSON.parse(JSON.stringify(S)),d=raw.discoveries.find(d=>d.riverRuin),town=flavor==='town-active';
-  raw.realmGovernment={rank:town?2:1};raw.riverStory={revision:1,grandfathered:true};raw.offlineEligible=false;
+  raw.realmGovernment={rank:town?2:1};raw.riverStory={revision:1,grandfathered:true};delete raw.mineStory;raw.offlineEligible=false;
   raw.progression={chapter:town?2:1,goals:Object.fromEntries(chapterGoals.map(q=>[q.id,true])),journal:{}};
   raw.buildings.push({id:910,type:'civic',realm:'Overworld',x:0,z:0,hp:100,progress:1,level:town?2:1});
   if(flavor!=='village-unworked')d.work={kind:'restore',progress:.23,crew:[],paid:{wood:6,stone:12}};

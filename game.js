@@ -38,8 +38,8 @@ const femaleNames=['Mira','Willow','Hazel','Ada','Luna','Iris','Sage','Clover','
 function identity(){let gender=Math.random()<.5?'female':'male',pool=gender==='female'?femaleNames:maleNames;return {gender,name:pool[Math.floor(Math.random()*pool.length)],hairStyle:Math.floor(Math.random()*3),hairColor:Math.floor(Math.random()*5),skinTone:Math.floor(Math.random()*5)}}
 function ensureIdentity(w){if(!w.gender)w.gender=femaleNames.includes((w.name||'').split(' ')[0])?'female':'male';w.hairStyle??=w.id%3;w.hairColor??=w.id%5;w.skinTone??=w.id%5;w.name??=(w.gender==='female'?femaleNames:maleNames)[w.id%12];return w}
 function newWorker(i=0,realm='Overworld'){return {id:i+1,...identity(),homeId:null,partnerId:null,parents:[],children:[],ageStage:'adult',x:0,z:1+i%3,role:'Idle',phase:'seek',timer:0,carry:null,target:null,hp:100,realm,equip:false,patrol:0}}
-function initial(){return {version:2,riverStory:{revision:2,grandfathered:false},terrainVersion:2,netherPoolsVersion:1,growthVersion:1,visitVersion:1,clockVersion:1,autoSkipNight:false,governance:{mayorId:null,policies:{},next:0,actions:[]},incoming:null,arrivalDue:null,trader:null,tutorialTraderUsed:false,r:{wood:0,stone:0,food:8,ore:0,redstone:0,gold:25,emerald:0,quartz:0,gems:0,gear:0,arrows:0,animals:0},workers:[newWorker()],buildings:[],roads:[],owned:{Overworld:['0,0'],Nether:['0,0'],End:['0,0']},depleted:{},terrainEdits:{},cleared:{},clearingMigrated:{},realm:'Overworld',time:8,day:1,elapsed:0,nextMerchant:170+Math.random()*60,nextEvent:1170+Math.random()*390,events:[],log:['A new settler arrived with 8 food and 25 gold. Gather timber and stone to build a home.'],seq:1,unlocks:['Overworld'],kills:0,harvest:0,patrol:[],lastRecruit:0}}
-let S=initial();try{const raw=localStorage.getItem(KEY),save=JSON.parse(raw);if(save?.version===2&&Array.isArray(save.workers)&&save.workers.length&&Array.isArray(save.owned?.Overworld)){const base=initial();S={...base,...save,riverStory:save.riverStory,terrainVersion:save.terrainVersion??1,netherPoolsVersion:save.netherPoolsVersion===1?1:0,growthVersion:save.growthVersion,visitVersion:save.visitVersion,clockVersion:save.clockVersion,r:{...base.r,...save.r},owned:{...base.owned,...save.owned}};if(!['Overworld','Nether','End'].includes(S.realm))S.realm='Overworld';S.buildings=(Array.isArray(S.buildings)?S.buildings:[]).filter(b=>b&&specs[b.type]&&Number.isFinite(b.x)&&Number.isFinite(b.z));for(let k of ['roads','events','log','patrol','unlocks'])if(!Array.isArray(S[k]))S[k]=base[k];if(!S.depleted||typeof S.depleted!=='object')S.depleted={};for(let w of S.workers){if(!roles.includes(w.role))w.role='Idle';if(!Number.isFinite(w.x)||!Number.isFinite(w.z)){w.x=0;w.z=1}}}}catch(e){console.warn('Save could not be read',e)};let speed=1,tab='Village',mode=null,selected=null,hover=null,cover=false,hd=true,auto=false,dirty=true,terrainDirty=true,objectsDirty=true,uiDirty=true,toastUntil=0,fx=[],last=performance.now(),saveAt=0,uiAt=0;
+function initial(){return {version:2,mineStory:{revision:1,grandfathered:false},riverStory:{revision:2,grandfathered:false},terrainVersion:2,netherPoolsVersion:1,growthVersion:1,visitVersion:1,clockVersion:1,autoSkipNight:false,governance:{mayorId:null,policies:{},next:0,actions:[]},incoming:null,arrivalDue:null,trader:null,tutorialTraderUsed:false,r:{wood:0,stone:0,food:8,ore:0,redstone:0,gold:25,emerald:0,quartz:0,gems:0,gear:0,arrows:0,animals:0},workers:[newWorker()],buildings:[],roads:[],owned:{Overworld:['0,0'],Nether:['0,0'],End:['0,0']},depleted:{},terrainEdits:{},cleared:{},clearingMigrated:{},realm:'Overworld',time:8,day:1,elapsed:0,nextMerchant:170+Math.random()*60,nextEvent:1170+Math.random()*390,events:[],log:['A new settler arrived with 8 food and 25 gold. Gather timber and stone to build a home.'],seq:1,unlocks:['Overworld'],kills:0,harvest:0,patrol:[],lastRecruit:0}}
+let S=initial();try{const raw=localStorage.getItem(KEY),save=JSON.parse(raw);if(save?.version===2&&Array.isArray(save.workers)&&save.workers.length&&Array.isArray(save.owned?.Overworld)){const base=initial();S={...base,...save,mineStory:save.mineStory,riverStory:save.riverStory,terrainVersion:save.terrainVersion??1,netherPoolsVersion:save.netherPoolsVersion===1?1:0,growthVersion:save.growthVersion,visitVersion:save.visitVersion,clockVersion:save.clockVersion,r:{...base.r,...save.r},owned:{...base.owned,...save.owned}};if(!['Overworld','Nether','End'].includes(S.realm))S.realm='Overworld';S.buildings=(Array.isArray(S.buildings)?S.buildings:[]).filter(b=>b&&specs[b.type]&&Number.isFinite(b.x)&&Number.isFinite(b.z));for(let k of ['roads','events','log','patrol','unlocks'])if(!Array.isArray(S[k]))S[k]=base[k];if(!S.depleted||typeof S.depleted!=='object')S.depleted={};for(let w of S.workers){if(!roles.includes(w.role))w.role='Idle';if(!Number.isFinite(w.x)||!Number.isFinite(w.z)){w.x=0;w.z=1}}}}catch(e){console.warn('Save could not be read',e)};let speed=1,tab='Village',mode=null,selected=null,hover=null,cover=false,hd=true,auto=false,dirty=true,terrainDirty=true,objectsDirty=true,uiDirty=true,toastUntil=0,fx=[],last=performance.now(),saveAt=0,uiAt=0;
 const R=()=>S.realm, own=(x,z)=>S.owned[R()].includes(tile(x,z)), tile=(x,z)=>`${Math.floor((x+8)/16)},${Math.floor((z+8)/16)}`, tilecenter=k=>k.split(',').map(n=>Number(n)*16), inside=(x,z)=>x>=MIN&&x<MAX&&z>=MIN&&z<MAX, onrealm=o=>o.realm===R(), complete=b=>b.hp>0&&b.progress>=1, buildings=()=>S.buildings.filter(onrealm), workers=()=>S.workers.filter(onrealm), has=t=>buildings().some(b=>(b.type===t||t==='hall'&&b.type==='civic')&&complete(b)), can=c=>Object.entries(c).every(([k,v])=>(S.r[k]||0)>=v), pay=c=>Object.entries(c).forEach(([k,v])=>S.r[k]-=v), add=(k,v)=>storeResource(k,v), housing=()=>S.buildings.filter(b=>b.type==='house'&&complete(b)).length, capacity=()=>housing(), tier=()=>RANKS[kingdomState().rank].name;
 let lastRecoverySave=0,loadingReplacementSave=false;function log(s){debugLog('game',s);S.log.unshift(s);S.log=S.log.slice(0,12);uiDirty=true}function toast(s){$('toast').hidden=false;$('toast').textContent=s;toastUntil=performance.now()+4500}function saveGame(silent=false){if(loadingReplacementSave)return;try{S.offlineAt=awaySince??Date.now();S.offlineEligible=awaySince!==null?awayEligible:backgroundEnabled&&speed>0;let data=JSON.stringify(S);if(!silent||lastRecoverySave===0||S.elapsed<lastRecoverySave||S.elapsed-lastRecoverySave>=120){let previous=localStorage.getItem(KEY);if(previous){try{localStorage.setItem(KEY+'-recovery',previous)}catch(e){}}lastRecoverySave=Math.max(.001,S.elapsed)}localStorage.setItem(KEY,data);if(!silent)toast('Kingdom saved in this browser.')}catch(e){if(!silent)toast('Browser storage unavailable.')}}
 function hash(x,z,s=0){let n=Math.imul(x+4096,374761393)+Math.imul(z+4096,668265263)+Math.imul(s+17,1274126177);n=Math.imul(n^(n>>>13),1274126177);return ((n^(n>>>16))>>>0)/4294967296}
@@ -627,7 +627,7 @@ function dropPoint(w){
  w.dropChoice=candidates.find(p=>exactRoute(w,p)!==null)||hallStorageDrop(w,key);
  w.dropAttempted=false;return w.dropChoice
 }
-function finishBuilding(b){delete b.accessRoad;debugLog('construction','Completed '+b.type,{building:b.id,x:b.x,z:b.z,level:levelOf(b)});worldSound('complete',b,.85);b.progress=1;if(b.type==='storage')markVillagePractice('storage');navRevision++;objectsDirty=true;if(b.type==='treefarm'&&!b.relocating)b.timberReady=S.elapsed+3*DAY_SECONDS;delete b.relocating;if(specs[b.type].cat==='Roads'&&!['sign','harbor'].includes(b.type)){S.roads=S.roads.filter(r=>!(r.realm===b.realm&&r.x===b.x&&r.z===b.z));S.roads.push({x:b.x,z:b.z,type:isBridge(b.type)?'bridge':b.type,realm:b.realm,...(isBridge(b.type)?{material:b.type}: {})});S.buildings=S.buildings.filter(r=>r!==b);navRevision++;markDevelopment();terrainDirty=true;if(selected?.id===b.id)selected=null;log(specs[b.type].name+' completed.');return}log(`${specs[b.type].name} completed.`);if(b.type==='nether'&&!S.unlocks.includes('Nether'))S.unlocks.push('Nether');if(b.type==='end'&&!S.unlocks.includes('End'))S.unlocks.push('End');if(b.type==='house'){syncHousing();toast('Cottage ready! A vacant home attracts a new settler.');}else toast(`${specs[b.type].name} completed.`)}
+function finishBuilding(b){delete b.accessRoad;debugLog('construction','Completed '+b.type,{building:b.id,x:b.x,z:b.z,level:levelOf(b)});worldSound('complete',b,.85);b.progress=1;if(b.type==='storage')markVillagePractice('storage');if(b.type==='mine'&&b.realm==='Overworld')villageMineStory().completed=true;navRevision++;objectsDirty=true;if(b.type==='treefarm'&&!b.relocating)b.timberReady=S.elapsed+3*DAY_SECONDS;delete b.relocating;if(specs[b.type].cat==='Roads'&&!['sign','harbor'].includes(b.type)){S.roads=S.roads.filter(r=>!(r.realm===b.realm&&r.x===b.x&&r.z===b.z));S.roads.push({x:b.x,z:b.z,type:isBridge(b.type)?'bridge':b.type,realm:b.realm,...(isBridge(b.type)?{material:b.type}: {})});S.buildings=S.buildings.filter(r=>r!==b);navRevision++;markDevelopment();terrainDirty=true;if(selected?.id===b.id)selected=null;log(specs[b.type].name+' completed.');return}log(`${specs[b.type].name} completed.`);if(b.type==='nether'&&!S.unlocks.includes('Nether'))S.unlocks.push('Nether');if(b.type==='end'&&!S.unlocks.includes('End'))S.unlocks.push('End');if(b.type==='house'){syncHousing();toast('Cottage ready! A vacant home attracts a new settler.');}else toast(`${specs[b.type].name} completed.`)}
 function nightHours(){return S.time>=BEDTIME||S.time<SUNRISE}
 function lampsOn(){return R()==='Overworld'&&(S.time>=SUNSET||S.time<SUNRISE)}function nightLight(){return lampsOn()?(S.time>=SUNSET?.45+.55*clamp((S.time-SUNSET)/2,0,1):.45+.55*clamp((SUNRISE-S.time)/2,0,1)):0}
 function buildingEntrance(b,offset=.6){let q=specs[b.type].size/2+offset,a=(b.rotation||0)*Math.PI/2;return {x:b.x+Math.sin(a)*q,z:b.z+Math.cos(a)*q}}
@@ -2494,6 +2494,96 @@ window.openVillageUpgradeQuest=()=>{const tasks=villageUpgradeTasks(),count=task
  return '<section class="upgrade-box"><b>'+(done?'✓ ':'○ ')+label+' · Level 2</b>'+detail+(!done?'<button onclick="focusVillageUpgrade(&quot;'+type+'&quot;)" '+(R()!=='Overworld'?'disabled':'')+'>'+(b?'Locate '+label.toLowerCase():'Open '+label.toLowerCase()+' blueprint')+'</button>':'')+'</section>'}).join('');
  modal('<div class="eyebrow">Chapter 2 · Quest guide</div><h1>Upgrade a cottage and wheat farm</h1><div class="goal-progress '+(count===2?'good':'')+'">'+count+' / 2 upgrades completed</div><p>Select each building and choose Upgrade. Any cottage style counts.</p>'+(R()!=='Overworld'?'<button class="gold" onclick="travel(&quot;Overworld&quot;)">Return to Overworld</button>':'')+rows+'<button onclick="openObjectives()">Quest journal</button>')
 };
+const VILLAGE_MINE_QUEST='villageMine';
+const VILLAGE_MINE_TITLE='Build a village mine';
+function villageMineStory(){
+ if(S.mineStory?.revision!==1){
+  const d=riverRuin();
+  S.mineStory={revision:1,grandfathered:kingdomState().rank>=1||(S.progression?.chapter||0)>1||
+   !!(d?.work||d?.restored||d?.dismantled||S.riverStory?.terrainRecovery)};
+ }
+ return S.mineStory
+}
+function villageMineComplete(){
+ const story=villageMineStory();
+ if(!story.completed&&worldBuildings('mine').some(b=>levelOf(b)>=1))story.completed=true;
+ return !!story.completed
+}
+function villageMineRequired(){return !villageMineStory().grandfathered&&!villageMineComplete()}
+function villageMineQuestState(){
+ if(villageMineComplete())return {done:true,detail:'Completed Overworld mine',label:'View mine quest'};
+ const pending=S.buildings.find(b=>b.realm==='Overworld'&&b.type==='mine'&&b.hp>0&&!complete(b));
+ if(R()!=='Overworld')return {detail:'Return to the Overworld',label:'View mine quest',hint:'This story objective needs a mine in your Overworld village.'};
+ if(pending){
+  const percent=Math.floor(clamp(pending.progress||0,0,.99)*100);
+  return {pending,detail:'Mine under construction · '+percent+'%',label:'Locate mine construction',
+   hint:'Placement reserves materials. Keep a Builder assigned until construction finishes.'}
+ }
+ const cost=specs.mine.cost,missing=Object.entries(cost).filter(([k,n])=>(S.r[k]||0)<n).map(([k,n])=>Math.ceil(n-(S.r[k]||0))+' '+k);
+ const lock=techLocked('mine')||buildLimit('mine');
+ return {cost,missing,lock,detail:lock|| (missing.length?'Need '+missing.join(' · '):'Choose a clear, dry 4 × 4 build site'),
+  label:lock||missing.length?'View mine requirements':'Find mine build area',hint:'Build → Production → Mine. Keep a tile clear at the entrance, then assign a Builder.'}
+}
+function villageMineQuestRow(q){
+ const p=villageMineQuestState();
+ return q(VILLAGE_MINE_QUEST,1,VILLAGE_MINE_TITLE,!!p.done,p.detail,p.hint||'A completed mine supplies stone and ore with assigned Miners.','villageMine',p.label)
+}
+function findVillageMineSite(){
+ const home=townPosition(),spots=[],seen=new Set(),origins=localAdults().filter(workingBuilder).map(w=>({x:w.x,z:w.z}));
+ const hallApproach=riverTownApproach();if(hallApproach)origins.push(hallApproach);
+ for(const plot of S.owned.Overworld.slice().sort((a,b)=>{
+  const [x,z]=tilecenter(a),[X,Z]=tilecenter(b);return dist2(home,{x,z})-dist2(home,{x:X,z:Z})
+ }).slice(0,6)){
+  const [px,pz]=tilecenter(plot);
+  for(let x=px-6.5;x<=px+5.5;x++)for(let z=pz-6.5;z<=pz+5.5;z++){
+   const k=x+','+z;if(seen.has(k)||wet(Math.round(x),Math.round(z)))continue;
+   seen.add(k);spots.push({x,z})
+  }
+ }
+ for(const point of spots.sort((a,b)=>dist2(home,a)-dist2(home,b)).slice(0,300)){
+  for(let rotation=0;rotation<4;rotation++){
+   if(canBuild('mine',point.x,point.z,null,null,rotation))continue;
+   const b={...point,rotation,type:'mine'},landing=buildingEntrance(b,.8);
+   const direct=origins.some(o=>walkable(o.x,o.z)&&offlinePath(o,landing)&&routeConnectorClear(o.x,o.z,landing.x,landing.z));
+   if(direct)return {...point,rotation};
+  }
+ }
+ return null
+}
+window.openVillageMineQuest=(noSite=false)=>{
+ if(kingdomState().rank<1&&!villageMineComplete())return window.openKingdom();
+ const p=villageMineQuestState(),status='<div class="goal-progress '+(p.done?'good':'')+'">'+escapeText(p.detail)+'</div>',tasks=
+  '<ol class="goal-steps"><li>Collect wood and stone. A surface Miner can gather stone before the mine exists.</li><li>Choose Mine under Build → Production and place it on clear, dry, claimed land. Leave the entrance open.</li><li>Assign a Builder and wait for construction to finish. Afterward, assign a Miner to produce stone and ore.</li></ol>';
+ const resources=p.cost?'<h3>Materials</h3>'+Object.entries(p.cost).map(([k,n])=>'<div class="goal-req '+((S.r[k]||0)>=n?'good':'')+'">'+(icons[k]||'')+' '+escapeText(k)+' · '+Math.floor(S.r[k]||0)+' / '+n+'</div>').join(''):'';
+ const tools=p.done?'':R()!=='Overworld'?'<button class="gold" onclick="travel(&quot;Overworld&quot;)">Return to Overworld</button>':p.pending?
+  buildStaffHint()+'<button class="gold" onclick="focusVillageMine()">Locate mine construction</button>':p.lock?'':p.missing?.length?
+  (storageFree()===0?'<p>Storage is full. Free capacity so villagers can deliver the missing materials.</p><button onclick="openTownStorage()">Review storage</button>':'')+
+  '<button class="gold" onclick="questNavigate(&quot;people&quot;)">Manage gatherers</button>':
+  (noSite?'<p class="muted">No clear build area was found nearby. Clear a 4 × 4 spot and leave a block at the entrance, or claim more land.</p><button onclick="questNavigate(&quot;expand&quot;)">Open expansion map</button> <button onclick="goalAction(&quot;mine&quot;)">Open Mine blueprint</button>':
+   '<button class="gold" onclick="focusVillageMine()">Find mine build area</button>');
+ modal('<div class="eyebrow">Chapter 2 · Quest guide</div><h1>'+VILLAGE_MINE_TITLE+'</h1>'+status+
+  (!p.done?'<p>Finish a Mine before investigating the ruined watchtower.</p>'+resources+tasks:'<p>Your completed mine counts. Continue to Across the River.</p>')+
+  tools+' <button onclick="openObjectives()">Quest journal</button>')
+};
+window.focusVillageMine=()=>{
+ const p=villageMineQuestState();
+ if(kingdomState().rank<1||p.done||R()!=='Overworld'||p.lock||p.missing?.length)return window.openVillageMineQuest();
+ if(p.pending)return onboardingAction({kind:'construction',building:p.pending});
+ const site=findVillageMineSite();if(!site)return window.openVillageMineQuest(true);
+ closeModal();returnToTownForQuest();stopFollowing();window.gameHUD?.hidePanels();resetTools();
+ window.changeTab('Production');window.choose('mine');
+ if(mode!=='mine')return;
+ rotation=site.rotation;hover={x:site.x,z:site.z,rawX:site.x,rawZ:site.z};
+ target=[site.x,foundationHeight(site.x,site.z,specs.mine.size)+.3,site.z];distance=15;
+ if(touchPlacement())refocusPlacement(hover);
+ overlayKey='';touchBuildStatusKey='';updatePlacementControls();renderTouchPlacement();renderUI();
+ toast(touchPlacement()?'Mine preview · tap Build here to place it.':'Mine blueprint ready · click the highlighted site to place it.');
+};
+window.villageMineQuestAction=()=>{
+ const p=villageMineQuestState();
+ if(R()!=='Overworld'||p.done||p.lock||p.missing?.length)return window.openVillageMineQuest();
+ return window.focusVillageMine()
+};
 // A permanent quest journal. Completed milestones are never reintroduced by later losses.
 function storyQuests(){
  let c=chapterIndex(),p=S.progression,rank=kingdomState().rank,core=globalCivic(),lv=core?levelOf(core):0;
@@ -2504,9 +2594,10 @@ function storyQuests(){
  let later=[
  q('hall',1,'Establish your Town Hall',lv>=1,'Civic building · '+lv+'/1','Select Town Square, meet the requirements and commission the upgrade.','town','Town Square'),
  q('village',1,'Proclaim your Village',rank>=1,rank>=1?'Village proclaimed':villageReady?'Town Hall ready · all requirements met':lv>=1?'Town Hall ready · meet the remaining requirements':'Finish the Town Hall first',
-  'Once your settlement qualifies, proclaim it a Village. This opens Across the River and the optional Adviser appointment.',
+  'Once your settlement qualifies, proclaim it a Village. Build a mine before heading across the river. The Adviser appointment is optional.',
   villageReady?'proclaimVillage':'rank',villageReady?'Proclaim Village':'Review Village requirements'),
- ...(lv>=1&&rank>=1&&!riverStoryState().grandfathered?[riverStoryQuest(q)]:[]),
+ ...(lv>=1&&rank>=1&&!villageMineStory().grandfathered?[villageMineQuestRow(q)]:[]),
+ ...(lv>=1&&rank>=1&&!villageMineRequired()&&!riverStoryState().grandfathered?[riverStoryQuest(q)]:[]),
  q('scout',1,scouts.length?'Wait for a scout report':'Send a scout beyond the borders',discovered||!!p.scoutGuideDone,scouts.length?scouts.length+' out scouting · '+scoutEtaLabel(eta):'Exploration',scouts.length?'Keep the game running while your scout explores and returns. Discoveries appear when the scout gets home.':'Dispatch an adult scout. New settlements remain hidden until the scout returns.',scouts.length?'scoutStatus':'scout',scouts.length?'View scouts':'Dispatch scout'),
  ...((c===1&&lv>=1&&rank>=1)||upgraded===2?[q('villageUpgrades',1,'Upgrade a cottage and wheat farm',upgraded===2,upgraded+' / 2 upgrades completed','Finish a level 2 upgrade on one cottage of any style and a wheat farm.','villageUpgrades','View upgrades')]:[]),
  q('grand',1,'Upgrade to Grand Town Hall',lv>=2,'Civic level '+lv+'/2','Upgrade the Town Hall to grow the population limit.','town','Town Hall'),
@@ -2536,11 +2627,11 @@ function returnToTownForQuest(){
  if(!player)return;
  playerStop();toast('Back in town view for this quest')
 }
-function questNavigate(action){closeModal();if(action==='town'){returnToTownForQuest();return window.selectTownCore()}if(action==='clearObstacle'){const n=starterObstacle();if(n)onboardingAction({kind:'clearObstacle',node:n});return}if(action==='villageUpgrades')return window.openVillageUpgradeQuest();if(action==='riverRuin')return window.openRiverRuinQuest();if(action==='riverPlot'){returnToTownForQuest();const plot=riverQuestPlan(riverRuin()).claim;return plot?window.focusRiverPlot(plot):window.openRiverRuinQuest()}if(action==='riverBuild')return window.prepareRiverBridge();if(action==='riverBank')return window.focusRiverRuinBank();if(action==='riverFind')return window.focusDiscovery(riverRuin()?.id);if(action==='proclaimVillage')return window.proclaimVillageFromQuest();if(action==='rank')return window.openKingdom();if(action==='mayor')return window.openGovernance();if(action==='scout'||action==='scoutStatus')return window.openRegionalWorld(action==='scoutStatus');return window.goalAction(action)}
+function questNavigate(action){closeModal();if(action==='town'){returnToTownForQuest();return window.selectTownCore()}if(action==='clearObstacle'){const n=starterObstacle();if(n)onboardingAction({kind:'clearObstacle',node:n});return}if(action==='villageMine')return window.villageMineQuestAction();if(action==='villageUpgrades')return window.openVillageUpgradeQuest();if(action==='riverRuin')return window.openRiverRuinQuest();if(action==='riverPlot'){returnToTownForQuest();const plot=riverQuestPlan(riverRuin()).claim;return plot?window.focusRiverPlot(plot):window.openRiverRuinQuest()}if(action==='riverBuild')return window.prepareRiverBridge();if(action==='riverBank')return window.focusRiverRuinBank();if(action==='riverFind')return window.focusDiscovery(riverRuin()?.id);if(action==='proclaimVillage')return window.proclaimVillageFromQuest();if(action==='rank')return window.openKingdom();if(action==='mayor')return window.openGovernance();if(action==='scout'||action==='scoutStatus')return window.openRegionalWorld(action==='scoutStatus');return window.goalAction(action)}
 window.questNavigate=questNavigate;
 window.questGuideAction=()=>{let q=activeQuest();if(q)window.openStoryQuest(q.id);else window.openObjectives()};
 window.questQuickAction=()=>{let q=activeQuest();if(onboardingAction(onboardingPlan(q)))return;let w=firstGatherer();if(q?.id==='resources'&&w){closeModal();returnToTownForQuest();return window.focusWorker(w.id)}if(q)questNavigate(q.action);else window.openKingdom()};
-window.openStoryQuest=id=>{let q=storyQuests().find(q=>q.id===id);if(!q)return;if(q.original)return openGoal(id);if(q.id==='villageUpgrades')return window.openVillageUpgradeQuest();if(q.id==='riverRuin')return window.openRiverRuinQuest();let reward=q.id==='village'?villageBlueprintReward():'';let req=q.id==='village'&&!q.done?rankRequirements(1):q.action==='rank'&&kingdomState().rank<5?rankRequirements(kingdomState().rank+1):q.action==='town'?civicRequirements(civicCore()):[];modal('<div class="eyebrow">Chapter '+(q.chapter+1)+' · Quest guide</div><h1>'+escapeText(q.title)+'</h1><div class="goal-progress '+(q.done?'good':'')+'">'+(q.done?'✓ Completed':escapeText(q.detail))+'</div><p>'+escapeText(q.hint)+'</p>'+reward+(!q.done&&req.length?'<h3>Requirements</h3>'+req.map(r=>'<div class="goal-req '+(r.ok?'good':'')+'">'+(r.ok?'✓ ':'○ ')+escapeText(r.text)+'</div>').join(''):'')+(!q.done?'<button class="'+(q.action==='proclaimVillage'?'rank-ready-action':'gold')+'" onclick="questNavigate(\''+q.action+'\')">'+escapeText(q.label)+'</button>':'')+' <button onclick="openObjectives()">Quest journal</button>')};
+window.openStoryQuest=id=>{let q=storyQuests().find(q=>q.id===id);if(!q)return;if(q.original)return openGoal(id);if(q.id===VILLAGE_MINE_QUEST)return window.openVillageMineQuest();if(q.id==='villageUpgrades')return window.openVillageUpgradeQuest();if(q.id==='riverRuin')return window.openRiverRuinQuest();let reward=q.id==='village'?villageBlueprintReward():'';let req=q.id==='village'&&!q.done?rankRequirements(1):q.action==='rank'&&kingdomState().rank<5?rankRequirements(kingdomState().rank+1):q.action==='town'?civicRequirements(civicCore()):[];modal('<div class="eyebrow">Chapter '+(q.chapter+1)+' · Quest guide</div><h1>'+escapeText(q.title)+'</h1><div class="goal-progress '+(q.done?'good':'')+'">'+(q.done?'✓ Completed':escapeText(q.detail))+'</div><p>'+escapeText(q.hint)+'</p>'+reward+(!q.done&&req.length?'<h3>Requirements</h3>'+req.map(r=>'<div class="goal-req '+(r.ok?'good':'')+'">'+(r.ok?'✓ ':'○ ')+escapeText(r.text)+'</div>').join(''):'')+(!q.done?'<button class="'+(q.action==='proclaimVillage'?'rank-ready-action':'gold')+'" onclick="questNavigate(\''+q.action+'\')">'+escapeText(q.label)+'</button>':'')+' <button onclick="openObjectives()">Quest journal</button>')};
 
 
 
@@ -4498,7 +4589,7 @@ if(i===2)req.push(check(riverStoryComplete(),'Complete Across the River'),check(
 if(i===3)req.push(check(c&&levelOf(c)>=3,'Civic Palace'),check(count('barracks'),'Barracks'),check(count('wall')+count('gate')>=8,'8 completed wall or gate sections'));
 if(i===4)req.push(check(count('castle'),'Royal Castle'),check(inhabitedSettlements().length>=2,'2 inhabited settlements'),check(guards>=5,guards+' / 5 defenders'));
 if(i===5)req.push(check(count('palace'),'Royal Palace'),check(inhabitedSettlements().length>=4,'4 inhabited settlements'),check(S.workers.some(w=>w.realm==='Nether'&&!!houseFor(w)),'Inhabited Nether outpost'),check(royalMonarch(),'Crowned monarch'));return req}
-window.proclaimRank=(automatic=false)=>{let g=kingdomState(),n=g.rank+1;if(n>=RANKS.length||!rankRequirements(n).every(r=>r.ok))return false;g.rank=n;g.monarchId=n>=4?'player':null;log('Blockshire is now a '+RANKS[n].name+'! You are '+playerTitle(n)+'.');saveGame(true);renderUI();if(n===1&&!automatic){closeModal();window.gameHUD?.hidePanels();toast('Village proclaimed · Across the River is ready');return true}if(!automatic)window.openKingdom();return true};
+window.proclaimRank=(automatic=false)=>{let g=kingdomState(),n=g.rank+1;if(n>=RANKS.length||!rankRequirements(n).every(r=>r.ok))return false;g.rank=n;g.monarchId=n>=4?'player':null;log('Blockshire is now a '+RANKS[n].name+'! You are '+playerTitle(n)+'.');saveGame(true);renderUI();if(n===1&&!automatic){closeModal();window.gameHUD?.hidePanels();toast(villageMineRequired()?'Village proclaimed · build your first mine':'Village proclaimed · Across the River is ready');return true}if(!automatic)window.openKingdom();return true};
 window.proclaimVillageFromQuest=()=>{
  if(kingdomState().rank!==0||!rankRequirements(1).every(r=>r.ok))return window.openKingdom();
  return window.proclaimRank()
@@ -4725,7 +4816,7 @@ function civicRankCard(){
  const summary=missing.map(r=>r.text).slice(0,2).join(' · ')+(missing.length>2?' · +'+(missing.length-2)+' more':'');
  return heading+'<p><b>Next: '+next.name+'</b></p>'+
   (missing.length?'<p class="muted">Still needed: '+escapeText(summary)+'</p><button class="gold" onclick="openKingdom()">Review '+next.name+' requirements</button>':
-   (rank===0?'<p class="good">Town Hall ready · proclaim your Village to begin Across the River.</p>':'')+
+   (rank===0?'<p class="good">Town Hall ready · proclaim your Village to begin the mine and river quests.</p>':'')+
    '<button class="'+(rank===0?'rank-ready-action':'gold')+'" onclick="proclaimRank()">Proclaim '+next.name+'</button> <button onclick="openKingdom()">View ranks</button>')+'</div>';
 }
 function civicGovernanceActions(m){
@@ -7700,7 +7791,7 @@ function initPlayerControls(){
 }
 
 function loadingStage(text,percent){let status=$('loadingStatus'),bar=$('loadingProgress');if(status)status.textContent=text;if(bar)bar.style.width=percent+'%'}
-async function boot(){loadingStage('Reading your saved settlement…',18);await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));initPlayerControls();migrateAutomaticBuilders();$('toast').hidden=true;$('toast').textContent='';S.diagnosticLog=Array.isArray(S.diagnosticLog)?S.diagnosticLog.slice(-300):[];migrateMayorSigns();worldBounds();if(S.townPosition)home();for(let w of S.workers){cancelHerd(w);clearLeisure(w);delete w.idleUntil;delete w.buildLastMove;delete w.dropChoice;delete w.dropRetry}hd=qualityMode!=='Low';$('quality').textContent=graphicsLabel();syncHousing();syncJobs();governance();S.workers.forEach(w=>{ensureIdentity(w);clearWorkerRoute(w);delete w.jobFailures;delete w.jobRetryAt;delete w.waitReason;delete w.idleGoal;delete w.idleUntil;delete w.buildApproach;delete w.buildRouteRevision});if(S.trader)ensureIdentity(S.trader);migrateClearing();lifeInit();riverStoryState();queueRiverSurvey();let returnReport=settleOffline();saveGame(true);loadingStage('Preparing villagers and interface…',48);renderTabs();renderUI();await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));loadingStage('Building terrain and starting graphics…',75);await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));try{const started=await tryGPU(true);if(!started){loadingStage('Starting compatibility graphics…',95);const next=makeSoftware();try{primeRenderer(next);switchRenderer(next)}catch(e){next.surface?.remove();throw e}if(!new URLSearchParams(location.search).has('cpu'))showRenderNotice('Compatibility graphics · click FPS for details')}loadingStage('Your settlement is ready',100)}catch(e){console.error(e);$('fatal').style.display='block';$('fatalText').textContent=e.message;return}last=performance.now();requestAnimationFrame(frame);if(document.hidden)visibilityChanged();S.tutorialIntroduced=true;if(shouldShowOfflineRecap(returnReport))window.openLifeReturn();else if(!S.progression.guideWelcome&&!S.progression.tutorialDismissed&&S.day===1&&S.elapsed<1&&!S.harvest)tutorialWelcome()};
+async function boot(){loadingStage('Reading your saved settlement…',18);await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));initPlayerControls();migrateAutomaticBuilders();$('toast').hidden=true;$('toast').textContent='';S.diagnosticLog=Array.isArray(S.diagnosticLog)?S.diagnosticLog.slice(-300):[];migrateMayorSigns();worldBounds();if(S.townPosition)home();for(let w of S.workers){cancelHerd(w);clearLeisure(w);delete w.idleUntil;delete w.buildLastMove;delete w.dropChoice;delete w.dropRetry}hd=qualityMode!=='Low';$('quality').textContent=graphicsLabel();syncHousing();syncJobs();governance();S.workers.forEach(w=>{ensureIdentity(w);clearWorkerRoute(w);delete w.jobFailures;delete w.jobRetryAt;delete w.waitReason;delete w.idleGoal;delete w.idleUntil;delete w.buildApproach;delete w.buildRouteRevision});if(S.trader)ensureIdentity(S.trader);migrateClearing();lifeInit();riverStoryState();villageMineStory();queueRiverSurvey();let returnReport=settleOffline();saveGame(true);loadingStage('Preparing villagers and interface…',48);renderTabs();renderUI();await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));loadingStage('Building terrain and starting graphics…',75);await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));try{const started=await tryGPU(true);if(!started){loadingStage('Starting compatibility graphics…',95);const next=makeSoftware();try{primeRenderer(next);switchRenderer(next)}catch(e){next.surface?.remove();throw e}if(!new URLSearchParams(location.search).has('cpu'))showRenderNotice('Compatibility graphics · click FPS for details')}loadingStage('Your settlement is ready',100)}catch(e){console.error(e);$('fatal').style.display='block';$('fatalText').textContent=e.message;return}last=performance.now();requestAnimationFrame(frame);if(document.hidden)visibilityChanged();S.tutorialIntroduced=true;if(shouldShowOfflineRecap(returnReport))window.openLifeReturn();else if(!S.progression.guideWelcome&&!S.progression.tutorialDismissed&&S.day===1&&S.elapsed<1&&!S.harvest)tutorialWelcome()};
 // First two buildings of each type stay affordable; expansion gradually increases marginal cost.
 function constructionMultiplier(count){return Math.min(2.5,1+Math.max(0,count-1)*.10)}
 function baseConstructionCost(type){return specs[type].baseCost||specs[type].cost}
@@ -7818,7 +7909,7 @@ function riverStoryComplete(){
  return !!(d?.restored||d?.dismantled||state.grandfathered||state.terrainRecovery)
 }
 function riverRuin(){return discoveries().find(d=>d.riverRuin===true&&d.realm==='Overworld')}
-function newRiverWorkUnlocked(){return !!globalCivic()&&kingdomState().rank>=1}
+function newRiverWorkUnlocked(){return !!globalCivic()&&kingdomState().rank>=1&&!villageMineRequired()}
 function waterCrossed(origin,route){
  let last=origin;
  for(const p of route||[]){
@@ -7982,7 +8073,7 @@ function actionableRuin(id){return discoveries().find(d=>d.id===id&&d.realm===R(
 function ruinInspect(d){
  const title=lifeLandmark(d),args=escapeText(JSON.stringify(d.id));
  if(d.restored)return '<div class="inspect-kicker">RESTORED LANDMARK</div><b>'+title+'</b><p>Restored by your builders. The old stonework is now a permanent landmark.</p>'+(d.landmark===3?'<button onclick="viewRuinLookout('+args+')">View from the lookout</button>':'');
- if(d.riverRuin&&!d.work&&!newRiverWorkUnlocked())return '<div class="inspect-kicker">RUINED WATCHTOWER</div><b>'+title+'</b><p>A ruined watchtower across the river. '+(globalCivic()?'Proclaim your Village to begin this quest.':'Complete your Town Hall and proclaim your Village to begin this quest.')+'</p>';
+ if(d.riverRuin&&!d.work&&!newRiverWorkUnlocked())return '<div class="inspect-kicker">RUINED WATCHTOWER</div><b>'+title+'</b><p>A ruined watchtower across the river. '+(globalCivic()?(kingdomState().rank>=1?'Finish your village mine to begin this quest.':'Proclaim your Village to begin this quest.'):'Complete your Town Hall and proclaim your Village to begin this quest.')+'</p>';
  const access=ruinAccess(d);
  if(d.work){
   const active=ruinCrew(d),verb=d.work.kind==='restore'?'Restoration':'Dismantling';
@@ -8069,7 +8160,7 @@ window.openRiverRuinQuest=()=>{
  if(R()!=='Overworld'){modal('<h1>Across the River</h1><p>Return to the Overworld to reach the ruined watchtower.</p>');return}
  const d=riverRuin();
  if(d?.dismantled||d?.restored){modal('<h1>Across the River · Complete</h1><p>You '+(d.restored?'restored the old watchtower.':'dismantled the old watchtower and recovered its materials.')+'</p>');return}
- if(!newRiverWorkUnlocked()&&!d?.work){modal('<h1>Across the River</h1><p>'+(globalCivic()?'Proclaim your Village to begin this quest.':'Complete your Town Hall and proclaim your Village to begin this quest.')+'</p>');return}
+ if(!newRiverWorkUnlocked()&&!d?.work){modal('<h1>Across the River</h1><p>'+(globalCivic()?(kingdomState().rank>=1?'Finish your village mine to begin this quest.':'Proclaim your Village to begin this quest.'):'Complete your Town Hall and proclaim your Village to begin this quest.')+'</p>');return}
  if(!d&&riverStoryState().terrainRecovery){modal('<h1>Across the River · Recovered</h1><p>There was no safe site in this settlement’s current layout. Your story can continue, and a ruin can still appear if a suitable crossing becomes available.</p>');return}
  const steps=d=>{
   if(!d)return riverSurveySettled()?'No safe river crossing and ruin site in this settlement layout.':'Surveying the riverbanks…';

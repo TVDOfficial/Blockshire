@@ -49,7 +49,9 @@ async function stage(p,old=false){
    {id:803,type:'farm',realm:'Overworld',x:4.5,z:1.5,rotation:0,hp:100,progress:1,level:old?3:1}
   ];
   S.owned.Overworld=['0,0','1,0','0,1'];
-  S.riverStory={revision:1,grandfathered:true};
+  S.riverStory={revision:2,grandfathered:true};
+  // Start this focused upgrades fixture after the prior Village Mine lesson.
+  S.mineStory={revision:1,grandfathered:old,completed:!old};
   S.realmGovernment={rank:old?2:1};
   S.progression={chapter:old?2:1,goals:Object.fromEntries(chapterGoals.map(q=>[q.id,true])),guideWelcome:true,tutorialDismissed:true,scoutGuideDone:true};
   navRevision++;renderUI();saveGame(true)

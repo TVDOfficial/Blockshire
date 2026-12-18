@@ -84,7 +84,7 @@ for(const mobile of [false,true])test('Town Hall to real Adviser appointment and
  await act(p.locator('button.build-shortcut').filter({hasText:'Town Hall'}));
  await p.getByText('Next: Village',{exact:true}).waitFor();
  await act(p.locator('#selection [onclick="proclaimRank()"]:visible').first());
- assert(await p.evaluate(()=>kingdomState().rank===1&&!electedMayor()&&activeQuest()?.id==='riverRuin'));
+ assert(await p.evaluate(()=>kingdomState().rank===1&&!electedMayor()&&activeQuest()?.id==='villageMine'));
  const tracker=questButton(p,'tracker');
  assert.deepEqual(await p.evaluate(()=>[assistantQuestReady(),assistantQuestNew(),storageQuestPending(),questTrackerHidden]),[true,true,false,false]);
  await p.evaluate(()=>{window.gameHUD.dismiss();renderUI()});
