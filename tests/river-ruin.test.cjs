@@ -317,6 +317,52 @@ for(const mobile of [false,true])test('Ruin choices survive rechecks and queued 
  assert.deepEqual(errors,[]);
 });
 
+test('An ordinary arch beyond the river uses a reachable work spot on the Builder’s bank',async t=>{
+ const {p,errors}=await launch(t);
+ await p.waitForFunction(()=>!!riverRuin());
+ const proof=await p.evaluate(()=>{
+  S.owned.Overworld=['0,0','0,1'];S.r.wood=30;S.r.stone=40;S.time=12;
+  const nodes=makeNodes(R()),n=nodes.find(q=>q.type==='wood'&&Math.abs(q.x)<6&&q.z>river(q.x)+3&&q.z<20&&!wet(q.x,q.z));
+  for(const q of nodes)if(q!==n&&q.type!=='animals')permanentlyClear(q);
+  const d={id:'arch',landmark:1,claimed:true,realm:R(),plot:tile(n.x,n.z),x:n.x,z:n.z,name:'Arch',reward:{}};
+  S.discoveries.push(d);
+  const w=S.workers[0];setRole(w,'Builder');Object.assign(w,{x:d.x,z:d.z+4});navRevision++;
+  return [walkable(d.x,d.z),walkable(w.x,w.z),own(d.x,d.z),S.roads.length]
+ });
+ assert.deepEqual(proof,[false,true,true,0]);
+ const settled=async()=>{
+  await p.waitForFunction(()=>ruinAccess(actionableRuin('arch'))!=='checking',null,{timeout:16000});
+  return p.evaluate(()=>ruinAccess(actionableRuin('arch')))
+ };
+ assert.equal(await settled(),'ready');
+ await p.evaluate(()=>{
+  const d=actionableRuin('arch');
+  for(let i=-2;i<=2;i++)for(let j=-2;j<=2;j++)if(Math.max(Math.abs(i),Math.abs(j))===2)
+   S.buildings.push({id:S.seq++,realm:R(),type:'wall',x:d.x+i,z:d.z+j,progress:1,hp:100});
+  navRevision++
+ });
+ assert.equal(await settled(),'blocked');
+ await p.evaluate(()=>{S.buildings=S.buildings.filter(b=>b.type!=='wall');navRevision++});
+ assert.equal(await settled(),'ready');
+ await p.evaluate(()=>window.focusDiscovery('arch'));
+ await p.getByRole('button',{name:'Restore ruin',exact:true}).click();
+ await p.locator('input[name=ruinCrew]').check();await p.getByRole('button',{name:'Assign builders'}).click();
+ const result=await p.evaluate(async()=>{
+  const d=actionableRuin('arch'),w=S.workers[0];let worked=false;
+  for(let i=0;i<400&&!d.restored;i++){
+   S.elapsed+=.1;workerTick(w,.1);
+   if(d.work?.progress>0){
+    if(!walkable(w.x,w.z)||dist2(w,d)>1.4||wet(w.x,w.z))throw Error('Unsafe work spot');
+    worked=true
+   }
+   if(i%5===0)await new Promise(r=>setTimeout(r,15));
+  }
+  return [worked,!!d.restored,S.roads.length]
+ });
+ assert.deepEqual(result,[true,true,0]);
+ assert.deepEqual(errors,[]);
+});
+
 test('Old generic ruin cannot bypass access, and cancelling releases crew and returns funds once',async t=>{
  const {p,errors}=await launch(t);
  p.setDefaultTimeout(8000);

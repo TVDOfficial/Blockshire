@@ -8584,13 +8584,41 @@ function riverOutsideLength(from,route){
  }
  return outside
 }
-function ruinAccess(d,from=d?.riverRuin?riverTownApproach():townLocal(0,2.6)){
+// Keep one verified start while a villager moves a short, unobstructed distance.
+function ruinRouteStart(w){
+ let from=ruinDispatchStarts.get(w);
+ if(!from||dist2(w,from)>2||!directManualPath(w,from)){
+  from={x:w.x,z:w.z,role:'Builder'};ruinDispatchStarts.set(w,from)
+ }
+ return from
+}
+function localRuinApproach(d,from){
+ if(d.realm!==R()||!own(d.x,d.z)||wet(d.x,d.z)||blocked(d.x,d.z))return {status:'blocked'};
+ const starts=from?[from]:localAdults().filter(w=>trainedBuilder(w)&&builderFree(w)&&!primaryGuard(w)&&
+  (!assignedRuin(w)||d.work?.crew.includes(w.id))).map(ruinRouteStart);
+ if(!starts.length)starts.push(riverTownApproach());
+ // A tree or rock can occupy the centre of the arch. Work only on its own dry, claimed side.
+ const spots=[[0,0],...PATH_WORK_STEPS].map(([dx,dz])=>({x:d.x+dx,z:d.z+dz})).filter(p=>
+  own(p.x,p.z)&&!wet(p.x,p.z)&&walkable(p.x,p.z)&&Math.abs(ground(p.x,p.z)-ground(d.x,d.z))<=1.05);
+ let pending=false;
+ for(const start of starts){
+  if(!start||!walkable(start.x,start.z))continue;
+  for(const p of spots){
+   const t=requestLandRoute(start,p,true);
+   if(!t?.done){pending=true;break}
+   if(t.result?.final&&dist2(t.result.route.at(-1)||start,p)<.22)return {status:'ready',p}
+  }
+ }
+ return {status:pending?'checking':'blocked'}
+}
+function ruinAccess(d,from=d?.riverRuin?riverTownApproach():null){
+ if(d&&!d.riverRuin)return localRuinApproach(d,from).status;
  if(!from||!d||d.realm!==R()||wet(d.x,d.z)||blocked(d.x,d.z)||!walkable(d.x,d.z))return 'blocked';
- const to={x:d.x,z:d.z},route=requestLandRoute(from,to,d.riverRuin?62:false);
+ const to={x:d.x,z:d.z},route=requestLandRoute(from,to,62);
  if(!route?.done)return 'checking';
  const steps=route.result?.route;
  if(!route.result?.final||dist2(steps?.at(-1)||from,to)>.27)return 'blocked';
- if(!d.riverRuin||from?.role==='Builder')return 'ready';
+ if(from?.role==='Builder')return 'ready';
  if(!waterCrossed(from,steps))return 'blocked';
  return riverOutsideLength(from,steps)>MAX_RUIN_OUTSIDE+.5?'far':'ready'
 }
@@ -8614,12 +8642,7 @@ function dispatchRuinWork(d){
   !(w.role==='Archer'&&activeHostiles())&&!(w.role==='Firefighter'&&buildings().some(b=>b.hp>0&&b.fire>0)));
  crew.sort((a,b)=>Number(primaryBuilder(b))-Number(primaryBuilder(a))||dist2(a,d)-dist2(b,d));
  for(const w of crew){
-  // Allow ordinary movement while the worker verifies a route from this villager.
-  let from=ruinDispatchStarts.get(w);
-  if(!from||dist2(w,from)>2||!directManualPath(w,from)){
-   from={x:w.x,z:w.z,role:'Builder'};ruinDispatchStarts.set(w,from)
-  }
-  if(ruinAccess(d,from)!=='ready')continue;
+  if(ruinAccess(d,ruinRouteStart(w))!=='ready')continue;
   if(!workingBuilder(w)&&!switchBackup(w,'Builder',primaryBuilder(w)))continue;
   clearBuildJob(w);order.crew=[w.id];return true
  }
@@ -8698,8 +8721,9 @@ window.cancelRuinWork=id=>{
 };
 function ruinBuilderTick(w,dt){
  const d=discoveries().find(d=>d.realm===R()&&d.work?.crew?.includes(w.id));if(!d||!ruinWorkerAvailable(w))return false;
- if(ruinAccess(d)!=='ready'){w.waitReason='Ruin work paused · walking access blocked';return true}
- if(dist2(w,d)>.58){w.waitReason='Walking to the ruin';walk(w,d,dt,false,d.riverRuin?62:false);return true}
+ const approach=d.riverRuin?{status:ruinAccess(d),p:d}:localRuinApproach(d,ruinRouteStart(w));
+ if(approach.status!=='ready'){w.waitReason=approach.status==='checking'?'Checking the walking route':'Ruin work paused · walking access blocked';return true}
+ if(dist2(w,approach.p)>(d.riverRuin?.58:.36)){w.waitReason='Walking to the ruin';walk(w,approach.p,dt,false,d.riverRuin?62:true);return true}
  const order=d.work;w.waitReason=order.kind==='restore'?'Restoring the ruin':'Dismantling the ruin';w.workingAt=S.elapsed;
  order.progress=Math.min(1,order.progress+dt/RUIN_WORK_SECONDS);
  if(order.progress<1)return true;
