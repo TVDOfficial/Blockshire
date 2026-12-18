@@ -344,3 +344,5 @@ html.unified-hud.phone-shell{
 #questGuide .quest-optional-notice .quest-storage-offer span:first-child{min-width:0;overflow-wrap:anywhere}
 #questGuide .quest-optional-dismiss{margin:0;min-width:44px;min-height:44px}
 body[data-hud-panel]:not([data-hud-panel="none"]) #questGuide .quest-optional-notice{display:none!important}
+
+.audio-track-row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;margin:8px 0}.audio-track-row p{margin:0;overflow-wrap:anywhere}#audioSettingsPanel .audio-track-row button{min-height:44px}

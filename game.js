@@ -2176,7 +2176,7 @@ function audioControls(expanded=false,heading=true){
  const volume=(key,label)=>`<label class="audio-volume" for="${key}Volume"><span>${label}</span><output id="${key}Value" for="${key}Volume">${c[key+'Volume']}%</output><input type="range" id="${key}Volume" min="0" max="100" value="${c[key+'Volume']}" aria-label="${label}" aria-valuetext="${c[key+'Volume']}%" oninput="setAudioVolume('${key}Volume',this.value)"></label>`;
  return `<section id="audioSettingsPanel" class="sound-settings"${heading?' aria-labelledby="soundHeading"':' aria-label="Audio preferences"'}>${heading?'<h2 id="soundHeading">Audio</h2>':''}
   <div class="audio-choices">${toggle('music','Music')}${toggle('effects','Sound effects')}</div>
-  <details class="sound-levels"${expanded?' open':''}><summary>Volume &amp; test sound</summary><div class="sound-levels-body">
+  <div class="audio-track-row"><p class="muted" role="status" aria-live="polite">Track: <b id="currentMusicTrack">${escapeText((audio.track||'')+(audio.trackFailed?' · unavailable':''))}</b></p><button type="button" onclick="BlockshireAudio.nextTrack()"${audio.available?'':' disabled'}>Next track</button></div><details class="sound-levels"${expanded?' open':''}><summary>Volume &amp; test sound</summary><div class="sound-levels-body">
    ${volume('music','Music volume')}${volume('effects','Sound effects volume')}
    <div class="sound-level-actions"><button type="button" id="previewSound" onclick="BlockshireAudio.sound('preview')"${c.effects&&c.effectsVolume>0?'':' disabled'}>Test sound</button><button type="button" onclick="resetAudioPreferences()">Reset audio defaults</button></div>
    <p class="muted">${audio.available?'Changes save on this device. The game is silent in a hidden tab.':'This browser does not support Web Audio.'}</p>
@@ -2201,7 +2201,7 @@ function syncAudioControls(c,kind){
  }
  const test=$('previewSound');if(test)test.disabled=!c.effects||c.effectsVolume<=0;
 }
-window.audioSettings=audioSettings;
+window.addEventListener('blockshiremusicchange',()=>{const current=$('currentMusicTrack'),audio=window.BlockshireAudio;if(current&&audio)current.textContent=audio.track+(audio.trackFailed?' · unavailable':'')});window.audioSettings=audioSettings;
 window.toggleAudio=key=>{
  const audio=window.BlockshireAudio;if(!audio||!['music','effects'].includes(key))return;
  audio.set(key,!audio.settings[key]);syncAudioControls(audio.settings,key);
