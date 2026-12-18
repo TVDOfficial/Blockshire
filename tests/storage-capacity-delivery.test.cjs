@@ -96,3 +96,86 @@ test('parallel arrivals do not overfill; protected and inaccessible loads are re
  A.equal(result.protectedDone,false);A.deepEqual(result.protectedCargo,{stone:2,iron:1});
  A.equal(result.manualDone,false);A.deepEqual(result.manualCargo,{food:3});A.deepEqual(o.errors,[]);
 });
+
+test('phone storage demolition previews exact losses, refuses stale figures, and confirms once',{timeout:45000},async t=>{
+ const o=await boot(t,real),p=o.page;
+ const initial=await p.evaluate(()=>{
+  speed=0;
+  for(const k of Object.keys(S.r))if(storedResource(k))S.r[k]=0;
+  const cap=storageCapacity();S.r.wood=11;S.r.stone=cap+9;
+  const b={id:999,type:'storage',x:0,z:0,hp:100,progress:1,realm:R(),level:1};S.buildings.push(b);
+  selectBuilding(b.id);return {cap,wood:S.r.wood,stone:S.r.stone};
+ });
+ const selector=p.getByRole('button',{name:'Demolish',exact:true});
+ await selector.tap();let dialog=p.getByRole('dialog');
+ A.match(await dialog.innerText(),/Wood × 11/);A.match(await dialog.innerText(),/Stone × 9/);
+ await dialog.getByRole('button',{name:'Cancel',exact:true}).tap();
+ A.deepEqual(await p.evaluate(()=>({exists:S.buildings.some(b=>b.id===999),wood:S.r.wood,stone:S.r.stone})),{exists:true,wood:11,stone:initial.stone});
+ await p.evaluate(()=>selectBuilding(999));await selector.tap();
+ await p.evaluate(()=>{S.r.stone++});
+ await dialog.getByRole('button',{name:'Confirm',exact:true}).tap();
+ A.match(await dialog.innerText(),/numbers changed/i);A.match(await dialog.innerText(),/Stone × 10/);
+ A.equal(await p.evaluate(()=>S.buildings.some(b=>b.id===999)),true);
+ await dialog.getByRole('button',{name:'Confirm',exact:true}).tap();
+ A.deepEqual(await p.evaluate(()=>{window.confirmStorageRemoval();return {exists:S.buildings.some(b=>b.id===999),used:storageUsed(),wood:S.r.wood,stone:S.r.stone}}),{exists:false,used:initial.cap,wood:0,stone:initial.cap});
+ A.deepEqual(o.errors,[]);
+});
+test('desktop cancellation shows exact unrefunded construction costs, not false stock loss',{timeout:45000},async t=>{
+ const o=await boot(t,real,{viewport:{width:1200,height:780}}),p=o.page;
+ const old=await p.evaluate(()=>{
+  speed=0;for(const k of Object.keys(S.r))if(storedResource(k))S.r[k]=0;
+  const b={id:999,type:'storage',x:0,z:0,hp:100,progress:.5,realm:R(),level:1,paidCost:{wood:18,stone:5}};S.buildings.push(b);selectBuilding(b.id);return storageCapacity();
+ });
+ await p.getByRole('button',{name:'Cancel construction',exact:true}).click();
+ const dialog=p.getByRole('dialog'),copy=await dialog.innerText();
+ A.match(copy,/No stored supplies will be lost/);A.match(copy,/Wood × 9/);A.match(copy,/Stone × 2/);A.match(copy,/Stone × 3/);
+ await dialog.getByRole('button',{name:'Confirm',exact:true}).click();
+ A.deepEqual(await p.evaluate(()=>[S.buildings.some(b=>b.id===999),storageCapacity(),S.r.wood,S.r.stone]),[false,old,9,2]);
+ A.deepEqual(o.errors,[]);
+});
+
+for(const phone of [false,true])test('storage deliveries use real rotated front approaches and can reach a bay · '+(phone?'touch':'desktop'),{timeout:45000},async t=>{
+ const o=await boot(t,real,phone?undefined:{viewport:{width:1200,height:780}}),p=o.page;
+ const setup=await p.evaluate(()=>{
+  speed=0;S.time=10;S.events=[];
+  const w=S.workers.find(w=>w.id===2);const depot={id:999,type:'storage',x:0,z:0,hp:100,progress:1,level:1,realm:R(),rotation:0};
+  const fixtures=[];
+  for(let rot=0;rot<4;rot++){
+   depot.rotation=rot;
+   let site=null;
+   for(let x=-8;x<=8&&!site;x++)for(let z=-8;z<=8&&!site;z++){
+    if(canBuild(depot.type,x,z))continue;
+    Object.assign(depot,{x,z});S.buildings.push(depot);navRevision++;
+    const slots=depotFrontApproaches(depot);
+    if(slots.length===3&&slots.every(a=>{
+     const f=buildingEntrance(depot,.68);
+     return Math.hypot(a.x-f.x,a.z-f.z)<=.66&&a.front;
+    })){
+     // Start a short, legal walk outward from the center bay.
+     const front=slots[0],s=buildingEntrance(depot,2.2);
+     if(walkable(s.x,s.z)&&segmentClear(s.x,s.z,front.x,front.z))site={x,z,rot,slots,start:s}
+    }
+    S.buildings.pop();navRevision++;
+   }
+   if(!site)throw new Error('could not find a clear four-way fixture at rotation '+rot);
+   fixtures.push(site);
+  }
+  const chosen=fixtures[2];Object.assign(depot,{x:chosen.x,z:chosen.z,rotation:chosen.rot});S.buildings.push(depot);navRevision++;
+  const candidates=storageSites({...w,...chosen.start,carry:{food:6}}).filter(a=>a.depot===depot.id);
+  const blocked=walkable;walkable=(x,z,...rest)=>chosen.slots.some(q=>Math.hypot(x-q.x,z-q.z)<.1)?false:blocked(x,z,...rest);
+  let noSide;try{noSide=storageSites({...w,...chosen.start,carry:{food:6}}).every(a=>a.depot!==depot.id)}finally{walkable=blocked}
+  S.workers=[w];delete w.manualOrder;delete w.clearOrder;delete w.sleepState;clearWorkerRoute(w);
+  Object.assign(w,{...chosen.start,role:'Farmer',primaryRole:'Farmer',phase:'return',carry:{food:6},walkDistance:0});
+  let before=S.r.food;
+  return {before,noSide,start:chosen.start,candidates,fixtures:fixtures.map(a=>a.slots.length)};
+ });
+ A.deepEqual(setup.fixtures,[3,3,3,3]);A.equal(setup.noSide,true);A.equal(setup.candidates.length,3);
+ const play=p.locator('button[data-speed="1"]').filter({visible:true}).first();
+ if(phone)await play.tap();else await play.click();
+ await p.waitForFunction(()=>S.diagnosticLog?.some(e=>e.message==='Delivery completed'&&e.data?.worker===2),null,{timeout:21000});
+ const actual=await p.evaluate(()=>{const w=S.workers[0],e=S.diagnosticLog.find(e=>e.message==='Delivery completed'&&e.data?.worker===2);
+  return {x:w.x,z:w.z,cargo:w.carry,distance:w.walkDistance,storage:e.data.storage,food:S.r.food}});
+ A.equal(actual.storage,'Storage');A.equal(actual.cargo,null);A.equal(actual.food,setup.before+6);A.ok(actual.distance>1);
+ A.ok(setup.candidates.some(a=>Math.hypot(a.x-actual.x,a.z-actual.z)<.6));
+ A.deepEqual(o.errors,[]);
+});
