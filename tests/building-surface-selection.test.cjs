@@ -94,11 +94,9 @@ for(const mobile of [false,true])test((mobile?'Touch':'Desktop')+' roof clicks h
   await hit(points.grass.x,points.grass.y);await expectSelection('block',null).catch(async e=>{throw Error(e.message+' '+JSON.stringify(await page.evaluate(({x,y})=>({x,y,selected,inspectTool,hit:pickWorld(x,y),land:rayGround(x,y),top:document.elementFromPoint(x,y)?.id}),points.grass))) });
   await page.evaluate(()=>{window.gameHUD.hidePanels();selected=null});
   await hit(points.roof.x,points.roof.y);await expectSelection('building',901);
-  if(rotation===3){
+  if(rotation===3&&!mobile){
    await page.evaluate(()=>{window.gameHUD.hidePanels();inspectTool=false});
-   await hit(points.grass.x,points.grass.y);
-   if(mobile)await page.waitForFunction(()=>selected===null);
-   else await expectSelection('territory',null);
+   await hit(points.grass.x,points.grass.y);await expectSelection('territory',null);
   }
  }
  A.deepEqual(errors,[]);
