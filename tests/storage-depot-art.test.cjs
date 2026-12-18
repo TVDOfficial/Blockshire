@@ -53,17 +53,25 @@ test('Storage has a clear loading bay at every rotation and reads differently fr
    const before=JSON.stringify(b),gy=foundationHeight(b.x,b.z,specs.storage.size);
    const mesh=batches(()=>modelBuilding(b));
    const anchor=buildingEntrance(b,.68),yaw=turn*Math.PI/2;
-   let outside=0,block=0,catches=0;
+   let outside=0,block=0,catches=0,inward=[0,0],wrongFacing=0;
    for(let i=0;i<mesh.length;i+=9){
     const x=mesh[i]-b.x,z=mesh[i+2]-b.z,y=mesh[i+1]-gy;
     const lateral=x*Math.cos(yaw)-z*Math.sin(yaw),forward=x*Math.sin(yaw)+z*Math.cos(yaw);
     if(Math.abs(lateral)>2.0001||Math.abs(forward)>2.0001)outside++;
-    if((Math.abs(lateral)<.78&&forward>.80||Math.abs(lateral)<.47&&forward> -1.4)&&y>.25&&y<1.55)block++;
-    if(color('#e6bc6d').every((n,j)=>Math.abs(n-mesh[i+6+j])<1e-5))catches++;
+    if((Math.abs(lateral)<.78&&forward>.80||Math.abs(lateral)<.80&&forward> -1.4)&&y>.25&&y<1.55)block++;
+    if(color('#e6bc6d').every((n,j)=>Math.abs(n-mesh[i+6+j])<1e-5)){
+     catches++;
+     const nx=mesh[i+3],nz=mesh[i+5],nLateral=nx*Math.cos(yaw)-nz*Math.sin(yaw);
+     if(Math.abs(lateral)<.882){
+      if(Math.sign(lateral)*nLateral<-.999)inward[lateral<0?0:1]++;
+      else if(Math.abs(nLateral)>.999)wrongFacing++;
+     }
+    }
    }
-   samples.push({level,turn,catches,verts:mesh.length/9,untouched:JSON.stringify(b)===before,anchor:[anchor.x-b.x,anchor.z-b.z],outside,block});
+   samples.push({level,turn,catches,inward,wrongFacing,verts:mesh.length/9,untouched:JSON.stringify(b)===before,anchor:[anchor.x-b.x,anchor.z-b.z],outside,block});
   }
   Object.assign(b,{rotation:0,level:1});S.buildings=[b,big];S.time=13;selected=null;
+  S.townPosition={x:-5,z:-5,rotation:0};for(const w of S.workers){w.x=-6;w.z=-6}
   target=[2,.55,2.4];az=.22;el=.35;distance=12.5;objectsDirty=true;lastDynamic=0;
   return {samples,warehouse:batches(()=>modelBuilding(big)).length/9};
  });
@@ -71,6 +79,8 @@ test('Storage has a clear loading bay at every rotation and reads differently fr
   assert.equal(result.outside,0,JSON.stringify(result));
   assert.equal(result.block,0,JSON.stringify(result));
   assert.equal(result.catches/36,2*result.level,'each chest has one brass catch');
+  assert.equal(result.wrongFacing,0);
+  assert.deepEqual(result.inward,[6*result.level,6*result.level],'outermost latch face on both sides points into the aisle');
   assert(result.untouched && result.verts < 2400,JSON.stringify(result));
   assert(Math.abs(Math.hypot(...result.anchor)-2.68)<1e-8);
  }

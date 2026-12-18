@@ -4229,13 +4229,15 @@ function civicInspector(){let b=civicCore(),cost=civicCost(b),m=electedMayor(),l
 window.openTownStorage=()=>{revealInspector();selected={kind:'chest',id:'camp'};renderUI()};
 // Static closed chest for the depot: the camp chest's proportions, lid, and
 // brass catch without duplicating the hollow interior or moving hinge geometry.
-function storageDisplayChest(beam,x,y,z,wood){
- const face=z+.238;
- beam(x,y,z,.65,.365,.476,wood,'#b67e49');
- beam(x,y+.342,z,.684,.024,.500,'#593e29');
- beam(x,y+.365,z,.705,.143,.520,'#a97544','#c59658');
- beam(x,y+.265,face+.026,.142,.172,.043,'#493e30');
- beam(x,y+.300,face+.052,.076,.091,.021,'#e6bc6d');
+function storageDisplayChest(beam,side,y,z,wood){
+ const wallChest=(a,h,d,w,height,depth,...colors)=>
+  beam(side*(1.174-d),h,z+a,depth,height,w,...colors);
+ // The local front (+depth) always turns towards the centre aisle.
+ wallChest(0,y,0,.65,.365,.476,wood,'#b67e49');
+ wallChest(0,y+.342,0,.684,.024,.500,'#593e29');
+ wallChest(0,y+.365,0,.705,.143,.520,'#a97544','#c59658');
+ wallChest(0,y+.265,.264,.142,.172,.043,'#493e30');
+ wallChest(0,y+.300,.290,.076,.091,.021,'#e6bc6d');
 }
 function storageDepotModel(b){
  const {x,z}=b,lv=levelOf(b),wood='#806040',dark='#513b2c',trim='#ac895d',stone='#80827a';
@@ -4262,15 +4264,14 @@ function storageDepotModel(b){
  }
  beam(0,2.055,1.943,3.72,.105,.09,trim);
  beam(0,1.908,1.199,.65,.125,.080,trim);
- // Keep the raised shelves to the sides, letting the back row be seen
- // above the floor chests without narrowing the central loading passage.
- for(const q of [-1,1]){
-  const a=q*.861;
-  storageDisplayChest(beam,a,.178,.42,q<0?'#98663b':'#8c5c35');
-  if(lv>1){
-   beam(a,.689,lv===3?-.30:-.805,.755,.092,lv===3?1.55:.68,dark);
-   storageDisplayChest(beam,a,.781,-.805,'#98663b');
-   if(lv===3)storageDisplayChest(beam,a,.781,.205,'#8c5c35');
+ // Three non-overlapping bays per wall leave space over every lid.
+ // The upper-tier platform is backed by the wall, not stacked on another chest.
+ for(const side of [-1,1]){
+  storageDisplayChest(beam,side,.175,.39,'#98663b');
+  if(lv>=2)storageDisplayChest(beam,side,.175,-.360,'#8c5c35');
+  if(lv>=3){
+   beam(side*1.194,.39,-1.108,.548,.114,.742,dark);
+   storageDisplayChest(beam,side,.504,-1.108,'#98663b');
   }
  }
  if(lv===3){
