@@ -57,14 +57,13 @@ for(const mobile of [false,true])test('existing loads fully unload at the depot 
   S.r.food=24;S.r.wood=woodCap+overage;
   const w=S.workers[0];Object.assign(w,{x:front.x,z:front.z,role:'Woodcutter',primaryRole:'Woodcutter',phase:'return',carry:{wood:7,food:6}});
   saveGame(true);
-  return {woodCap,overage}
+  return {woodCap,overage,countBefore:S.harvest}
  });
  await p.reload({waitUntil:'domcontentloaded'});await p.locator('#loading.hidden').waitFor({state:'attached'});
  await p.evaluate(()=>{speed=0;closeModal()});
- const out=await p.evaluate(async()=>{
+ const out=await p.evaluate(async countBefore=>{
   const w=S.workers[0];
   async function step(stop,ticks=600){for(let i=0;i<ticks&&!stop();i++){S.elapsed+=.06;workerTick(w,.06);if(i%4===0)await new Promise(r=>setTimeout(r,0))}}
-  const countBefore=S.harvest;
   await step(()=>!w.carry);
   const end={cargo:w.carry,wood:S.r.wood,food:S.r.food};
   const bonusFromReward=storeResource('wood',2);const noNewWood=storageIntakeFree('wood')===0;
@@ -72,7 +71,7 @@ for(const mobile of [false,true])test('existing loads fully unload at the depot 
   const stoneRoom=storageIntakeFree('stone');const coin=storeResource('gold',3);
   await step(()=>false,30);renderUI();
   return {bonusFromReward,noNewWood,noFoodJob,end,after:S.harvest-countBefore,queuedReward:S.storageOverflow?.wood,stoneRoom,coin};
- });
+ },initial.countBefore);
  const wood=initial.woodCap+initial.overage+7;
  assert.deepEqual(out.end,{cargo:null,wood,food:30});
  assert.equal(out.bonusFromReward,0);assert.ok(out.noNewWood&&out.noFoodJob);assert.equal(out.queuedReward,2);
