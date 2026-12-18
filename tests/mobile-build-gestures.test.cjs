@@ -365,7 +365,8 @@ for(const [name,w,h] of [['portrait',390,844],['landscape',844,390]]){
 async function cameraGestureState(p){
  return p.evaluate(()=>({target:target.slice(),az,el,distance,reset:!$('resetTilt').hidden}));
 }
-const cameraPair=(w,h)=>[{x:Math.round(w*.34),y:Math.round(h*.46)},{x:Math.round(w*.52),y:Math.round(h*.46)}];
+// Start below the inline quest card on short landscape so both contacts hit the world.
+const cameraPair=(w,h)=>[.34,.52].map(x=>({x:Math.round(w*x),y:Math.round(h*(w>h?.58:.46))}));
 async function sameParallelPath(p,cdp,pair,lead,dx,dy,jitter=0){
  // Two native contacts often land and send their first movements separately.
  // Hold the mismatched position across multiple frames, as on a busy device.
@@ -384,7 +385,10 @@ async function sameParallelPath(p,cdp,pair,lead,dx,dy,jitter=0){
 for(const [name,w,h] of [['portrait',390,844],['landscape',844,390]]){
  test('slow staggered pitch remains a two-finger orbit in '+name,async t=>{
   const {page:p,cdp,errors}=await open(t,w,h,true,name==='landscape'?{reducedMotion:'reduce'}:{});
+  // With inline quest guidance expanded in short landscape, the old
+  // first contact hits the quest panel rather than the world.
   const pair=cameraPair(w,h),start=await cameraGestureState(p);
+  assert.equal(await p.evaluate(points=>points.every(q=>document.elementFromPoint(q.x,q.y)===canvas),pair),true,'both contacts must start on the world canvas');
   const reset=p.getByRole('button',{name:'Reset camera tilt',exact:true});
   assert.ok(!await reset.isVisible());
   if(name==='landscape')assert.ok(await p.evaluate(()=>matchMedia('(prefers-reduced-motion: reduce)').matches));

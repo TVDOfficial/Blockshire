@@ -236,7 +236,8 @@ for(const [name,width,height] of [['portrait quest',320,568],['landscape quest',
 test('Walk quest blueprint hands back to the touch placer and still requires confirmation',{timeout:65000},async t=>{
  const v=await start(t,{width:390,height:844,touch:true,seed:null}),p=v.page;
  await p.evaluate(()=>{
-  S.progression.goals.profession=S.progression.goals.resources=true;
+  // This fixture starts at the Cottage objective, after the obstacle lesson.
+  S.progression.goals.profession=S.progression.goals.resources=S.progression.goals.clearObstacle=true;
   S.harvest=true;S.r.wood=Math.max(S.r.wood,40);S.r.stone=Math.max(S.r.stone,20);renderUI()
  });
  await p.waitForFunction(()=>activeQuest()?.id==='cottage');
