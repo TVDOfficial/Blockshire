@@ -126,3 +126,41 @@ test('Older developed save does not replay eligible notices; open Storage remain
  assert.equal(await p.locator('[data-storage-quest="journal"]').count(),1);
  assert.deepEqual(errors,[]);
 });
+
+for(const profile of [{name:'desktop',w:1280,h:800},{name:'small phone',w:320,h:568,touch:true}])test('Expanded tracker Optional quests shortcut works on '+profile.name,async t=>{
+ const {p,errors}=await launch(t,!!profile.touch,{width:profile.w,height:profile.h});
+ const act=x=>profile.touch?x.tap():x.click();
+ const shortcut=p.locator('#questGuide').getByRole('button',{name:'Optional quests',exact:true});
+ const expand=p.getByRole('button',{name:'Expand current quest',exact:true});
+ if(await expand.isVisible())await act(expand);
+ assert.equal(await shortcut.count(),0);
+ await p.evaluate(()=>{
+  S.progression.goals.cottage=true;
+  S.progression.journal.villagePractice_storageSeen=true;
+  markVillagePractice('storageOffered');S.elapsed=150;renderUI();
+ });
+ await shortcut.waitFor();
+ const row=p.locator('#questGuide .quest-topline');
+ const journal=row.getByRole('button',{name:'Open quest journal'});
+ const rect=await shortcut.boundingBox(), journalRect=await journal.boundingBox(), rowRect=await row.boundingBox();
+ assert(rect.x>=rowRect.x&&rect.x+rect.width<=rowRect.x+rowRect.width,JSON.stringify({rect,rowRect}));
+ if(profile.touch){assert(rect.height>=44);assert(rect.y>=journalRect.y+journalRect.height-3)}
+ else assert(Math.abs(rect.y-journalRect.y)<6);
+ const before=await p.evaluate(()=>activeQuest().id);
+ await act(shortcut);
+ await p.getByRole('heading',{name:'Optional quests',exact:true}).waitFor();
+ const modal=p.locator('#modal');
+ const storage=modal.getByRole('button',{name:'Build Storage',exact:true});
+ assert(await storage.isVisible());
+ await act(storage);
+ await modal.getByRole('heading',{name:'Build Storage',exact:true}).waitFor();
+ assert.equal(await p.evaluate(()=>activeQuest().id),before);
+ await p.evaluate(()=>{closeModal();renderUI()});
+ await act(row.getByRole('button',{name:'Minimize current quest'}));
+ assert.equal(await shortcut.count(),0);
+ await act(expand);
+ await shortcut.waitFor();
+ await p.evaluate(()=>{markVillagePractice('paths');markVillagePractice('storage');renderUI()});
+ assert.equal(await shortcut.count(),0);
+ assert.deepEqual(errors,[]);
+});
