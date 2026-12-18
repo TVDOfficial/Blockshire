@@ -298,3 +298,63 @@ test('Legacy real parent and child sharing a cottage count, unrelated housemates
  assert.match(await p.locator('#modal').innerText(),/Completed/);
  assert.deepEqual(errors,[]);
 });
+test('Delegation copy follows the appointed role on desktop and touch',async t=>{
+ for(const mobile of [false,true]){
+  const {p,errors}=await launch(t,mobile),act=l=>mobile?l.tap():l.click();
+  const hall=async()=>{
+   await act(p.getByRole('button',{name:'Build',exact:true}));
+   await act(p.locator('button.build-shortcut').filter({hasText:/Town Hall/}));
+  };
+  await p.evaluate(()=>{
+   S.progression.tutorialDismissed=true;
+   S.buildings.push({id:S.seq++,type:'civic',realm:'Overworld',hp:100,level:1,progress:1,x:0,z:0,rotation:0});
+   S.workers.push(newWorker(1));kingdomState().rank=1;renderUI();
+  });
+  await hall();
+  await act(p.getByRole('button',{name:'Appoint an Adviser',exact:true}));
+  await p.getByText('Appoint a villager to help with everyday work.',{exact:false}).waitFor();
+  assert.match(await p.locator('.gov-metrics').innerText(),/Available policies enabled\s+0 of 5/);
+  await act(p.getByRole('button',{name:'Appoint',exact:true}));
+  const id=await p.evaluate(()=>electedMayor()?.id);
+  assert(Number.isFinite(id));
+  await act(p.getByRole('button',{name:'Close window',exact:true}));
+  for(const [rank,role,available,second] of [[1,'Adviser',5,false],[2,'Deputy Mayor',5,false],[3,'Deputy Mayor',5,false],[3,'Deputy Mayor',16,true],[4,'Capital Mayor',16,false]]){
+   await p.evaluate(([rank,second])=>{
+    kingdomState().rank=rank;
+    const remote=regionalWorld().factions[0];remote.status=second?'annexed':'neutral';remote.loyalty=100;
+    S.elapsed+=11; // Reset only the existing eligibility cache.
+    S.governance.policies.relocation=true; // Stray legacy bit must not inflate any count.
+    renderUI();
+   },[rank,second]);
+   await hall();
+   await act(p.getByRole('button',{name:role+' & policies',exact:true}));
+   assert.match(await p.locator('.gov-profile').innerText(),new RegExp(role+' · '));
+   await p.getByText('Delegation',{exact:true}).waitFor();
+   await p.getByRole('button',{name:'Daily management',exact:true}).waitFor();
+   const text=await p.locator('.gov-content').innerText();
+   assert(text.includes('You lead the settlement.'));
+   assert(text.includes('your '+role.toLowerCase()+' handles'));
+   assert.doesNotMatch(text,/Mayor authority|Village mayor|Your mayor manages|of 23/i);
+   assert.match(text,new RegExp('Available policies enabled\\s+5 of '+available));
+   assert.equal(await p.getByRole('button',{name:'Local steward',exact:true}).count(),available===16?1:0);
+   await act(p.getByRole('button',{name:'Policies',exact:true}));
+   await p.getByText('Choose which tasks your '+role.toLowerCase()+' may handle.',{exact:false}).waitFor();
+   assert.equal(await p.getByRole('switch').count(),available);
+   assert.equal(await p.locator('.gov-group h3 span').evaluateAll(nodes=>nodes.reduce((n,e)=>n+Number(e.textContent.split('/')[1]),0)),available);
+   assert.equal(await p.getByRole('switch',{name:'Reorganise existing buildings'}).count(),0);
+   await act(p.getByRole('button',{name:'Planning',exact:true}));
+   await p.getByText('Choose the spacing for new buildings planned by the town.',{exact:false}).waitFor();
+   await act(p.getByRole('button',{name:'Requests',exact:true}));
+   await p.getByText(/Resident requests · \d+ groups/).waitFor();
+   await act(p.getByRole('button',{name:'Activity',exact:true}));
+   await act(p.getByRole('button',{name:'Delegation logs',exact:true}));
+   assert.match(await p.locator('#dialog select option:checked').innerText(),/^Delegation$/);
+   assert.equal(await p.locator('#dialog select').inputValue(),'mayor');
+   await act(p.getByRole('button',{name:'Close window',exact:true}));
+   // Reset selected tab through the existing handler; use Town Hall again next rank.
+   await p.evaluate(()=>{window.setMayorTab('overview');closeModal()});
+   assert.deepEqual(await p.evaluate(()=>[electedMayor()?.id,electedMayor()?.role,governance().preset]),[id,'Mayor','normal']);
+  }
+  assert.deepEqual(errors,[]);
+ }
+});
