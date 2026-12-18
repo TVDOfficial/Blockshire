@@ -2388,7 +2388,6 @@ function syncStorageQuest(){
  if(newStorageQuestWorld!==S)return;
  // Save at the UI boundary, not halfway through depositing a cargo transaction.
  newStorageQuestWorld=null;saveGame(true);
- if(renderer&&questTrackerHidden&&!player&&!$('modal').classList.contains('show'))toast('Optional quest: Build Storage · see Quests');
 }
 function readStorageQuest(){
  if(storageQuestPending()&&!S.progression.journal.villagePractice_storageSeen){
@@ -2478,10 +2477,10 @@ window.focusStorageQuestBuild=()=>{
  const b=goalBuilding('storage');
  if(b?.realm===R()&&!complete(b))onboardingAction({kind:'construction',building:b})
 };
-window.openVillagePractice=()=>{
- syncStorageQuest();readStorageQuest();
+window.openVillagePractice=only=>{
+ syncStorageQuest();if(!only)readStorageQuest();
  modal('<div class="eyebrow">Optional quests</div><h1>Village projects</h1><p>Try these whenever you like. They are not required for the story.</p>'+
-  (startFamilyReady()?'<section class="upgrade-box"><b>'+(startFamilyDone()?'✓ ':'○ ')+START_FAMILY_TITLE+'</b><p>Make room for a family in a bigger cottage.</p>'+startFamilyLink()+'</section>':'')+VILLAGE_PRACTICE.filter(villagePracticeVisible).map(villagePracticeCard).join('')+'<button onclick="openObjectives()">‹ Quest journal</button>');
+  (!only&&startFamilyReady()?'<section class="upgrade-box"><b>'+(startFamilyDone()?'✓ ':'○ ')+START_FAMILY_TITLE+'</b><p>Make room for a family in a bigger cottage.</p>'+startFamilyLink()+'</section>':'')+VILLAGE_PRACTICE.filter(q=>(!only||q.id===only)&&villagePracticeVisible(q)).map(villagePracticeCard).join('')+(only?'<button onclick="openVillagePractice()">All village projects</button> ':'')+'<button onclick="openObjectives()">‹ Quest journal</button>');
 };
 function recordPracticeFishing(w,k,n){if(k==='food'&&n>0&&w.fishCargo)markVillagePractice('fishing')}
 window.openObjectives=()=>{renderGoals();let el=$('goals');modal('<div class="eyebrow">Kingdom progression</div><h1>'+escapeText(el.parentElement.querySelector('h3').textContent)+'</h1>'+(storageQuestPending()?storageQuestButton('journal'):'')+(assistantQuestReady()||assistantQuestDone()?assistantQuestButton('journal'):'')+el.innerHTML+villagePracticeLink()+redstoneJournalLink()+riverRuinQuestLink()+(chapterIndex()>=1?'<button onclick="openDeepMining()">Deep Mining · side quest</button> ':'')+'<button class="gold" onclick="openKingdom()">Kingdom ranks</button>')};
@@ -2810,16 +2809,30 @@ const questShortViewport=matchMedia('(max-height:480px)');
 let questShortExpanded=false;
 questShortViewport.addEventListener('change',()=>{questShortExpanded=false;renderQuestGuide();tutorialGuide()});
 let questTrackerHidden=false;try{questTrackerHidden=localStorage.getItem(KEY+'-quest-hidden')==='1'}catch(_){}
+const OPTIONAL_OFFER_GAP=25;let currentOptionalOffer=null,optionalOfferWorld=null;
+function optionalQuestOffers(){const project=id=>VILLAGE_PRACTICE.find(q=>q.id===id);const ready=id=>!practiceDone(project(id))&&!techLocked(project(id).type);const j=S.progression.journal??={};return [
+{id:'storage',title:'Build Storage',ready:storageQuestPending()&&!j.villagePractice_storageSeen,open:()=>window.openStorageQuest()},
+{id:'paths',title:'Link the village',ready:!!S.progression.goals?.cottage&&ready('paths'),open:()=>window.openVillagePractice('paths')},
+{id:'fishing',title:'From river to table',ready:!!S.progression.goals?.farm&&ready('fishing'),open:()=>window.openVillagePractice('fishing')},
+{id:'family',title:START_FAMILY_TITLE,ready:startFamilyReady()&&!startFamilyDone(),open:()=>window.openStartFamilyQuest()},
+{id:'assistant',title:ASSISTANT_QUEST_TITLE,ready:assistantQuestReady()&&!assistantQuestDone()&&!j.villagePractice_assistantMayorSeen,open:()=>window.openAssistantQuest()},
+{id:'mining',title:'Deep Mining',ready:chapterIndex()>=1&&!j.deepMineReward&&buildings().some(b=>b.type==='mine'&&complete(b)),open:()=>window.openDeepMining()},
+{id:'redstone',title:'Redstone workshop',ready:redstoneWorkshopUnlocked()&&!j.wiredLamp,open:()=>window.openRedstoneWorkshop()},
+{id:'grinder',title:'The first grinder haul',ready:ready('grinder'),open:()=>window.openVillagePractice('grinder')}]}
+function optionalQuestOffer(canShow=false){if(optionalOfferWorld!==S){optionalOfferWorld=S;currentOptionalOffer=null}if(!S?.progression||R()!=='Overworld')return null;const eligible=optionalQuestOffers().filter(q=>q.ready);let record=S.progression.optionalOfferState,changed=false;if(!record||record.version!==1||!Array.isArray(record.pending)||!record.seen||typeof record.seen!=='object'||!Number.isFinite(record.nextAt)){record=S.progression.optionalOfferState={version:1,pending:[],seen:{},nextAt:0};changed=true;const fresh=S.elapsed<1&&!S.harvest&&!S.progression.goals?.cottage;if(!fresh)for(const q of eligible)if(q.id!=='storage')record.seen[q.id]=true}for(const q of eligible)if(!record.seen[q.id]&&!record.pending.includes(q.id)){record.pending.push(q.id);changed=true}if(currentOptionalOffer&&!eligible.some(q=>q.id===currentOptionalOffer))currentOptionalOffer=null;if(canShow&&!currentOptionalOffer&&S.elapsed>=record.nextAt){const next=eligible.find(q=>record.pending.includes(q.id)&&!record.seen[q.id]);if(next){currentOptionalOffer=next.id;record.pending=record.pending.filter(id=>id!==next.id);record.seen[next.id]=true;record.nextAt=S.elapsed+OPTIONAL_OFFER_GAP;changed=true}}if(changed)saveGame(true);return eligible.find(q=>q.id===currentOptionalOffer)||eligible.find(q=>record.pending.includes(q.id)&&!record.seen[q.id])||null}
+function optionalOfferMarkup(){const canShow=!questTrackerHidden&&!player&&!['toast','arrivalJobNotice','builderRosterNotice'].some(id=>$(id)&&!$(id).hidden)&&$('loading').classList.contains('hidden')&&!$('modal').classList.contains('show')&&(!document.body.dataset.hudPanel||document.body.dataset.hudPanel==='none');const offer=optionalQuestOffer(canShow);if(!canShow||!offer||offer.id!==currentOptionalOffer)return '';const special=offer.id==='storage'?' data-storage-quest="tracker"':offer.id==='assistant'?' data-assistant-quest="tracker"':'';return '<div class="quest-optional-notice" role="group" aria-label="Optional quest available"><button type="button" class="quest-storage-offer"'+special+' onclick="openOptionalOffer()"><span>'+escapeText(offer.title)+'</span><small>Optional</small><span aria-hidden="true">›</span></button><button type="button" class="quest-optional-dismiss" aria-label="Dismiss optional quest notice" onclick="dismissOptionalOffer()">×</button></div>'}
+function closeOptionalOffer(){currentOptionalOffer=null;const rec=S.progression.optionalOfferState;if(rec){rec.nextAt=Math.max(rec.nextAt,S.elapsed+OPTIONAL_OFFER_GAP);saveGame(true)}}
+window.dismissOptionalOffer=()=>{closeOptionalOffer();renderQuestGuide();$('questTrackerToggle')?.focus()};
+window.openOptionalOffer=()=>{const offer=optionalQuestOffer(false);if(!offer||offer.id!==currentOptionalOffer)return;closeOptionalOffer();offer.open()};
 function syncQuestTrackerButton(){
  const button=$('questTrackerToggle'),widget=$('questGuide');
  if(!button||!widget)return;
  const showing=widget.getClientRects().length>0;
  button.setAttribute('aria-pressed',String(showing));
  button.classList.toggle('active',showing);
- const storageNew=storageQuestPending()&&!S.progression.journal.villagePractice_storageSeen;
- const assistantNew=assistantQuestNew();
- button.classList.toggle('storage-quest-unread',storageNew||assistantNew);
- button.title=(showing?'Hide quest tracker':'Show quest tracker')+(storageNew?' · Optional: Build Storage':assistantNew?' · Optional: '+ASSISTANT_QUEST_TITLE:'');
+ const offer=optionalQuestOffer();
+ button.classList.toggle('storage-quest-unread',!!offer);
+ button.title=(showing?'Hide quest tracker':'Show quest tracker')+(offer?' · Optional: '+offer.title:'');
 }
 window.toggleQuestTracker=()=>{
  const widget=$('questGuide'),panel=document.body.dataset.hudPanel;
@@ -2847,8 +2860,7 @@ function renderQuestGuide(){let el=$('questGuide');if(!el)return;el.hidden=quest
   if(collapsed)html+='<div id="questInlineHint" class="onboard-next"><p>'+escapeText(plan.tip)+'</p>'+skip+'</div>';
   else html=html.replace('<div class="onboard-next">','<div id="questInlineHint" class="onboard-next">').replace('</div><div class="quest-buttons">',skip+'</div><div class="quest-buttons">');
  }
- if(storageQuestPending()&&!S.progression.journal.villagePractice_storageSeen)html=storageQuestButton('tracker')+html;
- else if(assistantQuestNew())html=assistantQuestButton('tracker')+html;
+ html+=optionalOfferMarkup();
  updateMarkup(el,html);
  let dock=$('managementDock');if(dock){for(let [selector,show] of [['[onclick="openGovernance()"]',!!globalCivic()&&complete(globalCivic())&&(mayorTestMode()||kingdomState().rank>=1)],['[onclick="openResearch()"]',c>=1],['[onclick="openEconomy()"]',c>=1],['[onclick="openMilitary()"]',!techLocked('barracks')],['[onclick="openTrader()"]',!!S.progression.goals.cottage||c>0],['[onclick="openRegionalWorld()"]',explorationUnlocked()]]){let b=dock.querySelector(selector);if(b)b.hidden=!show}}
  document.documentElement.classList.toggle('early-game',c===0);

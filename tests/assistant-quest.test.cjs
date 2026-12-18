@@ -87,6 +87,17 @@ for(const mobile of [false,true])test('Town Hall to real Adviser appointment and
  assert(await p.evaluate(()=>kingdomState().rank===1&&!electedMayor()&&activeQuest()?.id==='riverRuin'));
  const tracker=questButton(p,'tracker');
  assert.deepEqual(await p.evaluate(()=>[assistantQuestReady(),assistantQuestNew(),storageQuestPending(),questTrackerHidden]),[true,true,false,false]);
+ await p.evaluate(()=>{window.gameHUD.dismiss();renderUI()});
+ // A faster-than-normal fixture can leave earlier notices unreviewed. Dismiss
+ // them through the real accessible button before expecting the Adviser offer.
+ const notice=p.locator('.quest-optional-notice'),dismiss=notice.getByRole('button',{name:'Dismiss optional quest notice'});
+ const priorities=['#toast','#arrivalJobNotice','#builderRosterNotice'];
+ for(let i=0;i<5&&!await tracker.isVisible();i++){
+  for(const el of priorities)await p.locator(el).waitFor({state:'hidden',timeout:8000});
+  await p.evaluate(()=>{S.elapsed+=OPTIONAL_OFFER_GAP+1;renderUI()});
+  if(await tracker.isVisible())break;
+  if(await dismiss.isVisible())await act(dismiss);
+ }
  await tracker.waitFor();
  await shot(p,mobile?'assistant-quest-phone':'assistant-quest-desktop');
  const box=await tracker.boundingBox();assert(box.width<=p.viewportSize().width&&box.y+box.height<=p.viewportSize().height);
@@ -134,11 +145,20 @@ test('Migrates real legacy history, ignores an unappointed rank gate and queues 
   S.buildings.push({id:S.seq++,type:'civic',realm:'Overworld',hp:100,level:1,progress:1,x:0,z:0,rotation:0});
   kingdomState().rank=1;markVillagePractice('storageOffered');renderUI();
  });
+ const notice=p.locator('.quest-optional-notice'),dismiss=notice.getByRole('button',{name:'Dismiss optional quest notice'});
+ for(let i=0;i<5&&!await p.locator('[data-storage-quest="tracker"]').isVisible();i++){
+   await p.evaluate(()=>{S.elapsed+=OPTIONAL_OFFER_GAP+1;renderUI()});
+   if(!await p.locator('[data-storage-quest="tracker"]').isVisible()&&await dismiss.isVisible())await dismiss.tap();
+ }
  assert.equal(await p.locator('[data-storage-quest="tracker"]').count(),1);
  assert.equal(await questButton(p,'tracker').count(),0);
  await journal(p);assert.equal(await questButton(p,'journal').count(),1);
- await p.evaluate(()=>{closeModal();markVillagePractice('storageSeen');renderUI()});
- assert.equal(await questButton(p,'tracker').count(),1);
+ await p.evaluate(()=>{closeModal();window.gameHUD.dismiss();markVillagePractice('storageSeen');S.elapsed+=OPTIONAL_OFFER_GAP+1;renderUI()});
+ for(let i=0;i<5&&!await questButton(p,'tracker').isVisible();i++){
+  await p.evaluate(()=>{S.elapsed+=OPTIONAL_OFFER_GAP+1;renderUI()});
+  if(!await questButton(p,'tracker').isVisible()&&await dismiss.isVisible())await dismiss.tap();
+ }
+ await questButton(p,'tracker').waitFor({state:'visible'});
  await p.evaluate(()=>{S.progression.journal.mayor=true;renderUI()});
  assert.deepEqual(await p.evaluate(()=>[assistantQuestDone(),!!electedMayor()]),[true,false]);
  assert.equal(await questButton(p,'tracker').count(),0);

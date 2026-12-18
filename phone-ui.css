@@ -338,3 +338,9 @@ html.unified-hud.phone-shell{
  #dialog[data-window=regional-world] .scout-compass label span,
  #dialog[data-window=regional-world] :is(#scoutCandidate,#scoutSend,.scout-card button){min-height:44px}
 }
+
+#questGuide .quest-optional-notice{display:grid;grid-template-columns:minmax(0,1fr) 44px;gap:4px;align-items:stretch;min-width:0}
+#questGuide .quest-optional-notice .quest-storage-offer{width:100%;margin:0;min-width:0;min-height:44px}
+#questGuide .quest-optional-notice .quest-storage-offer span:first-child{min-width:0;overflow-wrap:anywhere}
+#questGuide .quest-optional-dismiss{margin:0;min-width:44px;min-height:44px}
+body[data-hud-panel]:not([data-hud-panel="none"]) #questGuide .quest-optional-notice{display:none!important}

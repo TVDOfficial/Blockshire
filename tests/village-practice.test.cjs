@@ -136,7 +136,10 @@ for(const touch of [false,true])test('one genuine full delivery offers an attain
  const recovered=await getOffer(p);
  assert.equal(recovered.free,2);assert.equal(recovered.offer,true);assert.equal(recovered.log,1);
  assert.equal(recovered.quest,before.quest);
- await act(tracker);
+ // The one-time announcement must not rerun on reload. The actual quest is still open.
+ assert.equal(await tracker.count(),0);
+ await p.evaluate(()=>{openObjectives()});
+ await act(p.locator('[data-storage-quest="journal"]'));
  await p.getByRole('heading',{name:'Build Storage',exact:true}).waitFor();
  await act(p.getByRole('button',{name:'Open Storage blueprint',exact:true}));
  await p.waitForFunction(()=>mode==='storage');
