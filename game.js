@@ -176,7 +176,7 @@ function drawFlattenPreview(g,p){
 }
 function constructionTime(type){return ({road:2,cobble:3,quartz:4,bridge:5,cobblebridge:6,quartzbridge:7,wall:4,gate:7,lamp:5,house:20})[type]||Math.max(12,specs[type].time*(["castle","palace","outpost","warehouse"].includes(type)?5:3))}
 function ensureBuilder(){if(localAdults().some(w=>w.role==='Builder'&&!w.clearOrder))return;let eligible=w=>w.role!=='Mayor'&&!w.regionalDuty&&!w.clearOrder&&!w.carry&&!w.insideMineId&&!w.mineEntry&&!w.manualOrder&&!w.boatTrip&&!w.ferryOrder;let w=localAdults().find(w=>w.role==='Idle'&&eligible(w))||localAdults().find(w=>eligible(w)&&!['Guard','Archer'].includes(w.role))||localAdults().find(w=>!w.regionalDuty&&!w.clearOrder&&!w.boatTrip&&!w.ferryOrder&&!['Guard','Archer','Mayor'].includes(w.role));if(w){let prev=w.role;setRole(w,'Builder',true);w.previous=prev;w.autoBuild=true}}
-function build(type,x,z){if(type==='townmove')return moveTownTo(x,z);let existing=moveId===null?null:buildings().find(b=>b.id===moveId);if(moveId!==null&&!existing){resetTools();return false}let err=canBuild(type,x,z,existing);if(err){toast(err);return false}let t=specs[type],b;if(existing){b=existing;b.x=x;b.z=z;b.rotation=rotation;b.progress=0;b.relocating=true;moveId=null;for(let w of workers()){if(w.sleepHome===b.id){delete w.sleepState;delete w.sleepHome}w.routeKey=null}}else{let paidCost={...t.cost};pay(paidCost);b={id:S.seq++,type,x,z,realm:R(),progress:0,hp:100,fire:0,level:1,animals:0,rotation,paidCost};if(type==='house')b.style=life().style;S.buildings.push(b)}navRevision++;markDevelopment();terrainDirty=objectsDirty=true;ensureBuilder();selected={kind:'building',id:b.id};if(existing||['sign','harbor'].includes(type)||t.cat!=='Roads'&&!['wall','redwire'].includes(type)){mode=null;hover=null;revealInspector()}worldSound('place',{x,z},.8);log(t.name+' construction queued.');renderUI();return true}
+function build(type,x,z){if(type==='townmove')return moveTownTo(x,z);let existing=moveId===null?null:buildings().find(b=>b.id===moveId);if(moveId!==null&&!existing){resetTools();return false}let err=canBuild(type,x,z,existing);if(err){toast(err);return false}let t=specs[type],b;if(existing){b=existing;b.x=x;b.z=z;b.rotation=rotation;b.progress=0;b.relocating=true;moveId=null;for(let w of workers()){if(w.sleepHome===b.id){delete w.sleepState;delete w.sleepHome}w.routeKey=null}}else{let paidCost={...t.cost};pay(paidCost);b={id:S.seq++,type,x,z,realm:R(),progress:0,hp:100,fire:0,level:1,animals:0,rotation,paidCost};if(type==='house')b.style=mode==='house'?cottagePlacementStyle():life().style;S.buildings.push(b)}navRevision++;markDevelopment();terrainDirty=objectsDirty=true;ensureBuilder();selected={kind:'building',id:b.id};if(existing||['sign','harbor'].includes(type)||t.cat!=='Roads'&&!['wall','redwire'].includes(type)){mode=null;hover=null;revealInspector()}worldSound('place',{x,z},.8);log(t.name+' construction queued.');renderUI();return true}
 const upgradeInfo={fishdock:'Cold storage and larger fish deliveries.',treefarm:'More timber per harvest.',house:'Improves family accommodation and increases daily tax income.',hall:'Adds daily kingdom revenue.',farm:'Increases wheat harvested per trip.',melon:'Increases melons harvested per trip.',mine:'Increases stone and ore per trip.',pen:'Increases livestock capacity.',forge:'Produces more armour and arrows.',market:'Improves selling prices.',tower:'Increases range and damage.',ballista:'Increases range and damage.',well:'Increases fire protection radius.',lamp:'Increases lantern intensity.',wall:'Reduces damage from hostile attacks.',gate:'Reduces damage from hostile attacks.',barracks:'Improves soldier damage.',storage:'Expands shared storage capacity without claiming additional land.',warehouse:'Greatly expands regional bulk storage.',lumber:'Increases timber delivered to lumber camps.'};
 function upgradeCost(b){let l=levelOf(b),c={};for(let [k,n] of Object.entries(baseConstructionCost(b.type)))c[k]=Math.max(1,Math.ceil(n*(l===1?1.15:1.75)));c.gold=l===1?12:30;if(l>=2&&researchState().done.engineering)c.planks=(c.planks||0)+4;return c}
 function upgradeRequirements(b){let next=levelOf(b)+1,chapter={ok:chapterIndex()>=next-1,text:'Reach Chapter '+CHAPTERS[next-1].name};return [chapter,...(b.type==='house'?(next===2?[{ok:localAdults().length>=2,text:'2 adult villagers'}]:[{ok:has('hall'),text:'Completed Town Hall'},{ok:localAdults().length>=4,text:'4 adult villagers'}]):[{ok:has('hall'),text:'Completed Town Hall'},...(next===3?[{ok:!!globalCivic()&&levelOf(globalCivic())>=2,text:'Grand Town Hall'}]:[])])]}
@@ -1478,7 +1478,9 @@ function closeModal(){
  if(d.classList.contains('title-screen')){d.classList.remove('title-screen');S.tutorialIntroduced=true;saveGame(true)}
  layer.classList.remove('show');window.gameHUD?.sync();if(lineDraw)clearLine();
  if(wasOpen){
-  const origin=modalFocusOrigin,panel=modalReturnPanel;modalFocusOrigin=null;modalReturnPanel='';
+  const origin=modalFocusOrigin,panel=d.dataset.window==='cottage-picker'&&cottagePickerFromBuild?'build':modalReturnPanel;
+  if(d.dataset.window==='cottage-picker'&&cottagePickerFromBuild){cottagePickerFromBuild=false;window.gameHUD?.open('build')}
+  modalFocusOrigin=null;modalReturnPanel='';
   // Reopen the launch drawer only if the keyboard trigger is still there
   // but hidden. Touch-only closes retain the normal return-to-world flow.
   if(panel&&origin?.isConnected&&!modalControlVisible(origin,document.body))window.gameHUD?.open(panel);
@@ -2118,9 +2120,13 @@ function tutorialFrame(t){
  if(!tutorialWorldPoint||tutorialMobile()&&!m.classList.contains('starter-obstacle')||S.progression?.tutorialDismissed&&!explicitStarterMarker||$('modal').classList.contains('show')){m.hidden=true;return}
  let r=canvas.getBoundingClientRect(),p=projectionOverlay(r.width,r.height)(tutorialWorldPoint);if(!p||p[0]<18||p[0]>r.width-18||p[1]<20||p[1]>r.height-30){m.hidden=true;return}
  let s=m.querySelector('span');if(s.textContent!==tutorialWorldLabel)s.textContent=tutorialWorldLabel;
- m.style.left=(r.left+p[0])+'px';m.style.top=(r.top+p[1])+'px';m.hidden=false;
- let rect=m.getBoundingClientRect(),blocked=rect.left<r.left+4||rect.right>r.right-4||rect.top<r.top+4||rect.bottom>r.bottom-4;
- if(!blocked)for(let el of document.querySelectorAll('.top>.panel,#questGuide,#tutorialHint,#mobileNav,#right.show,#left.show,#buildDock.mobile-open,#buildDock.mobile-placement,#managementDock.mobile-open,.cam.mobile-open,#mapDock.phone-map-open,#worldToolBar,#councilNotice')){if(tutorialVisible(el)&&tutorialRectOverlaps(rect,el.getBoundingClientRect())){blocked=true;break}}
+ m.style.left=(r.left+p[0])+'px';m.style.top=(r.top+p[1])+'px';m.hidden=false;m.classList.remove('starter-marker-compact');
+ const obstacles=Array.from(document.querySelectorAll('.top>.panel,#questGuide,#tutorialHint,#mobileNav,#right.show,#left.show,#buildDock.mobile-open,#buildDock.mobile-placement,#managementDock.mobile-open,.cam.mobile-open,#mapDock.phone-map-open,#worldToolBar,#councilNotice')).filter(tutorialVisible).map(el=>el.getBoundingClientRect());
+ const overlaps=rect=>rect.left<r.left+4||rect.right>r.right-4||rect.top<r.top+4||rect.bottom>r.bottom-4||obstacles.some(b=>tutorialRectOverlaps(rect,b));
+ let blocked=overlaps(m.getBoundingClientRect());
+ // If only the wide label hits the quest card, keep a compact arrow exactly
+ // above the stone; the quest already names it and the world still takes taps.
+ if(blocked&&m.classList.contains('starter-obstacle')){m.classList.add('starter-marker-compact');blocked=overlaps(m.getBoundingClientRect())}
  m.hidden=blocked
 }
 function tutorialWelcome(){
@@ -2157,7 +2163,7 @@ function tutorialModalGuide(q){let d=$('dialog'),h=d.querySelector('#gameWindowT
  tutorialMark(targetEl)
 }
 function tutorialGuide(){
- let el=$('tutorialHint');if(!el)return;let p=S.progression;if(!p||!onboardingActive()){
+ let el=$('tutorialHint');if(!el)return;el.style.removeProperty('display');let p=S.progression;if(!p||!onboardingActive()){
   el.hidden=true;$('dialog').querySelector('.guide-modal-tip')?.remove();tutorialClear();
   const n=explicitStarterMarker?.state===S?starterObstacle():null;
   if(n&&n.id===explicitStarterMarker.id&&selected?.id!==n.id){$('tutorialWorldMarker')?.classList.add('starter-obstacle');tutorialPoint(n,STARTER_OBSTACLES[n.type][0],n.type==='wood'?1.45:.63)}
@@ -2198,9 +2204,26 @@ function tutorialGuide(){
  if(tutorialMobile()&&!right&&!left&&!build.classList.contains('mobile-open')&&!mode&&!expandMode){let action=find('#questGuide .quest-go,#questGuide .quest-summary');if(tutorialVisible(action))targetEl=action;}
  if(!tutorialVisible(targetEl)&&!['waitWorker','construction','arrival'].includes(plan.kind))targetEl=find('#questGuide .quest-go,#questGuide .quest-summary');
  tutorialMark(targetEl||null);
- el.hidden=touchPlacement()||(!questCollapsed&&document.body.dataset.hudPanel==='none')||(right&&selected?.kind==='worker');let msg=el.querySelector('span');if(msg.textContent!==tip)msg.textContent=tip;
+ // The tracker owns the tip wherever it is visible, including its compact form.
+ // Avoid a second floating copy and keep the real highlighted control unobstructed.
+ const inline=$('questInlineHint');
+ if(tutorialVisible(inline)){
+  const msg=inline.querySelector('p');
+  if(msg&&msg.textContent!==tip)msg.textContent=tip;
+ }
+ const fallback=!tutorialVisible(inline)&&!touchPlacement()&&!right&&!left&&!build.classList.contains('mobile-open')&&!expandMode&&(!document.body.dataset.hudPanel||document.body.dataset.hudPanel==='none');
+ el.hidden=!fallback;
+ if(fallback){
+  // On compact layouts the old floating hint is deliberately hidden by CSS.
+  // Only override that when the tracker is off and there is no competing panel.
+  el.style.setProperty('display','block','important');
+  const msg=el.querySelector('span');if(msg.textContent!==tip)msg.textContent=tip;
+  let action=$('tutorialFallbackAction');
+  if(!action){action=document.createElement('button');action.type='button';action.id='tutorialFallbackAction';action.onclick=()=>window.questQuickAction();el.querySelector('.guide-hint-row').after(action)}
+  if(action.textContent!==plan.label)action.textContent=plan.label;
+ }else el.style.removeProperty('display');
 }
-window.dismissTutorial=()=>{S.progression.tutorialDismissed=true;$('tutorialHint').hidden=true;$('dialog').querySelector('.guide-modal-tip')?.remove();tutorialClear();saveGame(true)};
+window.dismissTutorial=()=>{S.progression.tutorialDismissed=true;$('tutorialHint').hidden=true;$('tutorialHint').style.removeProperty('display');$('dialog').querySelector('.guide-modal-tip')?.remove();tutorialClear();saveGame(true);renderQuestGuide()};
 window.restartTutorial=()=>{if(chapterIndex()>0){toast('Chapter I is complete. Use the quest journal for optional instructions.');return}S.progression.tutorialDismissed=false;S.progression.guideSeen={};questCollapsed=false;saveGame(true);renderQuestGuide();tutorialGuide()};
 
 let questRefreshAt=0,questCollapsed=false;try{let stored=localStorage.getItem(KEY+'-quest-compact');questCollapsed=stored===null?touchGame():stored==='1'}catch(_){}
@@ -2232,6 +2255,11 @@ function touchQuestActionLabel(plan,q){
 }
 function renderQuestGuide(){let el=$('questGuide');if(!el)return;el.hidden=questTrackerHidden;syncQuestTrackerButton();let q=activeQuest(),c=chapterIndex(),all=storyQuests(),current=all.filter(v=>v.chapter===c),done=current.filter(v=>v.done).length;
  el.classList.toggle('quest-collapsed',questCollapsed);let gather=q?.id==='resources'?firstGatherer():null,plan=onboardingPlan(q),html=questCollapsed&&touchGame()?'<div class="touch-quest-summary"><button class="quest-summary" onclick="toggleQuestWidget()" aria-expanded="false" aria-label="Expand current quest" title="'+escapeText(q?.title||'Kingdom established')+'"><span><small>Chapter '+(c+1)+' · '+done+'/'+current.length+'</small><b>'+escapeText(q?.title||'Kingdom established')+'</b></span><span class="quest-expand" aria-hidden="true">＋</span></button><button class="gold quest-go" onclick="questQuickAction()" aria-label="'+escapeText(plan?.label||q?.label||'Kingdom')+'">'+escapeText(touchQuestActionLabel(plan,q))+'</button></div>':questCollapsed?'<button class="quest-summary" onclick="toggleQuestWidget()" aria-expanded="false" aria-label="Expand current quest"><span class="quest-summary-icon">◆</span><span><small>Chapter '+(c+1)+' · '+done+'/'+current.length+'</small><b>'+escapeText(q?.title||'Kingdom established')+'</b></span><span class="quest-expand">＋</span></button>':'<div class="quest-topline"><small>Chapter '+(c+1)+' <span>· '+done+'/'+current.length+'</span></small><button class="quest-journal" onclick="openObjectives()" aria-label="Open quest journal">Journal ›</button><button class="quest-minimize" onclick="toggleQuestWidget()" aria-label="Minimize current quest" aria-expanded="true">−</button></div><div class="quest-copy"><b>'+escapeText(q?.title||'Your empire is established')+'</b><span>'+escapeText(q?.detail||'Continue developing your kingdom')+'</span><div class="quest-meter"><i style="width:'+(current.length?done/current.length*100:100)+'%"></i></div></div>'+onboardingCard(plan)+'<div class="quest-buttons"><button class="gold quest-go" onclick="questQuickAction()">'+escapeText(plan?.label||(gather?'Focus '+gather.name:q?.label||'Kingdom'))+' <span aria-hidden="true">›</span></button><button class="quest-all" onclick="questGuideAction()" aria-label="Quest instructions">?</button></div>'+(gather?'<div class="quest-help-actions"><button onclick="openQuestHelp()">Why is this stalled?</button><button onclick="openDebugLogs(\'worker\')">Logs</button></div>':'');
+ if(plan){
+  const skip='<button type="button" aria-label="Turn off guided tips" onclick="dismissTutorial()">Skip tips</button>';
+  if(questCollapsed)html+='<div id="questInlineHint" class="onboard-next"><p>'+escapeText(plan.tip)+'</p>'+skip+'</div>';
+  else html=html.replace('<div class="onboard-next">','<div id="questInlineHint" class="onboard-next">').replace('</div><div class="quest-buttons">',skip+'</div><div class="quest-buttons">');
+ }
  updateMarkup(el,html);
  let dock=$('managementDock');if(dock){for(let [selector,show] of [['[onclick="openGovernance()"]',!!globalCivic()&&complete(globalCivic())&&(mayorTestMode()||kingdomState().rank>=1)],['[onclick="openResearch()"]',c>=1],['[onclick="openEconomy()"]',c>=1],['[onclick="openMilitary()"]',!techLocked('barracks')],['[onclick="openTrader()"]',!!S.progression.goals.cottage||c>0],['[onclick="openRegionalWorld()"]',explorationUnlocked()]]){let b=dock.querySelector(selector);if(b)b.hidden=!show}}
  document.documentElement.classList.toggle('early-game',c===0);
@@ -2462,38 +2490,46 @@ function syncBuildCatalogue(size){
   if(!wantSearch&&wasFocused)dock.querySelector('.build-drawer-header button')?.focus()
  }
 }
-window.changeTab=c=>{$('buildDock').classList.remove('folded');$('foldBuild').textContent='−';tab=c;removePathMode=false;clearLine();mode=null;renderTabs();renderTiles(true)};window.inspectBlueprintRequirements=type=>{let t=specs[type];if(!t)return;let cost=t.cost,missing=Object.entries(cost).filter(([k,n])=>(S.r[k]||0)<n),why=techLocked(type)||buildLimit(type)||(missing.length?'Gather the missing materials first.':'Ready to build.');modal('<div class="eyebrow">Construction blueprint</div><h1>'+escapeText(type==='house'?LIFE_STYLES[life().style]?.[0]||t.name:t.name)+'</h1><p>'+escapeText(t.desc)+'</p><h3>Materials</h3><div class="goal-requirements">'+Object.entries(cost).map(([k,n])=>'<div class="goal-req '+((S.r[k]||0)>=n?'good':'')+'"><span>'+(icons[k]||'')+' '+escapeText(k)+'</span><b>'+Math.floor(S.r[k]||0)+' / '+n+'</b></div>').join('')+'</div><p>'+escapeText(why)+'</p>'+(!missing.length&&!techLocked(type)&&!buildLimit(type)?'<button class="gold" onclick="closeModal();choose(\''+type+'\')">Place building</button>':'')+(onboardingActive()&&onboardingPlan(activeQuest())?'<button class="gold" onclick="questQuickAction()">Follow current quest</button>':'')+'<button onclick="closeModal();gameHUD.open(\'build\')">Back to build</button>')};
+window.changeTab=c=>{$('buildDock').classList.remove('folded');$('foldBuild').textContent='−';tab=c;removePathMode=false;clearLine();mode=null;renderTabs();renderTiles(true)};window.inspectBlueprintRequirements=type=>{let t=specs[type];if(!t)return;let cost=t.cost,missing=Object.entries(cost).filter(([k,n])=>(S.r[k]||0)<n),why=techLocked(type)||buildLimit(type)||(missing.length?'Gather the missing materials first.':'Ready to build.');modal('<div class="eyebrow">Construction blueprint</div><h1>'+escapeText(t.name)+'</h1><p>'+escapeText(t.desc)+'</p><h3>Materials</h3><div class="goal-requirements">'+Object.entries(cost).map(([k,n])=>'<div class="goal-req '+((S.r[k]||0)>=n?'good':'')+'"><span>'+(icons[k]||'')+' '+escapeText(k)+'</span><b>'+Math.floor(S.r[k]||0)+' / '+n+'</b></div>').join('')+'</div><p>'+escapeText(why)+'</p>'+(!missing.length&&!techLocked(type)&&!buildLimit(type)?'<button class="gold" onclick="closeModal();choose(\''+type+'\')">Place building</button>':'')+(onboardingActive()&&onboardingPlan(activeQuest())?'<button class="gold" onclick="questQuickAction()">Follow current quest</button>':'')+'<button onclick="closeModal();gameHUD.open(\'build\')">Back to build</button>')};
 function refreshBuildGuidance(){
  const el=$('phoneBuildGuidance');if(!el)return;
  const q=activeQuest(),first=touchGame()&&(q?.id==='profession'||q?.id==='resources');
  el.hidden=!first;
  if(first)updateMarkup(el,'<div><b>Build your first cottage</b><br>Unlock it by assigning a villager and receiving the first delivery.</div><button class="gold" onclick="questQuickAction()">'+(q.id==='profession'?'Choose a profession':'Find your gatherer')+'</button>')
 }
+const VILLAGE_BUILD_ORDER={house:0,hall:1,storage:10,well:11,warehouse:12,lumber:13,market:20,clinic:21,school:22,library:23,tavern:24,lamp:90,park:91,bench:92,flowerbed:93,fountain:94};
 function renderTiles(force=false){
  updatePlacementControls();
  if($('buildDock').classList.contains('mobile-open'))refreshBuildGuidance();
  const plans=Object.entries(specs).filter(([k,t])=>t.cat===tab&&!t.hidden&&!techLocked(k)&&!(R()==='Overworld'&&k==='hall'));
- const extras=(tab==='Village'&&R()==='Overworld'?1:0)+(tab==='Roads'||tab==='Defence'?1:0)+(tab==='Village'&&plans.some(([k])=>k==='house')?1:0);
+ if(tab==='Village')plans.sort(([a],[b])=>(VILLAGE_BUILD_ORDER[a]??40)-(VILLAGE_BUILD_ORDER[b]??40));
+ const extras=(tab==='Village'&&R()==='Overworld'?1:0)+(tab==='Roads'||tab==='Defence'?1:0);
  syncBuildCatalogue(plans.length+extras);
- const key=tab+'|'+mode+'|'+removePathMode+'|'+chapterIndex()+'|'+buildings().length+'|'+plans.map(([k,t])=>k+':'+Object.entries(t.cost).filter(([r,n])=>(S.r[r]||0)<n).map(([r])=>r).join('/')+':'+!!buildLimit(k)).join(',')+'|'+has('hall')+'|'+R()+'|'+civicName()+'|'+kingdomState().rank+'|'+life().style;
+ const key=tab+'|'+mode+'|'+removePathMode+'|'+chapterIndex()+'|'+buildings().length+'|'+plans.map(([k,t])=>k+':'+Object.entries(t.cost).filter(([r,n])=>(S.r[r]||0)<n).map(([r])=>r).join('/')+':'+!!buildLimit(k)).join(',')+'|'+has('hall')+'|'+R()+'|'+civicName()+'|'+kingdomState().rank+'|'+availableCottageStyles().join(',');
  if(!force&&key===renderTiles.key)return;
  renderTiles.key=key;
  const rows=[],q="'";
  for(const [k,t] of plans){
   const limit=buildLimit(k),affordable=can(t.cost),unavailable=!!limit||!affordable||t.cat==='Realms'&&!has('hall');
-  const name=k==='house'?LIFE_STYLES[life().style]?.[0]||t.name:t.name;
+  const name=t.name;
   const reason=limit||(!affordable?'Gather materials':t.cat==='Realms'&&!has('hall')?'Town Hall required':'');
   const costs=buildTileCost(t.cost),costName=Object.entries(t.cost).map(([resource,amount])=>amount+' '+resource).join(', ');
   rows.push('<button class="tile build-plan'+(mode===k?' active':'')+'" title="'+escapeText(reason||t.desc)+'"'+(unavailable?' data-unavailable="true"':'')+' aria-label="'+escapeText(name+(costName?', '+costName:'')+(reason?', '+reason+', view requirements':''))+'" onclick="'+(unavailable?'inspectBlueprintRequirements':'choose')+'('+q+k+q+')">'+buildTileArt(k,t.icon)+'<b>'+escapeText(name)+'</b><small class="blueprint-cost">'+(limit?escapeText(limit):costs||'No material cost')+'</small></button>');
-  if(k==='house'&&tab==='Village')rows.push('<button class="tile build-shortcut" onclick="openLifeBlueprints(true)">'+buildTileArt('styles','▤')+'<b>Cottage styles</b><small>Choose a design</small></button>')
  }
- if(tab==='Village'&&R()==='Overworld')rows.push('<button class="tile build-shortcut" onclick="selectTownCore()">'+buildTileArt('town','🏛️')+'<b>'+escapeText(civicName())+'</b><small>Upgrade &amp; govern</small></button>');
+ if(tab==='Village'&&R()==='Overworld')rows.splice(plans[0]?.[0]==='house'?1:0,0,'<button class="tile build-shortcut" onclick="selectTownCore()">'+buildTileArt('town','🏛️')+'<b>'+escapeText(civicName())+'</b><small>Upgrade &amp; govern</small></button>');
  if(tab==='Roads')rows.push('<button class="tile build-shortcut '+(removePathMode?'active':'')+'" onclick="togglePathRemoval()">'+buildTileArt('remove','✕')+'<b>Remove paths</b><small>Click or drag</small></button>');
  if(tab==='Defence')rows.push('<button class="tile build-shortcut '+(mode==='patrol'?'active':'')+'" onclick="choose('+q+'patrol'+q+')">'+buildTileArt('route','↝')+'<b>Patrol route</b><small>Click waypoints</small></button>');
  $('tiles').innerHTML=rows.join('');
  $('buildHint').textContent=mode?mode==='patrol'?'Click land to add patrol waypoints':'Place '+specs[mode].name+' · Esc to cancel':'Select a blueprint to build';
 }
-window.choose=k=>{if(specs[k]&&(techLocked(k)||buildLimit(k))){toast(techLocked(k)||buildLimit(k));return}let old=mode;if(expandMode)toggleExpansion(false);resetTools();inspectTool=false;$('inspectTool').classList.remove('active');$('inspectTool').setAttribute('aria-pressed','false');mode=old===k?null:k;selected=null;if(touchPlacement()){window.gameHUD?.hidePanels();touchInitPreview()}renderTiles(true);renderSelection();window.gameHUD?.sync();if(mode&&!touchPlacement())toast(mode==='patrol'?'Click owned land to add waypoints.':`Click to place ${specs[mode].name.toLowerCase()}${canRotateBlueprint(mode)?' · R rotate 90°':''} · Esc cancel`)};
+let pendingCottageStyle=null,cottagePickerFromBuild=false;
+window.choose=(k,style=null)=>{if(specs[k]&&(techLocked(k)||buildLimit(k))){toast(techLocked(k)||buildLimit(k));return}
+ if(k==='house'&&mode!=='house'){
+  const eligible=availableCottageStyles();
+  if(style===null&&eligible.length>1&&can(specs.house.cost)){openCottageStylePicker();return}
+  style=eligible.includes(style)?style:eligible[0];
+ }
+ let old=mode;if(expandMode)toggleExpansion(false);resetTools();inspectTool=false;$('inspectTool').classList.remove('active');$('inspectTool').setAttribute('aria-pressed','false');mode=old===k?null:k;if(mode==='house')pendingCottageStyle=style;selected=null;if(touchPlacement()){window.gameHUD?.hidePanels();touchInitPreview()}renderTiles(true);renderSelection();window.gameHUD?.sync();if(mode&&!touchPlacement())toast(mode==='patrol'?'Click owned land to add waypoints.':`Click to place ${specs[mode].name.toLowerCase()}${canRotateBlueprint(mode)?' · R rotate 90°':''} · Esc cancel`)};
 let mapBase=null,mapBaseKey='',mapState=null;
 function drawMap(){
  const c=$('map');if(!c||!c.getClientRects().length)return;
@@ -4467,7 +4503,7 @@ let groups=[];let tan=Math.tan(.73/2),tanX=tan*w/h;for(let k of SCENE_SLOTS)for(
 function rayGround(clientX,clientY){let rect=canvas.getBoundingClientRect(),u=(clientX-rect.left)/rect.width*2-1,vs=1-(clientY-rect.top)/rect.height*2,eye=eyePosition(),forward=norm(sub(target,eye)),right=norm(cross(forward,[0,1,0])),up=cross(right,forward),f=Math.tan(.73/2),ray=norm(forward.map((a,i)=>a+right[i]*u*f*rect.width/rect.height+up[i]*vs*f));if(ray[1]>=-.005)return null;for(let t=0;t<360;t+=.25){let p=eye.map((v,i)=>v+t*ray[i]),x=Math.round(p[0]),z=Math.round(p[2]);if(!inside(x,z))continue;if(p[1]<=(wet(x,z)?-.49:ground(x,z))+.045)return {x,z,rawX:p[0],rawZ:p[2]}}return null}
 function rayBox(ray,lo,hi){let near=0,far=360;for(let i=0;i<3;i++){let d=ray.dir[i],o=ray.eye[i];if(Math.abs(d)<1e-7){if(o<lo[i]||o>hi[i])return Infinity;continue}let a=(lo[i]-o)/d,b=(hi[i]-o)/d;near=Math.max(near,Math.min(a,b));far=Math.min(far,Math.max(a,b));if(near>far)return Infinity}return near}
 let expandMode=false,previousCamera=null,moveId=null,rotation=0,flattenMode=false,flattenLevel=null,flattenBrush=3,flattenTarget=null;
-function resetTools(){touchBuildDrawing=false;touchBuildStatusKey='';removePathMode=false;clearLine();pathSize=1;if(moveId!==null){objectsDirty=true;lastDynamic=0;placementCache.key='';overlayKey=''}mode=null;moveId=null;flattenMode=false;flattenLevel=null;flattenTarget=null;rotation=0;hover=null;$('flattenTool').classList.remove('active')}
+function resetTools(){pendingCottageStyle=null;touchBuildDrawing=false;touchBuildStatusKey='';removePathMode=false;clearLine();pathSize=1;if(moveId!==null){objectsDirty=true;lastDynamic=0;placementCache.key='';overlayKey=''}mode=null;moveId=null;flattenMode=false;flattenLevel=null;flattenTarget=null;rotation=0;hover=null;$('flattenTool').classList.remove('active')}
 function toggleExpansion(force){let next=typeof force==='boolean'?force:!expandMode;if(next===expandMode)return;expandMode=next;resetTools();inspectTool=false;$('inspectTool').classList.remove('active');$('inspectTool').setAttribute('aria-pressed','false');$('expandTool').classList.toggle('active',next);$('expandTool').setAttribute('aria-pressed',String(next));$('expandLegend').classList.toggle('show',next);if(next){previousCamera={target:[...target],az,el,distance};selected=null;target=[0,0,0];az=0;el=1.52;distance=220;window.gameHUD?.hidePanels();toast('Select a gold-outlined neighbouring plot to claim it.')}else if(previousCamera){({az,el,distance}=previousCamera);target=previousCamera.target;previousCamera=null}renderUI()}window.toggleExpansion=toggleExpansion;
 function toggleFlatten(){stopFollowing();if(expandMode)toggleExpansion(false);let next=!flattenMode;resetTools();flattenMode=next;inspectTool=false;$('inspectTool').classList.remove('active');$('flattenTool').classList.toggle('active',next);$('inspectTool').setAttribute('aria-pressed','false');selected=null;window.gameHUD?.hidePanels();renderUI();if(next)toast('Pick a reference tile, select an area, then Apply.')}window.toggleFlatten=toggleFlatten;
 let inspectTool=false;function toggleInspect(){if(expandMode)toggleExpansion(false);resetTools();inspectTool=!inspectTool;mode=null;hover=null;selected=null;window.gameHUD?.hidePanels();$('inspectTool').classList.toggle('active',inspectTool);$('inspectTool').setAttribute('aria-pressed',String(inspectTool));renderUI();toast(inspectTool?'Inspect mode · click any block, resource or creature':'Inspect mode off')}window.toggleInspect=toggleInspect;
@@ -4614,7 +4650,7 @@ function renderTouchPlacement(){
  const interacting=!!drag||touchPoints.size>0,here=hover?placementPoint(mode,hover):null,visible=placementVisible(here,lineDraw);
  let key=[R(),mode,moveId,rotation,pathSize,placementSnap,placementGrid,touchBuildDrawing,visible,interacting,lineVersion,hover?.rawX,hover?.rawZ,hover?.x,hover?.z,navRevision,...Object.values(S.r)].join('|');
  if(touchBuildStatusKey===key)return;touchBuildStatusKey=key;
- let check=touchPlacementCheck(),name=(moveId!==null?'Move ':'')+(mode==='house'?LIFE_STYLES[life().style]?.[0]||specs[mode].name:specs[mode].name),status=$('touchBuildStatus'),confirm=$('touchBuildConfirm');
+ let check=touchPlacementCheck(),name=(moveId!==null?'Move ':'')+(mode==='house'?LIFE_STYLES[cottagePlacementStyle()]?.[0]||specs[mode].name:specs[mode].name),status=$('touchBuildStatus'),confirm=$('touchBuildConfirm');
  $('touchBuildName').textContent=name;$('touchBuildIcon').textContent=specs[mode].icon||'▧';$('touchBuildCost').textContent=moveId!==null?'No material cost':costText(check.cost)||'No material cost';
  const offscreen=!!(here||lineDraw)&&!visible;
  const feedback=offscreen?'Preview is offscreen · tap Find':check.err||(check.line?check.cells.length+' tiles ready · tap Build':touchCanGrabPreview()?(drag?.ghost?'Drag to position · release to preview':'Drag preview or tap ground'):'Tap ground to adjust, or Build here');
@@ -5105,9 +5141,9 @@ function drawPlacementOverlay(){let out=$('placementOverlay');if(!out)return;let
 
 if(canRotateBlueprint(mode)){let a=rotation*Math.PI/2,dx=Math.sin(a),dz=Math.cos(a),reach=q+(sizedPath(mode)?pathSize-1:0),base=p([x+dx*(reach+.18),Math.max(y,ground(Math.round(x+dx*(reach+.18)),Math.round(z+dz*(reach+.18))))+.14,z+dz*(reach+.18)]),tip=p([x+dx*(reach+1.35),Math.max(y,ground(Math.round(x+dx*(reach+1.35)),Math.round(z+dz*(reach+1.35))))+.14,z+dz*(reach+1.35)]);if(base&&tip){let vx=tip[0]-base[0],vy=tip[1]-base[1],len=Math.hypot(vx,vy);if(len>1){vx/=len;vy/=len;let L=Math.max(24,Math.min(48,len)),tx=base[0]+vx*L,ty=base[1]+vy*L,head=12,wide=9;g.save();g.lineCap='round';g.lineJoin='round';g.strokeStyle='#18251c';g.lineWidth=9;g.beginPath();g.moveTo(base[0],base[1]);g.lineTo(tx-vx*5,ty-vy*5);g.stroke();g.strokeStyle='#fff1a3';g.lineWidth=5;g.stroke();poly([[tx,ty],[tx-vx*head-vy*wide,ty-vy*head+vx*wide],[tx-vx*head+vy*wide,ty-vy*head-vx*wide]]);g.fillStyle='#fff1a3';g.fill();g.strokeStyle='#18251c';g.lineWidth=2;g.stroke();g.restore()}}}
 let status=$('placementStatus');if(status){status.textContent=err|| (moveId!==null?'Ready to move':lineTool()?'Click to place · drag to draw':'Ready to build');status.style.color=ok?'#cbe2a4':'#ff9389'}}
-function placementGeometry(x,z){let y=foundationHeight(x,z,specs[mode].size);return batches(()=>{if(mode==='townmove'){let p={x,z,rotation,preview:true},b=civicCore();camp(p,!!b);if(b){let q=townLocal(0,-.35,p);modelBuilding({...b,...q,rotation,previewTown:p})}}else if(specs[mode].cat==='Roads'&&!['sign','harbor'].includes(mode)){if(ROAD_TYPES.has(mode)){for(let cell of sizedPath(mode)?pathCells(x,z):[{x,z}])roadSurface({type:mode,...cell})}else if(isBridge(mode))bridgeSurface({x,z,type:mode});else cube(x,y+.08,z,.91,.12,.91,'#a98452')}else {let source=moveId===null?null:buildings().find(b=>b.id===moveId);let preview={...source,id:source?.id??0,type:mode,x,z,realm:R(),progress:1,hp:source?.hp??100,level:source?.level??1,rotation};modelBuilding(preview);if(['pen','farm','melon'].includes(mode))gateLeaves(preview,0)}})}
+function placementGeometry(x,z){let y=foundationHeight(x,z,specs[mode].size);return batches(()=>{if(mode==='townmove'){let p={x,z,rotation,preview:true},b=civicCore();camp(p,!!b);if(b){let q=townLocal(0,-.35,p);modelBuilding({...b,...q,rotation,previewTown:p})}}else if(specs[mode].cat==='Roads'&&!['sign','harbor'].includes(mode)){if(ROAD_TYPES.has(mode)){for(let cell of sizedPath(mode)?pathCells(x,z):[{x,z}])roadSurface({type:mode,...cell})}else if(isBridge(mode))bridgeSurface({x,z,type:mode});else cube(x,y+.08,z,.91,.12,.91,'#a98452')}else {let source=moveId===null?null:buildings().find(b=>b.id===moveId);let preview={...source,id:source?.id??0,type:mode,x,z,realm:R(),progress:1,hp:source?.hp??100,level:source?.level??1,rotation,style:mode==='house'?(source?.style??cottagePlacementStyle()):source?.style};modelBuilding(preview);if(['pen','farm','melon'].includes(mode))gateLeaves(preview,0)}})}
 let placementMeshKey='',placementMeshRenderer=null,placementMeshData=null;
-function placementKey(p){return [R(),mode,p.x,p.z,rotation,pathSize,moveId,navRevision].join('|')}
+function placementKey(p){return [R(),mode,p.x,p.z,rotation,pathSize,moveId,pendingCottageStyle,navRevision].join('|')}
 function updatePlacementMesh(next){
  const active=!!(mode&&specs[mode]&&hover&&!expandMode&&!flattenMode&&!lineDraw&&!removePathMode);
  const p=active?placementPoint(mode,hover):null,key=active?placementKey(p):'off';
@@ -6419,15 +6455,44 @@ function villageBlueprintReward(){
 }
 window.claimVillageBlueprint=()=>{
  if(kingdomState().rank<1||!lifeUnlockStyle(VILLAGE_REWARD_STYLE))return;
- saveGame(true);window.openStoryQuest('village');toast(LIFE_STYLES[VILLAGE_REWARD_STYLE][0]+' blueprint collected · Build → Village → Cottage styles');
+ saveGame(true);window.openStoryQuest('village');toast(LIFE_STYLES[VILLAGE_REWARD_STYLE][0]+' blueprint collected · Build → Cottage');
 };
 function lifeChest(){let i=LIFE_STYLES.findIndex((s,i)=>!life().styles.includes(i)&&s[1]<=kingdomState().rank+1);return i>=0&&lifeUnlockStyle(i)?LIFE_STYLES[i][0]:''}
 function lifeCard(title,body){return '<section class="life-card"><h3>'+title+'</h3>'+body+'</section>'}
 function lifeButton(label,fn,disabled=false){return '<button '+(disabled?'disabled ':'')+'onclick="'+fn+'">'+label+'</button>'}
 function lifeBack(){return lifeButton('‹ Chronicle','openLivingKingdom()')}
-window.lifeChooseStyle=(i,fromBuild=false)=>{if(!life().styles.includes(i)||kingdomState().rank<LIFE_STYLES[i][1])return;life().style=i;saveGame(true);renderTiles(true);window.openLifeBlueprints(fromBuild)};
+window.lifeChooseStyle=(i,fromBuild=false)=>{if(!availableCottageStyles().includes(i))return;life().style=i;saveGame(true);renderTiles(true);window.openLifeBlueprints(fromBuild)};
 window.backFromCottageStyles=()=>{closeModal();window.gameHUD?.open('build')};
-window.openLifeBlueprints=(fromBuild=false)=>{let l=life();modal('<h1>Blueprint collection</h1><p>Find plans in treasure chests, earn them from specialist commissions, or claim the Timber lodge blueprint in the Become a Village quest. Your selection affects your new cottages only. Your deputies choose from available styles for their own orders.</p>'+LIFE_STYLES.map((s,i)=>lifeCard(s[0],'<div class="life-swatch" style="background:'+s[2]+';border-top:12px solid '+(s[3]||'#80502f')+'"></div><p>'+(!l.styles.includes(i)?'Undiscovered':kingdomState().rank<s[1]?'Collected · requires '+RANKS[s[1]].name:l.style===i?'Selected':'Available')+'</p>'+lifeButton('Select design','lifeChooseStyle('+i+','+fromBuild+')',!l.styles.includes(i)||kingdomState().rank<s[1]||l.style===i))).join('')+(fromBuild?lifeButton('‹ Back to Build','backFromCottageStyles()'):lifeBack()))};
+function availableCottageStyles(){
+ const rank=kingdomState().rank,owned=life().styles;
+ return LIFE_STYLES.map((_,i)=>i).filter(i=>(i===0||owned.includes(i))&&LIFE_STYLES[i][1]<=rank);
+}
+function cottagePlacementStyle(){return pendingCottageStyle??life().style}
+function cottageThumbnail(i){
+ return '<span class="cottage-model" aria-hidden="true" style="--model-x:'+((i%3)*50)+'%;--model-y:'+Math.floor(i/3)*100+'%"></span>';
+}
+function openCottageStylePicker(){
+ cottagePickerFromBuild=document.body.dataset.hudPanel==='build'||$('buildDock').classList.contains('mobile-open');
+ const designs=availableCottageStyles();
+ modal('<h1>Choose a cottage</h1><p>Same materials, different looks. Choose a design to place.</p><div class="cottage-card-grid">'+
+ designs.map(i=>'<button class="cottage-choice" type="button" onclick="placeCottageStyle('+i+')">'+cottageThumbnail(i)+'<b>'+escapeText(LIFE_STYLES[i][0])+'</b></button>').join('')+
+ '</div><button type="button" onclick="closeModal()">'+(cottagePickerFromBuild?'‹ Back to Build':'Cancel')+'</button>',{kind:'cottage-picker'});
+}
+window.placeCottageStyle=i=>{
+ if(!availableCottageStyles().includes(i))return;
+ if(techLocked('house')||buildLimit('house')||!can(specs.house.cost)){closeModal();inspectBlueprintRequirements('house');return}
+ cottagePickerFromBuild=false;modalReturnPanel='';closeModal();window.choose('house',i);
+};
+window.openLifeBlueprints=(fromBuild=false)=>{
+ const l=life(),eligible=availableCottageStyles();
+ modal('<h1>Blueprint collection</h1><p>Discover designs in chests, specialist commissions and the Become a Village quest. Set a default here, or choose a one-off design in Build.</p><div class="cottage-card-grid">'+
+ LIFE_STYLES.map((s,i)=>{
+  const known=i===0||l.styles.includes(i),available=eligible.includes(i),selected=known&&available&&l.style===i;
+  return '<section class="cottage-collection-card">'+(known?cottageThumbnail(i):'<span class="cottage-model-placeholder" aria-hidden="true">?</span>')+
+   '<h3>'+escapeText(known?s[0]:'Undiscovered design')+'</h3><small>'+(known?(selected?'Selected default':available?'Available':'Collected · requires '+RANKS[s[1]].name):'Not yet collected')+'</small>'+
+   (available&&!selected?lifeButton('Set as default','lifeChooseStyle('+i+','+fromBuild+')'):'')+'</section>';
+ }).join('')+'</div>'+(fromBuild?lifeButton('‹ Back to Build','backFromCottageStyles()'):lifeBack()),{kind:'cottage-collection'});
+};
 function lifeVisit(t){if(t.lifeRegistered)return;t.lifeRegistered=true;if(kingdomState().rank<1)return;let l=life(),i=l.visits++%LIFE_VISITORS.length,v=LIFE_VISITORS[i];t.specialist=v[1];if(!l.visitors.some(x=>x.type===i&&!x.done)){l.visitors.unshift({id:S.seq++,type:i,day:S.day,done:false});l.visitors=l.visitors.filter((x,i)=>!x.done||i<30);lifeLog(v[0]+' arrived and left a commission.');toast(v[0]+' is visiting. See the Chronicle.')}}
 window.lifeCommission=id=>{let x=life().visitors.find(x=>x.id===id&&!x.done),v=x&&LIFE_VISITORS[x.type];if(!v||!can(v[2]))return;pay(v[2]);for(let [k,n] of Object.entries(v[3]))add(k,n);if(v[4]!==null)lifeUnlockStyle(v[4]);x.done=true;lifeLog(v[0]+' commission completed.');saveGame(true);window.openLifeVisitors()};
 window.openLifeVisitors=()=>modal('<h1>Travelling specialists</h1><p>Specialists arrive alongside travelling traders from Village rank. Commissions remain available after departure, with no deadline.</p>'+(life().visitors.map(x=>{let v=LIFE_VISITORS[x.type];return lifeCard(v[0],'<p>Visited day '+x.day+' · '+v[1]+'</p><p>'+costText(v[2])+' → '+costText(v[3])+(v[4]!==null?' · '+LIFE_STYLES[v[4]][0]+' blueprint':'')+'</p>'+lifeButton(x.done?'Completed':'Fulfil commission','lifeCommission('+x.id+')',x.done||!can(v[2])))}).join('')||'<p>No specialists have visited yet.</p>')+lifeBack());

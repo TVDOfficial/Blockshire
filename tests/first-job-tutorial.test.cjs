@@ -192,6 +192,7 @@ for(const [kind,viewport,mobile,firstRole,resource] of [
   assert.deepEqual(await p.evaluate(()=>S.terrainEdits),generated.terrain);
   assert.equal(await p.evaluate(()=>makeNodes('Overworld').filter(n=>n.id===STARTER_STONE_ID).length),1);
   if(!mobile)await p.evaluate(()=>{S.progression.tutorialDismissed=true;renderUI()});
+  if(mobile)await p.evaluate(()=>{questCollapsed=false;renderUI()});
  }else assert.equal(await p.evaluate(()=>!!S.progression.tutorialStone),false);
  await click(p.locator(go));
  try{await p.locator('#tutorialWorldMarker.starter-obstacle').waitFor({state:'visible',timeout:6000})}
@@ -200,6 +201,10 @@ for(const [kind,viewport,mobile,firstRole,resource] of [
   return {marker:rect(m),hidden:m.hidden,display:getComputedStyle(m).display,point:tutorialWorldPoint,proj:tutorialWorldPoint&&projectionOverlay(r.width,r.height)(tutorialWorldPoint),camera:target,panel:document.body.dataset.hudPanel,controls:Array.from(document.querySelectorAll('.top>.panel,#questGuide,#tutorialHint,#mobileNav,#right.show,#left.show,#buildDock.mobile-open,#buildDock.mobile-placement,#managementDock.mobile-open,.cam.mobile-open,#mapDock.phone-map-open,#worldToolBar,#councilNotice')).filter(tutorialVisible).map(e=>[e.id||e.className,rect(e)])};
  })));throw e}
 
+ if(resource==='generated'&&mobile){
+  const compact=await p.locator('#tutorialWorldMarker').evaluate(m=>({compact:m.classList.contains('starter-marker-compact'),width:m.getBoundingClientRect().width,clickable:getComputedStyle(m).pointerEvents}));
+  assert.equal(compact.compact,true,JSON.stringify(compact));assert.ok(compact.width<30);assert.equal(compact.clickable,'none');
+ }
  const point=await p.evaluate(()=>{
   const obs=starterObstacle(),r=canvas.getBoundingClientRect(),project=projectionOverlay(r.width,r.height);
   for(const h of [.35,.53,.69,1.1]){

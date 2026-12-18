@@ -64,7 +64,7 @@ for(const [label,w,h,touch] of [['desktop',1280,800,false],['portrait',320,568,t
   assert.ok(box.items.every(a=>a.hit&&a.w>=44&&a.h>=44&&a.bottom<=box.bottom),JSON.stringify(box));
   const cottage=p.locator("#tiles [onclick=\"choose('house')\"]");
   assert.match(await cottage.getAttribute('aria-label'),/cottage.*wood/i);
-  assert.equal(await p.locator("#tiles [onclick=\"openLifeBlueprints(true)\"]").isVisible(),true);
+  assert.equal(await p.locator("#tiles [onclick=\"openLifeBlueprints(true)\"]").count(),0);
   const initial=await stock(p);
   if(!touch){
    await p.getByRole('button',{name:'Close construction menu'}).focus();await p.keyboard.press('Tab');
@@ -106,4 +106,20 @@ test('later catalogue reveals category and search; later small category clears o
  await act(p.locator('#tabs button').getByText('Defence',{exact:true}));
  await field.waitFor({state:'hidden'});assert.equal(await field.inputValue(),'');
  assert.ok(await p.locator('#tiles .tile:visible').count()>0);assert.deepEqual(errors,[]);
+});
+test('Village leads with housing and civic basics, then utilities, with decoration last even when searching',{timeout:60000,skip:baseline},async t=>{
+ const {p,errors}=await launch(t,320,568,true);
+ await p.evaluate(()=>{devOptions.unlocks=true;renderUI();renderTiles(true)});
+ const titles=await p.locator('#tiles .tile b').allTextContents();
+ assert.deepEqual(titles.slice(0,4),['Cottage','Town Square','Storage','Well']);
+ assert.ok(titles.indexOf('Street lantern')>titles.indexOf('Library'));
+ assert.ok(titles.indexOf('Wooden bench')>titles.indexOf('Storage'));
+ if(shot)await p.screenshot({path:path.join(shot,'village-order-phone.png')});
+ const field=p.locator('#blueprintSearch');
+ await field.fill('bench');
+ await p.waitForFunction(()=>$('tiles').querySelectorAll('.tile:not([hidden])').length===1);
+ assert.deepEqual(await p.locator('#tiles .tile:visible b').allTextContents(),['Wooden bench']);
+ await field.fill('');
+ await p.waitForFunction(expected=>Array.from($('tiles').querySelectorAll('.tile:not([hidden]) b'),e=>e.textContent).join('|')===expected,titles.join('|'));
+ assert.deepEqual(errors,[]);
 });

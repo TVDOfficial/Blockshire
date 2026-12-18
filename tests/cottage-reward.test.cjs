@@ -3,8 +3,8 @@ const {chromium}=require('playwright'), fs=require('node:fs'), http=require('nod
  path=require('node:path'), assert=require('node:assert/strict'), {before,after,test}=require('node:test');
 const fixture=require('./fixtures/camp-road-pocket.json').snapshot;
 const root=path.resolve(process.env.BLOCKSHIRE_DIR||path.join(__dirname,'..'));
-const files=new Set(fs.readdirSync(root).filter(n=>/^[a-z0-9-]+\.(?:js|html|css|svg)$/.test(n)));
-const mime={html:'text/html',js:'text/javascript',css:'text/css',svg:'image/svg+xml'};
+const files=new Set(fs.readdirSync(root).filter(n=>/^[a-z0-9-]+\.(?:js|html|css|svg|webp)$/.test(n)));
+const mime={html:'text/html',js:'text/javascript',css:'text/css',svg:'image/svg+xml',webp:'image/webp'};
 let server,browser,origin;
 before(async()=>{
  server=http.createServer((req,res)=>{
@@ -78,8 +78,8 @@ test('Village quest, chest and Build catalogue share one persistent collection',
  assert.deepEqual(await page.evaluate(()=>[life().styles,discoveries()[0].claimed]),[[0,2,1],true]);
  const openBuild=()=>page.locator('#mobileNav [data-mobile-tab=build]').click();
  async function place(name){
-  const tile=page.locator('#tiles .tile').filter({hasText:name});
-  await tile.click();
+  const tile=page.locator("#tiles [onclick=\"choose('house')\"]");
+  await tile.click();await page.getByRole('button',{name,exact:true}).click();
   const at=await page.evaluate(()=>{
    for(let z=-6;z<=6;z++)for(let x=-6;x<=6;x++){
     if(canBuild('house',x,z))continue;
@@ -95,10 +95,8 @@ test('Village quest, chest and Build catalogue share one persistent collection',
  await openBuild();
  await place('Founder cottage');
  await openBuild();
- await page.getByRole('button',{name:/Cottage styles/}).click();
- await page.locator('#dialog .life-card').filter({has:page.getByRole('heading',{name:'Timber lodge'})}).getByRole('button',{name:'Select design'}).click();
- await page.getByRole('button',{name:'‹ Back to Build'}).click();
  await place('Timber lodge');
+ assert.equal(await page.evaluate(()=>life().style),0,'picking one build does not change collection default');
  const models=await page.evaluate(()=>{
   const homes=S.buildings.filter(b=>b.type==='house'&&b.id>=100);
   return homes.map(b=>({style:b.style,vertices:batches(()=>modelBuilding({...b,progress:1})).length}));
@@ -137,12 +135,16 @@ test('mobile Build shortcut and prior specialist ownership remain discoverable',
  assert.equal(await page.getByRole('button',{name:'Claim Timber lodge blueprint'}).count(),0);
  await page.getByRole('button',{name:'Close window'}).tap();
  await page.locator('#mobileNav [data-mobile-tab=build]').tap();
- await page.getByRole('button',{name:/Cottage styles/}).tap();
- const timber=page.locator('#dialog .life-card').filter({has:page.getByRole('heading',{name:'Timber lodge'})});
- await timber.getByRole('button',{name:'Select design'}).tap();
- assert.equal(await timber.getByText('Selected',{exact:true}).isVisible(),true);
+ await page.locator("#tiles [onclick=\"choose('house')\"]").tap();
+ await page.getByRole('heading',{name:'Choose a cottage'}).waitFor();
+ const designs=page.locator('#dialog .cottage-choice');
+ assert.deepEqual(await designs.allTextContents(),['Founder cottage','Timber lodge']);
  await page.getByRole('button',{name:'‹ Back to Build'}).tap();
- assert.equal(await page.locator('#tiles .tile').filter({hasText:'Timber lodge'}).isVisible(),true);
+ await page.locator("#tiles [onclick=\"choose('house')\"]").tap();
+ await designs.getByText('Timber lodge',{exact:true}).tap();
+ await page.locator('#touchBuildDock').waitFor({state:'visible'});
+ assert.match(await page.locator('#touchBuildName').innerText(),/Timber lodge/);
+ assert.equal(await page.evaluate(()=>life().style),0);
  assert.deepEqual(await page.evaluate(()=>life().styles),[0,2]);
 });
 test('delegated cottage orders save a rank-eligible style without replacing the player choice',{timeout:45000},async t=>{
@@ -184,4 +186,47 @@ test('delegated cottage orders save a rank-eligible style without replacing the 
  await page.reload({waitUntil:'domcontentloaded'});
  await page.locator('#loading.hidden').waitFor({state:'attached',timeout:30000});
  assert.deepEqual(await page.evaluate(()=>[S.buildings.filter(b=>b.id>=900).map(({style})=>style),life().style]),[[0,1,2],1]);
+});
+test('320px phone shows only eligible actual models, restores the Build drawer, and hands the quest to placement',{timeout:45000},async t=>{
+ const ctx=await browser.newContext({viewport:{width:320,height:568},isMobile:true,hasTouch:true,deviceScaleFactor:1,serviceWorkers:'block'});
+ t.after(()=>ctx.close());
+ await ctx.route('**/*',r=>new URL(r.request().url()).origin===origin?r.continue():r.abort());
+ await ctx.addInitScript(seed=>{
+  if(localStorage.getItem('blockshire-save-v2'))return;
+  Object.assign(seed,{offlineEligible:false,offlineAt:Date.now(),living:{styles:[2,3,1,0],style:1}});
+  Object.assign(seed.r,{wood:60,stone:60});
+  Object.assign(seed.progression,{chapter:0,tutorialDismissed:false,onboardingGraduated:false,goals:{profession:true,resources:true,clearObstacle:true}});
+  seed.buildings=seed.buildings.filter(b=>b.type!=='house');
+  localStorage.setItem('blockshire-save-v2',JSON.stringify(seed));
+ },fixture);
+ const page=await ctx.newPage();page.setDefaultTimeout(8000);
+ await page.goto(origin+'/?cpu=1&offline=1');await page.locator('#loading.hidden').waitFor({state:'attached'});
+ await page.evaluate(()=>{speed=0;closeModal();renderUI()});
+ const tab=page.locator('#mobileNav [data-mobile-tab=build]'),tile=page.locator("#tiles [onclick=\"choose('house')\"]");
+ await tab.tap();
+ const image=page.waitForResponse(r=>r.url().endsWith('/cottage-models.webp')&&r.ok());
+ await tile.tap();await image;
+ const choices=page.locator('#dialog .cottage-choice');
+ assert.deepEqual(await choices.allTextContents(),['Founder cottage','Thatched hut']);
+ const pane=page.locator('#dialog');
+ assert.equal(await pane.evaluate(d=>d.scrollWidth<=d.clientWidth+1),true);
+ const save=await page.evaluate(()=>({style:life().style,homes:S.buildings.length,wood:S.r.wood}));
+ if(process.env.BLOCKSHIRE_COTTAGE_EVIDENCE)await page.screenshot({path:path.join(process.env.BLOCKSHIRE_COTTAGE_EVIDENCE,'phone-picker.png')});
+ await page.getByRole('button',{name:'Close window'}).tap();
+ await tile.waitFor({state:'visible'});
+ await tab.tap();
+ assert.equal(await page.evaluate(()=>activeQuest()?.id),'cottage');
+ await page.locator('#questGuide .quest-go').tap();
+ await choices.getByText('Founder cottage',{exact:true}).tap();
+ await page.locator('#touchBuildDock').waitFor({state:'visible'});
+ assert.match(await page.locator('#touchBuildName').innerText(),/Founder cottage/);
+ assert.deepEqual(await page.evaluate(()=>({style:life().style,homes:S.buildings.length,wood:S.r.wood})),save);
+ await page.locator('#touchBuildDock button[aria-label="Cancel placement"]').count().then(async n=>{if(n)await page.locator('#touchBuildDock button[aria-label="Cancel placement"]').tap();else await page.keyboard.press('Escape')});
+ await page.locator('#mobileNav [data-mobile-tab=tools]').tap();await page.getByRole('button',{name:/Kingdom chronicle/}).tap();
+ await page.getByRole('button',{name:/Blueprint collection/}).tap();
+ assert.equal(await pane.locator('.cottage-collection-card').count(),6);
+ assert.equal(await pane.locator('.cottage-model').count(),4);
+ assert.equal(await pane.getByText('Undiscovered design',{exact:true}).count(),2);
+ assert.equal(await pane.getByText('Selected default',{exact:true}).count(),1);
+ if(process.env.BLOCKSHIRE_COTTAGE_EVIDENCE)await page.screenshot({path:path.join(process.env.BLOCKSHIRE_COTTAGE_EVIDENCE,'phone-collection.png')});
 });
