@@ -83,27 +83,179 @@ test('legacy automatic Builder relinquishes the job without resetting progress, 
  assert.deepEqual(restored,{role:'Woodcutter',primary:'Woodcutter',backup:'Forager',auto:false,carry:{wood:5},progress:.4,cost:{wood:15,stone:4}});
 });
 
-test('explicit backup Builder only takes paid work when the primary job is unavailable',async t=>{
+async function placeCottage(p,mobile){
+ const site=await p.evaluate(()=>{for(let x=-6;x<=6;x++)for(let z=-5;z<=6;z++)if(!canBuild('house',x+.5,z+.5))return {x:x+.5,z:z+.5};return null});
+ assert.ok(site);
+ const act=l=>mobile?l.tap():l.click();
+ await act(p.locator('#mobileNav [data-mobile-tab="build"]'));
+ await act(p.locator('#tiles [data-build-type="house"],#tiles [onclick="choose(\'house\')"]').first());
+ await p.evaluate(site=>{
+  hover={...site,rawX:site.x,rawZ:site.z};rotation=0;placementCache.key='';overlayKey='';
+  target=[site.x,ground(site.x,site.z),site.z];distance=18;updatePlacementControls();
+ },site);
+ if(mobile)await act(p.locator('#touchBuildConfirm'));
+ else{
+  const pt=await p.evaluate(()=>{const b=canvas.getBoundingClientRect();return{x:b.left+b.width/2,y:b.top+b.height/2}});
+  await p.mouse.click(pt.x,pt.y);
+ }
+ assert.equal((await jobSnapshot(p)).b?.progress,0)
+}
+
+for(const mobile of [false,true])test('explicit backup Builder finishes paid cottage before taking more primary work '+(mobile?'on phone':'on desktop'),{timeout:55000},async t=>{
+ const {p,errors}=await launch(t,mobile),act=l=>mobile?l.tap():l.click();
+ await reachedCottage(p);
+ await p.waitForFunction(()=>{
+  const w=S.workers[0];S.elapsed+=.08;workerTick(w,.08);return w.phase==='work'&&w.target?.type==='wood';
+ },null,{polling:25,timeout:12000});
+ await placeCottage(p,mobile);
+ await act(p.locator('#selection button:visible').filter({hasText:'Assign Builder'}).or(p.locator('#builderRosterNotice button:visible')).first());
+ await p.locator('.backup-profession select').selectOption('Builder');
+ assert.equal(await p.locator('#builderRosterNotice').isVisible(),false);
+ assert.equal(await p.locator('#selection [data-profession="Builder"][aria-pressed="true"]').count(),0);
+ await p.waitForFunction(()=>['ready','checking'].includes(wildJobStatus(S.workers[0],'Woodcutter')));
+ const continued=await p.evaluate(()=>{
+  const w=S.workers[0];w.carry={wood:3};w.phase='return';const cargo=w.carry;backupProfessionTick(w);return [w.carry===cargo,w.role,!!w.backupActive];
+ });
+ assert.deepEqual(continued,[true,'Woodcutter',false]);
+ await p.waitForFunction(()=>{
+  const w=S.workers[0];for(let i=0;i<6;i++){S.elapsed+=.09;workerTick(w,.09)}
+  return w.backupActive&&workingBuilder(w)
+ },null,{polling:25,timeout:17000});
+ assert.deepEqual(await p.evaluate(()=>[S.workers[0].role,S.workers[0].primaryRole,S.workers[0].priorityBuildId,S.buildings.find(b=>b.type==='house').id]).then(v=>[v[0],v[1],v[2]===v[3]]),['Builder','Woodcutter',true]);
+ await p.waitForFunction(()=>{
+  const w=S.workers[0];for(let i=0;i<6;i++){S.elapsed+=.09;workerTick(w,.09)}
+  return complete(S.buildings.find(b=>b.type==='house'))&&w.role==='Woodcutter'
+ },null,{polling:20,timeout:26000});
+ assert.deepEqual(await p.evaluate(()=>[S.workers[0].backupRole,!!S.workers[0].backupActive]),['Builder',false]);
+ assert.deepEqual(errors,[]);
+});
+
+test('available primary Builder keeps their order; backup handles a second site while primary is busy',async t=>{
  const {p,errors}=await launch(t);
  await reachedCottage(p);
- const base=await p.evaluate(()=>{
-  const w=S.workers[0];Object.assign(w,{role:'Woodcutter',primaryRole:'Woodcutter',backupRole:'Builder',backupManual:true});
-  const b={id:724,type:'house',x:3.5,z:3.5,realm:'Overworld',rotation:0,hp:100,level:1,progress:.25,paidCost:{wood:15,stone:4}};
-  S.buildings=[b];navRevision++;return {wood:S.r.wood,stone:S.r.stone};
+ await p.evaluate(()=>{
+  const w=S.workers[0];Object.assign(w,{backupRole:'Builder',backupManual:true});
+  const primary=newWorker(22);S.workers.push(primary);setRole(primary,'Builder');
+  S.buildings=[{id:724,type:'house',x:3.5,z:3.5,realm:R(),rotation:0,hp:100,level:1,progress:.25}];navRevision++;
  });
- await p.waitForFunction(()=>['ready','checking'].includes(wildJobStatus(S.workers[0],'Woodcutter')));
+ const waited=await p.evaluate(()=>{
+  const b=S.buildings[0],w=S.workers[0],primary=S.workers[1];
+  for(let i=0;i<60;i++){S.elapsed+=.1;backupProfessionTick(w)}builderTick(primary,.05);
+  for(let i=0;i<20;i++){S.elapsed+=.1;backupProfessionTick(w)}
+  return [w.role,!!w.backupActive,primary.buildSite,b.id]
+ });
+ assert.deepEqual(waited,['Woodcutter',false,724,724]);
+ await p.evaluate(()=>{S.buildings.push({id:725,type:'house',x:-3.5,z:3.5,realm:R(),rotation:0,hp:100,level:1,progress:0});navRevision++});
+ await p.waitForFunction(()=>{
+  const [w,primary]=S.workers;S.elapsed+=.07;backupProfessionTick(w);
+  return w.role==='Builder'&&w.buildSite===725&&primary.buildSite===724;
+ },null,{polling:25,timeout:10000});
+ assert.deepEqual(errors,[]);
+});
+
+test('old unstaffed orders show one notification; no order or qualified but busy suppresses it',async t=>{
+ const {p,errors}=await launch(t,true);
+ await reachedCottage(p);
+ const banner=p.locator('#builderRosterNotice');
+ assert.equal(await banner.isVisible(),false);
+ await p.evaluate(()=>{
+  const make=(id,x)=>({id,type:'house',x,z:3.5,realm:R(),rotation:0,hp:100,level:1,progress:.25});
+  S.buildings=[make(724,3.5),make(725,-3.5)];saveGame(true)
+ });
+ await p.reload();await p.locator('#loading.hidden').waitFor({state:'attached'});
+ await p.evaluate(()=>{speed=0;closeModal();window.gameHUD.hidePanels();renderUI()});
+ await banner.waitFor();
+ assert.equal(await banner.getByRole('button',{name:'Assign Builder'}).count(),1);
+ await banner.getByRole('button',{name:'Assign Builder'}).tap();
+ await p.locator('[data-profession="Builder"]:visible').tap();
+ await p.evaluate(()=>{const w=S.workers[0];w.carry={wood:2};w.phase='return';window.gameHUD.hidePanels();renderUI()});
+ assert.equal(await banner.isVisible(),false);
+ assert.equal(await p.evaluate(()=>S.buildings.filter(queuedConstruction).length),2);
+ assert.deepEqual(errors,[]);
+});
+
+test('manual duties, portal/scout travel and an inaccessible site cannot trigger priority Builder',async t=>{
+ const {p,errors}=await launch(t);
+ await reachedCottage(p);
+ const result=await p.evaluate(async()=>{
+  const w=S.workers[0];Object.assign(w,{backupRole:'Builder',backupManual:true});
+  const local={id:724,type:'house',x:3.5,z:3.5,realm:R(),rotation:0,hp:100,level:1,progress:.25};
+  S.buildings=[local];navRevision++;
+  const tests=[];
+  for(const [key,value] of [['manualOrder',{id:'ordered-tree'}],['regionalDuty','portal'],['regionalDuty','scout'],['ferryOrder',{from:1,to:2}],['huntOrder',{animal:'ordered-deer'}],['insideMineId',1]]){
+   w[key]=value;
+   for(let i=0;i<14;i++){S.elapsed+=.2;backupProfessionTick(w);if(i%3===0)await new Promise(r=>setTimeout(r,0))}
+   tests.push([key,w.role,!!w.priorityBuildId,!!w[key]]);
+   delete w[key];
+  }
+  local.realm='Nether';navRevision++;
+  for(let i=0;i<15;i++){S.elapsed+=.2;backupProfessionTick(w);if(i%3===0)await new Promise(r=>setTimeout(r,0))}
+  const otherRealm=w.role;
+  // Enclose an actual dry side of a claimed plot; the inside still has walkable
+  // approach points, so a non-final route is not enough to dispatch anyone.
+  local.realm=R();
+  let dry=null;
+  for(const x of [16,-16,24,-24])for(const z of [-16,-24,-30,24,30]){
+   if(dry)break;
+   let wetRing=false;
+   for(let dx=-5;dx<=5;dx++)for(let dz=-5;dz<=5;dz++)if(wet(x+dx,z+dz))wetRing=true;
+   if(!wetRing)dry={x,z};
+  }
+  if(!dry)throw Error('Need a dry pocket');
+  Object.assign(local,dry);const plot=tile(local.x,local.z);
+  if(!S.owned.Overworld.includes(plot))S.owned.Overworld.push(plot);
+  S.terrainEdits??={};
+  for(let dx=-4;dx<=4;dx++)for(let dz=-4;dz<=4;dz++)S.terrainEdits['Overworld:'+(local.x+dx)+','+(local.z+dz)]=(Math.max(Math.abs(dx),Math.abs(dz))===4)?8:0;
+  navRevision++;
+  const approaches=accessibleApproaches(w,local),paths=approaches.filter(p=>{
+   const route=searchLandPath({...w,workExempt:true},p,navData());
+   let step;do{step=route.next()}while(!step.done);
+   return step.value!==null
+  });
+  if(!approaches.length||paths.length)throw Error('Bad pocket fixture: '+JSON.stringify({dry,approaches:approaches.length,paths:paths.length}));
+  for(let i=0;i<75;i++){S.elapsed+=.17;backupProfessionTick(w);if(i%3===0)await new Promise(r=>setTimeout(r,0))}
+  const blocked=w.role;
+  Object.assign(w,{role:'Woodcutter',primaryRole:'Builder',backupRole:'Woodcutter',backupActive:true});
+  for(let i=0;i<75;i++){S.elapsed+=.17;backupProfessionTick(w);if(i%3===0)await new Promise(r=>setTimeout(r,0))}
+  return {tests,otherRealm,blocked,primaryStayedOnBackup:w.role==='Woodcutter'&&w.backupActive,progress:local.progress,cargo:w.carry};
+ });
+ assert.equal(result.otherRealm,'Woodcutter');
+ assert.deepEqual(result.tests.map(a=>a.slice(1)),Array.from({length:6},()=>['Woodcutter',false,true]));
+ assert.equal(result.blocked,'Woodcutter',JSON.stringify(result));
+ assert.equal(result.primaryStayedOnBackup,true,JSON.stringify(result));
+ assert.equal(result.progress,.25);
+ assert.deepEqual(errors,[]);
+});
+
+for(const mobile of [false,true])test('idle primary Builder works their backup and returns safely once a reachable paid cottage is queued '+(mobile?'on phone':'on desktop'),{timeout:55000},async t=>{
+ const {p,errors}=await launch(t,mobile);
+ await reachedCottage(p);
+ await p.evaluate(()=>{
+  const w=S.workers[0];setRole(w,'Builder');Object.assign(w,{backupRole:'Woodcutter',backupManual:true});
+ });
+ await p.waitForFunction(()=>{
+  const w=S.workers[0];S.elapsed+=.15;workerTick(w,.15);
+  return w.backupActive&&w.role==='Woodcutter'&&w.phase==='work'&&w.target?.type==='wood';
+ },null,{polling:16,timeout:17500});
+ // Simulate a previous-version save containing only normal profession state.
+ await p.evaluate(()=>saveGame(true));
+ await p.reload({waitUntil:'domcontentloaded'});await p.locator('#loading.hidden').waitFor({state:'attached'});
+ await p.evaluate(()=>{speed=0;closeModal();renderUI()});
+ assert.deepEqual(await p.evaluate(()=>[S.workers[0].role,S.workers[0].primaryRole,S.workers[0].backupActive]),['Woodcutter','Builder',true]);
+ await placeCottage(p,mobile);
  assert.deepEqual(await p.evaluate(()=>{
-  const w=S.workers[0];S.elapsed+=20;backupProfessionTick(w);S.elapsed+=20;backupProfessionTick(w);return [w.role,!!w.backupActive,S.buildings[0].progress];
- }),['Woodcutter',false,.25]);
- await p.evaluate(()=>{for(const n of makeNodes(R()))if(n.type==='wood')S.cleared[n.id]=true;navRevision++});
+  const w=S.workers[0];w.carry={wood:3};w.phase='return';const hold=w.carry;
+  for(let i=0;i<8;i++){S.elapsed+=.1;backupProfessionTick(w)}
+  return [w.role,w.carry===hold,w.buildSite??null];
+ }),['Woodcutter',true,null]);
  await p.waitForFunction(()=>{
-  const w=S.workers[0];S.elapsed+=2.4;backupProfessionTick(w);return w.backupActive&&workingBuilder(w);
- },null,{polling:60,timeout:12000});
- assert.deepEqual(await p.evaluate(()=>[S.workers[0].role,S.workers[0].primaryRole]),['Builder','Woodcutter']);
+  const w=S.workers[0];for(let i=0;i<6;i++){S.elapsed+=.09;workerTick(w,.09)}
+  return w.role==='Builder'&&!w.backupActive&&!!w.buildSite;
+ },null,{polling:20,timeout:16000});
  await p.waitForFunction(()=>{
-  const w=S.workers[0];for(let i=0;i<6;i++){S.elapsed+=.09;builderTick(w,.09)}
-  return complete(S.buildings[0])
- },null,{polling:20,timeout:23000});
- assert.deepEqual(await p.evaluate(()=>({wood:S.r.wood,stone:S.r.stone})),base);
+  const w=S.workers[0];for(let i=0;i<6;i++){S.elapsed+=.09;workerTick(w,.09)}
+  return complete(S.buildings.find(b=>b.type==='house'))
+ },null,{polling:20,timeout:25000});
+ assert.deepEqual(await p.evaluate(()=>[S.workers[0].role,S.workers[0].backupRole,!!S.workers[0].autoBuild]),['Builder','Woodcutter',false]);
  assert.deepEqual(errors,[]);
 });
