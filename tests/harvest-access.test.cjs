@@ -134,7 +134,7 @@ for(const mobile of [false,true])test((mobile?'Touch':'Desktop')+' exact norther
   assert.equal(await card.getByRole('button',{name:'Cut down tree'}).isEnabled(),true);
   return
  }
- assert.equal(await card.getByRole('button',{name:'Mine deposit'}).isEnabled(),true);
+ await p.waitForFunction(()=>document.querySelector('#selection [onclick^=harvestOrder]')?.disabled===false);
  assert.match(await card.innerText(),/highlighted footprint overlaps claimed land/);
  const edge=await p.evaluate(id=>{
    const n=makeNodes(R()).find(n=>n.id===id),bounds=selectionBounds();
@@ -145,7 +145,7 @@ for(const mobile of [false,true])test((mobile?'Touch':'Desktop')+' exact norther
  const tileData=await p.evaluate(()=>({rock:tile(-1,-9),tree:tile(-7,-9),starter:tile(-1,-8),outside:own(-1,-9),boundary:own(-1,-8),gold:S.r.gold}));
  assert.deepEqual(tileData,{rock:'0,-1',tree:'0,-1',starter:'0,0',outside:false,boundary:true,gold:135});
  const tree=await pick(-7,-9);assert.equal(tree.type,'wood');
- assert.equal(await card.getByRole('button',{name:'Cut down tree'}).isEnabled(),true);
+ await p.waitForFunction(()=>document.querySelector('#selection [onclick^=harvestOrder]')?.disabled===false);
  assert.match(await card.innerText(),/highlighted footprint overlaps claimed land/);
  if(mobile){
   await click(card.getByRole('button',{name:'Cut down tree'}));await speed(1);
@@ -153,13 +153,13 @@ for(const mobile of [false,true])test((mobile?'Touch':'Desktop')+' exact norther
   await p.waitForFunction(()=>!S.workers[0].manualOrder&&S.r.wood>6,null,{timeout:25000});
   assert.equal(await p.evaluate(id=>S.owned.Overworld.length===1&&S.cleared[id]===true,tree.id),true);await speed(0)
  }
- const candidates=await p.evaluate(()=>makeNodes(R()).filter(n=>n.z<=-11&&tile(n.x,n.z)==='0,-1'&&n.type==='stone').map(n=>[n.x,n.z]));
+ const candidates=await p.evaluate(()=>makeNodes(R()).filter(n=>n.z<=-19&&tile(n.x,n.z)==='0,-1'&&n.type==='stone').map(n=>[n.x,n.z]));
  let outside;
  for(const candidate of candidates){
   try{outside=await pick(...candidate);break}catch(e){if(!String(e).includes('Resource is not selectable'))throw e}
  }
  assert.ok(outside,'pick a wholly outside stone that is not occluded');
- assert.equal(await card.getByText('Unclaimed land · claim this plot to mine').isVisible(),true);
+ assert.equal(await card.getByText('Outside gathering range · up to 10 blocks from claimed land').isVisible(),true);
  assert.equal(await card.getByRole('button',{name:'Mine deposit'}).count(),0);
  await click(card.getByRole('button',{name:'View territory'}));
  assert.equal(await p.evaluate(()=>S.owned.Overworld.length),1);
@@ -218,4 +218,101 @@ test('explicit Clear village queues the border stone, without letting passive jo
  await speed(1);
  await p.waitForFunction(()=>S.cleared['Overworld:-1,-9']&&S.r.stone>=8&&!S.workers[0].clearOrder,null,{timeout:50000});
  assert.deepEqual(await p.evaluate(()=>S.owned.Overworld),['0,0']);
+});
+
+async function realManualRun(p,id,kind){
+ return p.evaluate(async ({id,kind})=>{
+  const w=S.workers.find(w=>w.manualOrder?.id===id),before=S.r[kind],plots=[...S.owned.Overworld];
+  if(!w)throw Error('No order assigned');
+  let crossed=false,worked=false;
+  for(let i=0;i<540&&(w.manualOrder||!worked);i++){
+   S.elapsed+=.20;workerTick(w,.20);
+   if(wet(Math.round(w.x),Math.round(w.z))&&bridgeAt(w.x,w.z))crossed=true;
+   if(w.carry?.[kind])worked=true;
+   if(i%5===0)await new Promise(r=>setTimeout(r,18))
+  }
+  return {worked,crossed,gain:S.r[kind]-before,done:!w.manualOrder,cleared:!!S.cleared[id],regrows:!!S.depleted[id],plotsGiven:JSON.stringify(plots)!==JSON.stringify(S.owned.Overworld),reason:w.waitReason};
+ },{id,kind})
+}
+for(const mobile of [false,true])test((mobile?'Phone':'Desktop')+': reachable X9/Z9 tree and eligible unclaimed rock produce real deliveries without claiming',async t=>{
+ const {p,click,pick,speed,errors,card}=await borderFixture(t,mobile);
+ await speed(0);
+ const check=await p.evaluate(()=>[17.99,18,18.01,19].map(x=>manualHarvestTerritory({x,z:0,type:'stone'})));
+ assert.deepEqual(check,[true,true,false,false]);
+ assert.equal(await p.evaluate(()=>manualHarvestTerritory({x:9,z:9,type:'redstone'})),false);
+ const cut=await pick(9,9);assert.equal(cut.type,'wood');
+ const action=card.getByRole('button',{name:'Cut down tree'});
+ await p.waitForFunction(()=>document.querySelector('#selection [onclick^=harvestOrder]')?.disabled===false,null,{timeout:12000});
+ await click(action);
+ await card.getByText(/Villager assigned:/).waitFor();
+ assert.match(await p.locator('#toast').innerText(),/assigned to cut this tree/);
+ const first=await realManualRun(p,cut.id,'wood');
+ assert.deepEqual({worked:first.worked,done:first.done,cleared:first.cleared,regrows:first.regrows,plotsGiven:first.plotsGiven,gain:first.gain},
+  {worked:true,done:true,cleared:false,regrows:true,plotsGiven:false,gain:7},JSON.stringify(first));
+ const rocks=await p.evaluate(()=>makeNodes(R()).filter(n=>n.type==='stone'&&n.z>=-17&&n.z<=-11&&n.x>=-7&&n.x<=7&&!resourceOverlapsOwned(n)&&!harvestRestriction(n)).map(n=>[n.x,n.z]));
+ let rock;
+ for(const spot of rocks){try{rock=await pick(...spot);break}catch(e){if(!String(e).includes('Resource is not selectable'))throw e}}
+ assert(rock);
+ await p.waitForFunction(()=>document.querySelector('#selection [onclick^=harvestOrder]')?.disabled===false,null,{timeout:12000});
+ await click(card.getByRole('button',{name:'Mine deposit'}));
+ const second=await realManualRun(p,rock.id,'stone');
+ assert(second.worked&&second.done&&second.regrows&&!second.cleared&&!second.plotsGiven&&second.gain===6,JSON.stringify(second));
+ assert.deepEqual(errors,[]);
+});
+test('X17/Z19 is disabled across water; a completed paid Bridge reopens the order and a real villager crosses',async t=>{
+ const {p,click,pick,speed,errors,card}=await borderFixture(t,false);
+ await speed(0);
+ await p.evaluate(()=>{S.owned.Overworld=['0,0','0,1']; S.r.wood=60;S.time=10;navRevision++;renderUI()});
+ const tree=await pick(17,19);
+ const action=card.getByRole('button',{name:'Cut down tree'});
+ assert(await action.isDisabled());
+ await card.getByText('Build a bridge to reach this tree.').waitFor();
+ assert.equal(await p.evaluate(()=>S.workers.some(w=>!!w.manualOrder)),false);
+ await p.evaluate(()=>{S.workers[0].carry={food:2};renderUI()});
+ await card.getByText(/No civilian free/).waitFor();
+ await p.evaluate(()=>{S.workers[0].carry=null;renderUI()});
+ await card.getByText('Build a bridge to reach this tree.').waitFor();
+ const build=await p.evaluate(()=>{
+  const b=newWorker(2);Object.assign(b,{x:0,z:2.7});S.workers.push(b);setRole(b,'Builder');
+  window.gameHUD.hidePanels();window.choose('bridge');
+  const water=[];for(let z=9;z<18;z++)if(wet(0,z))water.push({x:0,z});
+  lineDraw={type:'bridge',realm:'Overworld',cells:new Map(water.map(q=>[q.x+','+q.z,q]))};
+  confirmLine();return {water,wood:S.r.wood}
+ });
+ await click(p.getByRole('button',{name:'Build selection'}));
+ assert.equal(await p.evaluate(()=>S.r.wood),build.wood-build.water.length*3);
+ await p.keyboard.press('Escape');
+ await pick(17,19);
+ await card.getByText('Build a bridge to reach this tree.').waitFor();
+ assert(await action.isDisabled(),'under construction is not a route');
+ const bridge=await p.evaluate(async ({water})=>{
+  const w=S.workers.find(w=>w.role==='Builder');
+  for(let i=0;i<450&&water.some(q=>!bridgeAt(q.x,q.z));i++){
+   S.elapsed+=.25;builderTick(w,.25);
+   if(i%5===0)await new Promise(r=>setTimeout(r,16))
+  }
+  return {done:water.every(q=>bridgeAt(q.x,q.z)),reason:w.waitReason}
+ },build);
+ assert(bridge.done,bridge.reason);
+ await p.waitForFunction(()=>document.querySelector('#selection [onclick^=harvestOrder]')?.disabled===false,null,{timeout:17000});
+ await click(action);
+ const result=await realManualRun(p,tree.id,'wood');
+ assert(result.worked&&result.crossed&&result.done&&!result.plotsGiven&&result.gain===7,JSON.stringify(result));
+ assert.deepEqual(errors,[]);
+});
+
+test('An opposite-bank woodcutter does not block dispatch to a reachable alternate adult',async t=>{
+ const {p,click,pick,speed,errors,card}=await borderFixture(t,true);
+ await speed(0);
+ const alternate=await p.evaluate(()=>{
+  const w=S.workers[0];Object.assign(w,{x:17,z:19});setRole(w,'Woodcutter');
+  const n=newWorker(3);Object.assign(n,{x:6,z:6});S.workers.push(n);return n.id
+ });
+ const tree=await pick(9,9),action=card.getByRole('button',{name:'Cut down tree'});
+ await p.waitForFunction(()=>document.querySelector('#selection [onclick^=harvestOrder]')?.disabled===false,null,{timeout:12000});
+ await click(action);
+ assert.equal(await p.evaluate(()=>S.workers.find(w=>w.manualOrder)?.id),alternate);
+ const result=await realManualRun(p,tree.id,'wood');
+ assert(result.worked&&result.done&&result.gain===7,JSON.stringify(result));
+ assert.deepEqual(errors,[])
 });

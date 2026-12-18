@@ -86,7 +86,7 @@ function houseBeds(b){return [0,1,2,4][Math.min(3,levelOf(b))]}
 function bestLevel(type){return Math.max(0,...buildings().filter(b=>b.type===type&&complete(b)).map(levelOf))}
 let blockedIndex=null;function blocked(x,z,ignore=null){if(blockedIndex?.state!==S||blockedIndex.rev!==navRevision||blockedIndex.realm!==R()){let cells=new Map();for(let b of buildings()){if(b.hp<=0)continue;let h=specs[b.type].size*.5;for(let X=Math.floor((b.x-h)/4);X<=Math.floor((b.x+h)/4);X++)for(let Z=Math.floor((b.z-h)/4);Z<=Math.floor((b.z+h)/4);Z++){let k=X+','+Z;if(!cells.has(k))cells.set(k,[]);cells.get(k).push(b)}}blockedIndex={state:S,rev:navRevision,realm:R(),cells}}return (blockedIndex.cells.get(Math.floor(x/4)+','+Math.floor(z/4))||[]).some(b=>b!==ignore&&b.hp>0&&Math.abs(b.x-x)<specs[b.type].size*.5&&Math.abs(b.z-z)<specs[b.type].size*.5)}
 function resourceDelay(n){let variation=hash(n.x,n.z,81);return DAY_SECONDS*(n.type==='wood'?5+Math.floor(variation*3):n.type==='food'?2+variation:n.type==='animals'?3+variation:10+variation*4)}
-let sceneryDirty=false;function depleteNode(n,manual=false){worldSound(n.type==='wood'?'chop':['stone','ore','redstone','quartz','gems'].includes(n.type)?'mine':'step',n,.8);migrateClearing();const lesson=n.id===S.progression?.starterObstacleTarget||n.id===STARTER_STONE_ID;if(n.type!=='animals'&&(developedLand(n)||(manual||lesson)&&resourceOverlapsOwned(n)))permanentlyClear(n);else S.depleted[n.id]=S.elapsed+resourceDelay(n);if((manual||lesson)&&S.cleared[n.id])recordStarterObstacleClear(n);navRevision++;sceneryDirty=true}
+let sceneryDirty=false;function depleteNode(n,manual=false){worldSound(n.type==='wood'?'chop':['stone','ore','redstone','quartz','gems'].includes(n.type)?'mine':'step',n,.8);migrateClearing();const lesson=n.id===S.progression?.starterObstacleTarget||n.id===STARTER_STONE_ID;if(n.type!=='animals'&&((manual||lesson)?resourceOverlapsOwned(n):developedLand(n)))permanentlyClear(n);else S.depleted[n.id]=S.elapsed+resourceDelay(n);if((manual||lesson)&&S.cleared[n.id])recordStarterObstacleClear(n);navRevision++;sceneryDirty=true}
 function growStage(n){let due=S.depleted[n.id];if(!due)return 3;if(n.type!=='wood')return 0;let age=1-(due-S.elapsed)/resourceDelay(n);return age<.25?0:age<.65?1:2}
 function migrateGrowth(){if(S.growthVersion===1)return;for(let r of ['Overworld','Nether','End'])for(let n of makeNodes(r))if(S.depleted[n.id])S.depleted[n.id]=S.elapsed+resourceDelay(n);S.growthVersion=1}
 migrateGrowth();let growthVisualAt=-1;
@@ -96,8 +96,12 @@ function migrateVisits(){if(S.visitVersion===1)return;S.visitVersion=1;S.trader=
 migrateVisits();if(S.clockVersion!==1){let ratio=DAY_SECONDS/(24/.27);for(let k of Object.keys(S.depleted))if(S.depleted[k]>S.elapsed)S.depleted[k]=S.elapsed+(S.depleted[k]-S.elapsed)*ratio;for(let b of S.buildings)if(b.timberReady>S.elapsed)b.timberReady=S.elapsed+(b.timberReady-S.elapsed)*ratio;for(let k of ['nextMerchant','nextEvent'])if(S[k]>S.elapsed)S[k]=S.elapsed+(S[k]-S.elapsed)*ratio;S.clockVersion=1}
 // Claims are assigned by plot centre to the nearest built settlement, as with local districts.
 const WILD_HARVEST_REACH=10;
+function withinWildHarvestEdge(n,p){
+ const half=TILE/2,dx=Math.max(0,Math.abs(n.x-p.x)-half),dz=Math.max(0,Math.abs(n.z-p.z)-half);
+ return dx*dx+dz*dz<=WILD_HARVEST_REACH**2
+}
 function wildHarvestRange(w={}){
- const realm=w.realm||R(),claims=S.owned[realm]||[],half=TILE/2;
+ const realm=w.realm||R(),claims=S.owned[realm]||[];
  const settlements=realm==='Overworld'?settlementCenters():[{id:0,...townPosition(realm)}];
  const home=houseFor(w)||assignedWorkplace(w);
  // A worker's position is deliberately not used: a long trip must not silently change allegiance.
@@ -107,13 +111,10 @@ function wildHarvestRange(w={}){
   const [x,z]=tilecenter(k),owner=nearest({x,z},settlements)?.id;
   if(owner===id)eligible.push({x,z});else others.add(k);
  }
- return n=>inside(n.x,n.z)&&!others.has(tile(n.x,n.z))&&eligible.some(p=>{
-  const dx=Math.max(0,Math.abs(n.x-p.x)-half),dz=Math.max(0,Math.abs(n.z-p.z)-half);
-  return dx*dx+dz*dz<=WILD_HARVEST_REACH**2
- })
+ return n=>inside(n.x,n.z)&&!others.has(tile(n.x,n.z))&&eligible.some(p=>withinWildHarvestEdge(n,p))
 }
 function hasWildGathering(w,kinds){const range=wildHarvestRange(w);return makeNodes(R()).some(n=>kinds.includes(n.type)&&validNode(n,false,range))}
-function validNode(n,ordered=false,range=null){return !S.depleted[n.id]&&!resourceHidden(n)&&(ordered?resourceOverlapsOwned(n):range?range(n):own(n.x,n.z)||n.type==='wood'&&timberReach(n))&&!blocked(n.x,n.z)&&!S.roads.some(r=>r.realm===R()&&dist2(n,r)<1)}
+function validNode(n,ordered=false,range=null){return !S.depleted[n.id]&&!resourceHidden(n)&&(ordered?manualHarvestTerritory(n):range?range(n):own(n.x,n.z)||n.type==='wood'&&timberReach(n))&&!blocked(n.x,n.z)&&!S.roads.some(r=>r.realm===R()&&dist2(n,r)<1)}
 function nearest(a,arr){return arr.reduce((best,b)=>!best||dist2(a,b)<dist2(a,best)?b:best,null)}
 function costText(c){return Object.entries(c).map(([k,v])=>`${icons[k]||k} ${v}`).join(' ')}
 function territoryCost(k){let [x,z]=tilecenter(k),n=Math.abs(x/16)+Math.abs(z/16);return 55+45*n+30*(n-1)*(n-1)}
@@ -481,7 +482,7 @@ function scheduleLandFallback(){
 }
 function* fallbackLandSearch(t){
  const {from,to,nav}=t,dist=dist2(from,to),raid=from.kind==='raid';
- if(dist>20){
+ if(!t.full&&dist>20){
   const f=20/dist,p={x:from.x+(to.x-from.x)*f,z:from.z+(to.z-from.z)*f};
   if(!pathWorkCrosses(nav,from,p)&&walkable(p.x,p.z,null,raid)&&routeConnectorClear(from.x,from.z,p.x,p.z,raid))return {route:[p],final:false}
  }
@@ -512,7 +513,7 @@ function failRouteWorker(){
  debugLog('error','Pathfinding worker failed; using fallback');
  routeWorkerBroken=true;routeWorker?.terminate();routeWorker=null;scheduleLandFallback()
 }
-function requestLandRoute(w,p){
+function requestLandRoute(w,p,full=false){
  const nav=navData();
  const snapshot=()=>({type:'snapshot',nav:{realm:nav.realm,roads:nav.roads,buckets:nav.buckets,work:nav.work},edits:S.terrainEdits||{},terrainVersion:S.terrainVersion,netherPools:nav.realm==='Nether'&&S.netherPoolsVersion===1?netherPoolRows:null,min:MIN,max:MAX});
  if(routeSnapshot!==nav){
@@ -527,16 +528,16 @@ function requestLandRoute(w,p){
   routeWorker.onerror=failRouteWorker;routeWorker.postMessage(snapshot())
  }catch(e){failRouteWorker()}
  const workExempt=w.role==='Builder'&&w.buildSite!=null;
- const k=[w.kind==='raid'?'r':workExempt?'b':'w',Math.round(w.x*20),Math.round(w.z*20),Math.round(p.x*20),Math.round(p.z*20)].join('|'),cached=routeResults.get(k);
+ const k=[w.kind==='raid'?'r':workExempt?'b':'w',full?'full':'local',Math.round(w.x*20),Math.round(w.z*20),Math.round(p.x*20),Math.round(p.z*20)].join('|'),cached=routeResults.get(k);
  if(cached){routeMetrics.cacheHits++;return cached}
  if(routePending.size>=32)return null;
  const from={x:w.x,z:w.z,kind:w.kind,workExempt},to={x:p.x,z:p.z};
- const t={done:false,result:null,started:performance.now(),nav,id:++routeSerial,from,to,context:{from:{x:w.x,z:w.z},to,actor:w.id,role:w.role||w.kind}};
+ const t={done:false,result:null,started:performance.now(),nav,full,id:++routeSerial,from,to,context:{from:{x:w.x,z:w.z},to,actor:w.id,role:w.role||w.kind}};
  routePending.set(t.id,t);routeResults.set(k,t);
  if(routeResults.size>512){for(const [key,v] of routeResults){if(v.done){routeResults.delete(key);break}}}
  routeMetrics.searches++;
  if(routeWorkerBroken)scheduleLandFallback();
- else try{routeWorker.postMessage({type:'route',id:t.id,w:from,p:to})}catch(e){failRouteWorker()}
+ else try{routeWorker.postMessage({type:'route',id:t.id,w:from,p:to,full})}catch(e){failRouteWorker()}
  return t
 }
  // Legacy selection probes are optimistic while the worker verifies the candidate. Actual movement never consumes a speculative route.
@@ -890,15 +891,102 @@ function highlightOverlapsOwned(bounds){
 function resourceOverlapsOwned(n){return own(n.x,n.z)||highlightOverlapsOwned(resourceHighlightBounds(n))}
 const HARVEST_NAMES={wood:'Tree',stone:'Stone deposit',food:'Berry bush',ore:'Ore deposit',quartz:'Quartz deposit',gems:'Gem deposit',redstone:'Redstone ore'};
 const HARVEST_ROLES={wood:'Woodcutter',food:'Forager'};
-let harvestRouteWarning=null;
+const MANUAL_WILDERNESS=new Set(['wood','stone','food']);
+function manualHarvestTerritory(n){
+ if(resourceOverlapsOwned(n))return true;
+ return MANUAL_WILDERNESS.has(n.type)&&inside(n.x,n.z)&&S.owned[R()].some(k=>{
+  const [x,z]=tilecenter(k);return withinWildHarvestEdge(n,{x,z})
+ })
+}
+let manualHarvestScan=null,manualHarvestTimer=null;
+const HARVEST_MESSAGES={busy:'No civilian free · wait for a delivery or free an adult',checking:'Checking which villagers can reach this resource…',water:'Build a bridge to reach this resource.',blocked:'No safe route from an available villager · clear access and try again.'};
+function directManualPath(from,to){
+ if(dist2(from,to)>7||!walkable(from.x,from.z)||!walkable(to.x,to.z)||
+    pathWorkCrosses(navData(),from,to)||!routeConnectorClear(from.x,from.z,to.x,to.z))return false;
+ let last={x:Math.round(from.x),z:Math.round(from.z)},n=Math.max(1,Math.ceil(dist2(from,to)*5));
+ for(let i=1;i<=n;i++){
+  const x=Math.round(from.x+(to.x-from.x)*i/n),z=Math.round(from.z+(to.z-from.z)*i/n);
+  if(Math.abs(ground(x,z)-ground(last.x,last.z))>1.05&&!bridgeAt(x,z)&&!bridgeAt(last.x,last.z))return false;
+  last={x,z}
+ }
+ return true
+}
+function manualWaterSeparates(n,available){
+ if(R()!=='Overworld'||harbors().length>=2)return false;
+ const south=p=>p.z>river(p.x);
+ // The main river spans the world from edge to edge. Only claim that a
+ // bridge is needed when everyone is on its other dry bank and no deck exists
+ // on that river. Other obstructions (including unfinished crossings) can use
+ // the generic access text if a deck or possible boat link already exists.
+ return available.every(w=>!wet(Math.round(w.x),Math.round(w.z))&&south(w)!==south(n))&&
+  !S.roads.some(r=>r.realm==='Overworld'&&r.type==='bridge'&&Math.abs(r.z-river(r.x))<riverHalfWidth(r.x))
+}
+function harvestAccessMessage(n,status){return status==='water'&&n.type==='wood'?'Build a bridge to reach this tree.':HARVEST_MESSAGES[status]}
+function scheduleManualHarvestInspector(n){
+ if(manualHarvestTimer!==null||selected?.kind!=='resource'||selected.id!==n.id)return;
+ const state=S,realm=R();
+ manualHarvestTimer=setTimeout(()=>{
+  manualHarvestTimer=null;
+  if(S===state&&R()===realm&&selected?.kind==='resource'&&selected.id===n.id&&$('right').classList.contains('show'))renderSelection()
+ },160)
+}
+function manualHarvestAccess(n){
+ const role=HARVEST_ROLES[n.type]||'Miner',available=harvestCivilians().sort((a,b)=>Number(b.role===role)-Number(a.role===role)||dist2(n,a)-dist2(n,b));
+ if(!available.length)return {status:'busy'};
+ if(manualWaterSeparates(n,available))return {status:'water'};
+ let scan=manualHarvestScan;
+ const fresh=scan?.state===S&&scan.rev===navRevision&&scan.realm===R()&&scan.id===n.id;
+ const belongs=scan?.from.length===available.length&&available.every(w=>scan.from.some(f=>f.w===w&&
+  dist2(w,f)<=.8&&(dist2(w,f)<.045||directManualPath(w,f))));
+ if(!fresh||!belongs){
+  const from=available.map(w=>({w,x:w.x,z:w.z})),checks=[];
+  const points=gatheringApproaches(n,n);
+  for(const f of from)for(const p of points.slice().sort((a,b)=>dist2(f,a)-dist2(f,b))){
+   if(directManualPath(f,p))return {status:'ready',w:f.w,p,route:[p],from:f};
+   checks.push({from:f,p,legs:[[f,p]]})
+  }
+  if(R()==='Overworld'){
+   const docks=harbors();
+   if(docks.length>1)for(const f of from)for(const a of docks){const A=harborAccess(a);if(!A)continue;
+    for(const b of docks){if(a===b)continue;const B=harborAccess(b),water=B&&harborWaterRoute(a,b);if(!water)continue;
+     for(const p of points){if(dist2(f,A.land)+dist2(p,B.land)>=dist2(f,p)*2+10)continue;
+      checks.push({from:f,p,board:{...A.land,board:water},legs:[[f,A.land],[B.land,p]]})
+     }
+    }
+   }
+  }
+  scan=manualHarvestScan={state:S,rev:navRevision,realm:R(),id:n.id,from,checks,index:0,pending:[]}
+ }
+ if(scan.ready)return scan.ready;
+ const ready=(q,legResults)=>{
+  const f=q.from,route=q.board?[...legResults[0],q.board,...legResults[1]]:legResults[0];
+  return scan.ready={status:'ready',w:f.w,p:q.p,route,from:f}
+ };
+ // Bound concurrent probes; an open inspector never monopolizes the shared path worker.
+ for(let i=scan.pending.length-1;i>=0;i--){
+  const {q,tickets}=scan.pending[i];
+  if(tickets.some(t=>!t?.done))continue;
+  scan.pending.splice(i,1);
+  if(tickets.every((t,j)=>t.result?.final&&usefulGatherRoute(t,q.legs[j][1],q.legs[j][0])))return ready(q,tickets.map(t=>t.result.route));
+ }
+ while(scan.index<scan.checks.length&&scan.pending.length<4){
+  const q=scan.checks[scan.index],tickets=q.legs.map(([from,to])=>requestLandRoute(from,to,true));
+  if(tickets.some(t=>!t)){break}
+  scan.index++;scan.pending.push({q,tickets})
+ }
+ if(!scan.pending.length&&scan.index>=scan.checks.length)return {status:'blocked'};
+ scheduleManualHarvestInspector(n);
+ return {status:'checking'}
+}
 function harvestCivilians(){
  return localAdults().filter(w=>!w.regionalDuty&&!w.clearOrder&&!w.boatTrip&&!w.ferryOrder&&!w.carry&&!w.manualOrder&&!w.storageSale&&w.hp>0&&!w.insideMineId&&!w.mineEntry&&!w.insideMayorHall&&!w.herd&&!w.station&&!w.autoBuild&&!['Guard','Archer','Builder','Mayor'].includes(w.role))
 }
 function harvestRestriction(n){
  if(!n||!Object.hasOwn(HARVEST_NAMES,n.type))return 'Resource cannot be harvested here.';
- if(resourceHidden(n))return 'Permanently cleared';
+ if(S.cleared?.[n.id])return 'Permanently cleared';
  if(S.depleted[n.id])return 'Regrowing';
- if(!resourceOverlapsOwned(n)&&!(n.type==='wood'&&timberReach(n)))return n.type==='wood'?'Outside logging range · claim closer territory':n.type==='food'?'Unclaimed land · claim this plot to harvest':'Unclaimed land · claim this plot to mine';
+ if(resourceHidden(n))return 'Permanently cleared';
+ if(!manualHarvestTerritory(n))return MANUAL_WILDERNESS.has(n.type)?'Outside gathering range · up to 10 blocks from claimed land':n.type==='food'?'Unclaimed land · claim this plot to harvest':'Unclaimed land · claim this plot to mine';
  if(blocked(n.x,n.z))return 'Blocked by a structure';
  if(S.roads.some(r=>r.realm===R()&&dist2(n,r)<1))return 'Blocked by a road';
  if(!gatheringApproaches(n,n).length)return 'No clear space beside this resource';
@@ -907,15 +995,14 @@ function harvestRestriction(n){
 function renderHarvestResource(n){
  if(!n)return 'Resource unavailable';
  const restriction=harvestRestriction(n),name=HARVEST_NAMES[n.type]||'Resource',assigned=workers().find(w=>w.manualOrder?.id===n.id||w.clearOrder?.targetId===n.id);
- const staff=!restriction&&!assigned&&harvestCivilians().length;
- const route=harvestRouteWarning?.id===n.id&&harvestRouteWarning.state===S&&harvestRouteWarning.rev===navRevision&&performance.now()<harvestRouteWarning.until;
- const claimable=restriction.startsWith('Unclaimed land')&&validPlot(tile(n.x,n.z))&&adjacent(tile(n.x,n.z));
+ const access=!restriction&&!assigned?manualHarvestAccess(n):null;
+ const claimable=(restriction.startsWith('Unclaimed land')||restriction.startsWith('Outside gathering range'))&&validPlot(tile(n.x,n.z))&&adjacent(tile(n.x,n.z));
  const action=n.type==='wood'?'Cut down tree':n.type==='food'?'Harvest berries':'Mine deposit';
- let details=assigned&&!restriction?'<p class="good">Villager assigned: '+escapeText(assigned.name)+' · '+escapeText(workerStatus(assigned))+'</p>':
+ let details=assigned?'<p class="good">Villager assigned: '+escapeText(assigned.name)+' · '+escapeText(workerStatus(assigned))+'</p>':
   restriction?'<p>'+escapeText(restriction)+'</p>'+(claimable?'<button onclick="showHarvestPlot('+n.x+','+n.z+')">View territory</button>':''):
-  '<p>'+(route?'No safe route from the village. Clear an access path or try another worker.':staff?'Available to harvest':'No civilian free · wait for a delivery or free an adult')+'</p>'+
-  '<button class="gold" '+(!staff?'disabled ':'')+`onclick="harvestOrder('${n.id}')">${action}</button>`+
-  '<p class="muted">'+(own(n.x,n.z)?'Cleared permanently on owned land.':resourceOverlapsOwned(n)?'Border cleanup · the highlighted footprint overlaps claimed land. No new territory is claimed.':'Adjacent timber can be gathered without claiming; it regrows in the wilderness.')+'</p>';
+  '<p role="status">'+escapeText(access.status==='ready'?'Available to harvest · '+access.w.name+' can reach it':harvestAccessMessage(n,access.status))+'</p>'+
+  '<button class="gold" '+(access.status!=='ready'?'disabled ':'')+`onclick="harvestOrder('${n.id}')">${action}</button>`+
+  '<p class="muted">'+(own(n.x,n.z)?'Cleared permanently on owned land.':resourceOverlapsOwned(n)?'Border cleanup · the highlighted footprint overlaps claimed land. No new territory is claimed.':'Within gathering range · no land is claimed. Wilderness resources regrow.')+'</p>';
  return '<div class="inspect-kicker">RESOURCE</div><b>'+escapeText(name)+'</b><p>X '+n.x+' · Z '+n.z+'</p>'+details
 }
 window.showHarvestPlot=(x,z)=>{
@@ -926,14 +1013,17 @@ function harvestOrder(id){
  let n=makeNodes(R()).find(n=>n.id===id),restriction=harvestRestriction(n);
  if(restriction)return toast(restriction);
  if(workers().some(w=>w.manualOrder?.id===id||w.clearOrder?.targetId===id))return toast('Already assigned.');
- let role=HARVEST_ROLES[n.type]||'Miner',available=harvestCivilians().sort((a,b)=>Number(b.role===role)-Number(a.role===role)||dist2(n,a)-dist2(n,b));
- if(!available.length)return toast('No civilian free. Finish current deliveries or free an adult.');
- // Try a verified nearby direct approach first; preserve normal bridge and
- // harbour routes via the ordinary gathering pathfinder when needed.
- let w=available.find(v=>gatheringApproaches(v,n).some(p=>segmentClear(v.x,v.z,p.x,p.z)))||available[0];
- let previous=w.role;if(!setRole(w,role,true))return toast('That villager is not free.');
- w.manualOrder={id,previous};w.target=n;
- log(w.name+' assigned to '+(role==='Woodcutter'?'cut this tree':role==='Forager'?'harvest this bush':'mine this deposit')+'.');renderUI();return true
+ const access=manualHarvestAccess(n);
+ if(access.status!=='ready'){toast(harvestAccessMessage(n,access.status));return false}
+ const role=HARVEST_ROLES[n.type]||'Miner',{w,p,from}=access,previous=w.role;
+ if(!setRole(w,role,true)){toast('That villager is not free.');return false}
+ clearWorkerRoute(w);
+ w.manualOrder={id,previous};w.target={...n,approach:p};
+ w.route=(dist2(w,from)>.045?[{x:from.x,z:from.z},...access.route]:access.route).map(q=>({...q}));
+ w.routeKey=routeKeyFor(p);w.routePartial=false;
+ w.waitReason='Walking to '+(role==='Woodcutter'?'tree':role==='Forager'?'berry bush':'mineral deposit');
+ const message=w.name+' assigned to '+(role==='Woodcutter'?'cut this tree':role==='Forager'?'harvest this bush':'mine this deposit')+'.';
+ log(message);toast(message);saveGame(true);renderUI();return true
 }
 window.harvestOrder=harvestOrder;
 function finishManual(w){if(!w.manualOrder)return;delete w.manualBlockedSince;let previous=w.manualOrder.previous;if(!setRole(w,previous||'Idle'))setRole(w,'Idle',true)}
@@ -1331,11 +1421,11 @@ if(w.role==='Smith'&&w.phase!=='return'){let b=assignedWorkplace(w);if(!b)return
 if(w.phase==='return'){let p=dropPoint(w);if(!p){w.waitReason='Storage route blocked · retrying';debugLog('worker','No accessible drop-off',{worker:w.id,name:w.name,cargo:w.carry},'drop-blocked-'+w.id,10);return}w.waitReason='Delivering to '+deliveryLabel(p);w.dropAttempted=true;let watch=w.deliveryWatch;if(!watch||dist2(w,watch)>.35||watch.key!==routeKeyFor(p))watch=w.deliveryWatch={x:w.x,z:w.z,key:routeKeyFor(p),since:S.elapsed};if(S.elapsed-watch.since>12){w.dropFailures??={};w.dropFailures[[p.depot||'camp',p.x,p.z].join('|')]=S.elapsed+20;delete w.dropChoice;delete w.deliveryWatch;clearWorkerRoute(w);w.waitReason='Storage route stalled · finding another entrance';debugLog('worker','Delivery approach timed out',{worker:w.id,name:w.name,drop:p},'delivery-retry-'+w.id,5);return}if(walk(w,p,dt)&&dist2(w,p)<.4){delete w.deliveryWatch;if(w.carry){if(p.chest){S.chestOpenedAt=S.elapsed;objectsDirty=true}let depot=buildings().find(b=>b.id===p.depot&&complete(b));if(p.front&&depot)w.angle=Math.atan2(depot.x-w.x,depot.z-w.z);let receipt={},unloaded=depositCargo(w,depot,receipt);if(Object.keys(receipt.gains).length){debugLog('worker','Delivery completed',{worker:w.id,name:w.name,cargo:receipt.gains,storage:deliveryLabel(p)});w.lastDeliveryAt=S.elapsed;S.harvest++;worldSound('deposit',w,.6)}if(!unloaded)return;if(receipt.gains.animals){let pen=assignedWorkplace(w);if(pen){pen.animals=Math.min(5+5*levelOf(pen),(pen.animals||0)+1);objectsDirty=true}}}w.carry=null;delete w.fishCargo;w.phase='seek';w.target=null;w.timer=0;w.waitReason=null;delete w.dropChoice;delete w.dropRetry;delete w.dropFailures;delete w.dropAttempted;uiDirty=true;finishManual(w)}return}
 let role=w.role;if(![...WILD_ROLES,'Herder','Farmer'].includes(role))return;if(role==='Herder'){let pen=assignedWorkplace(w);if(!pen||(pen.animals||0)>=5+5*levelOf(pen))return;}
 let candidates=gatheringCandidates(w,role);
-if(w.manualOrder&&!candidates.length){finishManual(w);return}
+if(w.manualOrder&&!candidates.length){finishManual(w);uiDirty=true;return}
 if(!w.target?.approach||!candidates.find(n=>n.id===w.target.id)){w.target=nextGatheringJob(w,candidates);w.timer=0;w.phase='seek'}if(!w.target){if(w.manualOrder&&!nightHours()){
  w.manualBlockedSince??=S.elapsed;
  if(S.elapsed-w.manualBlockedSince>20){
-  harvestRouteWarning={id:w.manualOrder.id,state:S,rev:navRevision,until:performance.now()+12000};
+  manualHarvestScan=null;
   delete w.manualBlockedSince;finishManual(w);toast('No safe gathering route. Clear a path or try another worker.');uiDirty=true;return
  }
 }if(!routedWildJob(w))w.waitReason=candidates.length?'Searching for a reachable resource · retrying':'No available resources for this job';debugLog('worker',w.waitReason,{worker:w.id,name:w.name,role:w.role,candidates:candidates.length},'gather-wait-'+w.id,12);return}w.waitReason=null;w.idleGoal=null;if(role==='Herder'){let p=candidates.find(n=>n.id===w.target.id);if(p)w.target=p}let arrived=gatherTravel(w,dt);if(arrived){delete w.manualBlockedSince;w.phase='work';w.waitReason=w.target.type==='wood'?'Chopping timber':w.target.type==='food'?'Gathering food':'Mining surface deposit';w.timer+=dt*(role==='Farmer'?cropRate():1);if(w.timer>=((role==='Farmer'&&w.target.building)?2.4/(1+.20*(levelOf(assignedWorkplace(w)||{level:1})-1)):2.4)){let t=w.target;w.carry=t.type==='wood'?{wood:7}:t.type==='stone'?{stone:6,ore:t.building?3:1}:t.type==='redstone'?{redstone:5,stone:2}:t.type==='ore'?{ore:5}:t.type==='food'?{food:t.building==='melon'?9:6}:t.type==='animals'?{animals:1,food:3}:t.type==='quartz'?{quartz:4,ore:1}:{gems:2,ore:1};if(t.building){let b=buildings().find(b=>'b'+b.id===t.id);for(let k of Object.keys(w.carry))w.carry[k]+=Math.ceil(w.carry[k]*(levelOf(b)-1)*.35);if(b?.type==='mine'&&R()==='Overworld')w.carry.redstone=2;if(b?.type==='treefarm'){w.carry.wood+=7;b.timberReady=S.elapsed+3*DAY_SECONDS;objectsDirty=true}}else{depleteNode(t,!!w.manualOrder)}markCarriedSource(w.carry,t.type==='food'&&!t.building?(w.manualOrder?'brush':'berries'):t.type);debugLog('worker','Resource gathered',{worker:w.id,name:w.name,cargo:{...w.carry},target:t.id});delete w.gatherWatch;w.phase='return';w.timer=0;w.target=null}}}
