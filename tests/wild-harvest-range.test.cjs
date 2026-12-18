@@ -38,13 +38,18 @@ test('wild harvesting respects owned settlement edges and completes previously l
     const storage=campChest();Object.assign(state,{x:storage.x,z:storage.z+.83,phase:'return',carry:{wood:7},target:null});
     const oldWood=S.r.wood;
     for(let i=0;i<80&&state.carry;i++){S.elapsed+=.08;workerTick(state,.08);await new Promise(r=>setTimeout(r,4))}
-    return {edge,bootKinds,canStart,overlapManual,outpost,retargeted,delivered:S.r.wood-oldWood};
+    const wood=makeNodes('Overworld').filter(n=>n.type==='wood'&&!own(n.x,n.z)&&!S.cleared[n.id]),[wild,legacy,intact]=wood;
+    const berry=makeNodes('Overworld').find(n=>n.type==='food'&&!own(n.x,n.z)&&!S.cleared[n.id]);
+    depleteNode(wild);depleteNode(berry);
+    S.depleted[legacy.id]=S.elapsed+50;S.growthVersion=1;migrateGrowth();
+    const forestry={cut:resourceHidden(wild)&&!S.depleted[wild.id],legacy:resourceHidden(legacy)&&!S.depleted[legacy.id],uncut:!resourceHidden(intact),berriesRegrow:S.depleted[berry.id]>S.elapsed&&!S.cleared[berry.id],noWoodCost:!specs.treefarm.cost.wood};
+    return {edge,bootKinds,canStart,overlapManual,outpost,retargeted,delivered:S.r.wood-oldWood,forestry};
    });
    console.log(phone?'phone':'desktop',JSON.stringify(result));
    assert.deepEqual(result.edge,[true,false,true,false,true]);
    assert.ok(result.bootKinds.every(n=>n>0));assert.ok(result.canStart.every(Boolean));assert.equal(result.overlapManual,true);
    assert.deepEqual(result.outpost,[true,false,true,true,false]);
-   assert.equal(result.retargeted,true);assert.equal(result.delivered,7);
+   assert.equal(result.retargeted,true);assert.equal(result.delivered,7);assert.deepEqual(result.forestry,{cut:true,legacy:true,uncut:true,berriesRegrow:true,noWoodCost:true});
    assert.deepEqual(errors,[]);await c.close();
   }
  }finally{await browser?.close();await new Promise(r=>server.close(r))}
