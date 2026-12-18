@@ -2474,54 +2474,77 @@ function onboardingAction(p){if(!p)return false;closeModal();
  }return true}
 function onboardingComplete(){let p=S.progression;if(!p||p.onboardingGraduated||p.tutorialDismissed||chapterIndex()===0||!chapterGoals.every(q=>p.goals[q.id])||$('modal').classList.contains('show')||!$('loading').classList.contains('hidden'))return;p.onboardingGraduated=true;tutorialClear();saveGame(true);modal('<div class="eyebrow">Chapter I complete</div><h1>Your settlement is ready!</h1><p>You have learned to assign and change professions, collect supplies, build homes and farms, claim land and defend your people.</p><p>From Chapter II onward, you are in charge. The quest journal and its help button remain available whenever you need them.</p><button class="gold" onclick="closeModal()">Continue to Chapter II</button>')}
 
-let tutorialHighlighted=null,tutorialWorldPoint=null,tutorialWorldLabel='',tutorialFrameAt=0;
+let tutorialHighlighted=null,tutorialWorldPoint=null;
 function tutorialVisible(el){return !!el&&el.getClientRects().length>0&&getComputedStyle(el).visibility!=='hidden'}
 function tutorialMark(el){if(tutorialHighlighted!==el){tutorialHighlighted?.classList.remove('tutorial-target');tutorialHighlighted=el}if(el)el.classList.add('tutorial-target')}
 function tutorialClear(){tutorialMark(null);tutorialWorldPoint=null;let marker=$('tutorialWorldMarker');if(marker)marker.hidden=true}
 function tutorialMobile(){return matchMedia('(pointer:coarse), (max-width:740px)').matches}
-function tutorialPoint(p,label,height=1){if(!p||!Number.isFinite(p.x)||!Number.isFinite(p.z))return;tutorialWorldPoint=[p.x,ground(p.x,p.z)+height,p.z];tutorialWorldLabel=label}
+function tutorialPoint(p,label,height=1,actor=false){if(!p||!Number.isFinite(p.x)||!Number.isFinite(p.z))return;tutorialWorldPoint={state:S,realm:R(),p,label,height,actor}}
 function tutorialRectOverlaps(a,b,pad=6){return a.left<b.right+pad&&a.right>b.left-pad&&a.top<b.bottom+pad&&a.bottom>b.top-pad}
-let riverBankMarkerUntil=0,riverMarkerState=null,riverLandmarkMarker=null,riverCrossingMarker=null;
-function riverWorldMarkers(){
- const d=R()==='Overworld'?riverRuin():null,show=d&&!d.dismantled&&!d.restored&&!player&&!$('modal').classList.contains('show')&&!expandMode&&!flattenMode;
- if(!riverLandmarkMarker&&show){
-  const create=name=>{
-   const el=document.createElement('span');
-   el.className='river-narrative-marker';el.textContent=name;el.hidden=true;document.body.append(el);
-   return el
-  };
-  riverLandmarkMarker=create('Ruined watchtower');
-  riverCrossingMarker=create('Suggested crossing');
+// Keep marker positions on the same rendered camera frame; only the slow HUD
+// occlusion rectangles and changed label dimensions need layout reads.
+let riverBankMarkerUntil=0,riverMarkerState=null,riverCrossingMarker=null,worldMarkerLayout=null;
+const worldMarkerBoxes=new WeakMap();
+const markerObstacles='.top>.panel,#questGuide,#tutorialHint,#mobileNav,#right.show,#left.show,#buildDock.mobile-open,#buildDock.mobile-placement,#managementDock.mobile-open,.cam.mobile-open,#mapDock.phone-map-open,#worldToolBar,#placementControls,#councilNotice';
+function worldMarkerLayoutFor(t,w,h){
+ const panel=document.body.dataset.hudPanel,old=worldMarkerLayout;
+ if(old&&old.w===w&&old.h===h&&old.panel===panel&&t-old.at<100)return old;
+ worldMarkerLayout={at:t,w,h,panel,canvas:canvas.getBoundingClientRect(),ui:
+  Array.from(document.querySelectorAll(markerObstacles)).filter(tutorialVisible).map(el=>el.getBoundingClientRect())};
+ return worldMarkerLayout
+}
+function setWorldMarker(el,p,layout,label='',starter=false){
+ if(!el)return;
+ const hide=()=>{if(!el.hidden)el.hidden=true};
+ if(!p||p[0]<18||p[0]>layout.w-18||p[1]<20||p[1]>layout.h-30)return hide();
+ const x=layout.canvas.left+p[0],y=layout.canvas.top+p[1];
+ let metrics=worldMarkerBoxes.get(el);
+ if(!metrics||metrics.layout!==layout||metrics.label!==label||metrics.starter!==starter){
+  const text=label&&el.querySelector('span');if(text&&text.textContent!==label)text.textContent=label;
+  el.classList.remove('starter-marker-compact');el.hidden=false;
+  const full=[el.offsetWidth,el.offsetHeight];let compact=full;
+  if(starter){el.classList.add('starter-marker-compact');compact=[el.offsetWidth,el.offsetHeight]}
+  metrics={layout,label,starter,full,compact};worldMarkerBoxes.set(el,metrics)
  }
- if(!riverLandmarkMarker)return;
- if(!show){riverLandmarkMarker.hidden=riverCrossingMarker.hidden=true;return}
- if(riverMarkerState!==S){riverMarkerState=S;riverBankMarkerUntil=0}
- const r=canvas.getBoundingClientRect(),project=projectionOverlay(r.width,r.height);
- const ui=Array.from(document.querySelectorAll('.top>.panel,#questGuide,#tutorialHint,#mobileNav,#right.show,#left.show,#buildDock.mobile-open,#managementDock.mobile-open,#worldToolBar,#placementControls')).filter(tutorialVisible).map(el=>el.getBoundingClientRect());
- const place=(el,point,h)=>{
-  if(!point){el.hidden=true;return}
-  const p=project([point.x,ground(point.x,point.z)+h,point.z]);
-  if(!p||p[0]<52||p[0]>r.width-52||p[1]<24||p[1]>r.height-34){el.hidden=true;return}
-  el.style.left=(r.left+p[0])+'px';el.style.top=(r.top+p[1])+'px';el.hidden=false;
-  if(ui.some(b=>tutorialRectOverlaps(el.getBoundingClientRect(),b)))el.hidden=true;
+ const overlaps=([w,h])=>{
+  const r={left:x-w/2,right:x+w/2,top:y-h,bottom:y},c=layout.canvas;
+  return r.left<c.left+4||r.right>c.right-4||r.top<c.top+4||r.bottom>c.bottom-4||layout.ui.some(ui=>tutorialRectOverlaps(r,ui))
  };
- place(riverLandmarkMarker,d,3.85);
- place(riverCrossingMarker,performance.now()<riverBankMarkerUntil||mode&&isBridge(mode)?d.bridgeHint:null,1);
+ const compact=starter&&overlaps(metrics.full);
+ if(overlaps(compact?metrics.compact:metrics.full))return hide();
+ const pos='translate3d('+x.toFixed(2)+'px,'+y.toFixed(2)+'px,0)';
+ if(el.style.transform!==pos)el.style.transform=pos;
+ if(starter)el.classList.toggle('starter-marker-compact',compact);
+ if(el.hidden)el.hidden=false
 }
 function tutorialFrame(t){
- if(t-tutorialFrameAt<55)return;tutorialFrameAt=t;riverWorldMarkers();
- let m=$('tutorialWorldMarker');if(!m)return;
- if(!tutorialWorldPoint||tutorialMobile()&&!m.classList.contains('starter-obstacle')||S.progression?.tutorialDismissed&&!explicitStarterMarker||$('modal').classList.contains('show')){m.hidden=true;return}
- let r=canvas.getBoundingClientRect(),p=projectionOverlay(r.width,r.height)(tutorialWorldPoint);if(!p||p[0]<18||p[0]>r.width-18||p[1]<20||p[1]>r.height-30){m.hidden=true;return}
- let s=m.querySelector('span');if(s.textContent!==tutorialWorldLabel)s.textContent=tutorialWorldLabel;
- m.style.left=(r.left+p[0])+'px';m.style.top=(r.top+p[1])+'px';m.hidden=false;m.classList.remove('starter-marker-compact');
- const obstacles=Array.from(document.querySelectorAll('.top>.panel,#questGuide,#tutorialHint,#mobileNav,#right.show,#left.show,#buildDock.mobile-open,#buildDock.mobile-placement,#managementDock.mobile-open,.cam.mobile-open,#mapDock.phone-map-open,#worldToolBar,#councilNotice')).filter(tutorialVisible).map(el=>el.getBoundingClientRect());
- const overlaps=rect=>rect.left<r.left+4||rect.right>r.right-4||rect.top<r.top+4||rect.bottom>r.bottom-4||obstacles.some(b=>tutorialRectOverlaps(rect,b));
- let blocked=overlaps(m.getBoundingClientRect());
- // If only the wide label hits the quest card, keep a compact arrow exactly
- // above the stone; the quest already names it and the world still takes taps.
- if(blocked&&m.classList.contains('starter-obstacle')){m.classList.add('starter-marker-compact');blocked=overlaps(m.getBoundingClientRect())}
- m.hidden=blocked
+ const marker=$('tutorialWorldMarker'),starter=marker?.classList.contains('starter-obstacle');
+ const modalOpen=$('modal').classList.contains('show'),guide=tutorialWorldPoint;
+ let point=null;
+ if(guide?.state===S&&guide.realm===R()&&!player&&!modalOpen&&(!tutorialMobile()||starter)&&
+    (!S.progression?.tutorialDismissed||explicitStarterMarker)){
+  if(guide.actor){
+   const bounds=actorOverlayBounds(guide.p);
+   if(bounds)point=[(bounds.lo[0]+bounds.hi[0])/2,bounds.hi[1]+.23,(bounds.lo[2]+bounds.hi[2])/2]
+  }else point=[guide.p.x,ground(guide.p.x,guide.p.z)+guide.height,guide.p.z];
+ }
+ if(riverMarkerState!==S){riverMarkerState=S;riverBankMarkerUntil=0}
+ const guideCrossing=(t<riverBankMarkerUntil||mode&&isBridge(mode))&&!player&&!modalOpen&&!expandMode&&!flattenMode&&R()==='Overworld';
+ const ruin=guideCrossing?riverRuin():null;
+ const bank=ruin&&!ruin.dismantled&&!ruin.restored?ruin.bridgeHint:null;
+ if(bank&&!riverCrossingMarker){
+  riverCrossingMarker=document.createElement('span');
+  riverCrossingMarker.className='river-narrative-marker';
+  riverCrossingMarker.textContent='Suggested crossing';
+  riverCrossingMarker.hidden=true;document.body.append(riverCrossingMarker)
+ }
+ if(!point&&marker&&!marker.hidden)marker.hidden=true;
+ if(!bank&&riverCrossingMarker&&!riverCrossingMarker.hidden)riverCrossingMarker.hidden=true;
+ if(!point&&!bank)return;
+ const w=canvas.clientWidth,h=canvas.clientHeight;if(!w||!h)return;
+ const project=projectionOverlay(w,h),layout=worldMarkerLayoutFor(t,w,h);
+ if(point)setWorldMarker(marker,project(point),layout,guide.label,starter);
+ if(bank)setWorldMarker(riverCrossingMarker,project([bank.x,ground(bank.x,bank.z)+1,bank.z]),layout)
 }
 function tutorialWelcome(){
  const firstJob=touchGame()?'Tap <b>Choose job</b> on the quest card, then pick Woodcutter.':'Open People, choose your villager and assign the Woodcutter profession.';
@@ -2594,7 +2617,7 @@ function tutorialGuide(){
  else if(plan.kind==='people')targetEl=nav('people');
  else if(plan.kind==='storage'){targetEl=find('.storage-hud')||find('#moreResources');}
 
- if(world&&(!tutorialMobile()||plan.kind==='clearObstacle')&&!tutorialVisible(targetEl))tutorialPoint(world,worldLabel,height);
+ if(world&&(!tutorialMobile()||plan.kind==='clearObstacle')&&!tutorialVisible(targetEl))tutorialPoint(world,worldLabel,height,world===plan.worker||world===S.trader);
  if(tutorialMobile()&&!right&&!left&&!build.classList.contains('mobile-open')&&!mode&&!expandMode){let action=find('#questGuide .quest-go,#questGuide .quest-summary');if(tutorialVisible(action))targetEl=action;}
  if(!tutorialVisible(targetEl)&&!['waitWorker','construction','arrival'].includes(plan.kind))targetEl=find('#questGuide .quest-go,#questGuide .quest-summary');
  tutorialMark(targetEl||null);
@@ -4807,6 +4830,18 @@ function drawFogLanternGlass(){
  for(const b of buildings()){if(count>=weatherProps.fogLimit)break;if(b.type==='lamp'&&complete(b)&&b.id!==moveId)glass(b.x,foundationHeight(b.x,b.z,specs.lamp.size),b.z)}
  dynamicCounts.fogLenses=count;
 }
+let actorOverlayFrame=null;
+function noteActorOverlay(w,start){
+ const frame=actorOverlayFrame,kind=w===S.trader?'trader':'worker';
+ if(!frame||(!tutorialWorldPoint?.actor||tutorialWorldPoint.p!==w)&&!(selected?.kind===kind&&selected.id===w.id))return;
+ const lo=[Infinity,Infinity,Infinity],hi=[-Infinity,-Infinity,-Infinity];
+ for(let i=start;i<v.length;i+=9)for(let j=0;j<3;j++){const a=v[i+j];lo[j]=Math.min(lo[j],a);hi[j]=Math.max(hi[j],a)}
+ if(Number.isFinite(lo[0]))frame.bounds.set(w,{lo,hi})
+}
+function actorOverlayBounds(w){
+ if(actorOverlayFrame?.state!==S||actorOverlayFrame.realm!==R()||w.sleepState==='indoors'||w.insideMineId||w.insideMayorHall)return null;
+ return actorOverlayFrame.bounds.get(w)||null
+}
 const poseCache=new Map();function actor(w,now,station=null,rest=0){if(w.kind!=='raid')ensureIdentity(w);let actorStart=v.length,key=(w.kind||'worker')+w.id,old=poseCache.get(key),moving=!rest&&(w.kind==='visitor'?w.moving:speed>0&&S.elapsed-(w.movedAt??-100)<.14&&!station),working=!rest&&speed>0&&!moving&&(w.phase==='work'||w.role==='Builder'&&S.elapsed-(w.workingAt??-99)<.16||w.role==='Smith'&&w.route?.length===0||w.role==='Firefighter'&&w.route?.length===0),heading=w.angle||0,attacking=S.elapsed-(w.attackAt??-99)<.5;if(attacking&&Number.isFinite(w.attackAngle))heading=w.attackAngle;if(working&&w.role!=='Builder'&&w.target)heading=Math.atan2(w.target.x-w.x,w.target.z-w.z);if(station){let e=nearest(station,S.events.filter(e=>e.realm===R()&&e.hp>0));if(e)heading=Math.atan2(e.x-station.x,e.z-station.z)}let x=rest?0:station?station.x:w.x,z=rest?0:station?station.z:w.z,entry=!rest&&w.mineEntry&&buildings().find(b=>b.id===w.mineEntry.id&&complete(b));if(entry){let p=buildingEntrance(entry,-.85),f=clamp(w.mineEntry.progress||0,0,1);x+=(p.x-x)*f;z+=(p.z-z)*f}let gy=rest?0:station?ground(x,z)+3.9:entry?foundationHeight(entry.x,entry.z,specs[entry.type].size):w.herd?herderHeight(w):['Guard','Archer'].includes(w.role)?guardGround(x,z):supportHeight(x,z,.33);let dt=old?clamp(now-old.t,0,.12):.04,a=rest?0:old?old.a+Math.atan2(Math.sin(heading-old.a),Math.cos(heading-old.a))*Math.min(1,dt*15):heading,base=w.kind==='visitor'?w.y:gy;if(!rest)poseCache.set(key,{a,y:base,t:now,x,z});let phase=(w.walkDistance||0)*6.8, swing=moving?Math.sin(phase)*.59:0, bob=moving?Math.abs(Math.cos(phase))*.035:0, work=working?(w.role==='Fisher'?(w.fishStage==='reeling'?-0.65-1.15*Math.sin(Math.PI*clamp(w.timer/1.05,0,1)):-.65):-.65-.72*Math.sin(S.elapsed*7)):0;let military=['Guard','Archer'].includes(w.role),shirt=w.kind==='trader'?'#345e91':w.kind==='raid'?(w.mobType==='zombie'?'#497d64':w.mobType==='skeleton'?'#c9c5b3':'#824b43'):military?w.equip?'#a4b5bf':'#68796b':actorUniforms[w.role]||'#b7a27d',skin=w.mobType==='zombie'?'#79965d':w.mobType==='skeleton'?'#ddd8c5':actorSkins[w.skinTone??w.id%5],hair=actorHair[w.hairColor??w.id%5];let co=Math.cos(a),si=Math.sin(a);yOffset=0;
 function part(X,Y,Z,W,H,D,C,pivot=null,rot=0){let start=v.length;cube(X,Y,Z,W,H,D,C);let cr=Math.cos(rot),sr=Math.sin(rot);for(let i=start;i<v.length;i+=9){let lx=v[i],ly=v[i+1],lz=v[i+2],nx=v[i+3],ny=v[i+4],nz=v[i+5];if(pivot){let yy=ly-pivot[0],zz=lz-pivot[1];ly=pivot[0]+yy*cr-zz*sr;lz=pivot[1]+yy*sr+zz*cr;let nY=ny*cr-nz*sr;nz=ny*sr+nz*cr;ny=nY}v[i]=x+lx*co+lz*si;v[i+1]=base+ly+bob;v[i+2]=z-lx*si+lz*co;v[i+3]=nx*co+nz*si;v[i+4]=ny;v[i+5]=-nx*si+nz*co}}
 // Leave real depth between the animated boot and trouser faces, and between the belt and torso.
@@ -4954,7 +4989,8 @@ for(let side of [-1,1]){
  }
 }
 if(cargo)carriedMesh(cargo,part);
-if(isChild(w)){for(let i=actorStart;i<v.length;i+=9){v[i]=x+(v[i]-x)*.63;v[i+1]=base+(v[i+1]-base)*.63;v[i+2]=z+(v[i+2]-z)*.63}}if(!rest&&!station&&!w.herd&&!military)raiseGeometry(actorStart)
+if(isChild(w)){for(let i=actorStart;i<v.length;i+=9){v[i]=x+(v[i]-x)*.63;v[i+1]=base+(v[i+1]-base)*.63;v[i+2]=z+(v[i+2]-z)*.63}}if(!rest&&!station&&!w.herd&&!military)raiseGeometry(actorStart);
+if(!rest)noteActorOverlay(w,actorStart)
 }
 // Voxel cargo sits at the same chest-height grip as both bent hands.
 const cargoColors={
@@ -5124,7 +5160,7 @@ function drawJumpingDolphin(){
  dolphinSplash(d.x-d.run/2,d.z-d.rise/2,t/.68);
  dolphinSplash(d.x+d.run/2,d.z+d.rise/2,(t-1.75)/.78);
 }
-function boatModel(w){let st=v.length;yOffset=0;cube(0,-.46,0,.76,.15,1.36,'#986536');for(let side of [-1,1]){cube(side*.34,-.36,0,.12,.30,1.38,'#b38449');cube(0,-.35,side*.64,.75,.25,.13,'#a77340');cube(side*.47,-.21,.1,.12,.07,.95,'#76512e')}cube(0,-.29,0,.61,.12,.32,'#bc9155');cube(0,-.17,0,.40,.43,.31,'#77929a');cube(0,.26,0,.34,.32,.32,'#d6a17b');cube(0,.57,0,.37,.09,.35,'#694b32');transformGeometry(st,w.x,0,w.z,w.angle||0)}
+function boatModel(w){let st=v.length;yOffset=0;cube(0,-.46,0,.76,.15,1.36,'#986536');for(let side of [-1,1]){cube(side*.34,-.36,0,.12,.30,1.38,'#b38449');cube(0,-.35,side*.64,.75,.25,.13,'#a77340');cube(side*.47,-.21,.1,.12,.07,.95,'#76512e')}cube(0,-.29,0,.61,.12,.32,'#bc9155');cube(0,-.17,0,.40,.43,.31,'#77929a');cube(0,.26,0,.34,.32,.32,'#d6a17b');cube(0,.57,0,.37,.09,.35,'#694b32');transformGeometry(st,w.x,0,w.z,w.angle||0);noteActorOverlay(w,st)}
 function mineCartModel(b){let c=mineCart(b);if(c.state==='underground')return;let f=c.state==='ready'?1:c.state==='rising'?c.progress:1-c.progress;f=clamp(f,0,1);let x=b.x,z=b.z-.48+f*1.95,y=foundationHeight(b.x,b.z,specs[b.type].size)+.18-(1-f)*.60,start=v.length;yOffset=0;for(let a of [-1,1])for(let d of [-1,1])cube(x+a*.40,y+.02,z+d*.29,.15,.24,.23,'#444e4d');cube(x,y+.18,z,.91,.13,.79,'#6b7778');for(let a of [-1,1]){cube(x+a*.43,y+.31,z,.10,.35,.81,'#879292');cube(x,y+.31,z+a*.38,.80,.35,.10,'#879292')}let load=loadCount(mineLoad(b));if(load)for(let i=0;i<6;i++)cube(x+(i%3-1)*.23,y+.36+(i%2)*.08,z+(Math.floor(i/3)-.5)*.33,.23,.18,.29,i===1&&mineLoad(b).diamonds?'#5dcac5':i===4&&mineLoad(b).iron?'#c8b296':i%3?'#9a9c88':'#92705b');let angle=(b.rotation||0)*Math.PI/2,co=Math.cos(angle),si=Math.sin(angle);for(let i=start;i<v.length;i+=9){let X=v[i]-b.x,Z=v[i+2]-b.z,nx=v[i+3],nz=v[i+5];v[i]=b.x+X*co+Z*si;v[i+2]=b.z-X*si+Z*co;v[i+3]=nx*co+nz*si;v[i+5]=-nx*si+nz*co}}
 function leashModel(w){let o=w.herd,a=o&&animalStates.get(o.animal);if(!a||!['lead','enter'].includes(o.stage))return;let yaw=w.angle||0,x=w.x+Math.cos(yaw)*.35+Math.sin(yaw)*.25,z=w.z-Math.sin(yaw)*.35+Math.cos(yaw)*.25,y=herderHeight(w)+.78,ay=(o.animalY??supportHeight(a.x,a.z,.43))+(a.kind==='chicken'?.55:.83),ax=a.x,az=a.z;let n=Math.max(2,Math.ceil(Math.hypot(ax-x,az-z)*5));for(let i=0;i<n;i++){let t=i/n,u=(i+1)/n,p=[x+(ax-x)*t,y+(ay-y)*t-.12*Math.sin(t*Math.PI),z+(az-z)*t],q=[x+(ax-x)*u,y+(ay-y)*u-.12*Math.sin(u*Math.PI),z+(az-z)*u],dx=q[0]-p[0],dy=q[1]-p[1],dz=q[2]-p[2],len=Math.hypot(dx,dy,dz),st=v.length;cube(0,0,0,.038,len,.038,'#98724b');transformGeometry(st,p[0],p[1],p[2],Math.atan2(dx,dz),Math.atan2(Math.hypot(dx,dz),dy))}}
 function herderHeight(w){let b=w.herd&&buildings().find(b=>b.id===w.herd.pen);return b&&['enter','exit'].includes(w.herd.stage)?Math.max(supportHeight(w.x,w.z,.33),foundationHeight(b.x,b.z,specs.pen.size)):supportHeight(w.x,w.z,.33)}
@@ -5193,7 +5229,7 @@ function campSleeper(w,now,rec,lod=false){
   if(bed.compact){cube(0,.038*q,0,.53*q,.47*q,.46*q,cloth);cube(0,.51*q,.05*q,.38*q,.34*q,.37*q,skin)}
   else{cube(0,.052*q,.20*q,.56*q,.30*q,1.03*q,cloth);cube(0,.095*q,-.55*q,.39*q,.33*q,.40*q,skin)}
   transformGeometry(bedStart,bed.x,matY,bed.z,bed.angle);
-  return
+  noteActorOverlay(w,bedStart);return
  }
  transformGeometry(bedStart,bed.x,matY,bed.z,bed.angle);
  const bodyStart=v.length;
@@ -5215,6 +5251,7 @@ function campSleeper(w,now,rec,lod=false){
  const floor=Math.max(bed.y*p+campSleepFloor(w.x,w.z)*(1-p),campSleepFloor(x,z)*(1-p)+bed.y*p);
  const support=floor+.009+(bed.compact?.043:.069)*q*p;
  for(let i=bodyStart;i<v.length;i+=9)v[i+1]+=support-min;
+ noteActorOverlay(w,bedStart);
 }
 function campSleepBounds(w){
  const rec=campRestCache.get(w);
@@ -5235,6 +5272,7 @@ function farWorker(w){
  if(!military&&w.gender==='female'&&!isChild(w))cube(0,.72*q,-.17*q,.375*q,(.20+w.hairStyle*.035)*q,.082*q,hair);
  const cargo=carriedKind(w);if(cargo)carriedMesh(cargo,cube,true,q);
  transformGeometry(st,w.x,y,w.z,w.angle||0);
+ noteActorOverlay(w,st);
 }
 // Keep the detail level stable while a worker takes short steps at the zoom boundary.
 const workerDistanceLOD=new WeakMap();
@@ -5248,7 +5286,7 @@ function distantWorker(w){
  // This only adds hysteresis to distance. The adaptive render budget is still a hard limit.
  return far||dynamicCounts.full>=adaptiveActorBudget
 }
-function dynamicGeometry(now){prepareDynamicView();weatherProps=sampleWeatherProps();return batches(()=>{drawFogLanternGlass();drawSnowTraces();drawMerchantTent();campFlame(now);drawWalkTorches(now);for(let b of buildings())if(b.id!==moveId&&b.type==='mine'&&complete(b)&&levelOf(b)>=2)mineCartModel(b);drawJumpingFish();drawJumpingDolphin();for(let b of buildings())if(b.id!==moveId&&complete(b)&&['pen','farm','melon'].includes(b.type)){let o=workers().find(w=>w.herd?.pen===b.id&&['enter','exit'].includes(w.herd.stage))?.herd,open=o?(o.stage==='enter'?Math.min(1,o.progress*5):Math.min(1,(1-o.progress)*4)):0;gateLeaves(b,open)}if(player&&!player.firstPerson)actor(player,now);if(R()==='Overworld'&&S.incoming)actor(S.incoming,now);if(traderVisible()&&S.trader.phase!=='camping')actor(S.trader,now);for(let w of workers()){if(w.regionalDuty&&!portalDuty(w)&&!regionalWorld().expeditions.some(e=>e.kind==='scout'&&e.units.includes(w.id)&&e.phase!=='survey'))continue;if(w.boatTrip){boatModel(w);continue}if(w.sleepState==='indoors'||w.insideMineId||w.insideMayorHall){campRestCache.delete(w);continue}if(!w.station&&!w.herd&&!dynamicVisible(w.x,w.z)){dynamicCounts.culled++;continue}const rest=campRestPose(w,now);if(rest){const lod=rest.p>.99&&selected?.id!==w.id&&distantWorker(w);campSleeper(w,now,rest,lod);dynamicCounts[lod?'lod':'full']++;continue}let t=w.role==='Archer'&&assignedWorkplace(w);if(!t&&!w.herd&&!w.huntOrder&&selected?.id!==w.id&&distantWorker(w)){farWorker(w);dynamicCounts.lod++}else{actor(w,now,t&&w.station===t.id?t:null);dynamicCounts.full++}if(w.herd)leashModel(w)}animateAnimals(now);for(let e of S.events.filter(onrealm)){if(e.kind==='dragon')dragonModel(e,now);else if(e.mobType==='spider')spiderModel(e,now);else actor({...e,role:e.mobType==='skeleton'?'Archer':'Guard',equip:false,id:e.id},now)}for(let b of buildings())if(b.fire>0&&b.hp>0){yOffset=ground(b.x,b.z);for(let i=0;i<7;i++){let a=hash(i,b.id,1)*2-1,c=hash(i,b.id,2)*2-1,h=.5+Math.sin(now*9+i)*.25;cube(b.x+a*specs[b.type].size*.35,.8+hash(i,b.id,3)*2.6,b.z+c*specs[b.type].size*.35,.24,h,.23,i%2?'#ffb534':'#ed6332');cube(b.x+a*.6+Math.sin(now+i)*.3,2.8+(now*.7+i*.7)%3,b.z+c*.6,.37,.32,.38,'#89857c')}yOffset=0}for(let f of fx){let a=1-f.ttl/f.max,x=f.x+(f.tx-f.x)*a,z=f.z+(f.tz-f.z)*a,y=f.y+(f.ty-f.y)*a;cube(x,y,z,f.kind==='fire'?.6:.10,f.kind==='fire'?.5:.1,f.kind==='fire'?.6:.35,f.kind==='fire'?'#ff9033':'#e6d5a1')}if(cover){for(let b of buildings().filter(b=>complete(b)&&specs[b.type].range)){let range=defenceRange(b);for(let i=0;i<64;i++){let a=i*Math.PI/32,x=b.x+Math.cos(a)*range,z=b.z+Math.sin(a)*range;if(inside(x,z))cube(x,ground(x,z)+.05,z,.27,.045,.27,'#bce789')}}for(let p of S.patrol.filter(onrealm))cube(p.x,ground(p.x,p.z)+.09,p.z,.4,.09,.4,'#e6cc6b')}})}
+function dynamicGeometry(now){actorOverlayFrame={state:S,realm:R(),bounds:new Map()};prepareDynamicView();weatherProps=sampleWeatherProps();return batches(()=>{drawFogLanternGlass();drawSnowTraces();drawMerchantTent();campFlame(now);drawWalkTorches(now);for(let b of buildings())if(b.id!==moveId&&b.type==='mine'&&complete(b)&&levelOf(b)>=2)mineCartModel(b);drawJumpingFish();drawJumpingDolphin();for(let b of buildings())if(b.id!==moveId&&complete(b)&&['pen','farm','melon'].includes(b.type)){let o=workers().find(w=>w.herd?.pen===b.id&&['enter','exit'].includes(w.herd.stage))?.herd,open=o?(o.stage==='enter'?Math.min(1,o.progress*5):Math.min(1,(1-o.progress)*4)):0;gateLeaves(b,open)}if(player&&!player.firstPerson)actor(player,now);if(R()==='Overworld'&&S.incoming)actor(S.incoming,now);if(traderVisible()&&S.trader.phase!=='camping')actor(S.trader,now);for(let w of workers()){if(w.regionalDuty&&!portalDuty(w)&&!regionalWorld().expeditions.some(e=>e.kind==='scout'&&e.units.includes(w.id)&&e.phase!=='survey'))continue;if(w.boatTrip){boatModel(w);continue}if(w.sleepState==='indoors'||w.insideMineId||w.insideMayorHall){campRestCache.delete(w);continue}if(!w.station&&!w.herd&&!dynamicVisible(w.x,w.z)){dynamicCounts.culled++;continue}const rest=campRestPose(w,now);if(rest){const lod=rest.p>.99&&selected?.id!==w.id&&distantWorker(w);campSleeper(w,now,rest,lod);dynamicCounts[lod?'lod':'full']++;continue}let t=w.role==='Archer'&&assignedWorkplace(w);if(!t&&!w.herd&&!w.huntOrder&&selected?.id!==w.id&&distantWorker(w)){farWorker(w);dynamicCounts.lod++}else{actor(w,now,t&&w.station===t.id?t:null);dynamicCounts.full++}if(w.herd)leashModel(w)}animateAnimals(now);for(let e of S.events.filter(onrealm)){if(e.kind==='dragon')dragonModel(e,now);else if(e.mobType==='spider')spiderModel(e,now);else actor({...e,role:e.mobType==='skeleton'?'Archer':'Guard',equip:false,id:e.id},now)}for(let b of buildings())if(b.fire>0&&b.hp>0){yOffset=ground(b.x,b.z);for(let i=0;i<7;i++){let a=hash(i,b.id,1)*2-1,c=hash(i,b.id,2)*2-1,h=.5+Math.sin(now*9+i)*.25;cube(b.x+a*specs[b.type].size*.35,.8+hash(i,b.id,3)*2.6,b.z+c*specs[b.type].size*.35,.24,h,.23,i%2?'#ffb534':'#ed6332');cube(b.x+a*.6+Math.sin(now+i)*.3,2.8+(now*.7+i*.7)%3,b.z+c*.6,.37,.32,.38,'#89857c')}yOffset=0}for(let f of fx){let a=1-f.ttl/f.max,x=f.x+(f.tx-f.x)*a,z=f.z+(f.tz-f.z)*a,y=f.y+(f.ty-f.y)*a;cube(x,y,z,f.kind==='fire'?.6:.10,f.kind==='fire'?.5:.1,f.kind==='fire'?.6:.35,f.kind==='fire'?'#ff9033':'#e6d5a1')}if(cover){for(let b of buildings().filter(b=>complete(b)&&specs[b.type].range)){let range=defenceRange(b);for(let i=0;i<64;i++){let a=i*Math.PI/32,x=b.x+Math.cos(a)*range,z=b.z+Math.sin(a)*range;if(inside(x,z))cube(x,ground(x,z)+.05,z,.27,.045,.27,'#bce789')}}for(let p of S.patrol.filter(onrealm))cube(p.x,ground(p.x,p.z)+.09,p.z,.4,.09,.4,'#e6cc6b')}})}
 // Shared geometry is rendered by Three.js where available, with an offline WebGL2 renderer.
 const DEFAULT_CAMERA_PITCH=.86;
 let touchTiltUsed=false;
@@ -6048,10 +6086,8 @@ function selectionBounds(){
  }
  if(selected.kind==='worker'||selected.kind==='trader'){
   let w=selected.kind==='trader'?(traderVisible()&&S.trader.id===selected.id?S.trader:null):workers().find(w=>w.id===selected.id);
-  if(!w||w.sleepState==='indoors'||w.insideMineId)return null;
-  if(w.sleepState==='camp'){const b=campSleepBounds(w);return box(b.x,b.z,b.y,b.rx,b.rz,b.h)}
-  let tower=w.station&&buildings().find(b=>b.id===w.station&&complete(b)),x=tower?tower.x:w.x,z=tower?tower.z:w.z,y=tower?foundationHeight(x,z,specs[tower.type].size)+3.9:supportHeight(x,z,.33);
-  return box(x,z,y-.025,.53,.53,isChild(w)?1.25:1.95)
+  const bounds=w&&actorOverlayBounds(w);
+  return bounds?{lo:bounds.lo.map(v=>v-.10),hi:bounds.hi.map(v=>v+.10)}:null;
  }
  if(selected.kind==='animal'){let a=visiblePenLivestock().find(a=>a.id===selected.id);if(!a)return null;let [y,w,d,h]=renderedAnimalBounds(a);return box(a.x,a.z,y-.025,w,d,h)}
  if(selected.kind==='resource'){let n=makeNodes(R()).find(n=>n.id===selected.id);if(!n||resourceHidden(n)||blocked(n.x,n.z)||S.depleted[n.id]&&growStage(n)===0)return null;return resourceHighlightBounds(n)}

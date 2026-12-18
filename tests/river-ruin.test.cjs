@@ -67,7 +67,8 @@ async function survey(p){
 for(const mobile of [false,true])test('Actual bank route, crew and '+(mobile?'salvage on touch':'restoration on desktop'),async t=>{
  const {p,errors}=await launch(t,mobile);
  p.setDefaultTimeout(8000);
- await p.locator('.river-narrative-marker',{hasText:'Ruined watchtower'}).waitFor({state:'visible'});
+ await p.waitForFunction(()=>!!riverRuin());
+ assert.equal(await p.locator('.river-narrative-marker',{hasText:'Ruined watchtower'}).count(),0);
  await shot(p,'ruin-start-'+(mobile?'phone':'desktop'));
  const plan=await survey(p);
  assert(plan.water.length>=1);
