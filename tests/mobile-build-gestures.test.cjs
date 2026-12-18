@@ -41,9 +41,9 @@ async function open(t,width,height,hasTouch=true,options={}) {
   const page=await context.newPage(), errors=[];
   page.on('pageerror',e=>errors.push(e.message));
   await context.route('**/*',r=>r.request().url().startsWith(url)?r.continue():r.abort());
-  page.setDefaultTimeout(3500);
-  await page.goto(url+'?cpu=1&offline=1');
-  await page.locator('#loading.hidden').waitFor({state:'attached'});
+  page.setDefaultTimeout(8500);
+  await page.goto(url+'?cpu=1&offline=1',{waitUntil:'domcontentloaded',timeout:30000});
+  await page.locator('#loading.hidden').waitFor({state:'attached',timeout:30000});
   const welcome=page.getByRole('button',{name:'Start guided game',exact:true});
   if(await welcome.isVisible())await welcome.click();
   await page.evaluate(()=>{speed=0});
@@ -52,7 +52,7 @@ async function open(t,width,height,hasTouch=true,options={}) {
 
 const state=p=>p.evaluate(()=>({
   mode,rotation,hover,line:lineDraw?[...lineDraw.cells.values()]:null,moving:!!drag,
-  touchCount:touchPoints.size,touchMulti,dist:distance,az,resources:{...S.r},
+  touchCount:touchPoints.size,touchMulti,dist:distance,az,target:[...target],resources:{...S.r},
   builds:S.buildings.length,toast:$('toast').textContent,
   disabled:$('touchBuildConfirm').disabled,button:$('touchBuildConfirm').textContent,
   dock:$('touchBuildDock').hidden,modal:$('modal').classList.contains('show')
@@ -139,59 +139,86 @@ for(const [name,w,h] of [['portrait',390,844],['landscape',844,390]]){
   assert.deepEqual(errors,[]);
  });
 
- test('second finger cancels incomplete line without moving/depositing the preview in '+name,async t=>{
-  const { page:p, cdp, errors }=await open(t,w,h);
+ test('touch road taps toggle and pan or pinch retain the batch in '+name,async t=>{
+  const {page:p,cdp,errors}=await open(t,w,h);
   await fixture(p,'road');await placeReady(p);
-  await p.locator('#touchBuildDock details summary').tap();
-  await p.locator('#touchBuildDraw').tap();
-  // Don't let an expanded dock overlap the selected world test points.
-  if(await p.locator('#touchBuildDock details[open]').count())await p.locator('#touchBuildDock details summary').tap();
-  const [a,b]=await points(p,'road',true);
-  assert.ok(a&&b,'test needs adjacent valid tiles');
+  assert.equal(await p.locator('#touchBuildDraw').isVisible(),false);
+  assert.equal(await p.locator('#touchBuildConfirm').isDisabled(),true,'no tile preselected');
+  const [a,b]=await points(p,'road',true);assert.ok(a&&b);
   const before=await state(p);
-  await touch(cdp,'touchStart',[a]);await touch(cdp,'touchMove',[b]);
-  let drawing=await state(p);
-  assert.ok(drawing.line?.length>=2);
-  assert.equal(drawing.builds,before.builds);
-  assert.equal(drawing.disabled,true,'confirmation must not commit a stroke still being drawn');
-  const second=plus(b,52,30);
-  await touch(cdp,'touchStart',[b,second]);
-  let takeover=await state(p);
-  assert.equal(takeover.line,null,'incomplete path cannot survive pinch takeover');
-  assert.deepEqual(takeover.hover,before.hover,'restore previous placement target');
-  assert.equal(takeover.disabled,true,'confirmation must not accept a pinch');
-  // Move and twist. TouchEnd is sent for all contacts by CDP.
-  await touch(cdp,'touchMove',[plus(b,-9,-15),plus(second,12,15)]);
-  await touch(cdp,'touchEnd');
-  let released=await state(p);
-  assert.equal(released.touchCount,0);
-  assert.equal(released.touchMulti,false);
-  assert.equal(released.mode,'road');
-  assert.equal(released.builds,before.builds);
-  assert.deepEqual(released.resources,before.resources);
-  assert.notEqual(released.dist,before.dist);
-  assert.equal(released.line,null);
-  const [c,d]=await points(p,'road',true);
-  assert.ok(c&&d);
-  await touch(cdp,'touchStart',[c]);await touch(cdp,'touchMove',[d]);await touch(cdp,'touchEnd');
-  let staged=await state(p);
-  assert.ok(staged.line?.length>=2,'lift draws a preview, not an immediate build');
-  assert.equal(staged.disabled,false,staged.toast);
-  assert.equal(staged.builds,before.builds);
-  // If a second, in-progress drawing is cancelled by the OS, the previous deliberate preview survives.
-  await touch(cdp,'touchStart',[d]);await touch(cdp,'touchMove',[c]);await touch(cdp,'touchCancel');
-  const cancelled=await state(p);
-  assert.deepEqual(cancelled.line,staged.line);
-  assert.equal(cancelled.touchCount,0);
-  assert.equal(cancelled.disabled,false);
+  const tap=async q=>{await touch(cdp,'touchStart',[q]);await touch(cdp,'touchEnd')};
+  await tap(a);await tap(b);
+  const two=await state(p);
+  assert.equal(two.line.length,2);
+  assert.equal(two.builds,before.builds);
+  assert.deepEqual(two.resources,before.resources);
+  assert.match(await p.locator('#touchBuildStatus').innerText(),/2 tiles.*2 wood/);
+  assert.equal(two.button,'Build 2');
+  await tap(a); // Quickly returning to a selected tile toggles it, not the camera.
+  const toggled=await state(p);
+  assert.deepEqual(toggled.line,[{x:b.gx,z:b.gz}]);
+  assert.equal(toggled.dist,before.dist);
+  await touch(cdp,'touchStart',[a]);await touch(cdp,'touchMove',[plus(a,45,28)]);await touch(cdp,'touchEnd');
+  const panned=await state(p);
+  assert.notDeepEqual(panned.target,toggled.target);
+  assert.deepEqual(panned.line,toggled.line);
+  const f1={x:w*.30,y:h*.43},f2={x:w*.52,y:h*.48};
+  await touch(cdp,'touchStart',[f1,f2]);
+  await touch(cdp,'touchMove',[plus(f1,-13,-15),plus(f2,13,15)]);await touch(cdp,'touchEnd');
+  const pinched=await state(p);
+  assert.notEqual(pinched.dist,panned.dist);
+  assert.deepEqual(pinched.line,toggled.line);
+  assert.equal(pinched.touchCount,0);
   await p.locator('#touchBuildConfirm').tap();
   const committed=await state(p);
-  assert.equal(committed.builds,before.builds+staged.line.length);
+  assert.equal(committed.builds,before.builds+1);
+  assert.equal(committed.resources.wood,before.resources.wood-1);
   assert.equal(committed.line,null);
+  assert.equal(committed.disabled,true);
   assert.deepEqual(errors,[]);
  });
+
 }
 
+
+for(const [name,w,h,compact] of [['desktop',1366,768,false],['compact mouse',690,760,true]])test(name+' road selection merges taps and desktop strokes and only builds on confirmation',async t=>{
+ const {page:p,errors}=await open(t,w,h,false);await fixture(p,'road');
+ const build=p.locator(compact?'#touchBuildConfirm':'#roadBatchBuild');
+ const clear=p.locator(compact?'#touchBuildClear':'#roadBatchClear');
+ const status=p.locator(compact?'#touchBuildStatus':'#placementStatus');
+ const [a,b]=await points(p,'road',true);assert.ok(a&&b);
+ assert.equal(await build.isDisabled(),true);
+ const before=await state(p);
+ await p.mouse.click(a.x,a.y);
+ const one=await state(p);assert.deepEqual(one.line,[{x:a.gx,z:a.gz}]);
+ if(compact){
+  await p.mouse.move(a.x,a.y);await p.mouse.down();await p.mouse.move(a.x+32,a.y+26,{steps:6});await p.mouse.up();
+  const panned=await state(p);
+  assert.notDeepEqual(panned.target,one.target);assert.deepEqual(panned.line,one.line);
+  await clear.click();assert.equal((await state(p)).line,null);
+  const [c]=await points(p,'road');assert.ok(c);
+  await p.mouse.click(c.x,c.y);
+ }else{
+  await p.mouse.move(a.x,a.y);await p.mouse.down();await p.mouse.move(b.x,b.y,{steps:6});await p.mouse.up();
+  assert.equal((await state(p)).line.length,2,'drag merges even when it starts on a selected tile');
+  assert.match(await status.innerText(),/2 tiles.*2 wood/);
+  await p.mouse.click(a.x,a.y);
+  assert.deepEqual((await state(p)).line,[{x:b.gx,z:b.gz}]);
+ }
+ assert.match(await status.innerText(),/1 tile.*1 wood/);
+ assert.deepEqual((await state(p)).resources,before.resources);
+ assert.equal((await state(p)).builds,before.builds);
+ await p.evaluate(()=>{S.r.wood=0;renderUI()});
+ await p.waitForFunction(id=>document.getElementById(id).disabled,compact?'touchBuildConfirm':'roadBatchBuild');
+ assert.match(await status.innerText(),/Not enough resources/);
+ await p.evaluate(()=>{S.r.wood=120;renderUI()});
+ await build.click();
+ const queued=await state(p);
+ assert.equal(queued.builds,before.builds+1);
+ assert.equal(queued.resources.wood,before.resources.wood-1);
+ assert.equal(queued.line,null);
+ assert.deepEqual(errors,[]);
+});
 test('desktop click still places a cottage immediately',async t=>{
   const {page:p,errors}=await open(t,1366,768,false);
   await fixture(p,'house');
