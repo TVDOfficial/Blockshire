@@ -3030,10 +3030,10 @@ function storyQuests(){
   villageReady?'proclaimVillage':'rank',villageReady?'Proclaim Village':'Review Village requirements'),
  ...(lv>=1&&rank>=1&&!villageMineStory().grandfathered?[villageMineQuestRow(q)]:[]),
  ...(lv>=1&&rank>=1&&!villageMineRequired()&&!riverStoryState().grandfathered?[riverStoryQuest(q)]:[]),
- q('scout',1,scouts.length?'Wait for a scout report':'Send a scout beyond the borders',discovered||!!p.scoutGuideDone,scouts.length?scouts.length+' out scouting · '+scoutEtaLabel(eta):'Exploration',scouts.length?'Keep the game running while your scout explores and returns. Discoveries appear when the scout gets home.':'Dispatch an adult scout. New settlements remain hidden until the scout returns.',scouts.length?'scoutStatus':'scout',scouts.length?'View scouts':'Dispatch scout'),
+ q('scout',1,scouts.length?'Wait for a scout report':'Send a scout beyond the borders',discovered||!!p.scoutGuideDone,scouts.length?scouts.length+' out scouting · '+scoutEtaLabel(eta):'Exploration',scouts.length?'Open Kingdom → Explore and look in Scouts in the field. Discoveries appear when your scout returns.':'Open Kingdom → Explore. In World map, choose an adult and a compass direction, then select Dispatch scout. New settlements remain hidden until your scout returns.','guideScout','Show me where'),
  ...((c===1&&lv>=1&&rank>=1)||upgraded===2?[q('villageUpgrades',1,'Upgrade a cottage and wheat farm',upgraded===2,upgraded+' / 2 upgrades completed','Finish a level 2 upgrade on one cottage of any style and a wheat farm.','villageUpgrades','View upgrades')]:[]),
- q('grand',1,'Upgrade to Grand Town Hall',lv>=2,'Civic level '+lv+'/2','Upgrade the Town Hall to grow the population limit.','town','Town Hall'),
- q('market',2,'Establish a market',!!worldBuildings('market').length,'Trade infrastructure','Build a market to expand trade.','market','Build market'),
+ q('grand',1,'Upgrade to Grand Town Hall',lv>=2,'Civic level '+lv+'/2','Open Build → Village → Town Hall. Check the Upgrade to Grand Town Hall requirements and select its cost button to commission the work.','guideGrandHall','Show me where'),
+ q('market',2,'Establish a market',!!worldBuildings('market').length,'Trade infrastructure','Open Build → Production → Market. Place the market on clear land so traders can reach it.','guideMarket','Show me where'),
  q('forge',2,'Establish a blacksmith',!!worldBuildings('forge').length,'Production infrastructure','Build a blacksmith to manufacture equipment.','forge','Build blacksmith'),
  q('townrank',2,'Become a Town',rank>=2,'Kingdom rank','Meet the population and infrastructure requirements. You become Mayor.','rank','View requirements'),
  q('palacecore',2,'Upgrade to Civic Palace',lv>=3,'Civic level '+lv+'/3','Upgrade your Grand Town Hall.','town','Town Hall'),
@@ -3059,11 +3059,11 @@ function returnToTownForQuest(){
  if(!player)return;
  playerStop();toast('Back in town view for this quest')
 }
-function questNavigate(action){closeModal();if(action==='town'){returnToTownForQuest();return window.selectTownCore()}if(action==='clearObstacle'){const n=starterObstacle();if(n)onboardingAction({kind:'clearObstacle',node:n});return}if(action==='villageMine')return window.villageMineQuestAction();if(action==='villageUpgrades')return window.openVillageUpgradeQuest();if(action==='riverRuin')return window.openRiverRuinQuest();if(action==='riverPlot'){returnToTownForQuest();const plot=riverQuestPlan(riverRuin()).claim;return plot?window.focusRiverPlot(plot):window.openRiverRuinQuest()}if(action==='riverBuild')return window.prepareRiverBridge();if(action==='riverBank')return window.focusRiverRuinBank();if(action==='riverFind')return window.focusDiscovery(riverRuin()?.id);if(action==='proclaimVillage')return window.proclaimVillageFromQuest();if(action==='rank')return window.openKingdom();if(action==='mayor')return window.openGovernance();if(action==='scout'||action==='scoutStatus')return window.openRegionalWorld(action==='scoutStatus');return window.goalAction(action)}
+function questNavigate(action){closeModal();if(Object.hasOwn(questMenuRoutes,action))return startQuestMenuCoach(action);if(action==='town'){returnToTownForQuest();return window.selectTownCore()}if(action==='clearObstacle'){const n=starterObstacle();if(n)onboardingAction({kind:'clearObstacle',node:n});return}if(action==='villageMine')return window.villageMineQuestAction();if(action==='villageUpgrades')return window.openVillageUpgradeQuest();if(action==='riverRuin')return window.openRiverRuinQuest();if(action==='riverPlot'){returnToTownForQuest();const plot=riverQuestPlan(riverRuin()).claim;return plot?window.focusRiverPlot(plot):window.openRiverRuinQuest()}if(action==='riverBuild')return window.prepareRiverBridge();if(action==='riverBank')return window.focusRiverRuinBank();if(action==='riverFind')return window.focusDiscovery(riverRuin()?.id);if(action==='proclaimVillage')return window.proclaimVillageFromQuest();if(action==='rank')return window.openKingdom();if(action==='mayor')return window.openGovernance();if(action==='scout'||action==='scoutStatus')return window.openRegionalWorld(action==='scoutStatus');return window.goalAction(action)}
 window.questNavigate=questNavigate;
 window.questGuideAction=()=>{let q=activeQuest();if(q)window.openStoryQuest(q.id);else window.openObjectives()};
 window.questQuickAction=()=>{let q=activeQuest();if(onboardingAction(onboardingPlan(q)))return;let w=firstGatherer();if(q?.id==='resources'&&w){closeModal();returnToTownForQuest();return window.focusWorker(w.id)}if(q)questNavigate(q.action);else window.openKingdom()};
-window.openStoryQuest=id=>{let q=storyQuests().find(q=>q.id===id);if(!q)return;if(q.original)return openGoal(id);if(q.id===VILLAGE_MINE_QUEST)return window.openVillageMineQuest();if(q.id==='villageUpgrades')return window.openVillageUpgradeQuest();if(q.id==='riverRuin')return window.openRiverRuinQuest();let reward=q.id==='village'?villageBlueprintReward():'';let req=q.id==='village'&&!q.done?rankRequirements(1):q.action==='rank'&&kingdomState().rank<5?rankRequirements(kingdomState().rank+1):q.action==='town'?civicRequirements(civicCore()):[];modal('<div class="eyebrow">Chapter '+(q.chapter+1)+' · Quest guide</div><h1>'+escapeText(q.title)+'</h1><div class="goal-progress '+(q.done?'good':'')+'">'+(q.done?'✓ Completed':escapeText(q.detail))+'</div><p>'+escapeText(q.hint)+'</p>'+reward+(!q.done&&req.length?'<h3>Requirements</h3>'+req.map(r=>'<div class="goal-req '+(r.ok?'good':'')+'">'+(r.ok?'✓ ':'○ ')+escapeText(r.text)+'</div>').join(''):'')+(!q.done?'<button class="'+(q.action==='proclaimVillage'?'rank-ready-action':'gold')+'" onclick="questNavigate(\''+q.action+'\')">'+escapeText(q.label)+'</button>':'')+' <button onclick="openObjectives()">Quest journal</button>')};
+window.openStoryQuest=id=>{let q=storyQuests().find(q=>q.id===id);if(!q)return;if(q.original)return openGoal(id);if(q.id===VILLAGE_MINE_QUEST)return window.openVillageMineQuest();if(q.id==='villageUpgrades')return window.openVillageUpgradeQuest();if(q.id==='riverRuin')return window.openRiverRuinQuest();let reward=q.id==='village'?villageBlueprintReward():'';let req=q.id==='village'&&!q.done?rankRequirements(1):q.action==='rank'&&kingdomState().rank<5?rankRequirements(kingdomState().rank+1):(q.action==='town'||q.action==='guideGrandHall')?civicRequirements(civicCore()):[];modal('<div class="eyebrow">Chapter '+(q.chapter+1)+' · Quest guide</div><h1>'+escapeText(q.title)+'</h1><div class="goal-progress '+(q.done?'good':'')+'">'+(q.done?'✓ Completed':escapeText(q.detail))+'</div><p>'+escapeText(q.hint)+'</p>'+reward+(!q.done&&req.length?'<h3>Requirements</h3>'+req.map(r=>'<div class="goal-req '+(r.ok?'good':'')+'">'+(r.ok?'✓ ':'○ ')+escapeText(r.text)+'</div>').join(''):'')+(!q.done?'<button class="'+(q.action==='proclaimVillage'?'rank-ready-action':'gold')+'" onclick="questNavigate(\''+q.action+'\')">'+escapeText(q.label)+'</button>':'')+' <button onclick="openObjectives()">Quest journal</button>')};
 
 
 
@@ -3198,6 +3198,7 @@ function setWorldMarker(el,p,layout,label='',starter=false){
  if(el.hidden)el.hidden=false
 }
 function tutorialFrame(t){
+ if(questMenuCoach&&t>=nextQuestMenuCoach){nextQuestMenuCoach=t+150;renderQuestMenuCoach()}
  const marker=$('tutorialWorldMarker'),starter=marker?.classList.contains('starter-obstacle');
  const modalOpen=$('modal').classList.contains('show'),guide=tutorialWorldPoint;
  let point=null;
@@ -3264,8 +3265,65 @@ function tutorialModalGuide(q){let d=$('dialog'),h=d.querySelector('#gameWindowT
  if(!old||old.dataset.guide!==key){old?.remove();old=document.createElement('div');old.className='guide-modal-tip';old.dataset.guide=key;let p=document.createElement('p');p.textContent=tip;let button=document.createElement('button');button.textContent='Got it';button.onclick=()=>{seen[key]=true;old.remove();tutorialMark(keepHighlight?targetEl:null);saveGame(true)};old.append(p,button);d.querySelector('.game-window-header')?.after(old)}else if(old.querySelector('p').textContent!==tip)old.querySelector('p').textContent=tip;
  tutorialMark(targetEl)
 }
+const questMenuRoutes={
+ guideScout:{phone:'Kingdom → Explore → World map',desktop:'Kingdom → Explore → World map'},
+ guideGrandHall:{phone:'Build → Village → Town Hall',desktop:'Build → Village → Town Hall'},
+ guideMarket:{phone:'Build → Production → Market',desktop:'Build → Production → Market'}
+};
+let questMenuCoach=null,nextQuestMenuCoach=0;
+function stopQuestMenuCoach(){
+ if(!questMenuCoach)return;
+ questMenuCoach=null;$('dialog').querySelector('.quest-route-tip')?.remove();tutorialMark(null)
+}
+function startQuestMenuCoach(action){
+ returnToTownForQuest();
+ stopQuestMenuCoach();tutorialClear();
+ questMenuCoach={action,world:S,realm:R()};nextQuestMenuCoach=0;
+ const route=questMenuRoutes[action];
+ toast(touchGame()?route.phone:route.desktop);
+ renderQuestMenuCoach()
+}
+function renderQuestMenuCoach(){
+ const coach=questMenuCoach;if(!coach)return false;
+ if(coach.world!==S||coach.realm!==R()||player){stopQuestMenuCoach();return false}
+ const {action}=coach,dialog=$('dialog'),modalOpen=$('modal').classList.contains('show');
+ const visible=selector=>[...document.querySelectorAll(selector)].find(tutorialVisible);
+ let targetControl=null,tip='';
+ if(action==='guideScout'){
+  const region=regionalWorld(),scouting=activeRegionalScouts().some(e=>!e.recalled);
+  if(region.explored?.length||region.factions.some(f=>f.discovered)){stopQuestMenuCoach();return false}
+  if(modalOpen&&regionalScoutOpen()){
+   const sent=$('scoutSend'),candidate=$('scoutCandidate');
+   if(scouting){targetControl=$('scoutActiveTitle');tip='Scouts in the field shows who is out and when they’re due back.'}
+   else if(sent&&!sent.disabled){targetControl=sent;tip='Select Dispatch scout. Discoveries appear here once the scout returns.'}
+   else if(candidate?.value){targetControl=dialog.querySelector('.scout-compass');tip='Choose a compass direction. Then select Dispatch scout when you have enough supplies.'}
+   else{targetControl=candidate;tip='Choose an available adult in Scout, then choose a direction and select Dispatch scout.'}
+  }else if(!modalOpen)targetControl=visible('#managementDock button[onclick="openRegionalWorld()"]')||visible('#mobileNav [data-mobile-tab="kingdom"]');
+ }else{
+  const market=action==='guideMarket',core=civicCore();
+  if(market?buildings().some(b=>b.type==='market'&&b.hp>0):core?.upgrade||core&&levelOf(core)>=2){stopQuestMenuCoach();return false}
+  if(!modalOpen){
+   const cat=market?'Production':'Village';
+   if(market&&mode==='market')targetControl=visible('#touchBuildConfirm')||visible('#placementControls');
+   else if(!market&&selected?.kind==='town'&&visible('#right.show'))targetControl=visible('#selection button[onclick="upgradeTownCore()"]');
+   else targetControl=visible(market?"#tiles button[onclick=\"choose('market')\"]":'#tiles .build-shortcut[onclick="selectTownCore()"]')||
+    [...$('tabs').querySelectorAll('button')].find(b=>b.textContent.trim()===cat&&tutorialVisible(b))||
+    visible('#mobileNav [data-mobile-tab="build"]')||visible('#foldBuild')
+  }
+ }
+ let note=dialog.querySelector('.quest-route-tip');
+ if(tip){
+  if(!note){note=document.createElement('p');note.className='quest-route-tip muted';note.setAttribute('role','status');dialog.querySelector('.game-window-header')?.after(note)}
+  if(note.textContent!==tip)note.textContent=tip
+ }else note?.remove();
+ tutorialMark(targetControl);
+ return true
+}
+document.addEventListener('keydown',e=>{
+ if(e.key==='Escape'&&!$('modal').classList.contains('show'))stopQuestMenuCoach()
+},true);
 function tutorialGuide(){
- let el=$('tutorialHint');if(!el)return;el.style.removeProperty('display');let p=S.progression;if(!p||!onboardingActive()){
+ let el=$('tutorialHint');if(!el)return;el.style.removeProperty('display');if(renderQuestMenuCoach()){el.hidden=true;return}let p=S.progression;if(!p||!onboardingActive()){
   el.hidden=true;$('dialog').querySelector('.guide-modal-tip')?.remove();tutorialClear();
   const n=explicitStarterMarker?.state===S?starterObstacle():null;
   if(n&&n.id===explicitStarterMarker.id&&selected?.id!==n.id){$('tutorialWorldMarker')?.classList.add('starter-obstacle');tutorialPoint(n,STARTER_OBSTACLES[n.type][0],n.type==='wood'?1.45:.63)}

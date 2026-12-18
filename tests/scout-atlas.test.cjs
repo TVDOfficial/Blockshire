@@ -65,7 +65,8 @@ async function launch(t,{mobile=false,width=mobile?844:520,height=mobile?390:350
 }
 async function openAtlas(f){
  const {p,click}=f;
- await click(p.locator('#mobileNav [data-mobile-tab=kingdom]'));
+ const nav=p.locator('#mobileNav [data-mobile-tab=kingdom]');
+ if(await nav.isVisible())await click(nav);
  await click(p.locator('#managementDock [onclick="openRegionalWorld()"]'));
  await p.getByRole('heading',{name:'World map',exact:true}).waitFor();
 }
@@ -112,12 +113,12 @@ for(const mobile of [false,true])test('actual atlas selects without charging, di
  const box=await tracker.boundingBox();
  assert.ok(box.x>=0&&box.x+box.width<=(mobile?844:520)&&box.height<=108&&(await tracker.locator('.quest-short-summary').boundingBox()).height<=58,JSON.stringify(box));
  assert.match(await tracker.locator('.quest-short-copy').innerText(),/Wait for a scout report/);
- // The small HUD keeps its original quick action reachable; expanded details
- // preserve the live two-scout count and the same destination.
- const viewScouts=tracker.getByRole('button',{name:'View scouts'});
+ // The small HUD teaches the normal route rather than opening another screen.
+ const viewScouts=tracker.getByRole('button',{name:'Show me where'});
  assert.ok(await viewScouts.evaluate(e=>{const b=e.getBoundingClientRect();return b.height>=44&&e.contains(document.elementFromPoint(b.x+b.width/2,b.y+b.height/2))}));
  await click(viewScouts);
- await p.getByRole('heading',{name:'World map',exact:true}).waitFor();
+ assert.equal(await p.locator('#modal').evaluate(e=>e.classList.contains('show')),false);
+ await openAtlas(f);
  assert.equal(await p.locator('#scoutExpeditions .scout-card').count(),2);
  await close();
  await step({sector:4,phase:'survey'});
@@ -138,6 +139,81 @@ for(const mobile of [false,true])test('actual atlas selects without charging, di
  f.check();
 });
 
+
+for(const mobile of [false,true])test('Quest tracker teaches the real Explore and Build controls '+(mobile?'on phone':'on desktop'),{timeout:105000},async t=>{
+ const f=await launch(t,{mobile,width:mobile?390:1280,height:mobile?844:760}),{p,click,button,close}=f;
+ await p.evaluate(()=>{
+  riverStoryState().grandfathered=true;villageMineStory().grandfathered=true;
+  Object.assign(S.r,{wood:100,stone:100,food:100,gold:100});
+  renderUI();
+ });
+ assert.equal(await p.evaluate(()=>activeQuest()?.id),'scout');
+ const tracker=p.locator('#questGuide');
+ if(!(await tracker.locator('.quest-go').count()))await click(tracker.getByRole('button',{name:'Expand current quest'}));
+ await click(tracker.getByRole('button',{name:'Show me where',exact:true}));
+ assert.equal(await p.locator('#modal').evaluate(e=>e.classList.contains('show')),false);
+ const explore=p.locator('#managementDock [onclick="openRegionalWorld()"]');
+ const kingdom=p.locator('#mobileNav [data-mobile-tab=kingdom]');
+ if(await kingdom.isVisible()){
+  await p.locator('#mobileNav [data-mobile-tab=kingdom].tutorial-target').waitFor();await click(kingdom)
+ }
+ await p.locator('#managementDock [onclick="openRegionalWorld()"].tutorial-target').waitFor();
+ await click(explore);await p.getByRole('heading',{name:'World map',exact:true}).waitFor();
+ await p.locator('.quest-route-tip').waitFor();
+ const scout=p.locator('#scoutCandidate');
+ await scout.selectOption('1');
+ await p.locator('.scout-compass.tutorial-target').waitFor();
+ await chooseSector(f,'East');
+ await p.locator('#scoutSend.tutorial-target').waitFor();
+ await click(p.locator('#scoutSend'));
+ assert.equal((await f.snapshot()).exp.length,1);
+ await close();
+
+ const journal=tracker.locator('.quest-journal');
+ const openJournal=async()=>{
+  if(!(await journal.count()))await click(tracker.getByRole('button',{name:'Expand current quest'}));
+  await click(journal.first());
+ };
+ const buildNav=p.locator('#mobileNav [data-mobile-tab=build]');
+ const openBuild=async()=>{
+  if(await buildNav.isVisible()&&!(await p.locator('#tabs').isVisible())){
+   await p.locator('#mobileNav [data-mobile-tab=build].tutorial-target').waitFor();
+   await click(buildNav);
+  }
+  if(!(await p.locator('#tabs').isVisible()))await click(p.locator('#foldBuild'));
+ };
+ // Hall guidance teaches the existing Village blueprint and its cost control.
+ await openJournal();
+ await click(p.getByRole('button',{name:'Upgrade to Grand Town Hall'}));
+ assert.match(await p.locator('#dialog').innerText(),/Build → Village → Town Hall/);
+ await click(button('Show me where'));
+ assert.equal(await p.locator('#right').evaluate(e=>e.classList.contains('show')),false);
+ await openBuild();
+ const village=p.locator("#tabs button[onclick=\"changeTab('Village')\"]");
+ if(await village.getAttribute('aria-pressed')!=='true')await click(village);
+ const hall=p.locator('#tiles .build-shortcut[onclick="selectTownCore()"].tutorial-target');
+ await hall.waitFor();await click(hall);
+ await p.locator('#selection button[onclick="upgradeTownCore()"].tutorial-target').waitFor();
+
+ // Unlock the Market on this disposable fixture. The guide still cannot preselect it.
+ await p.evaluate(()=>{
+  window.gameHUD.hidePanels();selected=null;S.progression.chapter=2;globalCivic().level=2;
+  S.progression.journal.market=false;renderUI()
+ });
+ await openJournal();
+ await click(p.getByRole('button',{name:'Establish a market'}));
+ assert.match(await p.locator('#dialog').innerText(),/Build → Production → Market/);
+ await click(button('Show me where'));
+ assert.equal(await p.locator('#modal').evaluate(e=>e.classList.contains('show')),false);
+ await openBuild();
+ const production=p.locator("#tabs button[onclick=\"changeTab('Production')\"]");
+ if(await production.getAttribute('aria-pressed')!=='true')await click(production);
+ assert.equal(await p.evaluate(()=>mode),null);
+ const market=p.locator("#tiles button.tutorial-target[onclick=\"choose('market')\"]");
+ await market.waitFor();await click(market);
+ assert.equal(await p.evaluate(()=>mode),'market');
+ f.check();
+});
 test('legacy scout resumes after reload, elapsed travel changes estimates, and People recall restores work without a report',{timeout:105000},async t=>{
  const f=await launch(t,{mobile:true,width:390,height:844}),{p,click,snapshot,step,close,ready}=f;
  const original=await snapshot();
