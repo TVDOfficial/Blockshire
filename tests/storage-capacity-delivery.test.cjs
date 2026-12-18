@@ -108,7 +108,7 @@ test('phone storage demolition previews exact losses, refuses stale figures, and
  const initial=await p.evaluate(()=>{
   speed=0;
   for(const k of Object.keys(S.r))if(storedResource(k))S.r[k]=0;
-  const cap=storageCapacity(),woodCap=Math.floor(cap*.72),stoneCap=Math.floor(cap*.60);S.r.wood=woodCap+11;S.r.stone=stoneCap+9;
+  const woodCap=storageAutoCap('wood'),stoneCap=storageAutoCap('stone');S.r.wood=woodCap+11;S.r.stone=stoneCap+9;
   const b={id:999,type:'storage',x:0,z:0,hp:100,progress:1,realm:R(),level:1};S.buildings.push(b);
   selectBuilding(b.id);return {woodCap,stoneCap,wood:S.r.wood,stone:S.r.stone};
  });
@@ -207,7 +207,7 @@ test('phone storage demolition shows returned and unavailable salvage and confir
  const o=await boot(t,real),p=o.page;
  const cap=await p.evaluate(()=>{
   speed=0;for(const k of Object.keys(S.r))if(storedResource(k))S.r[k]=0;
-  const base=storageCapacity(),cap={food:Math.floor(base*.66),wood:Math.floor(base*.72),stone:Math.floor(base*.60)};S.r.food=cap.food-1;S.r.wood=cap.wood-1;S.r.stone=cap.stone;
+  const cap={food:storageAutoCap('food'),wood:storageAutoCap('wood'),stone:storageAutoCap('stone')};S.r.food=cap.food-1;S.r.wood=cap.wood-1;S.r.stone=cap.stone;
   S.buildings.push({id:990,type:'storage',x:0,z:0,hp:100,progress:1,realm:R(),level:1,paidCost:{wood:28,stone:12}});
   selectBuilding(990);return cap
  });

@@ -63,7 +63,7 @@ test('Independent material storage caps save, scale, and leave other materials u
    const plan=storageRemovalPlan(b,false);
    return {base,delivered,pending,coin,fits,blueprint,complete,upgrade,food:S.r.food,wood:S.r.wood,waiting:S.storageOverflow.food,clamp:storageMaterialCap('food'),loss:plan.loss};
   });
-  assert.deepEqual(checks,{base:216,delivered:true,pending:0,coin:3,fits:[false,true,false],blueprint:216,complete:756,upgrade:1512,food:457,wood:47,waiting:4,clamp:60,loss:{}});
+  assert.deepEqual(checks,{base:216,delivered:true,pending:0,coin:3,fits:[false,true,false],blueprint:216,complete:500,upgrade:897,food:457,wood:47,waiting:4,clamp:60,loss:{}});
   await act(p.getByRole('button',{name:'Set material limits',exact:true}));
   await p.getByLabel('Food',{exact:true}).fill('');
   await act(p.getByRole('button',{name:'Save limits',exact:true}));
