@@ -65,6 +65,7 @@ test('Guards split their shifts, wake to defend, and preserve calm night skip', 
   for(let i=0;i<6;i++){const w=newWorker(100+i);Object.assign(w,evening,{id:100+i,role:'Guard',primaryRole:'Guard',realm:'Overworld',hp:100});S.workers.push(w);guards.push(w)}
   S.time=22;const torchCap=activeLights().filter(l=>l.power===.44).length;
   const split=guards.map(w=>guardShift(w).name);
+  S.buildings.push({id:974,type:'barracks',realm:R(),hp:100,progress:1,level:3,x:-5.5,z:-4.5});navRevision++;
   window.inspectWorker(night.id);
   return {watches,fullGuard,offWatch,dayRests,nightRests,nightInfo,lights,unsafe,alertDoesNotSkip,dayResponds,resumedSleep,calm,morningNightRests,morningDayRests,offDuty,torchCap,split,inspectorText:document.querySelector('#selection').textContent};
  });
