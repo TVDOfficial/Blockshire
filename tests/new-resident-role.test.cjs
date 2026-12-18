@@ -107,3 +107,84 @@ test('an already assigned replacement and ordinary old unassigned residents do n
  });
  assert.deepEqual(result,['Forager',undefined,true]);assert.deepEqual(errors,[]);
 });
+
+test('a real later settler arriving with the phone Build drawer open still gets a full-time banner afterwards',{timeout:40000},async t=>{
+ const {p,speed,errors}=await open(t,'later',true);
+ await speed(0);
+ await p.clock.install();
+ const build=p.locator('#mobileNav [data-mobile-tab=build]');
+ await build.tap();
+ assert.equal(await p.locator('body').getAttribute('data-hud-panel'),'build');
+ const arrival=await p.evaluate(async()=>{
+  S.elapsed=6;S.arrivalDue=calendarNow();S.trader=null;S.nextMerchant=1e8;let incoming;
+  for(let i=0;i<1250&&adults().length===2;i++){
+   S.elapsed+=.1;immigrationTick(.1);if(S.incoming)incoming=S.incoming;
+   if(i%8===0)await new Promise(r=>setTimeout(r,0));
+  }
+  renderUI();return {id:incoming?.id,name:incoming?.name,walked:incoming?.walkDistance,count:adults().length};
+ });
+ assert.equal(arrival.count,3,JSON.stringify(arrival));
+ assert.ok(arrival.walked>=4,JSON.stringify(arrival));
+ const n=p.locator('#arrivalJobNotice'),badge=p.locator('#newResidentBadge');
+ assert.equal(await n.isVisible(),false);
+ assert.equal(await badge.isVisible(),true);
+ await p.clock.fastForward(15000);
+ assert.equal(await n.isVisible(),false);
+ await build.tap();
+ await n.waitFor();
+ assert.match(await n.innerText(),new RegExp(arrival.name+' moved in'));
+ await p.locator('#assignArrivalJob').tap();
+ await p.locator('#right .profession-choice[data-profession="Forager"]').first().waitFor();
+ assert.equal(await p.evaluate(()=>selected.id),arrival.id);
+ assert.deepEqual(errors,[]);
+});
+
+for(const kind of ['missing','invalid','off','on'])test('resident role notice respects '+kind+' assistant assignment authority',async t=>{
+ const {p,speed,errors}=await open(t,'later');
+ await speed(0);
+ await p.clock.install();
+ // Real Town Hall and real worker ID; the food/backups policies do not substitute for workforce assignment.
+ const setup=await p.evaluate(kind=>{
+  S.buildings.push({id:102,type:'civic',x:0,z:0,realm:'Overworld',level:1,hp:100,progress:1});
+  kingdomState().rank=1;
+  const mayor=S.workers[0],g=governance();
+  g.policies={roles:kind!=='off',backups:kind==='off',food:kind==='off'};
+  g.mayorId=kind==='missing'?null:kind==='invalid'?9999:mayor.id;
+  if(kind!=='missing'&&kind!=='invalid')syncMayorProfession();
+  let house=vacantHouses('Overworld')[0],w=newWorker(800,'Overworld');
+  Object.assign(w,{x:house.x,z:house.z+.5});
+  finishImmigration(w,house,null);renderUI();
+  return {id:w.id,mayorId:electedMayor()?.id??null,notice:w.newResidentNeedsRole===true,can:mayorHandlesResidentRoles()};
+ },kind);
+ assert.equal(setup.mayorId!=null,kind==='off'||kind==='on');
+ assert.equal(setup.can,kind==='on');assert.equal(setup.notice,kind!=='on');
+ const n=p.locator('#arrivalJobNotice'),badge=p.locator('#newResidentBadge');
+ if(kind==='on'){
+  assert.equal(await n.isVisible(),false);assert.equal(await badge.isVisible(),false);
+ }else{
+  await n.waitFor();assert.equal(await badge.isVisible(),true);
+  await p.clock.fastForward(13000);
+  assert.equal(await n.isVisible(),false);assert.equal(await badge.isVisible(),true);
+ }
+ assert.deepEqual(errors,[]);
+});
+
+test('two unassigned arrivals share one banner and no second notice for the same villager',async t=>{
+ const {p,speed,errors}=await open(t,'later');
+ await speed(0);
+ const result=await p.evaluate(()=>{
+  const house=vacantHouses('Overworld')[0],first=newWorker(801,'Overworld'),second=newWorker(802,'Overworld');
+  finishImmigration(first,house,null);
+  const record={id:811,realm:'Overworld',role:'Idle',due:calendarNow()};
+  S.replacementQueue=[record];finishImmigration(second,replacementCamp(),record);
+  return [first.homeId,second.homeId,noteNewResident(first),arrivalNoticeIds.length];
+ });
+ assert.deepEqual(result,[101,null,false,2]);
+ const n=p.locator('#arrivalJobNotice');await n.waitFor();
+ assert.match(await n.innerText(),/2 new residents need a role/);
+ await p.locator('#assignArrivalJob').click();
+ await p.locator('#left.show').waitFor();
+ assert.equal(await n.isVisible(),false);
+ assert.equal(await p.locator('#newResidentBadge').isVisible(),true);
+ assert.deepEqual(errors,[]);
+});

@@ -690,34 +690,50 @@ function replacementCamp(){
  return {id:null,goals:[[2,0],[-2,0],[0,2],[0,-2],[3,3],[-3,3],[3,-3],[-3,-3]].map(([x,z])=>({x:c.x+x,z:c.z+z})).filter(p=>walkable(p.x,p.z)&&own(p.x,p.z))}
 }
 function immigrationApproaches(b){return b.goals||homeApproaches(b)}
-// The in-world notice is session-only; the small People marker survives a reload.
-let arrivalNoticeWorld=null,arrivalNoticeIds=[],arrivalNoticeTimer=0;
+// One in-world notice per arrival; the People marker, not the banner, survives a reload.
+const ARRIVAL_NOTICE_MS=12000;
+let arrivalNoticeWorld=null,arrivalNoticeIds=[],arrivalNoticeTimer=0,arrivalNoticeStarted=null,arrivalNoticeRemaining=0;
+function mayorRunsTownReview(){return R()==='Overworld'&&!!globalCivic()&&!!electedMayor()&&(mayorTestMode()||kingdomState().rank>=1)}
+function mayorHandlesResidentRoles(){return mayorRunsTownReview()&&governance().policies.roles===true}
+function pauseArrivalNotice(){
+ if(arrivalNoticeStarted!==null)arrivalNoticeRemaining=Math.max(0,arrivalNoticeRemaining-(performance.now()-arrivalNoticeStarted));
+ arrivalNoticeStarted=null;clearTimeout(arrivalNoticeTimer);arrivalNoticeTimer=0;
+}
 function noteNewResident(w){
- if(isChild(w)||!unassignedAdult(w)||w.homeId==null)return false;
+ if(w.hp<=0||!unassignedAdult(w)||w.newResidentNeedsRole===true||mayorHandlesResidentRoles())return false;
  w.newResidentNeedsRole=true;
  if(arrivalNoticeWorld!==S){arrivalNoticeIds=[];arrivalNoticeWorld=S}
- if(!arrivalNoticeIds.includes(w.id))arrivalNoticeIds.push(w.id);
- clearTimeout(arrivalNoticeTimer);
- arrivalNoticeTimer=setTimeout(expireArrivalNotice,12000);
+ arrivalNoticeIds.push(w.id);
+ pauseArrivalNotice();arrivalNoticeRemaining=ARRIVAL_NOTICE_MS;
  renderArrivalNotice();return true
 }
-function expireArrivalNotice(){if($('arrivalJobNotice')?.contains(document.activeElement)){arrivalNoticeTimer=setTimeout(expireArrivalNotice,2000);return}arrivalNoticeIds=[];renderArrivalNotice()}
+function expireArrivalNotice(){
+ arrivalNoticeTimer=0;arrivalNoticeStarted=null;
+ if($('arrivalJobNotice')?.contains(document.activeElement)){arrivalNoticeRemaining=2000;renderArrivalNotice();return}
+ arrivalNoticeRemaining=0;arrivalNoticeIds=[];renderArrivalNotice()
+}
 function renderArrivalNotice(){
  const box=$('arrivalJobNotice'),badge=$('newResidentBadge'),people=badge?.parentElement;if(!box||!badge||!people)return;
+ if(arrivalNoticeWorld!==S){pauseArrivalNotice();arrivalNoticeIds=[];arrivalNoticeRemaining=0;arrivalNoticeWorld=S}
  for(const w of S.workers){if(w.newResidentNeedsRole===true&&(!unassignedAdult(w)||w.hp<=0))delete w.newResidentNeedsRole}
- const waiting=workers().filter(w=>w.newResidentNeedsRole===true&&w.hp>0&&unassignedAdult(w));
+ let waiting=workers().filter(w=>w.newResidentNeedsRole===true&&w.hp>0&&unassignedAdult(w));
+ if(waiting.length&&mayorHandlesResidentRoles())waiting=[];
  badge.hidden=!waiting.length;
- if(waiting.length){const label=waiting.length===1?waiting[0].name+' moved in and needs a role':waiting.length+' new residents need a role';if(people.getAttribute('aria-description')!==label){people.setAttribute('aria-description',label);people.title=label}}
+ if(waiting.length){const label=waiting.length===1?waiting[0].name+' needs a role':waiting.length+' new residents need a role';if(people.getAttribute('aria-description')!==label){people.setAttribute('aria-description',label);people.title=label}}
  else{people.removeAttribute('aria-description');people.removeAttribute('title')}
- const current=arrivalNoticeWorld===S?waiting.filter(w=>arrivalNoticeIds.includes(w.id)):[];
- box.hidden=!current.length;
- if(!current.length)return;
- const msg=$('arrivalJobMessage'),w=current[current.length-1],text=current.length===1?w.name+' moved in and needs a role.':current.length+' residents moved in and need a role.';
+ const current=waiting.filter(w=>arrivalNoticeIds.includes(w.id)),panel=document.body.dataset.hudPanel;
+ // HUD panels and hidden tabs pause the visible-time budget instead of swallowing the announcement.
+ const shown=current.length>0&&!document.hidden&&(!panel||panel==='none')&&!document.body.classList.contains('touch-placing')&&!$('modal').classList.contains('show');
+ box.hidden=!shown;
+ if(!shown){pauseArrivalNotice();return}
+ const msg=$('arrivalJobMessage'),w=current[current.length-1],text=current.length===1?w.name+(w.homeId==null?' joined the village and needs a role.':' moved in and needs a role.'):current.length+' new residents need a role.';
  if(msg.textContent!==text)msg.textContent=text;
  const assign=$('assignArrivalJob');assign.textContent=current.length===1?'Assign role':'View unassigned';
  assign.onclick=()=>{window.dismissArrivalJob();if(current.length===1)window.openWorkerProfession(w.id);else{workforceFilter='Idle';window.gameHUD?.open('people');renderUI()}};
+ if(!arrivalNoticeTimer){arrivalNoticeStarted=performance.now();arrivalNoticeTimer=setTimeout(expireArrivalNotice,arrivalNoticeRemaining)}
 }
-window.dismissArrivalJob=()=>{clearTimeout(arrivalNoticeTimer);arrivalNoticeIds=[];renderArrivalNotice()};
+document.addEventListener('visibilitychange',renderArrivalNotice);
+window.dismissArrivalJob=()=>{pauseArrivalNotice();arrivalNoticeRemaining=0;arrivalNoticeIds=[];renderArrivalNotice()};
 function finishImmigration(w,b,record){
  const first=!record&&firstTutorialSettler();
  delete w.destination;delete w.kind;delete w.arrivalGoal;delete w.replaces;
@@ -728,8 +744,7 @@ function finishImmigration(w,b,record){
   let restored=role!=='Idle'&&setRole(w,role);
   if(restored)w.playerProfession=true;
   log(w.name+(b.id==null?' arrived and will camp until housing opens.':' arrived and moved into a vacant cottage.')+(restored?' The '+role.toLowerCase()+' position is filled again.':role!=='Idle'?' The previous job is no longer available.':''));
-  if(b.id==null&&unassignedAdult(w))w.newResidentWaitingToMoveIn=true;
-  else noteNewResident(w);
+  noteNewResident(w);
   saveGame(true);
  }else {log(w.name+' arrived and moved into a vacant cottage.');if(first)chapterIndex();if(noteNewResident(w)||first)saveGame(true)}
  uiDirty=true
@@ -4214,7 +4229,7 @@ function mayorTimberRecovery(g,people){
  return false
 }
 
- function mayorTick(){if(R()!=='Overworld'||!globalCivic()||!electedMayor()||!mayorTestMode()&&kingdomState().rank<1)return;let g=governance();if(nightHours()||activeHostiles()){g.status=activeHostiles()?'Paused during hostile activity':'Resting overnight';return}if(S.elapsed<(g.next||0))return;g.next=S.elapsed+2;g.lastReview=S.elapsed;g.status='Reviewing enabled policies';let people=localAdults(),foodWorkers=people.filter(w=>['Farmer','Fisher','Forager'].includes(w.role)),available=w=>!w.huntOrder&&!w.regionalDuty&&!w.clearOrder&&!w.carry&&!w.manualOrder&&!w.autoBuild&&!w.boatTrip&&!w.ferryOrder&&!w.sleepState&&!w.backupActive&&!w.storageSale&&!w.mayorRestUntil&&S.elapsed>=(w.mayorRoleNext||0);if(mayorTimberRecovery(g,people))return;if(g.policies.backups)mayorBackupReview(g,people,available);if(mayorRequestTick(g,people,available))return;if(g.policies.paths&&mayorWorkAccess(g))return;if(!g.policies.paths)delete g.bridgeWoodReserve;if(g.policies.paths&&mayorResumeAccess(g))return;if(g.policies.repairs&&mayorRecovery(g))return;if(g.policies.storage&&mayorStorageTick(g))return;if(g.policies.planningReview||g.policies.relocation){if(mayorPlanningReview(g))return}if(g.policies.expansion&&mayorExpansionReview(g))return;if(g.policies.paths&&mayorRoadPriority(g))return;if(mayorDevelopmentTick(g,people,available))return;if(mayorClearingTick(g,people,available))return;if(mayorWellbeing(g,people,available))return;if(mayorMissionTick(g,people,available))return;if(extendedMayor(g,people,available))return;let idle=people.find(w=>w.role==='Idle'&&available(w)),builder=mayorBuilder(),needFood=S.r.food<people.length*6&&foodWorkers.length<Math.max(1,Math.ceil(people.length/4));
+ function mayorTick(){if(!mayorRunsTownReview())return;let g=governance();if(nightHours()||activeHostiles()){g.status=activeHostiles()?'Paused during hostile activity':'Resting overnight';return}if(S.elapsed<(g.next||0))return;g.next=S.elapsed+2;g.lastReview=S.elapsed;g.status='Reviewing enabled policies';let people=localAdults(),foodWorkers=people.filter(w=>['Farmer','Fisher','Forager'].includes(w.role)),available=w=>!w.huntOrder&&!w.regionalDuty&&!w.clearOrder&&!w.carry&&!w.manualOrder&&!w.autoBuild&&!w.boatTrip&&!w.ferryOrder&&!w.sleepState&&!w.backupActive&&!w.storageSale&&!w.mayorRestUntil&&S.elapsed>=(w.mayorRoleNext||0);if(mayorTimberRecovery(g,people))return;if(g.policies.backups)mayorBackupReview(g,people,available);if(mayorRequestTick(g,people,available))return;if(g.policies.paths&&mayorWorkAccess(g))return;if(!g.policies.paths)delete g.bridgeWoodReserve;if(g.policies.paths&&mayorResumeAccess(g))return;if(g.policies.repairs&&mayorRecovery(g))return;if(g.policies.storage&&mayorStorageTick(g))return;if(g.policies.planningReview||g.policies.relocation){if(mayorPlanningReview(g))return}if(g.policies.expansion&&mayorExpansionReview(g))return;if(g.policies.paths&&mayorRoadPriority(g))return;if(mayorDevelopmentTick(g,people,available))return;if(mayorClearingTick(g,people,available))return;if(mayorWellbeing(g,people,available))return;if(mayorMissionTick(g,people,available))return;if(extendedMayor(g,people,available))return;let idle=people.find(w=>w.role==='Idle'&&available(w)),builder=mayorBuilder(),needFood=S.r.food<people.length*6&&foodWorkers.length<Math.max(1,Math.ceil(people.length/4));
  
  if(builder&&!buildings().some(b=>b.hp>0&&(b.progress<1||b.upgrade))&&S.r.wood>=12){let targets=buildings().filter(b=>complete(b)&&specs[b.type].size>=3&&b.type!=='civic'&&specs[b.type].cat!=='Defence').sort((a,b)=>dist2(a,townPosition())-dist2(b,townPosition()));
  if(g.policies.paving&&mayorPavingTick(g,builder))return;if(g.policies.lighting&&storageUsed()<storageCapacity()*.85&&mayorLampTick(g,builder))return;
