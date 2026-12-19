@@ -39,14 +39,18 @@ for(const touch of [false,true])test((touch?'Phone':'Desktop')+' exposes backup,
  const state=()=>p.evaluate(()=>{const w=S.workers.find(w=>w.id===81);return [w.role,w.primaryRole,w.backupRole,w.mayorBackup]});
  A.deepEqual(await state(),['Forager','Forager','Builder',false]);
  A.equal(await control().isVisible(),true);
- A.match(await control().innerText(),/Primary: Forager/);
+ A.match(await p.locator('.worker-overview-jobs').innerText(),/Main Role\s+Forager/);
  const sel=p.locator('#selection'), roles=sel.locator('#inspectorJob');
  const name='Allow '+await p.evaluate(()=>deputyTitle().toLowerCase())+' to manage backup';
- A.match(await control().innerText(),/Selected: Builder/);
+ A.match(await control().innerText(),/Backup Role\s+Builder/);
  A.equal(await control().getByRole('checkbox',{name}).isChecked(),false);
  await act(control().getByRole('checkbox',{name}));A.equal(await control().getByRole('checkbox',{name}).isChecked(),true);
  await act(control().getByRole('checkbox',{name}));A.equal(await control().getByRole('checkbox',{name}).isChecked(),false);
+ await act(control().getByRole('button',{name:/Change backup/}));
+ A.equal(await sel.locator('[data-job-control=backup]').getAttribute('aria-pressed'),'true');
+ await act(sel.getByRole('button',{name:'Details',exact:true}));
  await act(p.locator('.worker-overview-jobs button'));
+ A.equal(await sel.locator('[data-job-control=main]').getAttribute('aria-pressed'),'true');
  await act(p.locator('#inspectorJob [data-profession=Builder]'));
  A.deepEqual(await state(),['Builder','Builder','Forager',false]);
  A.match(await control().innerText(),/Selected: Forager/);
@@ -213,5 +217,18 @@ for(const touch of [false,true])test((touch?'320px phone':'Desktop')+' shows liv
  A.equal(await query.evaluate(n=>n===document.activeElement),true);
  await query.fill('Woodcutter');A.equal(await count('Woodcutter'),'1 assigned');
  await query.fill('Smith');A.equal(await count('Smith'),'0/0 slots');
+ A.deepEqual(errors,[]);
+});
+
+test('Details keeps the exact backup site next to the saved role during temporary activity',async t=>{
+ const {p,errors}=await boot(t,false,save=>{
+  save.buildings.push({id:118,type:'well',x:4,z:5,realm:'Overworld',hp:100,progress:1,level:1});
+  Object.assign(save.workers[0],{role:'Woodcutter',primaryRole:'Woodcutter',backupRole:'Firefighter',backupSiteId:118});
+ });
+ await p.evaluate(()=>{const w=S.workers.find(q=>q.id===81);w.role='Miner';w.clearOrder={previous:'Woodcutter',cleared:1};w.carry={stone:1};inspectWorker(w.id);});
+ const pane=p.locator('#selection');
+ A.match(await pane.locator('.worker-overview-jobs').innerText(),/Main Role\s+Woodcutter/);
+ A.match(await pane.locator('.worker-backup-row button').innerText(),/Backup Role\s+Firefighter.*Well #118/);
+ A.match(await pane.locator('.worker-temporary-duty').innerText(),/Working as Miner/);
  A.deepEqual(errors,[]);
 });

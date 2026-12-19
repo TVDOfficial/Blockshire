@@ -101,7 +101,7 @@ html.unified-hud.phone-shell{
 .phone-shell .profession-empty{margin-bottom:8px;font-size:13px;color:var(--shell-muted)}
 .phone-shell .profession-picker-note{font-size:12px;color:var(--shell-muted);line-height:1.4;margin:5px 0 7px}
 .phone-shell .worker-overview-jobs{display:grid;gap:6px}
-.phone-shell.unified-hud #right .worker-overview-jobs button{min-height:44px;width:100%;margin:0;display:flex;justify-content:space-between;align-items:center;gap:6px;padding-inline:10px}
+.phone-shell.unified-hud #right :is(.worker-overview-jobs,.worker-backup-row) button{min-height:44px;width:100%;margin:0;display:flex;justify-content:space-between;align-items:center;gap:6px;padding-inline:10px}
 .phone-shell .profession-advice.role-advice{margin:0 0 10px}
 .phone-shell .profession-more>summary{min-height:44px;cursor:pointer}
 .phone-shell .profession-picker-note strong{color:var(--shell-moss)}
@@ -210,7 +210,7 @@ html.unified-hud.phone-shell{
 .phone-shell .profession-role-list .profession-choice.role-recommended small{color:#f2dca7}
 .phone-shell .role-sheet .worker-identity-note{margin:0 0 7px}
 .phone-shell .touch-build-head .touch-build-copy b{line-height:1.12}
-.phone-shell.unified-hud #right #selection .worker-overview-jobs b{font-size:12px;color:var(--shell-gold)}
+.phone-shell.unified-hud #right #selection :is(.worker-overview-jobs,.worker-backup-row) b{font-size:12px;color:var(--shell-gold)}
 @media(orientation:landscape) and (max-height:600px){
  .phone-shell.unified-hud #right.role-sheet .worker-footer{padding-block:4px}
  .phone-shell.unified-hud #right.role-sheet .worker-footer button{min-height:44px}

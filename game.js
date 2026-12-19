@@ -5543,9 +5543,9 @@ function workerInspectorMarkup(w,child,suggestion){
  let extras='<div class="worker-advanced" data-inspector-part="advanced"><details class="inspector-extra" data-inspector-section="household"><summary>Household &amp; wellbeing</summary>'+familyInfo(w)+needsInspector(w)+'</details>'+'<details class="inspector-extra" data-inspector-section="orders"><summary>Work orders</summary>'+clearingControls(w)+clearingButtons(w)+'</details></div>';
  let footer='<div class="building-actions worker-footer"><button onclick="peekWorker('+w.id+')">Focus</button><button class="'+(followedWorkerId===w.id?'gold':'')+'" onclick="worldFollowWorker('+w.id+')" aria-pressed="'+(followedWorkerId===w.id)+'">'+(followedWorkerId===w.id?'Unfollow':'Follow')+'</button><button onclick="openWorkerHelp('+w.id+')">Help</button></div>';
  const roleAssigned=!unassignedAdult(w),scoutControl=child?'':scoutInspectorControls(w);
- const jobs=child?'<p class="muted" data-inspector-part="profession">Professions unlock in adulthood.</p>':'<div class="worker-overview-jobs" data-inspector-part="'+(roleAssigned?'profession':'assign-role')+'"><button type="button" onclick="openWorkerProfession('+w.id+')"><span>'+escapeText(professionLabel(displayedRole(w)))+'</span><b>'+(displayedRole(w)==='Mayor'?'View role ›':roleAssigned?'Change role ›':'Assign role ›')+'</b></button></div>';
+ const jobs=child?'<p class="muted" data-inspector-part="profession">Professions unlock in adulthood.</p>':'<div class="worker-overview-jobs" data-inspector-part="'+(roleAssigned?'profession':'assign-role')+'"><button type="button" onclick="openWorkerProfession('+w.id+')"><span class="worker-job-copy"><small>Main Role</small><strong>'+escapeText(professionLabel(displayedRole(w)))+'</strong></span><b>'+(displayedRole(w)==='Mayor'?'View role ›':roleAssigned?'Change role ›':'Assign role ›')+'</b></button></div>';
 
- return '<div class="building-details worker-inspector">'+identity+advise+jobs+queuedWorkplaceMarkup(w)+backupControls(w)+scoutControl+(site?'<p class="resident-workplace" data-inspector-part="workplace">Workplace: '+escapeText(specs[site.type].name)+' #'+site.id+'</p>':'')+activity+extras+'</div>'+footer
+ return '<div class="building-details worker-inspector">'+identity+advise+jobs+backupControls(w,true)+queuedWorkplaceMarkup(w)+scoutControl+(site?'<p class="resident-workplace" data-inspector-part="workplace">Workplace: '+escapeText(specs[site.type].name)+' #'+site.id+'</p>':'')+activity+extras+'</div>'+footer
 }
 let inspectorPointerDown=false,inspectorCompact=false;
 function inspectorResetScroll(){let panel=$('right'),el=$('selection');if(panel)panel.scrollTop=0;if(el){el.scrollTop=0;let body=el.querySelector('.worker-inspector');if(body)body.scrollTop=0}}
@@ -11215,13 +11215,21 @@ function backupOptions(w){
  return backupAllowed(w)?roles.filter(r=>r!==primary&&!['Idle','Guard','Mayor'].includes(r)&&!jobError(w,r)):[];
 }
 window.openWorkerBackup=id=>{const w=workers().find(w=>w.id===id);if(!w||!backupAllowed(w))return;const st=jobPickerFor(w);Object.assign(st,{kind:'backup',query:'',page:0});window.inspectWorker(id,'profession');renderSelection(true);document.querySelector('#selection [data-job-control=backup]')?.focus({preventScroll:true})};
-function backupControls(w){
+function backupControls(w,overview=false){
  if(isChild(w)||['Mayor','Guard'].includes(displayedRole(w)))return '';
  const primary=displayedRole(w),unavailable=w.backupRole&&jobError(w,w.backupRole);
+ const permission='<p><label><input type="checkbox" '+(w.mayorBackup!==false?'checked':'')+' onchange="setBackupPermission('+w.id+',this.checked)"> Allow '+deputyTitle().toLowerCase()+' to manage backup</label></p>';
+ if(overview){
+  const exact=w.backupSiteId==null?null:S.buildings.find(b=>b.id===w.backupSiteId);
+  const site=w.backupSiteId==null?'':exact&&specs[exact.type]?specs[exact.type].name+' #'+exact.id:'Workplace #'+w.backupSiteId;
+  const active=w.role!==primary?'<p class="muted worker-temporary-duty">Working as '+escapeText(professionLabel(w.role))+'</p>':'';
+  const warning=w.backupSiteId!=null&&!backupSite(w,w.backupRole)?'<p class="muted">Backup workplace is full or unavailable; waits for a free slot.</p>':unavailable?'<p class="muted">Saved backup currently unavailable.</p>':'';
+  return '<section class="worker-backup-row backup-profession" data-inspector-part="backup"><button type="button" onclick="openWorkerBackup('+w.id+')"><span class="worker-job-copy"><small>Backup Role</small><strong>'+escapeText(w.backupRole?professionLabel(w.backupRole):'None')+(site?' <span class="worker-job-site"> · '+escapeText(site)+'</span>':'')+'</strong></span><b>'+(w.backupRole?'Change backup >':'Choose backup >')+'</b></button>'+active+warning+permission+'</section>'
+ }
  return '<section class="upgrade-box backup-profession" data-inspector-part="backup"><h3>Backup profession</h3><p class="muted">Primary: '+escapeText(professionLabel(primary))+(w.role!==primary?' · Working as '+escapeText(professionLabel(w.role)):'')+'</p>'+
  '<p class="muted">Selected: '+escapeText(w.backupRole?professionLabel(w.backupRole):'None')+'</p>'+
  (w.foodRelief?'<p class="muted">Temporary food duty · '+(w.foodRelief.returning?'returning to the primary job when free':'returns to the primary job once the reserve recovers')+'</p>':'')+(unavailable?'<p class="muted">Saved backup unavailable: '+escapeText(w.backupRole)+'</p>':'')+(w.backupSiteId!=null?'<p class="muted">'+(backupSite(w,w.backupRole)?'Backup workplace: '+escapeText(specs[backupSite(w,w.backupRole).type].name)+' #'+w.backupSiteId:'Backup workplace #'+w.backupSiteId+' is full or unavailable; waits for a free slot.')+'</p>':'')+
- '<p><label><input type="checkbox" '+(w.mayorBackup!==false?'checked':'')+' onchange="setBackupPermission('+w.id+',this.checked)"> Allow '+deputyTitle().toLowerCase()+' to manage backup</label></p></section>';
+ permission+'</section>';
 }
 window.setBackupRole=(id,role)=>{
  const w=workers().find(w=>w.id===id);
