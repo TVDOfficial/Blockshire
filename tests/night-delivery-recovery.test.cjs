@@ -133,3 +133,19 @@ test('a real walled-in worker reports blocked routes, keeps cargo, and walks out
  assert.deepEqual(result.withLoad,{food:6});assert.ok(result.stillHere&&!result.after&&result.wood===7&&result.walk>20,JSON.stringify(result));
  assert.deepEqual(errors,[]);
 });
+
+test('Villager details distinguish blocked, checking and actual storage assignments for carried materials',async t=>{
+ const {p,errors}=await launch(t);
+ await p.evaluate(()=>{
+  const w=S.workers[0];w.carry={redstone:5,stone:2};w.phase='return';w.waitReason='Storage route blocked · clear a path or bridge';inspectWorker(w.id);
+ });
+ const panel=p.locator('#selection');
+ await panel.getByText('Task details',{exact:true}).click();
+ await panel.getByText('No reachable storage · load kept',{exact:true}).waitFor();
+ await panel.getByText('Connect a path or bridge to a storage entrance. The villager keeps the load.',{exact:true}).waitFor();
+ await p.evaluate(()=>{const w=S.workers[0];w.dropChecking=true;w.waitReason='Checking routes to storage';renderSelection(true)});
+ await panel.getByText('Checking storage routes',{exact:true}).waitFor();
+ await p.evaluate(()=>{const w=S.workers[0];w.dropChecking=false;w.dropChoice={chest:true};w.waitReason='Delivering to Town supplies';renderSelection(true)});
+ await panel.getByText('Town supplies',{exact:true}).waitFor();
+ assert.deepEqual(await p.evaluate(()=>S.workers[0].carry),{redstone:5,stone:2});assert.deepEqual(errors,[]);
+});
