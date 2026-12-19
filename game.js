@@ -7203,28 +7203,21 @@ function horseCoatIndex(a){
  const leased=Number.isSafeInteger(stableId)&&stableId>0;
  return Math.floor(hash(leased?stableId:a.homeX||0,leased?17:a.homeZ||0,872)*HORSE_COATS.length);
 }
-function horseSection(z,w,lo,hi){
- const c=w*.29, bevel=(hi-lo)*.19;
- return [[-w+c,lo,z],[w-c,lo,z],[w,lo+bevel,z],[w,hi-bevel,z],[w-c,hi,z],[-w+c,hi,z],[-w,hi-bevel,z],[-w,lo+bevel,z]];
-}
-function horseMass(sections,side,top,base=side){
- const rings=sections.map(r=>horseSection(...r));
- for(let k=1;k<rings.length;k++)for(let i=0;i<8;i++){
-  const a=rings[k-1],b=rings[k],j=(i+1)%8,shade=i===0?base:(i>=3&&i<=5?top:side);
-  artTri(...a[i],...a[j],...b[j],shade);artTri(...a[i],...b[j],...b[i],shade);
- }
- const back=rings[0],front=rings.at(-1);
- // Pair all triangles so both the Canvas and GPU renderers consume the same mesh.
- for(let j=1;j<7;j++){artTri(...back[0],...back[j+1],...back[j],base);artTri(...front[0],...front[j],...front[j+1],side)}
-}
 function horseBody(index){
  const cached=horseBodyArt.get(index);if(cached){v.push(...cached);return}
- const start=v.length,[coat,top,dark,mane]=HORSE_COATS[index];
- // Hips, barrel and shoulder taper separately. The neck leans forward from the withers.
- horseMass([[-.74,.170,.725,1.075],[-.49,.298,.63,1.177],[-.07,.314,.605,1.145],[.32,.281,.65,1.198],[.57,.171,.76,1.095]],coat,top,dark);
- horseMass([[.13,.117,1.03,1.23],[.30,.203,.94,1.48],[.47,.152,1.13,1.63],[.63,.103,1.38,1.58]],coat,top,dark);
- let j=v.length;cube(0,1.17,.301,.16,.44,.14,mane);transformGeometry(j,0,0,0,0,.40,1.22,.31);
- j=v.length;cube(0,1.418,.403,.14,.24,.13,mane);transformGeometry(j,0,0,0,0,.50,1.45,.40);
+ const start=v.length,[coat,top,dark,mane,muzzle]=HORSE_COATS[index];
+ // A deep single barrel and a square, pitched shoulder make a readable voxel silhouette.
+ cube(0,.598,-.084,.558,.552,1.295,coat,top);
+ const neck=v.length;
+ cube(0,1.033,.395,.296,.618,.292,coat,top);
+ cube(0,1.185,.262,.113,.490,.078,mane);
+ transformGeometry(neck,0,0,0,0,.46,1.146,.376);
+ // Flat rectangular coat patches like painted pixel markings, never silhouette bevels.
+ if(index===1||index===3)for(const side of [-1,1]){
+  const p=side<0?-.24:-.42,tone=index===3?muzzle:dark;
+  cube(side*.282,.748,p,.008,.153,.32,tone);
+  cube(side*.282,.800,p-.062,.009,.117,.155,tone);
+ }
  horseBodyArt.set(index,v.slice(start));
 }
 function horseHeadPoint(x,y,z,pitch){
@@ -7264,20 +7257,23 @@ function horseHead(index,tack,detail){
  const key=index*4+(tack?2:0)+(detail?1:0),cached=horseHeadArt.get(key);
  if(cached){v.push(...cached);return}
  const start=v.length,[coat,top,dark,mane,muzzle]=HORSE_COATS[index];
- horseMass([[.433,.132,1.38,1.655],[.578,.193,1.35,1.72],[.777,.15,1.30,1.595],[.963,.112,1.308,1.47]],coat,top,dark);
- cube(0,1.306,.952,.247,.169,.196,muzzle);
+ cube(0,1.393,.651,.350,.306,.405,coat,top);
+ cube(0,1.293,.878,.302,.193,.291,muzzle);
+ // No bevels or angled ear tips: two strong perpendicular ears read at game scale.
  for(const side of [-1,1]){
-  const ear=v.length;
-  cube(side*.105,1.684,.552,.088,.163,.108,coat,top);
-  if(detail)cube(side*.105,1.72,.61,.045,.085,.015,mane);
-  transformGeometry(ear,0,0,0,0,.13,1.70,.55,-side*.18,side*.105);
-  cube(side*.177,1.559,.679,.036,.054,.076,mane);
+  cube(side*.110,1.695,.563,.091,.164,.113,coat,top);
+  cube(side*.110,1.739,.625,.049,.084,.013,mane);
+  cube(side*.177,1.536,.706,.012,.057,.066,mane);
   if(detail){
-   cube(side*.194,1.584,.695,.011,.019,.018,'#d1bb97');
-   cube(side*.073,1.403,1.053,.043,.034,.013,dark);
+   cube(side*.184,1.565,.720,.006,.015,.016,'#dfc8a7');
+   cube(side*.072,1.401,1.026,.043,.035,.009,dark);
   }
  }
- cube(0,1.628,.664,.116,.088,.184,mane);
+ cube(0,1.635,.631,.111,.073,.178,mane);
+ if(index===0||index===2||index===3){
+  cube(0,1.549,.857,.081,.108,.009,muzzle);
+  cube(-.024,1.507,.857,.034,.059,.009,muzzle);
+ }
  if(tack){
   const {leather,edge,iron}=HORSE_TACK;
   cube(0,1.45,.884,.277,.055,.068,leather,edge);
@@ -7292,34 +7288,32 @@ function horseHead(index,tack,detail){
 function horseMesh(a,leg,{tack=null,head=0,tail=0,lod=false,detail=qualityMode!=='Low'}={}){
  const index=horseCoatIndex(a),[coat,top,dark,mane,muzzle,hoof]=HORSE_COATS[index];
  if(lod){
-  // Keep a recognizable profile rather than turning a distant horse into a white sheep-shaped block.
-  cube(0,.63,-.075,.538,.51,1.14,coat,top);
-  let k=v.length;cube(0,.92,.405,.279,.58,.31,coat,top);transformGeometry(k,0,0,0,0,.25,1.06,.40);
-  cube(0,1.36,.72,.283,.319,.49,coat,top);cube(0,1.345,.945,.253,.20,.16,muzzle);
-  cube(0,.67,-.78,.121,.363,.19,mane);
+  // Read the same barrel, upright legs, pitched neck and blunt muzzle at distance.
+  cube(0,.598,-.084,.558,.552,1.295,coat,top);
+  let k=v.length;cube(0,1.031,.395,.294,.620,.294,coat,top);transformGeometry(k,0,0,0,0,.46,1.146,.376);
+  cube(0,1.393,.651,.350,.306,.405,coat,top);
+  cube(0,1.293,.878,.302,.193,.291,muzzle);
+  cube(0,.61,-.79,.154,.43,.167,mane);
   for(const side of [-1,1]){
-   cube(side*.093,1.65,.59,.081,.142,.10,mane);
-   for(const z of [-.51,.34])cube(side*.181,0,z,.102,.682,.11,dark);
+   cube(side*.110,1.695,.563,.091,.164,.113,mane);
+   for(const z of [-.489,.373])cube(side*.183,0,z,.151,.651,.147,dark);
   }
   return;
  }
  horseBody(index);
  for(const side of [-1,1])for(const front of [-1,1]){
-  const frontLeg=front===1,x=side*(frontLeg?.143:.204),z=frontLeg?.34:-.492,start=v.length;
-  // Narrow lower leg, broad upper mass and a low square hoof; move diagonal pairs together.
-  let j=v.length;cube(x,.266,z,.088,.387,frontLeg?.128:.153,frontLeg?coat:dark);
-  if(!frontLeg)transformGeometry(j,0,0,0,0,-.22,.47,z);
-  j=v.length;cube(x,.039,z+(frontLeg?.014:.045),.069,.268,.075,dark);
-  if(!frontLeg)transformGeometry(j,0,0,0,0,.16,.255,z+.041);
-  cube(x,.009,z+(frontLeg?.038:.047),.114,.081,.143,hoof);
-  // Lift the forward-moving foot a touch so the hoof doesn't skate below the support plane.
+  const x=side*.183,z=front===1?.373:-.489,start=v.length;
+  cube(x,.095,z,.151,.571,.151,front===1?coat:dark,top);
+  const sock=(index===1&&side===front)||(index===3&&front===-1);
+  if(sock)cube(x,.100,z,.153,.165,.153,muzzle);
+  cube(x,.008,z+.009,.155,.096,.177,hoof);
+  // Alternating diagonal block legs pivot from the torso; attachment points are unchanged.
   const step=side*front*leg;
-  if(step)transformGeometry(start,0,Math.max(0,step)*.087,0,0,step,.624,z);
+  if(step)transformGeometry(start,0,Math.max(0,step)*.087,0,0,step,.633,z);
  }
- let j=v.length;
- cube(0,.684,-.77,.132,.414,.17,mane);
- cube(0,.513,-.86,.086,.219,.15,mane);
- transformGeometry(j,0,0,0,0,-.30+tail*.56,1.04,-.695,tail*.62);
+ const j=v.length;
+ cube(0,.626,-.784,.151,.418,.169,mane);
+ transformGeometry(j,0,0,0,0,-.22+tail*.56,1.012,-.723,tail*.58);
  const h=v.length;horseHead(index,tack,detail);
  if(head)transformGeometry(h,0,0,0,0,head,1.48,.48);
  if(tack){horseSaddle(tack,detail);return [-1,1].map(side=>horseHeadPoint(side*.153,1.398,.872,head))}

@@ -69,7 +69,7 @@ test('horse silhouette, cart harness, and mounted tack render in default and low
   assert.equal(result.wild.quality,'HD');assert.equal(result.low.quality,'Low');
   for(const {mesh:m} of [result.wild,result.low]){
    assert.ok(m.body<=1750&&m.cart<=4250,'cap near-detail geometry on repeated scenes');
-   assert.ok(m.lod<m.body*.35&&m.saddle>m.body);assert.ok(m.valid&&m.animated&&m.repeat&&m.clean&&m.sameStable&&m.lease&&m.mounted);
+   assert.ok(m.lod<m.body*.47&&m.saddle>m.body);assert.ok(m.valid&&m.animated&&m.repeat&&m.clean&&m.sameStable&&m.lease&&m.mounted);
    assert.equal(m.traceCount,2);assert.equal(m.reinCount,2);assert.ok(m.rect[3]>=1.8);
   }
   assert.ok(result.low.mesh.body<result.wild.mesh.body);
