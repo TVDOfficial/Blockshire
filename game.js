@@ -55,9 +55,378 @@ function identity(){let gender=Math.random()<.5?'female':'male',pool=gender==='f
 function ensureIdentity(w){if(!w.gender)w.gender=femaleNames.includes((w.name||'').split(' ')[0])?'female':'male';w.hairStyle??=w.id%3;w.hairColor??=w.id%5;w.skinTone??=w.id%5;w.name??=(w.gender==='female'?femaleNames:maleNames)[w.id%12];return w}
 function newWorker(i=0,realm='Overworld'){return {id:i+1,...identity(),homeId:null,partnerId:null,parents:[],children:[],ageStage:'adult',x:0,z:1+i%3,role:'Idle',phase:'seek',timer:0,carry:null,target:null,hp:100,realm,equip:false,patrol:0}}
 function initial(){return {version:2,mineStory:{revision:1,grandfathered:false},riverStory:{revision:2,grandfathered:false},terrainVersion:2,overworldBiomesVersion:1,netherPoolsVersion:1,growthVersion:1,visitVersion:1,clockVersion:1,autoSkipNight:false,governance:{mayorId:null,policies:{},next:0,actions:[]},incoming:null,arrivalDue:null,trader:null,tutorialTraderUsed:false,r:{wood:0,stone:0,food:8,ore:0,redstone:0,gold:25,emerald:0,quartz:0,blazeRod:0,enderPearl:0,eyeOfEnder:0,gems:0,gear:0,arrows:0,animals:0},workers:[newWorker()],golems:[],buildings:[],roads:[],owned:{Overworld:['0,0'],Nether:['0,0'],End:['0,0']},depleted:{},terrainEdits:{},cleared:{},clearingMigrated:{},realm:'Overworld',time:8,day:1,elapsed:0,nextMerchant:170+Math.random()*60,nextEvent:1170+Math.random()*390,events:[],log:['A new settler arrived with 8 food and 25 gold. Gather timber and stone to build a home.'],seq:1,unlocks:['Overworld'],kills:0,harvest:0,patrol:[],lastRecruit:0}}
-let S=initial();try{const raw=localStorage.getItem(KEY),save=JSON.parse(raw);if(save?.version===2&&Array.isArray(save.workers)&&save.workers.length&&Array.isArray(save.owned?.Overworld)){const base=initial();S={...base,...save,mineStory:save.mineStory,riverStory:save.riverStory,terrainVersion:save.terrainVersion??1,overworldBiomesVersion:save.overworldBiomesVersion===1?1:0,netherPoolsVersion:save.netherPoolsVersion===1?1:0,growthVersion:save.growthVersion,visitVersion:save.visitVersion,clockVersion:save.clockVersion,r:{...base.r,...save.r},owned:{...base.owned,...save.owned}};if(!['Overworld','Nether','End'].includes(S.realm))S.realm='Overworld';S.buildings=(Array.isArray(S.buildings)?S.buildings:[]).filter(b=>b&&specs[b.type]&&Number.isFinite(b.x)&&Number.isFinite(b.z));for(let k of ['roads','events','log','patrol','unlocks'])if(!Array.isArray(S[k]))S[k]=base[k];if(!S.depleted||typeof S.depleted!=='object')S.depleted={};for(let w of S.workers){if(!roles.includes(w.role))w.role='Idle';if(!Number.isFinite(w.x)||!Number.isFinite(w.z)){w.x=0;w.z=1}}}}catch(e){console.warn('Save could not be read',e)};let speed=1,tab='Village',mode=null,selected=null,hover=null,cover=false,hd=true,auto=false,dirty=true,terrainDirty=true,objectsDirty=true,uiDirty=true,toastUntil=0,fx=[],last=performance.now(),saveAt=0,uiAt=0;
+function hydrateSave(save){const base=initial();let S={...base,...save,mineStory:save.mineStory,riverStory:save.riverStory,terrainVersion:save.terrainVersion??1,overworldBiomesVersion:save.overworldBiomesVersion===1?1:0,netherPoolsVersion:save.netherPoolsVersion===1?1:0,growthVersion:save.growthVersion,visitVersion:save.visitVersion,clockVersion:save.clockVersion,r:{...base.r,...save.r},owned:{...base.owned,...save.owned}};if(!['Overworld','Nether','End'].includes(S.realm))S.realm='Overworld';S.buildings=(Array.isArray(S.buildings)?S.buildings:[]).filter(b=>b&&specs[b.type]&&Number.isFinite(b.x)&&Number.isFinite(b.z));for(let k of ['roads','events','log','patrol','unlocks'])if(!Array.isArray(S[k]))S[k]=base[k];if(!S.depleted||typeof S.depleted!=='object')S.depleted={};for(let w of S.workers){if(!roles.includes(w.role))w.role='Idle';if(!Number.isFinite(w.x)||!Number.isFinite(w.z)){w.x=0;w.z=1}}return S}
+let S=initial();let speed=1,tab='Village',mode=null,selected=null,hover=null,cover=false,hd=true,auto=false,dirty=true,terrainDirty=true,objectsDirty=true,uiDirty=true,toastUntil=0,fx=[],last=performance.now(),saveAt=0,uiAt=0;
 const R=()=>S.realm, own=(x,z)=>S.owned[R()].includes(tile(x,z)), tile=(x,z)=>`${Math.floor((x+8)/16)},${Math.floor((z+8)/16)}`, tilecenter=k=>k.split(',').map(n=>Number(n)*16), inside=(x,z)=>x>=MIN&&x<MAX&&z>=MIN&&z<MAX, onrealm=o=>o.realm===R(), complete=b=>b.hp>0&&b.progress>=1, buildings=()=>S.buildings.filter(onrealm), workers=()=>S.workers.filter(onrealm), has=t=>buildings().some(b=>(b.type===t||t==='hall'&&b.type==='civic')&&complete(b)), can=c=>Object.entries(c).every(([k,v])=>(S.r[k]||0)>=v), pay=c=>Object.entries(c).forEach(([k,v])=>S.r[k]-=v), add=(k,v)=>storeResource(k,v), housing=()=>S.buildings.filter(b=>b.type==='house'&&complete(b)).length, capacity=()=>housing(), tier=()=>RANKS[kingdomState().rank].name;
-let lastRecoverySave=0,loadingReplacementSave=false;function log(s){debugLog('game',s);S.log.unshift(s);S.log=S.log.slice(0,12);uiDirty=true}function toast(s){$('toast').hidden=false;$('toast').textContent=s;toastUntil=performance.now()+4500}function saveGame(silent=false){if(loadingReplacementSave)return;try{S.offlineAt=awaySince??Date.now();S.offlineEligible=awaySince!==null?awayEligible:backgroundEnabled&&speed>0&&!menuPausesWorld();let data=JSON.stringify(S);if(!silent||lastRecoverySave===0||S.elapsed<lastRecoverySave||S.elapsed-lastRecoverySave>=120){let previous=localStorage.getItem(KEY);if(previous){try{localStorage.setItem(KEY+'-recovery',previous)}catch(e){}}lastRecoverySave=Math.max(.001,S.elapsed)}localStorage.setItem(KEY,data);if(!silent)toast('Kingdom saved in this browser.')}catch(e){if(!silent)toast('Browser storage unavailable.')}}
+let lastRecoverySave=0,loadingReplacementSave=false;function log(s){debugLog('game',s);S.log.unshift(s);S.log=S.log.slice(0,12);uiDirty=true}function toast(s){$('toast').hidden=false;$('toast').textContent=s;toastUntil=performance.now()+4500}function saveGame(silent=false){
+ if(loadingReplacementSave||!cloudCanPlay())return;
+ try{
+  S.offlineAt=cloud.user?Date.now():awaySince??Date.now();
+  S.offlineEligible=!cloud.user&&(awaySince!==null?awayEligible:backgroundEnabled&&speed>0&&!menuPausesWorld());
+  const key=cloudWorldKey(),data=JSON.stringify(S);
+  if(!silent||lastRecoverySave===0||S.elapsed<lastRecoverySave||S.elapsed-lastRecoverySave>=120){
+   const previous=localStorage.getItem(key);
+   if(previous)try{localStorage.setItem(key+'-recovery',previous)}catch(_){}
+   lastRecoverySave=Math.max(.001,S.elapsed)
+  }
+  if(cloud.user)cloudObserve(S);
+  localStorage.setItem(key,data);
+  if(!silent)toast(cloud.user?'Saved here. Cloud sync runs automatically.':'Kingdom saved in this browser.')
+ }catch(_){if(!silent)toast('Browser storage unavailable.')}
+}
+
+/* Account saves are authoritative only while this browser tab holds the
+   current generation. Conflicting/offline progress is a local export, never
+   replayed over another device's save. */
+const CLOUD_SAVE_MS=60000,CLOUD_POLL_MS=15000,CLOUD_MAX_BYTES=2*1024*1024,CLOUD_KEEPALIVE_BYTES=60*1024;
+const cloud={mode:'checking',localOnly:false,starting:false,user:null,id:null,generation:null,expires:0,revision:0,updatedAt:null,base:null,pending:false,
+ lastWrite:-Infinity,retryAt:0,pollAt:0,reading:null,writing:null,preserveFailed:false,error:'',ready:false};
+const cloudHint=KEY+'-cloud-account',cloudClientKey=KEY+'-cloud-tab';
+const cloudKey=(id=cloud.user?.id)=>KEY+'-account-'+encodeURIComponent(String(id));
+const cloudStore=(k,v)=>{try{localStorage.setItem(k,v);return true}catch(_){return false}};
+const cloudRead=k=>{try{return localStorage.getItem(k)}catch(_){return null}};
+const cloudRemove=k=>{try{localStorage.removeItem(k)}catch(_){}};
+const cloudJSON=k=>{try{return JSON.parse(cloudRead(k))}catch(_){return null}};
+const cloudWorldKey=()=>cloud.user?cloudKey():KEY;
+function cloudCanPlay(){return cloud.localOnly||!!cloud.user&&!cloud.starting&&cloud.mode==='ready'&&Date.now()<cloud.expires}
+// Offline previews are deliberately restricted to loopback; hosted URLs cannot opt out.
+const loopbackCloudPreview=['localhost','127.0.0.1','[::1]'].includes(location.hostname);
+function cloudOpenLocalPreview(){
+ const save=cloudJSON(KEY);
+ if(cloudSaveShape(save))S=hydrateSave(save);
+ cloud.localOnly=true;cloud.mode='guest'
+}
+function cloudReplacementAllowed(){if(!cloud.user)return true;toast('Account worlds cannot be replaced by a local backup. You can still export this world.');return false}
+function cloudSaveShape(s){return s?.version===2&&Array.isArray(s.workers)&&s.workers.length&&Array.isArray(s.buildings)&&s.r&&['Overworld','Nether','End'].every(r=>Array.isArray(s.owned?.[r]))}
+function cloudProjection(s){
+ // Ignore clocks within the day, path probes, actors' sub-tile positions,
+ // render/diagnostic feedback and audio/graphics. Resource/cargo mutations,
+ // real progress stages, durable player decisions and new days are meaningful.
+ const building=b=>[b.id,b.type,b.realm,b.x,b.z,b.rotation,b.level,Math.floor((b.progress??0)*20),Math.ceil(b.hp??0),b.fire>0,b.style,
+  b.upgrade&&[b.upgrade.to,Math.floor((b.upgrade.progress??0)*20)],b.paidCost,b.rebuildRequest,b.priority,b.inventory,b.mineLoad,b.ironPickaxes,
+  b.animals,b.animalKinds,b.horses,b.vehicles,b.transportDisabled,b.sensorMode,b.wirePorts,b.repeaterDelay,b.on,b.customSign,b.label,
+  b.wheat?.readyAt,b.gardenCrop?.readyAt,b.timberReady,b.assemblyKits&&[b.assemblyKits.required,b.assemblyKits.delivered]];
+ const worker=w=>[w.id,w.name,w.ageStage,w.role,w.primaryRole,w.backupRole,w.workplaceId,w.primaryWorkplaceId,w.backupSiteId,w.homeId,
+  w.partnerId,w.children,w.carry,Math.ceil(w.hp??0),w.realm,w.regionalDuty,w.equip,w.workplaceOrder,w.workplaceOrders];
+ const g=s.governance||{},p=s.progression||{},world=s.regionalWorld||s.regional||{},kingdom=s.realmGovernment||{};
+ return JSON.stringify([s.day,s.realm,s.r,s.owned,s.roads.map(q=>[q.x,q.z,q.realm,q.type,q.material,!!q.burning]),s.buildings.map(building),s.workers.map(worker),s.terrainEdits,s.cleared,s.depleted,
+  s.storageMaterialLimits,s.storageOverflow,s.unlocks,s.kills,s.harvest,s.townPosition,s.patrol,s.milestones,s.difficulty,s.autoSkipNight,
+  [p.chapter,p.goals,p.journal,p.guideWelcome,p.tutorialDismissed,p.redstoneStory],s.mineStory,s.riverStory,
+  [g.mayorId,g.policies,g.preset,g.pathMaterial,g.layoutStyle],kingdom.rank,kingdom.royalPolicy,
+  world.factions?.map(f=>[f.id,f.discovered,f.relation,f.alliance]),world.explored,world.expeditions?.map(e=>[e.id,e.kind,e.phase,e.sector,e.units]),
+  s.research?.done,[s.realmJournal?.trips||{},s.realmJournal?.reports||{}],s.manualOrders?.map(o=>[o.id,o.realm,o.role]),s.adv?.research?.done]);
+}
+function cloudDigest(s){
+ const raw=cloudProjection(s);let a=2166136261,b=0x9e3779b9;
+ for(let i=0;i<raw.length;i++){const n=raw.charCodeAt(i);a=Math.imul(a^n,16777619);b=Math.imul(b^n,1597334677)}
+ return raw.length+':'+(a>>>0)+':'+(b>>>0);
+}
+function cloudMeta(){
+ if(!cloud.user)return;
+ return cloudStore(cloudKey()+'-meta',JSON.stringify({revision:cloud.revision,base:cloud.base,pending:cloud.pending,lastWrite:Number.isFinite(cloud.lastWrite)?cloud.lastWrite:null,activated:cloud.mode==='ready'||cloud.mode==='connecting'}));
+}
+function cloudNotice(text){
+ if(cloud.user)cloudStore(cloudKey()+'-notice',text);
+ cloud.error=text;cloudRefreshPanel();
+}
+function cloudPreserve(){
+ if(!cloud.user)return true;
+ const candidate=cloud.ready?S:cloudJSON(cloudKey());
+ if(!cloudSaveShape(candidate)||!cloud.pending&&cloudDigest(candidate)===cloud.base)return true;
+ let raw;
+ try{raw=JSON.stringify(candidate,(k,v)=>k==='diagnosticLog'?undefined:v)}catch(_){return false}
+ return cloudStore(cloudKey()+'-unsynced',raw)
+}
+function cloudLockedUI(){
+ if(cloudCanPlay())return;
+ speed=0;
+ if(document.body.hasAttribute('data-account-pending'))cloudRenderGate(true);
+ else if(cloud.user)window.openCloudSaves()
+}
+function cloudRenderGate(focus=false){
+ if(!document.body.hasAttribute('data-account-pending'))return;
+ const guest=cloud.mode==='guest',busy=['checking','connecting','signing-in'].includes(cloud.mode);
+ const conflict=['blocked','cancelled','revoked'].includes(cloud.mode);
+ $('accountGateTitle').textContent=cloud.mode==='revoked'?'Play paused on this device':conflict?'Already playing on another device':'Blockshire';
+ $('accountGateLead').textContent=conflict?'Switch here to pause the other device and open the last confirmed save.':'Build your village. Grow your kingdom.';
+ $('accountGateGoogle').hidden=!guest;
+ $('accountGateRetry').hidden=busy||conflict||guest;
+ $('accountGateSwitch').hidden=!conflict||cloud.preserveFailed;
+ $('accountGateCancel').hidden=cloud.mode!=='blocked';
+ $('accountGateSignOut').hidden=!cloud.user||busy;
+ $('accountGateExport').hidden=!cloud.preserveFailed;
+ $('accountGateStatus').textContent=guest?(cloud.error||'Create or access your account with Google to play.'):cloudStatus();
+ if(focus){
+  const target=['accountGateGoogle','accountGateSwitch','accountGateRetry','accountGateExport'].map($).find(e=>!e.hidden);
+  target?.focus({preventScroll:true})
+ }
+}
+function cloudRefreshPanel(){
+ cloudRenderGate();
+ const el=$('cloudSaveStatus');if(el)el.textContent=cloudStatus();
+ const settings=$('dialog')?.querySelector('button[onclick="openCloudSaves()"] small');if(settings)settings.textContent=cloudStatus()
+}
+function cloudStatus(){
+ if(cloud.mode==='checking')return 'Checking your account…';
+ if(cloud.mode==='guest')return cloud.error||'This village is saved in this browser.';
+ if(cloud.mode==='blocked'||cloud.mode==='cancelled')return 'Already playing on another device.';
+ if(cloud.mode==='revoked')return 'Play stopped. Your account is active on another device.';
+ if(cloud.mode==='offline')return cloud.error||'Cloud connection unavailable. Play is paused until your session is verified.';
+ if(cloud.mode==='signing-in')return 'Opening secure Google sign-in…';
+ if(cloud.mode==='connecting')return 'Loading the latest account save…';
+ if(cloud.writing)return 'Saving to your account…';
+ if(cloud.error)return cloud.error;
+ if(cloud.pending)return 'Changes saved in this browser. Cloud sync is pending.';
+ return cloud.updatedAt?'Synced to your account.':'Cloud autosave is on.';
+}
+function cloudMetaTimestamp(payload){
+ const value=Date.parse(payload?.expiresAt);
+ if(Number.isFinite(value))cloud.expires=value;
+ if(payload?.updatedAt)cloud.updatedAt=payload.updatedAt
+}
+function cloudLeaseHeaders(){return {'X-Blockshire-Client':cloud.id,'X-Blockshire-Generation':String(cloud.generation)}}
+async function cloudHTTP(path,{method='GET',body,headers,keepalive=false}={}){
+ const controller=keepalive?null:new AbortController(),timer=controller&&setTimeout(()=>controller.abort(),4500);
+ try{
+  const response=await fetch('/api/'+path,{method,credentials:'same-origin',cache:'no-store',keepalive,signal:controller?.signal,
+   headers:{Accept:'application/json',...(body===undefined?{}:{'Content-Type':'application/json'}),...headers},
+   ...(body===undefined?{}:{body:typeof body==='string'?body:JSON.stringify(body)})});
+  let data=null;try{data=await response.json()}catch(_){}
+  return {code:response.status,data,retry:response.headers.get('Retry-After')}
+ }finally{if(timer)clearTimeout(timer)}
+}
+async function cloudTabId(){
+ const fresh=()=>crypto.randomUUID();
+ // Duplicating a tab may clone sessionStorage. An owned Web Lock prevents
+ // two live page instances sharing a lease even in that case.
+ if(!navigator.locks?.request)return fresh();
+ let id;try{id=sessionStorage.getItem(cloudClientKey)}catch(_){}
+ if(!/^[a-f0-9-]{36}$/i.test(id||''))id=fresh();
+ const lock=key=>new Promise(ok=>{
+  navigator.locks.request('blockshire-cloud-'+key,{ifAvailable:true},granted=>{
+   ok(!!granted);if(granted)return new Promise(()=>{})
+  }).catch(()=>ok(false))
+ });
+ if(!await lock(id)){id=fresh();await lock(id)}
+ try{sessionStorage.setItem(cloudClientKey,id)}catch(_){}
+ return id
+}
+function cloudLease(action){
+ return cloudHTTP('cloud-lease',{method:'POST',body:{action,clientId:cloud.id,...(cloud.generation==null?{}:{generation:cloud.generation})}})
+}
+function cloudSetLocalAuthority(save){
+ if(!cloudSaveShape(save))throw Error('Invalid account village');
+ // New device always boots the server-confirmed save. No offline time
+ // from an old cache is replayed into a different lease.
+ S=hydrateSave(save);S.offlineAt=Date.now();S.offlineEligible=false;
+ cloudStore(cloudKey(),JSON.stringify(S));
+}
+async function cloudLoadAuthority({booting=false}={}){
+ const response=await cloudHTTP('cloud-save');
+ if(response.code===200&&cloudSaveShape(response.data?.save)&&Number.isSafeInteger(response.data.revision)&&response.data.revision>0){
+  const {save,revision,updatedAt}=response.data;
+  const cached=cloudJSON(cloudKey()),meta=cloudJSON(cloudKey()+'-meta');
+  if(Number.isFinite(meta?.lastWrite))cloud.lastWrite=meta.lastWrite;
+  if(cloudSaveShape(cached)&&meta?.pending&&cloudDigest(cached)!==cloudDigest(save)){
+   if(!cloudStore(cloudKey()+'-unsynced',JSON.stringify(cached,(k,v)=>k==='diagnosticLog'?undefined:v)))throw Error('Browser storage full. Export this device’s village before continuing.');
+   cloudNotice('Unsynced changes were saved as a local export. The account version was kept.')
+  }
+  cloud.revision=revision;cloud.updatedAt=updatedAt||null;cloud.pending=false;
+  cloudSetLocalAuthority(save);cloud.base=cloudDigest(S);cloud.mode='ready';cloud.ready=true;cloudMeta();
+ }else if(response.code===404&&response.data?.error==='no_save'){
+  // No account save exists. Never stage or upload an old browser village.
+  // Confirm revision zero with Postgres before exposing the new playable world.
+  S=initial();S.offlineAt=Date.now();S.offlineEligible=false;
+  cloud.revision=0;cloud.base=null;cloud.pending=true;cloud.mode='ready';cloud.ready=true;cloud.starting=true;
+  try{await cloudWrite({initial:true})}finally{cloud.starting=false}
+  if(loadingReplacementSave)return;
+  if(cloud.mode==='revoked')return;
+  if(cloud.revision<1)throw Error('Your new village could not be saved yet. Try connecting again.');
+  cloudStore(cloudKey(),JSON.stringify(S));
+ }else throw Error('Could not read a valid account save.');
+ if(!booting&&cloud.mode==='ready'){loadingReplacementSave=true;location.reload()}
+ cloudRefreshPanel()
+}
+async function cloudClaim(action,booting=false){
+ cloud.mode='connecting';cloud.error='';cloudRefreshPanel();
+ try{
+  const reply=await cloudLease(action);
+  if(reply.code===409){cloud.mode='blocked';cloud.pending=false;return}
+  if(reply.code!==200||!Number.isSafeInteger(reply.data?.generation))throw Error('Could not confirm this device.');
+  cloud.generation=reply.data.generation;cloudMetaTimestamp(reply.data);
+  if(!cloudCanVerifyExpiry())throw Error('Could not confirm the device lease.');
+  await cloudLoadAuthority({booting})
+ }catch(e){cloud.mode='offline';cloud.ready=false;cloud.error=e.message}
+ finally{if(!booting&&!loadingReplacementSave)cloudLockedUI()}
+}
+function cloudCanVerifyExpiry(){return Number.isFinite(cloud.expires)&&Date.now()<cloud.expires}
+async function cloudBoot(){
+ if(loopbackCloudPreview&&new URLSearchParams(location.search).has('offline')){cloudOpenLocalPreview();return}
+ cloud.mode='checking';cloudRefreshPanel();
+ try{
+  const reply=await cloudHTTP('cloud-session');
+  if(loopbackCloudPreview&&reply.code===404&&!reply.data?.error){cloudOpenLocalPreview();return}
+  if(reply.code!==200||!reply.data||!Object.hasOwn(reply.data,'user'))throw Error('Account sign-in is temporarily unavailable. Try again.');
+  if(reply.data.user===null){
+   cloudRemove(cloudHint);cloud.mode='guest';
+   if(new URLSearchParams(location.search).get('cloudAuth')==='error')cloud.error='Google sign-in did not finish. Try again.';
+   return
+  }
+  const known=reply.data.user;
+  if(!known||typeof known.id!=='string'&&typeof known.id!=='number')throw Error('Could not verify your account. Try again.');
+  cloud.user=known;cloudStore(cloudHint,String(known.id));cloud.id=await cloudTabId();
+  await cloudClaim('claim',true)
+ }catch(e){
+  cloud.mode='offline';cloud.error=e.message;
+  // A temporary network or service error is not a signed-out session.
+  // Keep the account hint and HttpOnly session intact until a valid response.
+ }
+}
+
+function cloudObserve(save){
+ if(!cloudCanPlay()||!cloud.user||!cloud.ready)return;
+ const dirty=cloudDigest(save)!==cloud.base;
+ if(dirty!==cloud.pending){cloud.pending=dirty;cloudMeta();cloudRefreshPanel()}
+}
+function cloudStopWithBackup(message){
+ cloud.preserveFailed=!cloudPreserve();
+ cloud.mode='revoked';cloud.pending=false;cloud.ready=false;speed=0;
+ cloudNotice(message);cloudLockedUI()
+}
+async function cloudPullConflict(message){
+ cloud.preserveFailed=!cloudPreserve();cloud.ready=false;cloud.pending=false;cloud.mode='offline';speed=0;
+ cloudNotice(message);
+ if(!cloud.preserveFailed){
+  try{const latest=await cloudHTTP('cloud-save');if(latest.code===200&&cloudSaveShape(latest.data?.save)){loadingReplacementSave=true;location.reload();return}}catch(_){}
+ }
+ cloudLockedUI()
+}
+function cloudSessionExpired(){
+ cloudStopWithBackup('Your session expired. Sign in again to continue.');
+ if(!cloud.preserveFailed){loadingReplacementSave=true;location.reload()}
+}
+function cloudRetryDelay(retry){const seconds=Number(retry);return Number.isFinite(seconds)&&seconds>0?seconds*1000:60000}
+async function cloudWrite({leaving=false,initial=false}={}){
+ const now=Date.now();
+ if(!cloud.user||!cloud.ready||cloud.mode!=='ready'||!(cloudCanPlay()||initial&&cloud.starting&&cloudCanVerifyExpiry())||!cloud.pending||cloud.writing||now<cloud.retryAt||!initial&&now-cloud.lastWrite<CLOUD_SAVE_MS)return;
+ const digest=cloudDigest(S);if(digest===cloud.base){cloud.pending=false;cloudMeta();cloudRefreshPanel();return}
+ let body;
+ try{body=JSON.stringify({clientId:cloud.id,generation:cloud.generation,baseRevision:cloud.revision,save:S},(k,v)=>k==='diagnosticLog'?undefined:v)}catch(_){return}
+ const bytes=new TextEncoder().encode(body).length;
+ if(bytes>CLOUD_MAX_BYTES){cloud.error='This village is too large for cloud sync. Export a local backup.';cloud.retryAt=now+CLOUD_SAVE_MS;cloudRefreshPanel();return}
+ if(leaving&&bytes>CLOUD_KEEPALIVE_BYTES)return;
+ cloud.lastWrite=now;cloudMeta();const baseRevision=cloud.revision,generation=cloud.generation;
+ cloud.writing=cloudHTTP('cloud-save',{method:'PUT',body,keepalive:leaving});cloudRefreshPanel();
+ try{
+  const reply=await cloud.writing;
+  if(cloud.mode!=='ready'||cloud.generation!==generation)return;
+  if(reply.code===200&&Number.isSafeInteger(reply.data?.revision)&&reply.data.revision>=baseRevision){
+   cloud.revision=reply.data.revision;cloud.updatedAt=reply.data.updatedAt;cloudMetaTimestamp(reply.data);cloud.base=digest;cloud.pending=cloudDigest(S)!==digest;cloud.error='';cloudMeta()
+  }else if(reply.code===409&&reply.data?.error==='lease_lost')cloudStopWithBackup('This device stopped because another device took over. Only confirmed cloud saves move between devices.')
+  else if(reply.code===409)await cloudPullConflict('A newer cloud save was kept. Unsynced changes are available as a local export.')
+  else if(reply.code===401)cloudSessionExpired()
+  else {
+   cloud.retryAt=now+cloudRetryDelay(reply.retry);
+   cloud.error=reply.code===429?'Saved locally. Waiting for the next cloud sync window.':'Saved locally. Cloud sync will retry.'
+  }
+ }catch(_){cloud.retryAt=now+CLOUD_SAVE_MS;cloud.error='Saved locally. Cloud sync will retry.'}
+ finally{cloud.writing=null;cloudRefreshPanel()}
+}
+async function cloudPoll({focus=false}={}){
+ if(!cloud.user||cloud.mode!=='ready'||cloud.reading)return;
+ const now=Date.now();if(!focus&&now-cloud.pollAt<CLOUD_POLL_MS)return;
+ cloud.pollAt=now;
+ cloud.reading=cloudHTTP('cloud-lease',{headers:cloudLeaseHeaders()});
+ try{
+  const reply=await cloud.reading;
+  if(reply.code===401){cloudSessionExpired();return}
+  if(reply.code===409){cloudStopWithBackup('This device stopped because another device took over.');return}
+  if(reply.code!==200)throw Error('Cloud lease unavailable');
+  cloudMetaTimestamp(reply.data);
+  // No lease write on an ordinary poll. Extend only near expiry.
+  if(cloud.expires-Date.now()<60000){
+   const next=await cloudLease('renew');
+   if(next.code===401){cloudSessionExpired();return}
+   if(next.code===409){cloudStopWithBackup('Another device took over. Unsynced progress remains local only.');return}
+   if(next.code===200)cloudMetaTimestamp(next.data)
+  }
+  if(cloud.mode==='ready'&&!cloud.writing&&Number.isSafeInteger(reply.data?.revision)&&reply.data.revision>cloud.revision)
+   await cloudPullConflict('A newer cloud save was kept. Unsynced changes are available as a local export.');
+ }catch(_){if(!cloudCanVerifyExpiry()){cloud.preserveFailed=!cloudPreserve();cloud.mode='offline';cloud.error='The device lease expired while offline. Play is paused. Reconnect to load your confirmed cloud save.';cloudLockedUI()}}
+ finally{cloud.reading=null;cloudRefreshPanel()}
+}
+function cloudOnExit(){
+ if(!cloudCanPlay()||!cloud.user)return;
+ cloudObserve(S);void cloudWrite({leaving:true})
+}
+function installCloudWatch(){
+ if(!cloud.user)return;
+ setInterval(()=>{
+  if(!cloudCanVerifyExpiry()&&cloud.mode==='ready'){cloud.preserveFailed=!cloudPreserve();cloud.mode='offline';cloud.error='The device lease expired. Play is paused until it can be verified.';cloudLockedUI();return}
+  if(!document.hidden){void cloudPoll();void cloudWrite()}
+ },5000);
+ document.addEventListener('visibilitychange',()=>{if(document.hidden)cloudOnExit();else void cloudPoll({focus:true})});
+ window.addEventListener('focus',()=>{if(Date.now()-cloud.pollAt>1000)void cloudPoll({focus:true})});
+ window.addEventListener('pageshow',e=>{if(e.persisted)void cloudPoll({focus:true})});
+ window.addEventListener('pagehide',cloudOnExit);
+}
+window.openCloudSaves=()=>{
+ const conflict=['blocked','cancelled','revoked'].includes(cloud.mode),offline=cloud.mode==='offline';
+ const account=cloud.user?.name||cloud.user?.email||'Google account';
+ const note=cloud.user&&cloudRead(cloudKey()+'-notice'),exportable=cloud.user&&cloudRead(cloudKey()+'-unsynced');
+ const title=cloud.mode==='blocked'?'Already playing on another device':cloud.mode==='revoked'?'Play paused on this device':'Account saves';
+ const button=(caption,action,primary=false)=>'<button type="button" class="'+(primary?'gold':'')+'" onclick="'+action+'">'+caption+'</button>';
+ const actions=!cloud.user?button('Sign in with Google','cloudSignIn()',true):
+  conflict?button('Switch to this device','cloudSwitchDevice()',true)+(cloud.mode==='blocked'?button('Cancel','cloudCancelDevice()'):''):
+  offline?button('Retry connection','cloudRetryDevice()',true):'';
+ modal('<div class="eyebrow">Save &amp; recovery</div><h1>'+title+'</h1>'+
+  (cloud.user?'<p>Signed in as <b>'+escapeText(account)+'</b>.</p>':'<p>Use your Google account to play and keep your village synced.</p>')+
+  '<p id="cloudSaveStatus" role="status" aria-live="polite">'+escapeText(cloudStatus())+'</p>'+
+  (conflict?'<p>Switching stops play on the other device and opens the latest confirmed cloud save. Changes that haven’t synced there won’t transfer.</p>':'')+
+  (note?'<p class="muted">'+escapeText(note)+'</p>':'')+
+  (cloud.preserveFailed?'<p class="bad">Browser storage is full. Export this device’s village before switching.</p>':'')+
+  '<div class="goal-actions">'+actions+(exportable||cloud.preserveFailed?button('Export unsynced village','cloudExportUnsynced()'):'')+
+  (cloud.user?button('Sign out','cloudSignOut()'):'')+(cloudCanPlay()?button('Back to game','closeModal()'):'')+'</div>',
+  {kind:cloudCanPlay()?'cloud-saves':'cloud-device-lock',pauseWorld:!cloudCanPlay()})
+};
+window.cloudSignIn=async()=>{
+ if(cloud.mode!=='guest')return;
+ cloud.mode='signing-in';cloud.error='';cloudRefreshPanel();
+ try{
+  const reply=await cloudHTTP('cloud-session',{method:'POST',body:{action:'sign-in'}});
+  if(reply.code!==200||!reply.data?.url)throw Error('Google sign-in is unavailable. Your local village is unchanged.');
+  const url=new URL(reply.data.url,location.origin);
+  const query=[...url.searchParams];
+  const google=url.origin==='https://accounts.google.com'&&['/o/oauth2/v2/auth','/o/oauth2/auth','/oauth/v2/auth'].includes(url.pathname);
+  const neon=url.protocol==='https:'&&url.origin===reply.data.providerOrigin&&url.pathname===reply.data.providerPath&&
+   reply.data.providerPath.endsWith('/sign-in/social/init')&&query.length===1&&query[0][0]==='token'&&query[0][1].length>0;
+  if(url.username||url.password||url.hash||!(google||neon||loopbackCloudPreview&&url.origin===location.origin))
+   throw Error('Unrecognized Google sign-in destination.');
+  loadingReplacementSave=true;location.assign(url.href)
+ }catch(e){loadingReplacementSave=false;cloud.mode='guest';cloud.error=e.message;cloudRenderGate(true);cloudRefreshPanel()}
+};
+window.cloudSwitchDevice=async()=>{if(!cloud.user||!['blocked','revoked','cancelled'].includes(cloud.mode)||cloud.preserveFailed)return;await cloudClaim('switch')};
+window.cloudCancelDevice=()=>{if(cloud.mode!=='blocked')return;cloud.mode='cancelled';cloudLockedUI()};
+window.cloudRetryDevice=async()=>{if(cloud.mode!=='offline'||cloud.preserveFailed)return;try{if(!cloud.id)cloud.id=await cloudTabId();await cloudClaim('claim')}catch(_){cloudLockedUI()}};
+window.cloudSignOut=async()=>{
+ if(!cloud.user)return;
+ if(!cloudPreserve()){cloud.preserveFailed=true;cloudLockedUI();return}
+ try{
+  if(cloud.mode==='ready')await cloudLease('release').catch(()=>{});
+  const result=await cloudHTTP('cloud-session',{method:'POST',body:{action:'sign-out'}});
+  if(result.code!==200)throw Error('Could not sign out.');
+  cloudRemove(cloudHint);loadingReplacementSave=true;location.reload()
+ }catch(e){cloud.error=e.message;cloudRefreshPanel()}
+};
+window.cloudExportUnsynced=()=>{
+ const raw=cloudRead(cloudKey()+'-unsynced')||(cloud.preserveFailed?JSON.stringify(S,(k,v)=>k==='diagnosticLog'?undefined:v):null);
+ if(!raw)return;
+ const url=URL.createObjectURL(new Blob([raw],{type:'application/json'})),a=document.createElement('a');
+ a.href=url;a.download='blockshire-unsynced-village.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
+ if(cloud.preserveFailed){cloud.preserveFailed=false;cloudLockedUI()}
+};
+
+
 function hash(x,z,s=0){let n=Math.imul(x+4096,374761393)+Math.imul(z+4096,668265263)+Math.imul(s+17,1274126177);n=Math.imul(n^(n>>>13),1274126177);return ((n^(n>>>16))>>>0)/4294967296}
 const river=x=>13+Math.sin(x*.115)*4+Math.sin(x*.28)*1.4;
 // Broad canyon reaches alternate with narrow, approachable crossings.
@@ -4526,7 +4895,7 @@ window.resolveCouncil=(id,index)=>{
  if(o.action==='house'){window.changeTab('Village');window.gameHUD?.open('build')}else if(o.action==='roads'){window.changeTab('Roads');window.gameHUD?.open('build')}return true
 };
 
-function sim(dt){if(jobSyncState!==S||S.elapsed-jobSyncAt>=1){jobSyncState=S;jobSyncAt=S.elapsed;syncJobs()}let opened=S.elapsed-(S.chestOpenedAt??-99)<.8;S.elapsed+=dt;netherBridgeTick(dt);if(opened&&S.elapsed-(S.chestOpenedAt??-99)>=.8)objectsDirty=true;let beforeWorld=(S.day-1)*24+S.time;advanceClock(dt);farmOutputMeter().world+=Math.max(0,(S.day-1)*24+S.time-beforeWorld);advancedTick(dt);populationTick(dt);mayorTick();kingdomTick();councilTick();regionalTick();refreshRegionalScoutUI();traderTick(dt);realmTripsTick(dt);let guarded=hostileTick();
+function sim(dt){if(!cloudCanPlay())return;if(jobSyncState!==S||S.elapsed-jobSyncAt>=1){jobSyncState=S;jobSyncAt=S.elapsed;syncJobs()}let opened=S.elapsed-(S.chestOpenedAt??-99)<.8;S.elapsed+=dt;netherBridgeTick(dt);if(opened&&S.elapsed-(S.chestOpenedAt??-99)>=.8)objectsDirty=true;let beforeWorld=(S.day-1)*24+S.time;advanceClock(dt);farmOutputMeter().world+=Math.max(0,(S.day-1)*24+S.time-beforeWorld);advancedTick(dt);populationTick(dt);mayorTick();kingdomTick();councilTick();regionalTick();refreshRegionalScoutUI();traderTick(dt);realmTripsTick(dt);let guarded=hostileTick();
 migrateClearing();for(let k of Object.keys(S.depleted))if(S.depleted[k]<=S.elapsed){let n=makeNodes(R()).find(n=>n.id===k);if(n&&n.type!=='animals'&&developedLand(n))permanentlyClear(n);else delete S.depleted[k];navRevision++;sceneryDirty=true}if(S.elapsed-growthVisualAt>=2){growthVisualAt=S.elapsed;let signature=makeNodes(R()).filter(n=>n.type==='wood'&&S.depleted[n.id]&&!resourceHidden(n)).map(n=>n.id+':'+growStage(n)).join('|')+'|'+buildings().filter(b=>b.type==='treefarm'&&complete(b)).map(b=>b.id+':'+farmTreeStage(b)).join('|');if(signature!==sim.growthSignature){sim.growthSignature=signature;navRevision++;objectsDirty=true}const wheatSignature=buildings().filter(b=>cropField(b.type)&&complete(b)).map(b=>b.id+':'+wheatStage(b)).join('|');if(wheatSignature!==sim.wheatSignature){sim.wheatSignature=wheatSignature;objectsDirty=uiDirty=true}}tickAnimals(dt);tickMineCarts(dt);if(Math.floor(S.elapsed/5)!==Math.floor((S.elapsed-dt)/5))tickTransportStock();
 dispatchWaitingOrders();
 tickLocalFire();syncFireAlerts();for(let w of workers())workerTick(w,dt);golemTick(dt);separateWorkers(dt);mayorOffscreenColony(dt);netherEncounterTick();let wasAttacked=S.events.some(e=>e.realm===R()&&e.hp>0);eventTick(dt,guarded);if(R()==='Overworld'&&wasAttacked&&!activeHostiles()){let g=hostileSchedule();if(g.ready)g.nextMob=introductoryDefence()?calendarNow()+.2:Math.max(g.nextMob||0,calendarNow()+.6)}for(let b of buildings()){if(b.fire>0&&b.hp>0&&!b.fireDrill){let well=buildings().some(w=>w.type==='well'&&complete(w)&&dist2(w,b)<=10+3*(levelOf(w)-1));b.fire=clamp(b.fire+dt*(well?-.24:.027),0,1);let old=Math.floor(b.hp/10);b.hp=Math.max(0,b.hp-dt*b.fire*(well?.25:1.5));if(Math.floor(b.hp/10)!==old)objectsDirty=true;if(b.hp===0){buildingIncident(b,b.fireOrigin==='Dragon attack'?'Dragon fire':'Fire',b.fireOrigin==='Dragon attack'?'Burned down after being set alight by a dragon.':b.fireOrigin?'Burned down after fire spread from a nearby building.':'Burned down in a fire.');b.fire=0;navRevision++;log(`${specs[b.type].name} burned down.`);objectsDirty=true}else if((R()!=='Overworld'||recordedFireResponse())&&Math.random()<dt*.04*b.fire){let near=buildings().find(c=>c!==b&&c.hp>0&&!c.fire&&dist2(b,c)<(structureSize(b)+structureSize(c))/2+2&&!['wall','well','tower'].includes(c.type));if(near){near.fire=.4;near.fireOrigin='Spread from '+specs[b.type].name;buildingIncident(near,'Fire spread','Caught fire from a nearby '+specs[b.type].name.toLowerCase()+'.');log('Fire spread to a nearby building!')}}}}syncFireAlerts();samplePressurePlates();tickRepeaters();tickRedstoneHardware();tickLockdown();tickGrinders(dt);if(daylightLessonWorld!==S||S.elapsed>=nextDaylightLessonAt){daylightLessonWorld=S;nextDaylightLessonAt=S.elapsed+1;checkDaylightLesson()}if(S.autoSkipNight&&sleepReadiness().ready)skipNight();if(S.elapsed-saveAt>12&&performance.now()-(sim.lastRealSave||0)>10000){saveAt=S.elapsed;sim.lastRealSave=performance.now();saveGame(true)}}
@@ -4556,6 +4925,7 @@ function focusWindow(root,selector=''){
 }
 function modal(html,{kind='',focus='',pauseWorld=false}={}){
  const layer=$('modal'),d=$('dialog');
+ if(d.dataset.window==='cloud-device-lock'&&!cloudCanPlay())return;
  if(!layer.classList.contains('show')){
   cancelWorldInputForModal();
   const active=document.activeElement;
@@ -4580,6 +4950,7 @@ function modal(html,{kind='',focus='',pauseWorld=false}={}){
  focusWindow(d,focus);
 }
 function closeModal(){
+ if($('dialog')?.dataset.window==='cloud-device-lock'&&!cloudCanPlay())return;
  const d=$('dialog'),layer=$('modal'),wasOpen=layer.classList.contains('show');
  if(d.classList.contains('title-screen')){d.classList.remove('title-screen');S.tutorialIntroduced=true;saveGame(true)}
  layer.classList.remove('show');window.gameHUD?.sync();if(lineDraw)clearLine();
@@ -5400,16 +5771,16 @@ function helpUI(){modal('<div class="eyebrow">Field guide</div><h1>Controls</h1>
 function titleScreen(){let existing=S.tutorialIntroduced||S.day>1||S.elapsed>1||S.buildings.some(b=>b.type==='house');modal('<div class="title-menu"><img src="logo.svg" alt=""><div class="title-kicker">KINGDOMS &amp; CONQUEST</div><h1>Blockshire</h1><div class="title-rule"></div><div class="title-actions"><button class="gold" onclick="enterKingdom()">'+(existing?'Continue':'Start playing')+'</button>'+(existing?'<button onclick="resetGame()">New game</button>':'')+'</div></div>');$('dialog').classList.add('title-screen')}
 window.enterKingdom=()=>{S.tutorialIntroduced=true;saveGame(true);closeModal();renderUI()};
 function menuRow(icon,title,desc,action){return '<button class="menu-row" onclick="'+action+'"><span class="menu-symbol" aria-hidden="true">'+icon+'</span><span class="menu-label"><b>'+title+'</b><small>'+desc+'</small></span><span class="menu-chevron" aria-hidden="true">›</span></button>'}
-window.gameMenu=()=>{modal('<h1>Settings</h1><div class="pause-summary"><img src="logo.svg" alt=""><div><b>Blockshire</b><small>'+escapeText(tier())+' · Day '+S.day+'</small></div><span class="pause-tag">'+(speed===0?'Paused':'Running')+'</span></div><button id="resumeSettings" class="gold resume-game" onclick="closeModal()">Back to game</button>'+audioControls()+'<section class="menu-section settings-quick"><h3>Save &amp; recovery</h3>'+menuRow('↓','Save game','Save your current kingdom','saveGame();closeModal()')+menuRow('↗','Save & world management','Export, import and recover a world','openSaveManagement()')+'</section><section class="menu-section"><h3>Gameplay & preferences</h3>'+menuRow('◷','Gameplay · Offline progress','Work while you are away','openOfflineSettings()')+menuRow('♜','Leadership','Settlement governance and assistant controls','openGovernance()')+menuRow('▣','Graphics','Visual quality and performance','graphicsSettings()')+menuRow('⌨','Controls & tutorials','Camera, building and tutorial tips','helpUI()')+'</section><section class="menu-section"><h3>Support</h3>'+menuRow('≡','Diagnostics','Game logs, worker status and performance','openDiagnostics()')+'</section>'+'<details class="menu-section advanced-world"><summary>Reset options</summary><button class="menu-row danger reset-world-row" onclick="resetGame()"><span class="menu-symbol" aria-hidden="true">↻</span><span class="menu-label"><b>Reset world</b><small>Start again from day one · backup retained</small></span><span class="menu-chevron" aria-hidden="true">›</span></button></details>'+'<footer class="settings-app-version" aria-label="Blockshire application version">Version <span id="gameApplicationVersion">'+escapeText(APP_VERSION)+'</span></footer>',{kind:'settings',focus:'#resumeSettings'})};
+window.gameMenu=()=>{modal('<h1>Settings</h1><div class="pause-summary"><img src="logo.svg" alt=""><div><b>Blockshire</b><small>'+escapeText(tier())+' · Day '+S.day+'</small></div><span class="pause-tag">'+(speed===0?'Paused':'Running')+'</span></div><button id="resumeSettings" class="gold resume-game" onclick="closeModal()">Back to game</button>'+audioControls()+'<section class="menu-section settings-quick"><h3>Save &amp; recovery</h3>'+(cloud.user?menuRow('☁','Account saves',escapeText(cloudStatus()),'openCloudSaves()')+menuRow('↓','Export save','Download a backup of this kingdom','exportKingdom()'):menuRow('↓','Save game','Save your current kingdom','saveGame();closeModal()')+menuRow('↗','Save & world management','Export, import and recover a world','openSaveManagement()'))+'</section><section class="menu-section"><h3>Gameplay & preferences</h3>'+menuRow('◷','Gameplay · Offline progress','Work while you are away','openOfflineSettings()')+menuRow('♜','Leadership','Settlement governance and assistant controls','openGovernance()')+menuRow('▣','Graphics','Visual quality and performance','graphicsSettings()')+menuRow('⌨','Controls & tutorials','Camera, building and tutorial tips','helpUI()')+'</section><section class="menu-section"><h3>Support</h3>'+menuRow('≡','Diagnostics','Game logs, worker status and performance','openDiagnostics()')+'</section>'+'<details class="menu-section advanced-world"><summary>Reset options</summary><button class="menu-row danger reset-world-row" onclick="resetGame()"><span class="menu-symbol" aria-hidden="true">↻</span><span class="menu-label"><b>Reset world</b><small>Start again from day one · backup retained</small></span><span class="menu-chevron" aria-hidden="true">›</span></button></details>'+'<footer class="settings-app-version" aria-label="Blockshire application version">Version <span id="gameApplicationVersion">'+escapeText(APP_VERSION)+'</span></footer>',{kind:'settings',focus:'#resumeSettings'})};
 const saveTransferOptions=()=>({modal:(html,options)=>modal(html,{...options,pauseWorld:true}),back:window.openSaveManagement,storage:()=>{try{return window.localStorage}catch{return null}},key:KEY,current:()=>S,mapOptions:{building:type=>Object.hasOwn(specs,type)?specs[type]:null,surface:(save,x,z)=>wet(x,z,'Overworld',save)?null:ground(x,z,'Overworld',save)},rules:{buildings:new Set(Object.keys(specs)),roles:new Set(roles)},reopen:()=>{loadingReplacementSave=true;location.reload()}});
-window.openSaveTransfer=()=>window.BlockshireSaveTransfer?.open(saveTransferOptions());
-window.restoreSaveTransfer=()=>window.BlockshireSaveTransfer?.restore(saveTransferOptions());
+window.openSaveTransfer=()=>{if(cloudReplacementAllowed())window.BlockshireSaveTransfer?.open(saveTransferOptions())};
+window.restoreSaveTransfer=()=>{if(cloudReplacementAllowed())window.BlockshireSaveTransfer?.restore(saveTransferOptions())};
 window.openSaveManagement=()=>modal('<div class="eyebrow">Game menu</div><h1>Saved worlds</h1><section class="menu-section">'+menuRow('↓','Export save','Download a backup','exportKingdom()')+menuRow('↑','Import save','Load a backup file','importKingdom()')+(window.BlockshireSaveTransfer?menuRow('⇄','Move to another device','Copy or paste a local save code','openSaveTransfer()')+(BlockshireSaveTransfer.hasBackup(saveTransferOptions())?menuRow('↶','Restore transfer backup','Switch back to the previous local village','restoreSaveTransfer()'):''):'')+menuRow('↶','Recover autosave','Restore the previous autosave','recoverKingdom()')+menuRow('↶','Restore previous village','Recover a world from before a reset','restoreVillage()')+preTestRecoveryRow()+'</section>'+'<section class="menu-section"><h3>Start over</h3><button class="danger" onclick="resetGame()">Reset kingdom</button><p class="muted">Start a new world. Your current kingdom is backed up before resetting.</p></section><button onclick="gameMenu()">‹ Settings</button>');
 window.openResourceLedger=()=>{modal('<div class="eyebrow">Kingdom inventory</div><h1>Resources</h1><div class="inventory-grid">'+Object.entries(S.r).filter(([k,v])=>v>0||['wood','stone','food','gold'].includes(k)||NETHER_RELICS.has(k)&&relicsDiscovered()).map(([k,v])=>'<div><span>'+(icons[k]||'')+' '+escapeText(storageName(k))+'</span><b>'+(storedResource(k)?storageQuantity(k):Math.floor(v).toLocaleString())+'</b></div>').join('')+'</div><button onclick="openTownStorage()">Manage storage</button> <button class="gold" onclick="closeModal()">Done</button>')};
 
-window.restoreVillage=()=>{try{let b=JSON.parse(localStorage.getItem(KEY+'-backup'));if(!b?.workers?.length)return toast('No backed-up village found.');if(!confirm('Restore your previous village?'))return;S=b;S.offlineAt=Date.now();S.offlineEligible=false;worldBounds();lockdownMainState();migrateIronGolems();migrateGrowth();migrateVisits();syncHousing();navRevision++;mode=null;selected=null;saveAt=S.elapsed;terrainDirty=objectsDirty=true;home();closeModal();renderUI();saveGame(true);toast('Previous village restored.')}catch(e){toast('Unable to restore village.')}};
+window.restoreVillage=()=>{if(!cloudReplacementAllowed())return;try{let b=JSON.parse(localStorage.getItem(KEY+'-backup'));if(!b?.workers?.length)return toast('No backed-up village found.');if(!confirm('Restore your previous village?'))return;S=b;S.offlineAt=Date.now();S.offlineEligible=false;worldBounds();lockdownMainState();migrateIronGolems();migrateGrowth();migrateVisits();syncHousing();navRevision++;mode=null;selected=null;saveAt=S.elapsed;terrainDirty=objectsDirty=true;home();closeModal();renderUI();saveGame(true);toast('Previous village restored.')}catch(e){toast('Unable to restore village.')}};
 
-window.resetGame=()=>{modal('<div class="eyebrow">Start over</div><h1>Reset your kingdom?</h1><p>This will erase your current active village, including buildings, villagers, resources and progression, and start a new game from day one.</p><p>A backup of your current village will be retained in this browser for recovery.</p><label for="resetWorldConfirm">Type RESET to confirm</label><input id="resetWorldConfirm" type="text" autocomplete="off" spellcheck="false" oninput="document.getElementById(\'confirmWorldReset\').disabled=this.value.trim().toUpperCase()!==\'RESET\'" onkeydown="event.stopPropagation()"><button onclick="gameMenu()">Cancel</button> <button id="confirmWorldReset" class="danger" disabled onclick="confirmResetGame()">Reset world</button>',{pauseWorld:true})};window.confirmResetGame=()=>{if($('resetWorldConfirm')?.value.trim().toUpperCase()!=='RESET')return;try{localStorage.setItem(KEY+'-backup',JSON.stringify(S));localStorage.setItem(KEY+'-recovery',JSON.stringify(S))}catch(e){toast('Reset cancelled: unable to back up current village');return}loadingReplacementSave=true;try{localStorage.setItem(KEY,JSON.stringify(initial()))}catch(e){loadingReplacementSave=false;toast('Reset cancelled: browser storage unavailable');return}location.reload()};
+window.resetGame=()=>{if(!cloudReplacementAllowed())return;modal('<div class="eyebrow">Start over</div><h1>Reset your kingdom?</h1><p>This will erase your current active village, including buildings, villagers, resources and progression, and start a new game from day one.</p><p>A backup of your current village will be retained in this browser for recovery.</p><label for="resetWorldConfirm">Type RESET to confirm</label><input id="resetWorldConfirm" type="text" autocomplete="off" spellcheck="false" oninput="document.getElementById(\'confirmWorldReset\').disabled=this.value.trim().toUpperCase()!==\'RESET\'" onkeydown="event.stopPropagation()"><button onclick="gameMenu()">Cancel</button> <button id="confirmWorldReset" class="danger" disabled onclick="confirmResetGame()">Reset world</button>',{pauseWorld:true})};window.confirmResetGame=()=>{if($('resetWorldConfirm')?.value.trim().toUpperCase()!=='RESET')return;try{localStorage.setItem(KEY+'-backup',JSON.stringify(S));localStorage.setItem(KEY+'-recovery',JSON.stringify(S))}catch(e){toast('Reset cancelled: unable to back up current village');return}loadingReplacementSave=true;try{localStorage.setItem(KEY,JSON.stringify(initial()))}catch(e){loadingReplacementSave=false;toast('Reset cancelled: browser storage unavailable');return}location.reload()};
 function compactHUD(){return true}function revealInspector(){if(!$('right').classList.contains('show')){inspectorSize(false);inspectorResetScroll()}if(window.gameHUD){window.gameHUD.open('inspector');return}$('right').classList.remove('folded');$('left').classList.remove('show');$('right').classList.add('show')}function selectBuilding(id){revealInspector();selected={kind:'building',id};mode=null;uiDirty=true;renderUI()}
 window.repairBuilding=id=>{let b=S.buildings.find(b=>b.id===id);if(!b||b.hp<=0)return;if(!can({wood:5,stone:3}))return toast('Repair costs 5 wood and 3 stone.');pay({wood:5,stone:3});b.hp=Math.min(100,b.hp+35);if(b.hp===100)delete b.adviserRepair;objectsDirty=true;renderUI();toast('Building repaired.')};window.removeBuilding=id=>{let b=S.buildings.find(b=>b.id===id);if(b?.linkedNetherOrigin!=null||b?.type==='nether'&&realmJournal().trips.Nether?.portal===id)return toast('Change this portal from the Overworld after villagers return.');if(!b||b.type==='civic')return;if(b.hp>0&&b.progress<1&&!b.relocating)return window.cancelBuildOrder(id);if(complete(b)||storageBuildingCapacity(b)>0)return openStorageRemoval(b,false);removeBuildingImmediately(b)};window.claimTerritory=k=>unlock(k);
 function saleGoodLabel(good){return good==='grain'?'wheat':good}
@@ -12458,7 +12829,7 @@ let backgroundEnabled=true,backgroundFrozen=false,backgroundMode='inactive',back
 try{backgroundEnabled=localStorage.getItem(KEY+'-background')!=='off'}catch(e){}
 // Ordinary menus capture input, not game time. Only startup and save replacement block both.
 function menuPausesWorld(){const modal=$('modal'),dialog=$('dialog');return modal.classList.contains('show')&&(dialog.dataset.pauseWorld==='true'||dialog.classList.contains('title-screen'))}
-function simulationAllowed(){return speed>0&&!loadingReplacementSave&&!menuPausesWorld()&&$('loading').classList.contains('hidden')&&!backgroundFrozen&&!document.hidden}
+function simulationAllowed(){if(!cloudCanPlay())return false;return speed>0&&!loadingReplacementSave&&!menuPausesWorld()&&$('loading').classList.contains('hidden')&&!backgroundFrozen&&!document.hidden}
 function runSimulation(seconds,wallSeconds=seconds/Math.max(1,speed)){if(!simulationAllowed()||seconds<=0)return;farmOutputRealStep(wallSeconds);let remaining=seconds,started=performance.now();while(remaining>1e-8){let step=Math.min(.05,remaining);sim(step);remaining-=step;if(performance.now()-started>8)break}for(let f of fx)f.ttl-=seconds-remaining;fx=fx.filter(f=>f.ttl>0)}
 function offlineBudget(seconds){return seconds>=120?Math.min(60,seconds/120):0}
 function offlinePath(a,b){
@@ -12530,6 +12901,7 @@ function offlineWork(seconds){
 function offlineDuration(seconds){let minutes=Math.floor(seconds/60);return minutes<60?minutes+' min':Math.floor(minutes/60)+'h '+minutes%60+'m'}
 const OFFLINE_THREAT_REASON='Work paused safely because of an existing threat.';
 function settleOffline(now=Date.now()){
+ if(cloud.user){awaySince=null;awayEligible=false;S.offlineAt=now;S.offlineEligible=false;return null}
  let since=awaySince??S.offlineAt,eligible=awaySince!==null?awayEligible:S.offlineEligible;
  awaySince=null;awayEligible=false;backgroundMode='inactive';
  S.offlineAt=now;S.offlineEligible=false;
@@ -12540,7 +12912,7 @@ function settleOffline(now=Date.now()){
  renderStorageCapacityNotice(true);backgroundSimulatedSeconds+=report.workSeconds;S.lastOfflineReport=report;let l=life();l.reports.unshift(report);l.reports=l.reports.slice(0,12);lifeLog('Returned after '+offlineDuration(seconds)+' · '+report.deliveries+' deliveries.');return report
 }
 function beginAway(){
- if(loadingReplacementSave)return;
+ if(loadingReplacementSave||cloud.user)return;
  if(awaySince===null){awaySince=Date.now();awayEligible=backgroundEnabled&&speed>0&&!menuPausesWorld();backgroundMode=awayEligible?'offline':'paused';saveGame(true)}
 }
 function visibilityChanged(){let now=performance.now();if(document.hidden){beginAway()}else{backgroundFrozen=false;last=now;if(awaySince!==null){let report=settleOffline();saveGame(true);renderUI();if(shouldShowOfflineRecap(report)&&!$('modal').classList.contains('show'))window.openLifeReturn()}uiDirty=true}}
@@ -13074,9 +13446,9 @@ window.openVillageOverview=()=>{let alerts=villageAlerts(),jobs=buildings().filt
  modal('<div class="eyebrow">Kingdom</div><h1>Settlement overview</h1><div class="settings-tabs">'+[['summary','Overview'],['construction','Construction'],['discoveries','Discoveries']].map(([k,label])=>'<button class="'+(villageOverviewTab===k?'gold':'')+'" aria-pressed="'+(villageOverviewTab===k)+'" onclick="setOverviewTab(\''+k+'\')">'+label+'</button>').join('')+'</div>'+content)};
 
 window.exportKingdom=()=>{let blob=new Blob([JSON.stringify(S,(k,v)=>k==='diagnosticLog'?undefined:v,2)],{type:'application/json'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='blockshire-day-'+S.day+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)};
-function loadKingdomData(raw){let b=JSON.parse(raw);if(b?.version!==2||!Array.isArray(b.workers)||!b.workers.length||!Array.isArray(b.buildings)||!b.owned||!['Overworld','Nether','End'].every(r=>Array.isArray(b.owned[r]))||!b.r)throw Error('Invalid Blockshire save');for(const w of b.workers)migrateGuardBackup(w);localStorage.setItem(KEY+'-backup',JSON.stringify(S));b.offlineAt=Date.now();b.offlineEligible=false;localStorage.setItem(KEY,JSON.stringify(b));loadingReplacementSave=true;location.reload()}
-window.importKingdom=()=>{let input=document.createElement('input');input.type='file';input.accept='.json,application/json';input.onchange=async()=>{try{if(input.files[0]&&confirm('Replace current village? A backup will be retained.'))loadKingdomData(await input.files[0].text())}catch(e){toast('Unable to import: '+e.message)}};input.click()};
-window.recoverKingdom=()=>{try{let raw=localStorage.getItem(KEY+'-recovery');if(!raw)return toast('No recovery save yet.');if(confirm('Restore the previous autosave?'))loadKingdomData(raw)}catch(e){toast('Recovery failed: '+e.message)}};
+function loadKingdomData(raw){if(!cloudReplacementAllowed())return;let b=JSON.parse(raw);if(b?.version!==2||!Array.isArray(b.workers)||!b.workers.length||!Array.isArray(b.buildings)||!b.owned||!['Overworld','Nether','End'].every(r=>Array.isArray(b.owned[r]))||!b.r)throw Error('Invalid Blockshire save');for(const w of b.workers)migrateGuardBackup(w);localStorage.setItem(KEY+'-backup',JSON.stringify(S));b.offlineAt=Date.now();b.offlineEligible=false;localStorage.setItem(KEY,JSON.stringify(b));loadingReplacementSave=true;location.reload()}
+window.importKingdom=()=>{if(!cloudReplacementAllowed())return;let input=document.createElement('input');input.type='file';input.accept='.json,application/json';input.onchange=async()=>{try{if(input.files[0]&&confirm('Replace current village? A backup will be retained.'))loadKingdomData(await input.files[0].text())}catch(e){toast('Unable to import: '+e.message)}};input.click()};
+window.recoverKingdom=()=>{if(!cloudReplacementAllowed())return;try{let raw=localStorage.getItem(KEY+'-recovery');if(!raw)return toast('No recovery save yet.');if(confirm('Restore the previous autosave?'))loadKingdomData(raw)}catch(e){toast('Recovery failed: '+e.message)}};
 function villageMilestones(){let m=S.milestones??={};for(let [id,done,reward,title] of [['ten',S.workers.length>=10,{gold:30},'Ten residents'],['twentyfive',S.workers.length>=25,{gold:75},'Twenty-five residents'],['roads',S.roads.length>=25,{wood:15},'Connected village'],['food',S.r.food>=100,{gold:20},'Food surplus'],['research',Object.keys(researchState().done).length>=3,{gold:40},'Centre of learning']])if(done&&!m[id]){m[id]=true;for(let [k,v] of Object.entries(reward))add(k,v);log('Milestone achieved: '+title+' · '+costText(reward))}}
 
 
@@ -14670,7 +15042,7 @@ function preTestRecoveryRow(){
  try{if(localStorage.getItem(PRE_TEST_CHECKPOINT))return menuRow('↶','Restore pre-test save','Recover the local backup made before testing','restorePreTestSave()')}catch(_){}
  return '';
 }
-window.restorePreTestSave=()=>{
+window.restorePreTestSave=()=>{if(!cloudReplacementAllowed())return;
  try{
   const raw=localStorage.getItem(PRE_TEST_CHECKPOINT);if(!raw)return;
   const saved=JSON.parse(raw);
@@ -15273,7 +15645,7 @@ function initPlayerControls(){
 }
 
 function loadingStage(text,percent){let status=$('loadingStatus'),bar=$('loadingProgress');if(status)status.textContent=text;if(bar)bar.style.width=percent+'%'}
-async function boot(){loadingStage('Reading your saved settlement…',18);await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));initPlayerControls();migrateRedstonePorts();syncNetherPortalLinks();constructionBook();migrateAutomaticBuilders();for(const w of S.workers)migrateGuardBackup(w);$('toast').hidden=true;$('toast').textContent='';S.diagnosticLog=Array.isArray(S.diagnosticLog)?S.diagnosticLog.slice(-300):[];migrateMayorSigns();worldBounds();lockdownMainState();migrateIronGolems();if(S.townPosition)home();for(let w of S.workers){cancelHerd(w);clearLeisure(w);delete w.idleUntil;delete w.buildLastMove;delete w.dropChoice;delete w.dropRetry}hd=qualityMode!=='Low';$('quality').textContent=graphicsLabel();syncHousing();syncJobs();governance();S.workers.forEach(w=>{ensureIdentity(w);clearWorkerRoute(w);delete w.jobFailures;delete w.jobRetryAt;delete w.waitReason;delete w.idleGoal;delete w.idleUntil;delete w.buildApproach;delete w.buildRouteRevision});if(S.trader)ensureIdentity(S.trader);migrateClearing();lifeInit();riverStoryState();villageMineStory();queueRiverSurvey();let returnReport=settleOffline();reconcileBlockshireCampaign(false);saveGame(true);loadingStage('Preparing villagers and interface…',48);renderTabs();renderUI();await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));loadingStage('Building terrain and starting graphics…',75);await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));try{const started=await tryGPU(true);if(!started){loadingStage('Starting compatibility graphics…',95);const next=makeSoftware();try{primeRenderer(next);switchRenderer(next)}catch(e){next.surface?.remove();throw e}if(!new URLSearchParams(location.search).has('cpu'))showRenderNotice('Compatibility graphics · click FPS for details')}loadingStage('Your settlement is ready',100)}catch(e){console.error(e);$('fatal').style.display='block';$('fatalText').textContent=e.message;return}last=performance.now();requestAnimationFrame(frame);if(document.hidden)visibilityChanged();S.tutorialIntroduced=true;if(shouldShowOfflineRecap(returnReport))window.openLifeReturn();else if(!S.progression.guideWelcome&&!S.progression.tutorialDismissed&&S.day===1&&S.elapsed<1&&!S.harvest)tutorialWelcome()};
+async function boot(){loadingStage('Reading your saved settlement…',18);await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));await cloudBoot();if(!cloudCanPlay()||loadingReplacementSave){cloudLockedUI();return}document.body.removeAttribute('data-account-pending');$('accountGate').hidden=true;initPlayerControls();migrateRedstonePorts();syncNetherPortalLinks();constructionBook();migrateAutomaticBuilders();for(const w of S.workers)migrateGuardBackup(w);$('toast').hidden=true;$('toast').textContent='';S.diagnosticLog=Array.isArray(S.diagnosticLog)?S.diagnosticLog.slice(-300):[];migrateMayorSigns();worldBounds();lockdownMainState();migrateIronGolems();if(S.townPosition)home();for(let w of S.workers){cancelHerd(w);clearLeisure(w);delete w.idleUntil;delete w.buildLastMove;delete w.dropChoice;delete w.dropRetry}hd=qualityMode!=='Low';$('quality').textContent=graphicsLabel();syncHousing();syncJobs();governance();S.workers.forEach(w=>{ensureIdentity(w);clearWorkerRoute(w);delete w.jobFailures;delete w.jobRetryAt;delete w.waitReason;delete w.idleGoal;delete w.idleUntil;delete w.buildApproach;delete w.buildRouteRevision});if(S.trader)ensureIdentity(S.trader);migrateClearing();lifeInit();riverStoryState();villageMineStory();queueRiverSurvey();let returnReport=settleOffline();reconcileBlockshireCampaign(false);saveGame(true);loadingStage('Preparing villagers and interface…',48);renderTabs();renderUI();await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));loadingStage('Building terrain and starting graphics…',75);await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));try{const started=await tryGPU(true);if(!started){loadingStage('Starting compatibility graphics…',95);const next=makeSoftware();try{primeRenderer(next);switchRenderer(next)}catch(e){next.surface?.remove();throw e}if(!new URLSearchParams(location.search).has('cpu'))showRenderNotice('Compatibility graphics · click FPS for details')}loadingStage('Your settlement is ready',100)}catch(e){console.error(e);$('fatal').style.display='block';$('fatalText').textContent=e.message;return}last=performance.now();installCloudWatch();requestAnimationFrame(frame);if(document.hidden)visibilityChanged();S.tutorialIntroduced=true;if(shouldShowOfflineRecap(returnReport))window.openLifeReturn();else if(!S.progression.guideWelcome&&!S.progression.tutorialDismissed&&S.day===1&&S.elapsed<1&&!S.harvest)tutorialWelcome()};
 const CONSTRUCTION_RANK_PREMIUM=[0,.05,.10,.16,.22,.28];
 function constructionSubject(type){return specs[type]?.cat!=='Roads'&&!['wall','gate','redwire','redlamp','lever','daylightsensor','redbutton','pressureplate','repeater','piston','stickypiston','pistonblock','pistonpanel','spiketrap','civic','hall','townmove'].includes(type)}
 let constructionCentersCache=null;
@@ -16044,4 +16416,10 @@ function workerDiagnosticSummary(groups){
 window.openDiagnostics=()=>modal('<div class="eyebrow">Support & troubleshooting</div><h1>Diagnostics</h1><div class="game-metrics"><div><small>FPS</small><b>'+perfFPS+'</b></div></div><p class="muted">Showing confirmed worker issues in this realm. Download diagnostics for detailed route traces.</p>'+workerDiagnosticSummary(workerDiagnosticGroups())+menuRow('≡','Game logs','Filter worker, pathfinding, quest, mayor and error events','openDebugLogs()')+menuRow('▣','Graphics & performance','Renderer, GPU and performance information','showGraphicsInfo()')+menuRow('♟','Worker status','See live job and access information','openWorkerDiagnostics()')+menuRow('↓','Download diagnostics','Export a JSON report for troubleshooting','exportDebugLogs()')+menuRow('▤','Copy diagnostics','Copy the full report to your clipboard','copyDebugLogs()')+'<button onclick="gameMenu()">‹ Settings</button>');
 window.openWorkerDiagnostics=()=>modal('<h1>Worker diagnostics</h1>'+workers().map(w=>'<div class="life-card"><b>'+escapeText(w.name)+' · '+escapeText(professionLabel(w.role))+'</b>'+workerTaskHtml(w)+'<button onclick="openWorkerHelp('+w.id+')">Inspect job</button></div>').join('')+'<button onclick="openDiagnostics()">‹ Diagnostics</button>');
 
+$('accountGateGoogle').onclick=()=>window.cloudSignIn();
+$('accountGateRetry').onclick=()=>location.reload();
+$('accountGateSwitch').onclick=()=>window.cloudSwitchDevice();
+$('accountGateCancel').onclick=()=>window.cloudCancelDevice();
+$('accountGateSignOut').onclick=()=>window.cloudSignOut();
+$('accountGateExport').onclick=()=>window.cloudExportUnsynced();
 window.blockshireDiagnostics=()=>({engine:renderer?.name,backgroundEnabled,backgroundMode,backgroundDebt:0,backgroundSkippedSeconds,backgroundSimulatedSeconds,rank:tier(),populationCap:populationCap(),gpuInfo,gpuErrors:gpuErrors.map(e=>({...e})),quality:qualityMode,fps:perfFPS,frameWorkMs:perfMS,framePhases:frameSummary(),framePhaseLast:{...frameProfile},geometryProfile:{totals:geometryTotals,recent:geometrySamples},pathfinding:{...routeMetrics,scope:'since-load-or-clear',recentUnsuccessfulProbes:recentRouteProbes.map(p=>({...p,from:{...p.from},to:{...p.to}}))},workerActivity:workerDiagnosticGroups(),renderStats:renderer?.stats?.(),frames:frameCount,realm:R(),day:S.day,time:S.time,lighting:worldLighting(),elapsed:S.elapsed,resources:{...S.r},storage:{used:storageUsed(),capacity:storageCapacity(),pending:{...S.storageOverflow}},workers:S.workers.map(w=>({...w})),buildings:S.buildings.map(b=>({...b})),owned:[...S.owned[R()]],events:S.events.map(e=>({...e})),depleted:{...S.depleted},trader:S.trader?{...S.trader}:null,nextMerchant:S.nextMerchant,nextEvent:S.nextEvent,mode,regional:regionalWorld()});boot().catch(e=>{console.error('Blockshire startup failed',e);debugLog('error','Startup failed',{message:String(e?.message||e)});loadingStage('Unable to start your settlement',100);$('fatal').style.display='block';$('fatalText').textContent=String(e?.message||e);});
