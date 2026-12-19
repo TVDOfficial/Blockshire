@@ -2521,6 +2521,40 @@ function builderApproachFree(w,b,p,peers){
   return !spot||dist2(spot,p)>=BUILD_CREW_SPACING
  })
 }
+// Escape only an isolated civilian, not a reachable villager with a blocked job.
+const builderRescueChecks=new WeakMap();
+function safeBuilderRescue(w,b,peers){
+ const clear=()=>{builderRescueChecks.delete(w);return false};
+ if(R()!=='Overworld'||w.realm!==R()||w.hp<=0||isChild(w)||nightHours()||
+  w.sleepState||w.regionalDuty||w.huntOrder||w.clearOrder||w.manualOrder||w.boatTrip||w.ferryOrder||autoFerries.has(w)||
+  w.insideMineId||w.mineEntry||w.insideMayorHall||w.transport||carryingAssemblyKit(w)||
+  ['Guard','Archer','Mayor'].includes(w.primaryRole||w.role)||activeHostiles('Overworld')||townThreatType()||
+  buildings().some(c=>c.hp>0&&c.fire>0)||S.elapsed-(w.civicRescueAt??-Infinity)<DAY_SECONDS||
+  !walkable(w.x,w.z)||wet(w.x,w.z)||bridgeAt(w.x,w.z))return clear();
+ let proof=builderRescueChecks.get(w);
+ if(!proof||proof.world!==S||proof.site!==b.id||proof.rev!==navRevision||dist2(w,proof)>.35){
+  proof={world:S,site:b.id,rev:navRevision,x:w.x,z:w.z,since:S.elapsed,checks:0};builderRescueChecks.set(w,proof)
+ }
+ proof.checks++;
+ if(proof.checks<3||S.elapsed-Math.max(proof.since,w.movedAt??-Infinity)<CIVIC_RESCUE_WAIT)return false;
+ const hall=globalCivic();if(!hall||!complete(hall))return clear();
+ const points=hallStorageApproaches().filter(p=>own(p.x,p.z)&&!wet(p.x,p.z)&&!bridgeAt(p.x,p.z)&&walkable(p.x,p.z)&&
+  workers().every(other=>other===w||other.hp<=0||dist2(other,p)>.58));
+ const entrance=points.find(p=>dist2(w,p)>=8&&dist2(w,p)<SETTLEMENT_MAX_ROUTE_RADIUS-2);
+ if(!entrance)return clear();
+ let ticket=requestLandRoute(w,entrance,SETTLEMENT_MAX_ROUTE_RADIUS);
+ if(!ticket?.done||ticket.result)return false; // Pending and partial are not proof of isolation.
+ const target=builderApproaches(entrance,b).find(p=>builderApproachFree(w,b,p,peers));
+ if(!target)return clear(); // Moving town-side won't make a blocked frontage buildable.
+ ticket=requestLandRoute(entrance,target,SETTLEMENT_MAX_ROUTE_RADIUS);
+ if(!ticket?.done||!ticket.result?.final||dist2(ticket.result.route.at(-1)||entrance,target)>=.22)return false;
+ const origin={x:w.x,z:w.z};w.x=entrance.x;w.z=entrance.z;w.lastSafeLand={x:w.x,z:w.z,realm:R()};w.civicRescueAt=S.elapsed;
+ builderRescueChecks.delete(w);builderSearches.delete(w);delete w.buildProbe;delete w.buildRetryAt;
+ w.buildApproach=target;w.buildLastMove=S.elapsed;w.buildRouteRevision=navRevision;clearWorkerRoute(w);
+ w.route=ticket.result.route.map(p=>({...p}));w.routeKey=routeKeyFor(target);w.waitReason='Returned to Town Hall · resuming '+specs[b.type].name;
+ debugLog('navigation','Stranded Builder returned to civic entrance',{worker:w.id,building:b.id,from:origin,to:{x:w.x,z:w.z}},'civic-builder-'+w.id,DAY_SECONDS);
+ log(w.name+' returned to Town Hall after repeated blocked routes. The same work order is still assigned.');saveGame(true);return true
+}
 function builderTick(w,dt){
  if(!workingBuilder(w)){clearBuildJob(w);return}
  // A backup waiting for a verified next tile must not take an arbitrary crew slot.
@@ -2544,15 +2578,15 @@ function builderTick(w,dt){
  if(w.buildRouteRevision!==navRevision||!w.buildProbe){w.buildApproach=null;w.buildRouteRevision=navRevision;w.buildProbe={points:builderApproaches(w,b),index:0};builderSearches.delete(w);w.buildRetryAt=0;clearWorkerRoute(w)}
  if(S.elapsed<(w.buildRetryAt||0)){w.waitReason='Finding access to '+specs[b.type].name;return}
  let probe=w.buildProbe,route=null,p=null,task=builderSearches.get(w);
- while(!task&&probe.index<probe.points.length){p=probe.points[probe.index++];if(!builderApproachFree(w,b,p,peers))continue;task={p,request:null,start:{x:w.x,z:w.z},revision:navRevision};builderSearches.set(w,task)}
+ while(!task&&probe.index<probe.points.length){p=probe.points[probe.index++];if(!builderApproachFree(w,b,p,peers))continue;task={p,request:null,wide:false,start:{x:w.x,z:w.z},revision:navRevision};builderSearches.set(w,task)}
  if(task&&!builderApproachFree(w,b,task.p,peers)){builderSearches.delete(w);task=null}
- if(task){p=task.p;if(!task.request)task.request=requestLandRoute(w,p);if(!task.request||!task.request.done){w.waitReason='Finding access to '+specs[b.type].name;return}builderSearches.delete(w);let res=task.request.result;if(res&&(!res.final||dist2(res.route.at(-1)||task.start,p)<.22)){route=res.route.map(q=>({...q}));w.routePartial=!res.final}else if(harbors().length>=2){w.buildApproach=p;delete w.buildProbe;w.routeKey=null;w.route=[];w.buildLastMove=S.elapsed;return}}
+ if(task){p=task.p;if(!task.request)task.request=requestLandRoute(w,p,task.wide?SETTLEMENT_MAX_ROUTE_RADIUS:false);if(!task.request||!task.request.done){w.waitReason='Finding access to '+specs[b.type].name;return}let res=task.request.result;if(!res&&!task.wide){task.wide=true;task.request=null;w.waitReason='Checking a longer route to '+specs[b.type].name;return}builderSearches.delete(w);if(res&&(!res.final||dist2(res.route.at(-1)||task.start,p)<.22)){route=res.route.map(q=>({...q}));w.routePartial=!res.final}else if(harbors().length>=2){w.buildApproach=p;delete w.buildProbe;w.routeKey=null;w.route=[];w.buildLastMove=S.elapsed;return}}
  if(route!==null){w.buildApproach=p;delete w.buildProbe;w.buildLastMove=S.elapsed;w.route=route;w.routeKey=routeKeyFor(p);w.routeRetry=S.elapsed+1.4}
- else {if(probe.index>=probe.points.length){w.buildFailures[b.id]=S.elapsed+8;clearBuildJob(w);debugLog('construction','Construction access blocked',{worker:w.id,building:b.id,type:b.type},'build-blocked-'+w.id,5);w.waitReason='Construction blocked · clear '+(BUILDER_FRONT_TYPES.has(b.type)?'the front of ':'access to ')+specs[b.type].name}else{w.buildRetryAt=S.elapsed+.30;w.waitReason='Finding access to '+specs[b.type].name}return}
+ else {if(probe.index>=probe.points.length){if(probe.points.length&&safeBuilderRescue(w,b,peers))return;w.buildFailures[b.id]=S.elapsed+8;clearBuildJob(w);debugLog('construction','Construction access blocked',{worker:w.id,building:b.id,type:b.type},'build-blocked-'+w.id,5);w.waitReason='Construction blocked · clear '+(BUILDER_FRONT_TYPES.has(b.type)?'the front of ':'access to ')+specs[b.type].name}else{w.buildRetryAt=S.elapsed+.30;w.waitReason='Finding access to '+specs[b.type].name}return}
  }
- let bx=w.x,bz=w.z,arrived=walk(w,w.buildApproach,dt);if(Math.hypot(w.x-bx,w.z-bz)>.002)w.buildLastMove=S.elapsed;w.buildLastMove??=S.elapsed;if(!arrived||dist2(w,w.buildApproach)>.36||BUILDER_FRONT_TYPES.has(b.type)&&!builderAtFront(b,w,.14)){if(w.route===null||S.elapsed-w.buildLastMove>8){w.buildFailures[b.id]=S.elapsed+5;clearBuildJob(w);w.waitReason='Rechecking construction access';return}w.waitReason=carryingAssemblyKit(w)?'Carrying components to '+specs[b.type].name:'Walking to '+specs[b.type].name;return}
+ let bx=w.x,bz=w.z,arrived=walk(w,w.buildApproach,dt);if(Math.hypot(w.x-bx,w.z-bz)>.002)w.buildLastMove=S.elapsed;w.buildLastMove??=S.elapsed;if(!arrived||dist2(w,w.buildApproach)>.36||BUILDER_FRONT_TYPES.has(b.type)&&!builderAtFront(b,w,.14)){if(w.route===null||S.elapsed-w.buildLastMove>8){if(safeBuilderRescue(w,b,peers))return;w.buildFailures[b.id]=S.elapsed+5;clearBuildJob(w);w.waitReason='Rechecking construction access';return}w.waitReason=carryingAssemblyKit(w)?'Carrying components to '+specs[b.type].name:'Walking to '+specs[b.type].name;return}
  if(deliverAssemblyKit(w,b))return;
- w.workingAt=S.elapsed;worldSound('hammer',w,.55);w.angle=Math.atan2(b.x-w.x,b.z-w.z);w.waitReason='Building '+specs[b.type].name;
+ builderRescueChecks.delete(w);w.workingAt=S.elapsed;worldSound('hammer',w,.55);w.angle=Math.atan2(b.x-w.x,b.z-w.z);w.waitReason='Building '+specs[b.type].name;
  if(b.progress<1){
   let old=Math.floor(b.progress*12);b.progress=Math.min(1,b.progress+dt/constructionTime(b.type));
   if(Math.floor(b.progress*12)!==old)objectsDirty=true;
