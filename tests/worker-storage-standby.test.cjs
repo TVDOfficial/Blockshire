@@ -27,7 +27,9 @@ async function launch(t){
   speed=0;closeModal();S.time=12;S.elapsed=15;S.buildings=[];S.events=[];S.roads=[];
   S.progression.tutorialStone=null;
   for(const node of makeNodes('Overworld'))permanentlyClear(node);
-  S.discoveries=[];S.storageMaterialLimits={stone:8};S.r.stone=8;S.r.ore=0;S.r.redstone=0;
+  S.discoveries=[];
+  // A mine only stops when none of its materials has room.
+  S.storageMaterialLimits={stone:8,ore:5,redstone:5};S.r.stone=8;S.r.ore=5;S.r.redstone=5;
   S.workers=[{...newWorker(),name:'Freya',x:7,z:6,role:'Fisher',primaryRole:'Fisher',backupRole:'Miner',backupSiteId:900,backupManual:true,workplaceId:null}];
   S.buildings=[{type:'mine',id:900,x:-4,z:3,realm:'Overworld',level:1,progress:1,hp:100,rotation:0}];
   navRevision++;objectsDirty=true
@@ -57,7 +59,7 @@ test('Blocked Fisher with a full Miner backup safely walks to town and resumes w
 test('Physical capacity recommends new storage, and an obstructed centre never teleports the worker',{timeout:50000},async t=>{
  const {page,errors}=await launch(t);
  const start=await page.evaluate(()=>{
-  delete S.storageMaterialLimits.stone;S.r.stone=storageAutoCap('stone');
+  S.storageMaterialLimits={};for(const k of ['stone','ore','redstone'])S.r[k]=storageAutoCap(k);
   const w=S.workers[0];
   for(const [i,[x,z]] of WORK_STANDBY_OFFSETS.entries()){
    S.buildings.push({type:'house',id:920+i,x,z,realm:'Overworld',level:1,progress:1,hp:0})
