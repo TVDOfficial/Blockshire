@@ -48,9 +48,15 @@ async function villageFixture(p,existing=0){
  },existing)
 }
 async function proclaim(p,mobile){
+ const act=l=>mobile?l.tap():l.click();
  await p.evaluate(()=>window.openStoryQuest('village'));
- const b=p.locator('#dialog').getByRole('button',{name:'Proclaim Village',exact:true});
- if(mobile)await b.tap();else await b.click()
+ await act(p.locator('#dialog').getByRole('button',{name:'Show me where',exact:true}));
+ assert.equal(await p.evaluate(()=>kingdomState().rank),0);
+ await act(p.getByRole('button',{name:'Build',exact:true}));
+ await act(p.locator('button.build-shortcut').filter({hasText:'Town Hall'}));
+ const proclaim=p.locator('#selection [onclick="proclaimRank()"]:visible').first();
+ await proclaim.and(p.locator('.tutorial-target')).waitFor();
+ await act(proclaim)
 }
 const action=(p)=>p.locator('#questGuide .quest-go');
 for(const mobile of [false,true])test('Normal Mine order, Builder and River handoff on '+(mobile?'touch':'desktop'),async t=>{
