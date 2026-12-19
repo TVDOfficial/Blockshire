@@ -58,7 +58,7 @@ test('all Mine rotations use either door shoulder, not a rear slope or a blocked
   const move=S.buildings[0],results=[];
   for(let r=0;r<4;r++){
    const dx=Math.round(Math.sin(r*Math.PI/2)),dz=Math.round(Math.cos(r*Math.PI/2)),site={...dest,type:'mine',rotation:r};
-   const rear={x:Math.round(dest.x-1.45*dx),z:Math.round(dest.z-1.45*dz)};
+   const rear={x:Math.round(dest.x-2.59*dx),z:Math.round(dest.z-2.59*dz)};
    const key=R()+':'+rear.x+','+rear.z,base=S.terrainEdits[key];S.terrainEdits[key]=2.5;
    const stand=buildingEntrance(site,.68),x=Math.round(stand.x),z=Math.round(stand.z);
    const walls=[0,-1,1].map((k,i)=>({id:500+i,type:'wall',realm:R(),x:x+dz*k,z:z-dx*k,hp:100,progress:1,rotation:0}));
@@ -87,7 +87,7 @@ for(const phone of [false,true])test('Move Mine validates the actual north appro
  if(phone)await move.tap();else await move.click();
  await p.evaluate(({dest,phone})=>{
   const r=2,site={...dest,type:'mine',rotation:r},stand=buildingEntrance(site,.68),x=Math.round(stand.x),z=Math.round(stand.z);
-  S.terrainEdits[R()+':'+Math.round(dest.x)+','+Math.round(dest.z+1.45)]=2.5;
+  S.terrainEdits[R()+':'+Math.round(dest.x)+','+Math.round(dest.z+2.59)]=2.5;
   for(const d of [-1,0,1])S.buildings.push({id:520+d,type:'wall',realm:R(),x:x+d,z,hp:100,progress:1,rotation:0});
   rotation=r;hover={...dest,rawX:dest.x,rawZ:dest.z};target=[dest.x,ground(Math.round(dest.x),Math.round(dest.z)),dest.z];distance=15;az=Math.PI;el=.9;
   navRevision++;overlayKey='';touchBuildStatusKey='';updatePlacementControls();drawPlacementOverlay();renderTouchPlacement();
@@ -112,7 +112,7 @@ for(const phone of [false,true])test('Move Mine validates the actual north appro
   A.equal(hit.target,'view');A.deepEqual(hit.site,dest);await p.mouse.click(hit.x,hit.y)
  }
  const after=await p.evaluate(({id,dest})=>{
-  const b=S.buildings.find(q=>q.id===id),terrain=ground(Math.round(dest.x),Math.round(dest.z+1.45)),stock=S.r.stone;
+  const b=S.buildings.find(q=>q.id===id),terrain=ground(Math.round(dest.x),Math.round(dest.z+2.59)),stock=S.r.stone;
   if(b.relocating)finishBuilding(b);
   const worker={x:dest.x-2,z:dest.z-4,id:8,role:'Miner'},seat=mineAccess(worker,b);
   selectBuilding(id);
@@ -256,4 +256,55 @@ test('attached mines share rendered stonework but stay separate sites, levels an
   return S.workers.every((w,i)=>w.insideMineId===991+i)
  },{}, {timeout:20000});
  A.deepEqual(errors,[]);A.deepEqual(missing,[]);
+});
+
+test('mine fronts preview one short flight in any rotation and show exact ground repair for large drops',{timeout:65000},async t=>{
+ const {page:p,errors}=await boot(t,real,{viewport:{width:1280,height:800}});
+ const result=await p.evaluate(()=>{
+  speed=0;closeModal();S.time=11;S.events=[];S.roads=[];S.terrainEdits={};S.progression.chapter=2;
+  S.owned.Overworld=['0,0','-1,0','1,0','0,1','0,-1'];worldBounds();
+  for(const n of makeNodes(R()))if(n.type!=='animals')permanentlyClear(n);
+  S.buildings=[];S.r.wood=300;S.r.stone=300;
+  const base={id:995,type:'mine',x:-5.5,z:1.5,realm:R(),rotation:0,hp:100,level:1,progress:1,mineEntranceVersion:1};
+  const samples=[];
+  for(let rotation=0;rotation<4;rotation++){
+   const b={...base,rotation},x=b.x,z=b.z;
+   const testEdits=(height,scope=b)=>{S.terrainEdits={};if(height){const rear=fieldWorldPoint(scope,0,-1.45);S.terrainEdits[R()+':'+Math.round(rear.x)+','+Math.round(rear.z)]=height}navRevision++};
+   testEdits(0);
+   const flat=mineEntranceLanes(b),flatMesh=batches(()=>modelBuilding(b));
+   testEdits(.5);
+   const stairs=mineEntranceLanes(b),slopedMesh=batches(()=>modelBuilding(b));
+   const virtualSurface=batches(()=>drawMineStairs(b));
+   const ok=canBuild('mine',x,z,null,null,rotation);
+   S.buildings=[b];navRevision++;
+   const low=fieldWorldPoint(b,0,2.98),high=fieldWorldPoint(b,0,2.05);
+   const heights=[playerHeight(low.x,low.z),playerHeight(high.x,high.z)];
+   S.buildings=[];testEdits(2.5);
+   const denied=canBuild('mine',x,z,null,null,rotation),issue=minePlacementIssue(b,denied,null,rotation);
+   const center=fieldWorldPoint(b,0,2.68),last=mineEntranceLanes(b);
+   samples.push({flatLanes:flat.candidates.length,flatStairs:flat.stairs.length,realLanes:stairs.candidates.length,visibleStairs:virtualSurface.length,
+    extraMesh:slopedMesh.length-flatMesh.length,ok,heights,denied,issue,exact:[Math.round(center.x),Math.round(center.z)],blockedLanes:last.candidates.length})
+  }
+  S.terrainEdits={};const left={...base,x:-5.5},right={...base,id:996,x:-1.5};
+  for(const b of [left,right]){const q=fieldWorldPoint(b,0,-1.45);S.terrainEdits[R()+':'+Math.round(q.x)+','+Math.round(q.z)]=.5;}
+  S.buildings=[left,right];navRevision++;
+  const people=[left,right].map((site,i)=>({...newWorker(i),x:site.x,z:site.z+4.28,role:'Miner',primaryRole:'Miner',workplaceId:site.id}));
+  S.workers=people;for(const k of ['wood','stone','ore','redstone'])S.r[k]=0;
+  // Start the first worker off-center. Its live path still has to reach
+  // the real lower front before its stair ascent/entry animation begins.
+  people[0].x-=.63;
+  return samples
+ });
+ for(const s of result){
+  A.equal(s.flatLanes,3);A.equal(s.flatStairs,0);A.equal(s.realLanes,3);
+  A.ok(s.visibleStairs>0&&s.extraMesh>0);A.equal(s.ok,'');
+  A.ok(s.heights[0]>0&&s.heights[1]>s.heights[0]&&s.heights[1]<=.56,JSON.stringify(s));
+  A.match(s.denied,/Level or build up the ground in front/);A.equal(s.blockedLanes,0);
+  A.deepEqual([s.issue.tile.x,s.issue.tile.z],s.exact);A.match(s.issue.text,/X .*Z /)
+ }
+ await p.waitForFunction(()=>{
+  for(let i=0;i<4;i++){S.elapsed+=.055;for(const w of S.workers)if(!w.insideMineId)workerTick(w,.055)}
+  return S.workers.every((w,i)=>w.insideMineId===995+i)
+ },{}, {timeout:24000});
+ A.deepEqual(errors,[]);
 });

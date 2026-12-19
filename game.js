@@ -211,13 +211,24 @@ function entranceStandingClear(p,ignore=null,ignoreCamp=false){
   !(o.buildingId!=null&&OPEN_DOOR_TILES.has(o.buildingType))&&
   Math.abs(p.x-o.x)<o.rx+r&&Math.abs(p.z-o.z)<o.rz+r)
 }
+const MINE_FRONT_INNER=1.79,MINE_FRONT_OUTER=3.04,MINE_MAX_STAIR_RISE=1.05;
+const MINE_GRADE_REASON='Level or build up the ground in front of the Mine entrance';
+function mineFrontHeight(p){
+ return roadStepHeight(p.x,p.z)??(bridgeAt(p.x,p.z)?bridgeDeckHeight(p.x,p.z):ground(Math.round(p.x),Math.round(p.z)));
+}
+function mineStairTread(stair,front){
+ const t=clamp((MINE_FRONT_OUTER-front)/(MINE_FRONT_OUTER-MINE_FRONT_INNER),0,.99999);
+ const f=(Math.floor(t*stair.steps)+1)/stair.steps;
+ return stair.bottom+(stair.top-stair.bottom)*f
+}
 // The Mine is wider than a cottage door. Its visible mouth (local +Z)
 // can be entered from either shoulder, not only the centre standing point.
 function mineEntranceLanes(mine,ignore=mine,obstacle=null,ignoreCamp=false){
  const yaw=(mine.rotation||0)*Math.PI/2,dx=Math.round(Math.sin(yaw)),dz=Math.round(Math.cos(yaw));
- const reach=specs.mine.size/2+.68,candidates=[],failures=[];
+ const reach=specs.mine.size/2+.68,candidates=[],failures=[],stairs=[],floor=foundationHeight(mine.x,mine.z,specs.mine.size)+.055;
  const clear=p=>entranceStandingClear(p,ignore,ignoreCamp)&&(!obstacle||!doorPointInside(obstacle,p,ACTOR_RADIUS));
- for(const lane of [0,-.85,.85]){
+ for(const lane of [0,-.77,.77]){
+  const lateral=lane===0?[-.385,.385]:lane<0?[-1.015,-.385]:[.385,1.015];
   const p={x:mine.x+dx*reach+dz*lane,z:mine.z+dz*reach-dx*lane};
   const tile={x:Math.round(p.x),z:Math.round(p.z)};
   if(!inside(tile.x,tile.z)||!own(tile.x,tile.z)){
@@ -227,16 +238,34 @@ function mineEntranceLanes(mine,ignore=mine,obstacle=null,ignoreCamp=false){
    const wetTile=[-ACTOR_RADIUS,ACTOR_RADIUS].flatMap(x=>[-ACTOR_RADIUS,ACTOR_RADIUS].map(z=>({x:Math.round(p.x+x),z:Math.round(p.z+z)}))).find(t=>wet(t.x,t.z)&&!bridgeAt(t.x,t.z));
    failures.push({tile:wetTile||tile,reason:wetTile?'The Mine needs a dry entrance or a bridge in front':'Clear a path in front of the Mine entrance'});continue
   }
-  // Check the walkable apron in front, not the hill behind the shaft.
-  const step=ground(tile.x,tile.z);
-  const exits=[[dx,dz],[dz,-dx],[-dz,dx]].map(([x,z])=>({x:tile.x+x,z:tile.z+z})).filter(t=>inside(t.x,t.z)&&own(t.x,t.z)&&clear(t));
-  if(!exits.some(t=>Math.abs(ground(t.x,t.z)-step)<=1.05||bridgeAt(t.x,t.z)||bridgeAt(tile.x,tile.z))){
-   failures.push({tile:exits[0]||tile,reason:exits.length?'Level the steep approach in front of the Mine entrance':'Leave a walkable tile beside or in front of the Mine entrance'});continue
+  const step=mineFrontHeight(p),rise=floor-step;
+  let stair=null;
+  if(Math.abs(rise)>.085){
+   // This is one short flight, not a free terrain edit or a second bridge.
+   const plan={lo:lateral[0],hi:lateral[1],bottom:step,top:floor,steps:Math.ceil(Math.abs(rise)/.25)};
+   const apron=fieldWorldPoint(mine,lane,MINE_FRONT_OUTER);
+   const outer={x:Math.round(apron.x),z:Math.round(apron.z)};
+   let blocker=!inside(outer.x,outer.z)||!own(outer.x,outer.z)||!clear(apron)||Math.abs(mineFrontHeight(apron)-step)>.27?outer:null;
+   for(const front of [2.28,2.51,2.76,3.02])for(const across of [lane,...lateral.map(x=>x*.98)]){
+    if(blocker)break;
+    const q=fieldWorldPoint(mine,across,front),at={x:Math.round(q.x),z:Math.round(q.z)};
+    if(wet(at.x,at.z)||mineFrontHeight(q)>mineStairTread(plan,front)+.09)blocker=at;
+   }
+   if(Math.abs(rise)>MINE_MAX_STAIR_RISE||blocker){failures.push({tile:Math.abs(rise)>MINE_MAX_STAIR_RISE?tile:blocker,reason:MINE_GRADE_REASON});continue}
+   stair=plan
   }
-  candidates.push(p)
+  // The standing tile also needs a real route off the apron.
+  const exits=[[dx,dz],[dz,-dx],[-dz,dx]].map(([x,z])=>({x:tile.x+x,z:tile.z+z})).filter(t=>inside(t.x,t.z)&&own(t.x,t.z)&&clear(t));
+  if(!exits.some(t=>Math.abs(mineFrontHeight(t)-step)<=1.05||bridgeAt(t.x,t.z)||bridgeAt(tile.x,tile.z))){
+   failures.push({tile:exits[0]||tile,reason:exits.length?MINE_GRADE_REASON:'Leave a walkable tile beside or in front of the Mine entrance'});continue
+  }
+  candidates.push(p);
+  if(stair)stairs.push(stair);
  }
- return {candidates,failure:failures[0]||null}
+ const gradeFailure=failures.find(f=>f.reason===MINE_GRADE_REASON)||null;
+ return {candidates,stairs,failure:gradeFailure||failures[0]||null,gradeFailure}
 }
+
 function minePlacementIssue(p,err,ignore,orientation){
  if(!err)return null;
  const mine={type:'mine',...p,rotation:orientation},cells=footprintCells(p.x,p.z,specs.mine.size);
@@ -257,7 +286,7 @@ function minePlacementIssue(p,err,ignore,orientation){
    if(!blocked.candidates.length){tile=blocked.failure?.tile;break}
   }
  }else {
-  const failure=mineEntranceLanes(mine,ignore).failure;
+  const check=mineEntranceLanes(mine,ignore),failure=err===MINE_GRADE_REASON?check.gradeFailure:check.failure;
   if(failure?.reason===err)tile=failure.tile
  }
  return tile?{tile,text:err+' · X '+tile.x+' · Z '+tile.z}:null
@@ -2410,8 +2439,8 @@ function mineAccess(w,b){
  let p=w.mineApproach;
  if(p&&w.mineApproachBuilding===b.id&&w.mineApproachRevision===navRevision&&walkable(p.x,p.z))return p;
  if(S.elapsed<(w.mineRetry||0)&&w.mineApproachBuilding===b.id&&w.mineApproachRevision===navRevision)return null;
- const lanes=mineEntranceLanes(b).candidates,a=(b.rotation||0)*Math.PI/2,dx=Math.round(Math.sin(a)),dz=Math.round(Math.cos(a)),q=specs.mine.size/2+.68;
- const legacy=b.mineEntranceVersion===1?[]:[0,-.5,.5,-1,1].map(k=>({x:b.x+dx*q+dz*k,z:b.z+dz*q-dx*k}));
+ const landing=mineEntranceLanes(b),lanes=landing.candidates,a=(b.rotation||0)*Math.PI/2,dx=Math.round(Math.sin(a)),dz=Math.round(Math.cos(a)),q=specs.mine.size/2+.68;
+ const legacy=b.mineEntranceVersion===1||landing.gradeFailure?[]:[0,-.5,.5,-1,1].map(k=>({x:b.x+dx*q+dz*k,z:b.z+dz*q-dx*k}));
  p=[...lanes,...legacy].find(q=>walkable(q.x,q.z)&&exactRoute(w,q)!==null)||null;
  w.mineApproach=p;w.mineApproachBuilding=b.id;w.mineApproachRevision=navRevision;w.mineRetry=S.elapsed+2;clearWorkerRoute(w);return p
 }
@@ -2456,7 +2485,12 @@ function mineWorker(w,dt){let b=assignedWorkplace(w);if(!b){leaveMine(w);idleWan
 }
 function haulWorker(w,dt){let b=assignedWorkplace(w);if(!b){idleWander(w,dt,'Needs a level 2 mine');return}let c=mineCart(b);if(c.state==='ready'&&!mineCartCanUnload(b)){w.waitReason='Minecart waiting for storage space';return}w.waitReason=c.state==='ready'?'Collecting minecart':'Waiting for minecart';if(!approachMine(w,b,dt))return;if(c.state==='ready')takeMineCart(w,b)}
 function mineWorkerActions(b){let staff=[...mineStaff(b,'Miner'),...mineStaff(b,'Hauler')];return staff.map(w=>'<button class="mine-assign" onclick="inspectWorker('+w.id+')">Manage '+escapeText(w.name)+'</button>').join('')}
-function mineInspector(b){let miners=mineStaff(b,'Miner'),haulers=mineStaff(b,'Hauler'),inside=miners.filter(w=>w.insideMineId===b.id),list=staff=>staff.length?staff.map(w=>'<button class="mine-worker" onclick="inspectWorker('+w.id+')"><b>'+escapeText(w.name)+'</b><small>'+escapeText(workerStatus(w))+' ›</small></button>').join(''):'<p class="muted">No workers assigned</p>';let lv=levelOf(b),c=lv>=2?mineCart(b):null,load=loadCount(mineLoad(b));let deep=b.realm==='Overworld'?'<div class="upgrade-box"><b>Deep Mining</b><p class="muted">'+(lv<2?'Level 2 opens iron seams.':lv<3?'Iron is loaded into the minecart. Level 3 opens the deep shaft.':'Rare diamond seams need iron pickaxes; diamonds are delivered by cart.')+'</p>'+(b.ironPickaxes?'<p class="good">Iron pickaxes equipped</p>':mineCanOutfit(b)?'<button '+(can(MINE_PICKAXE_COST)?'':'disabled ')+'onclick="fitMinePickaxes('+b.id+')">Fit iron pickaxes · '+costText(MINE_PICKAXE_COST)+'</button>':'')+' <button onclick="openDeepMining('+b.id+')">Prospecting quest</button></div>':'';return deep+'<div class="upgrade-box"><b>Miners · '+workplaceStaff(b,'Miner').length+'/'+jobSlots(b,lv,'Miner')+'</b><p class="muted">'+inside.length+' underground · '+(miners.length-inside.length)+' outside</p>'+(lv<3?'<p class="muted">Next level: '+jobSlots(b,lv+1,'Miner')+' Miner positions. Another completed Mine adds '+jobSlots(b,1,'Miner')+' more.</p>':'')+list(miners)+(c?'<b>Haulers · '+workplaceStaff(b,'Hauler').length+'/'+jobSlots(b,lv,'Hauler')+'</b>'+list(haulers)+'<p>Minecart · '+({underground:'Filling',rising:'On its way up',ready:'Ready for collection',descending:'Returning underground'}[c.state]||c.state)+'</p><div class="meter"><i style="width:'+Math.min(100,load/mineCapacity(b)*100)+'%"></i></div><p class="muted">'+load+' / '+mineCapacity(b)+' items · '+(load?costText(mineLoad(b)):'Empty')+'</p><p class="muted">'+(haulers.length?'Haulers deliver cart loads to storage.':'No hauler assigned: a miner will collect the full cart.')+'</p>':'<p class="muted">Miners bring each load to storage. Upgrade to level 2 for a minecart and Hauler jobs.</p>')+workplaceAppointmentControls(b)+'</div>'}
+function mineEntranceNote(b){
+ const check=mineEntranceLanes(b),problem=check.gradeFailure;
+ if(!check.candidates.length&&problem)return '<p class="bad">'+MINE_GRADE_REASON+' · X '+problem.tile.x+' · Z '+problem.tile.z+'</p>';
+ return check.stairs.length?'<p class="muted">Entrance steps connect the shaft to the approach.</p>':''
+}
+function mineInspector(b){let miners=mineStaff(b,'Miner'),haulers=mineStaff(b,'Hauler'),inside=miners.filter(w=>w.insideMineId===b.id),list=staff=>staff.length?staff.map(w=>'<button class="mine-worker" onclick="inspectWorker('+w.id+')"><b>'+escapeText(w.name)+'</b><small>'+escapeText(workerStatus(w))+' ›</small></button>').join(''):'<p class="muted">No workers assigned</p>';let lv=levelOf(b),c=lv>=2?mineCart(b):null,load=loadCount(mineLoad(b));let deep=b.realm==='Overworld'?'<div class="upgrade-box"><b>Deep Mining</b><p class="muted">'+(lv<2?'Level 2 opens iron seams.':lv<3?'Iron is loaded into the minecart. Level 3 opens the deep shaft.':'Rare diamond seams need iron pickaxes; diamonds are delivered by cart.')+'</p>'+(b.ironPickaxes?'<p class="good">Iron pickaxes equipped</p>':mineCanOutfit(b)?'<button '+(can(MINE_PICKAXE_COST)?'':'disabled ')+'onclick="fitMinePickaxes('+b.id+')">Fit iron pickaxes · '+costText(MINE_PICKAXE_COST)+'</button>':'')+' <button onclick="openDeepMining('+b.id+')">Prospecting quest</button></div>':'';return mineEntranceNote(b)+deep+'<div class="upgrade-box"><b>Miners · '+workplaceStaff(b,'Miner').length+'/'+jobSlots(b,lv,'Miner')+'</b><p class="muted">'+inside.length+' underground · '+(miners.length-inside.length)+' outside</p>'+(lv<3?'<p class="muted">Next level: '+jobSlots(b,lv+1,'Miner')+' Miner positions. Another completed Mine adds '+jobSlots(b,1,'Miner')+' more.</p>':'')+list(miners)+(c?'<b>Haulers · '+workplaceStaff(b,'Hauler').length+'/'+jobSlots(b,lv,'Hauler')+'</b>'+list(haulers)+'<p>Minecart · '+({underground:'Filling',rising:'On its way up',ready:'Ready for collection',descending:'Returning underground'}[c.state]||c.state)+'</p><div class="meter"><i style="width:'+Math.min(100,load/mineCapacity(b)*100)+'%"></i></div><p class="muted">'+load+' / '+mineCapacity(b)+' items · '+(load?costText(mineLoad(b)):'Empty')+'</p><p class="muted">'+(haulers.length?'Haulers deliver cart loads to storage.':'No hauler assigned: a miner will collect the full cart.')+'</p>':'<p class="muted">Miners bring each load to storage. Upgrade to level 2 for a minecart and Hauler jobs.</p>')+workplaceAppointmentControls(b)+'</div>'}
 // Herding is a reserved animal escort, not an inventory delivery.
 function penPoint(b,side,along=0){let a=(b.rotation||0)*Math.PI/2,dx=Math.round(Math.sin(a)),dz=Math.round(Math.cos(a));return{x:b.x+dx*side+dz*along,z:b.z+dz*side-dx*along}}
 function herdGate(b){return penPoint(b,(specs.pen.size-.4)/2)}
@@ -6158,8 +6192,8 @@ function berryShrub(n,detailed=true){
 }
 function crystal(x,z,h,c){cube(x,0,z,.6,h,.6,c);cube(x+.35,0,z+.3,.35,h*.57,.38,c);cube(x-.4,0,z-.2,.3,h*.73,.3,c)}
 function batches(fn){v=[];seed=2048;yOffset=0;fn();let a=new Float32Array(v);v=[];yOffset=0;return a}
-function guardGround(x,z){let step=roadStepHeight(x,z);if(step!==null)return step;return bridgeAt(x,z)?bridgeDeckHeight(x,z):ground(Math.round(x),Math.round(z))+.025}
-function supportHeight(x,z,r=.32){let p=townPosition();if(R()==='Overworld'&&S.townPosition&&Math.abs(x-p.x)<2&&Math.abs(z-p.z)<2)return townHeight(p)+.075;let step=roadStepHeight(x,z);if(step!==null)return step;if(bridgeAt(x,z))return bridgeDeckHeight(x,z);let m=ground(Math.round(x),Math.round(z));for(let a of [-r,r])for(let b of [-r,r])m=Math.max(m,ground(Math.round(x+a),Math.round(z+b)));return m+.025}
+function guardGround(x,z){const stair=mineStairSurface(x,z);if(stair!==null)return stair;let step=roadStepHeight(x,z);if(step!==null)return step;return bridgeAt(x,z)?bridgeDeckHeight(x,z):ground(Math.round(x),Math.round(z))+.025}
+function supportHeight(x,z,r=.32){const stair=mineStairSurface(x,z);if(stair!==null)return stair;let p=townPosition();if(R()==='Overworld'&&S.townPosition&&Math.abs(x-p.x)<2&&Math.abs(z-p.z)<2)return townHeight(p)+.075;let step=roadStepHeight(x,z);if(step!==null)return step;if(bridgeAt(x,z))return bridgeDeckHeight(x,z);let m=ground(Math.round(x),Math.round(z));for(let a of [-r,r])for(let b of [-r,r])m=Math.max(m,ground(Math.round(x+a),Math.round(z+b)));return m+.025}
 function foundationHeight(x,z,size){return Math.max(...footprintCells(x,z,size).map(p=>ground(p.x,p.z)))}
 function groundBlock(x,z,y,side,top){for(let [n,pts] of faces){if(n[1]<0)continue;let ny=n[1]===0&&inside(x+n[0],z+n[2])?ground(x+n[0],z+n[2]):-1.8;if(n[1]===0&&ny>=y-.001)continue;let c=color(n[1]>0?top:side);for(let i of [0,1,2,0,2,3]){let p=pts[i];v.push(x+p[0]-.5,n[1]>0?y:p[1]?y:ny,z+p[2]-.5,...n,...c)}}}
 let detailOrigin=[0,0],treeView=null;let lastSceneryBuild=0,adaptiveActorBudget=36;
@@ -8046,6 +8080,37 @@ function drawMineJunctions(b){
   beam(1.59,edge,2.38,.14,'#68736b','#969f92',.12);
  }
 }
+function drawMineStairs(b){
+ const {stairs}=mineEntranceLanes(b),grade=yOffset;
+ for(const stair of stairs){
+  const width=stair.hi-stair.lo,across=(stair.lo+stair.hi)*.5,run=MINE_FRONT_OUTER-MINE_FRONT_INNER;
+  for(let i=0;i<stair.steps;i++){
+   const z=MINE_FRONT_OUTER-(i+.5)*run/stair.steps,top=mineStairTread(stair,z)-grade;
+   const bottom=Math.min(stair.bottom,stair.top)-grade-.05;
+   cube(b.x+across,bottom,b.z+z,width,top-bottom,run/stair.steps,i%2?'#7b8278':'#737b73','#a0a597');
+  }
+ }
+}
+let mineStairSurfaceCache;
+function mineStairSurface(x,z){
+ if(mineStairSurfaceCache?.state!==S||mineStairSurfaceCache.realm!==R()||mineStairSurfaceCache.rev!==navRevision||mineStairSurfaceCache.move!==moveId){
+  const tiles=new Map();
+  for(const b of buildings().filter(mineJunctionEligible))for(const stair of mineEntranceLanes(b).stairs){
+   const a=fieldWorldPoint(b,stair.lo,MINE_FRONT_INNER),c=fieldWorldPoint(b,stair.hi,MINE_FRONT_OUTER);
+   for(let i=Math.round(Math.min(a.x,c.x));i<=Math.round(Math.max(a.x,c.x));i++)for(let j=Math.round(Math.min(a.z,c.z));j<=Math.round(Math.max(a.z,c.z));j++){
+    const key=i+','+j,at=tiles.get(key)||[];at.push({b,stair});tiles.set(key,at)
+   }
+  }
+  mineStairSurfaceCache={state:S,realm:R(),rev:navRevision,move:moveId,tiles}
+ }
+ let top=null;
+ for(const {b,stair} of mineStairSurfaceCache.tiles.get(Math.round(x)+','+Math.round(z))||[]){
+  const local=fieldLocalPoint(b,x,z);
+  if(local.x>=stair.lo&&local.x<=stair.hi&&local.z>=MINE_FRONT_INNER&&local.z<=MINE_FRONT_OUTER)
+   top=Math.max(top??-Infinity,mineStairTread(stair,local.z))
+ }
+ return top
+}
 function drawMineLevelBadge(b){
  const {x,z}=b,lv=levelOf(b),metal=['#cc9a61','#c9c4a6','#96d0cb'][lv-1];
  cube(x,2.095,z+1.858,.69,.292,.14,'#423d35');
@@ -8088,7 +8153,7 @@ else if(t==='treefarm'){let y=gy;cube(x,.012,z,sz-.4,.07,sz-.4,'#8c7650');fence(
 else if(t==='farm')farm(x,z,sz-.3,sz-.3,'wheat',wheatStage(b),b);
 else if(t==='melon')marketGardenModel(b);
 else if(t==='pen'){fence(x,z,sz-.4,sz-.4,true);cube(x,0,z-sz*.3,2,.12,.7,'#bc9948')}
-else if(t==='mine'){let lv=levelOf(b);for(let a of [-1,1]){cube(x+a*1.44,0,z,.94,2.35,3.72,pick(stone));for(let j=0;j<3;j++)cube(x+a*(1.45+rng()*.12),2.30,z+(j-1)*1.1,.82,.20+rng()*.28,.95,pick(stone))}cube(x,0,z-1.53,2.0,2.30,.72,'#747d74');cube(x,2.04,z,2.0,.62,3.7,'#91988b');cube(x,0,z-.77,1.94,2.02,.08,'#171e1b');cube(x,0,z+.52,1.94,.055,2.45,'#514a3c');for(let a of [-1,1])cube(x+a*1.04,0,z+1.68,.24,2.22,.26,lv>=3?'#697773':'#805839');cube(x,2.0,z+1.68,2.30,.28,.32,lv>=3?'#8d9b92':'#96693d');if(lv>=2){for(let j=0;j<7;j++)cube(x,.06,z-.48+j*.35,1.14,.07,.13,'#7b573b');for(let a of [-1,1])cube(x+a*.37,.13,z+.58,.07,.065,2.7,'#a3adb0');for(let a of [-1,1])cube(x+a*1.35,2.67,z-.45,.46,lv>=3?.72:.38,.53,'#89938a');cube(x,1.72,z+1.87,.25,.27,.10,'#cfab56');if(lv>=3){cube(x,2.65,z,1.45,.32,2.7,'#7e8984');for(let a of [-1,1])cube(x+a*1.05,1.20,z+1.82,.22,.12,.18,'#b9bcb1');if(b.realm==='Overworld'){cube(x+.66,.67,z-.71,.50,.49,.14,'#455454');for(let [dx,dy,sz] of [[-.12,.07,.12],[.10,-.10,.14],[.13,.13,.085]])cube(x+.66+dx,.67+dy,z-.626,sz,sz,.024,'#5dcac5')}}}drawMineJunctions(b);drawMineLevelBadge(b);}
+else if(t==='mine'){let lv=levelOf(b);for(let a of [-1,1]){cube(x+a*1.44,0,z,.94,2.35,3.72,pick(stone));for(let j=0;j<3;j++)cube(x+a*(1.45+rng()*.12),2.30,z+(j-1)*1.1,.82,.20+rng()*.28,.95,pick(stone))}cube(x,0,z-1.53,2.0,2.30,.72,'#747d74');cube(x,2.04,z,2.0,.62,3.7,'#91988b');cube(x,0,z-.77,1.94,2.02,.08,'#171e1b');cube(x,0,z+.52,1.94,.055,2.45,'#514a3c');for(let a of [-1,1])cube(x+a*1.04,0,z+1.68,.24,2.22,.26,lv>=3?'#697773':'#805839');cube(x,2.0,z+1.68,2.30,.28,.32,lv>=3?'#8d9b92':'#96693d');if(lv>=2){for(let j=0;j<7;j++)cube(x,.06,z-.48+j*.35,1.14,.07,.13,'#7b573b');for(let a of [-1,1])cube(x+a*.37,.13,z+.58,.07,.065,2.7,'#a3adb0');for(let a of [-1,1])cube(x+a*1.35,2.67,z-.45,.46,lv>=3?.72:.38,.53,'#89938a');cube(x,1.72,z+1.87,.25,.27,.10,'#cfab56');if(lv>=3){cube(x,2.65,z,1.45,.32,2.7,'#7e8984');for(let a of [-1,1])cube(x+a*1.05,1.20,z+1.82,.22,.12,.18,'#b9bcb1');if(b.realm==='Overworld'){cube(x+.66,.67,z-.71,.50,.49,.14,'#455454');for(let [dx,dy,sz] of [[-.12,.07,.12],[.10,-.10,.14],[.13,.13,.085]])cube(x+.66+dx,.67+dy,z-.626,sz,sz,.024,'#5dcac5')}}}drawMineJunctions(b);drawMineStairs(b);drawMineLevelBadge(b);}
 else if(t==='redwire'){
  const lit=isPowered(b),col=lit?'#ee5139':'#662a28',top=lit?'#ff895b':'#a74638',mask=wireLocalPorts(b);
  const draw=(x,z,w,d)=>cube(x,.034,z,w,.047,d,col,top);
@@ -8402,7 +8467,7 @@ function actorOverlayBounds(w){
  if(actorOverlayFrame?.state!==S||actorOverlayFrame.realm!==R()||w.sleepState==='indoors'||w.insideMineId||w.insideMayorHall)return null;
  return actorOverlayFrame.bounds.get(w)||null
 }
-const poseCache=new Map();function actor(w,now,station=null,rest=0){if(w.kind!=='raid')ensureIdentity(w);let actorStart=v.length,key=(w.kind||'worker')+w.id,old=poseCache.get(key),mounted=!rest&&mountedScout(w),moving=!rest&&(w.kind==='visitor'?w.moving:speed>0&&S.elapsed-(w.movedAt??-100)<.14&&!station),working=!rest&&speed>0&&!moving&&(w.phase==='work'||w.role==='Builder'&&S.elapsed-(w.workingAt??-99)<.16||w.role==='Smith'&&w.route?.length===0||w.role==='Firefighter'&&w.route?.length===0),heading=w.angle||0,attacking=S.elapsed-(w.attackAt??-99)<.5;if(attacking&&Number.isFinite(w.attackAngle))heading=w.attackAngle;if(working&&w.role!=='Builder'&&w.target)heading=Math.atan2(w.target.x-w.x,w.target.z-w.z);if(station){let e=nearest(station,S.events.filter(e=>e.realm===R()&&e.hp>0));if(e)heading=Math.atan2(e.x-station.x,e.z-station.z)}let x=rest?0:station?station.x:w.x,z=rest?0:station?station.z:w.z,entry=!rest&&w.mineEntry&&buildings().find(b=>b.id===w.mineEntry.id&&complete(b));if(entry){let p=buildingEntrance(entry,-.85),f=clamp(w.mineEntry.progress||0,0,1);x+=(p.x-x)*f;z+=(p.z-z)*f}let gy=rest?0:station?ground(x,z)+3.9:entry?foundationHeight(entry.x,entry.z,structureSize(entry)):w.herd?herderHeight(w):['Guard','Archer'].includes(w.role)?guardGround(x,z):supportHeight(x,z,.33);let dt=old?clamp(now-old.t,0,.12):.04,a=rest?0:old?old.a+Math.atan2(Math.sin(heading-old.a),Math.cos(heading-old.a))*Math.min(1,dt*15):heading,base=w.kind==='visitor'?w.y:gy+(mounted?.70:0);if(!rest)poseCache.set(key,{a,y:base,t:now,x,z});let phase=(w.walkDistance||0)*6.8, swing=moving&&!mounted?Math.sin(phase)*.59:0, bob=moving?Math.abs(Math.cos(phase))*.035:0, work=working?(w.role==='Fisher'?(w.fishStage==='reeling'?-0.65-1.15*Math.sin(Math.PI*clamp(w.timer/1.05,0,1)):-.65):-.65-.72*Math.sin(S.elapsed*7)):0;let military=['Guard','Archer'].includes(w.role),shirt=w.kind==='trader'?'#345e91':w.kind==='raid'?(w.mobType==='zombie'?'#497d64':w.mobType==='skeleton'?'#c9c5b3':'#824b43'):military?w.equip?'#a4b5bf':'#68796b':actorUniforms[w.role]||'#b7a27d',skin=w.mobType==='zombie'?'#79965d':w.mobType==='skeleton'?'#ddd8c5':actorSkins[w.skinTone??w.id%5],hair=actorHair[w.hairColor??w.id%5];let co=Math.cos(a),si=Math.sin(a);yOffset=0;
+const poseCache=new Map();function actor(w,now,station=null,rest=0){if(w.kind!=='raid')ensureIdentity(w);let actorStart=v.length,key=(w.kind||'worker')+w.id,old=poseCache.get(key),mounted=!rest&&mountedScout(w),moving=!rest&&(w.kind==='visitor'?w.moving:speed>0&&S.elapsed-(w.movedAt??-100)<.14&&!station),working=!rest&&speed>0&&!moving&&(w.phase==='work'||w.role==='Builder'&&S.elapsed-(w.workingAt??-99)<.16||w.role==='Smith'&&w.route?.length===0||w.role==='Firefighter'&&w.route?.length===0),heading=w.angle||0,attacking=S.elapsed-(w.attackAt??-99)<.5;if(attacking&&Number.isFinite(w.attackAngle))heading=w.attackAngle;if(working&&w.role!=='Builder'&&w.target)heading=Math.atan2(w.target.x-w.x,w.target.z-w.z);if(station){let e=nearest(station,S.events.filter(e=>e.realm===R()&&e.hp>0));if(e)heading=Math.atan2(e.x-station.x,e.z-station.z)}let x=rest?0:station?station.x:w.x,z=rest?0:station?station.z:w.z,entry=!rest&&w.mineEntry&&buildings().find(b=>b.id===w.mineEntry.id&&complete(b));if(entry){const start=fieldLocalPoint(entry,x,z),f=clamp(w.mineEntry.progress||0,0,1),front=start.z+(1.15-start.z)*f,merge=clamp((MINE_FRONT_INNER-front)/.64,0,1),p=fieldWorldPoint(entry,start.x*(1-merge),front);x=p.x;z=p.z}let gy=rest?0:station?ground(x,z)+3.9:entry?(mineStairSurface(x,z)??(foundationHeight(entry.x,entry.z,structureSize(entry))+.055)):w.herd?herderHeight(w):['Guard','Archer'].includes(w.role)?guardGround(x,z):supportHeight(x,z,.33);let dt=old?clamp(now-old.t,0,.12):.04,a=rest?0:old?old.a+Math.atan2(Math.sin(heading-old.a),Math.cos(heading-old.a))*Math.min(1,dt*15):heading,base=w.kind==='visitor'?w.y:gy+(mounted?.70:0);if(!rest)poseCache.set(key,{a,y:base,t:now,x,z});let phase=(w.walkDistance||0)*6.8, swing=moving&&!mounted?Math.sin(phase)*.59:0, bob=moving?Math.abs(Math.cos(phase))*.035:0, work=working?(w.role==='Fisher'?(w.fishStage==='reeling'?-0.65-1.15*Math.sin(Math.PI*clamp(w.timer/1.05,0,1)):-.65):-.65-.72*Math.sin(S.elapsed*7)):0;let military=['Guard','Archer'].includes(w.role),shirt=w.kind==='trader'?'#345e91':w.kind==='raid'?(w.mobType==='zombie'?'#497d64':w.mobType==='skeleton'?'#c9c5b3':'#824b43'):military?w.equip?'#a4b5bf':'#68796b':actorUniforms[w.role]||'#b7a27d',skin=w.mobType==='zombie'?'#79965d':w.mobType==='skeleton'?'#ddd8c5':actorSkins[w.skinTone??w.id%5],hair=actorHair[w.hairColor??w.id%5];let co=Math.cos(a),si=Math.sin(a);yOffset=0;
 function part(X,Y,Z,W,H,D,C,pivot=null,rot=0){let start=v.length;cube(X,Y,Z,W,H,D,C);let cr=Math.cos(rot),sr=Math.sin(rot);for(let i=start;i<v.length;i+=9){let lx=v[i],ly=v[i+1],lz=v[i+2],nx=v[i+3],ny=v[i+4],nz=v[i+5];if(pivot){let yy=ly-pivot[0],zz=lz-pivot[1];ly=pivot[0]+yy*cr-zz*sr;lz=pivot[1]+yy*sr+zz*cr;let nY=ny*cr-nz*sr;nz=ny*sr+nz*cr;ny=nY}v[i]=x+lx*co+lz*si;v[i+1]=base+ly+bob;v[i+2]=z-lx*si+lz*co;v[i+3]=nx*co+nz*si;v[i+4]=ny;v[i+5]=-nx*si+nz*co}}
 if(mounted){let first=v.length;horseMesh({homeX:w.id,homeZ:17},moving?Math.sin(phase)*.44:0);cube(0,1.19,-.21,.70,.096,.76,'#76543e');transformGeometry(first,x,gy,z,a);}
 // Leave real depth between the animated boot and trouser faces, and between the belt and torso.
