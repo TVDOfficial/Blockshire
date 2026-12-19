@@ -3,5 +3,12 @@
   "buildCommand": "npm run build",
   "installCommand": "npm ci",
   "outputDirectory": "public-build",
-  "cleanUrls": true
+  "cleanUrls": true,
+  "functions": {
+    "api/cloud-*.js": {
+      "regions": [
+        "syd1"
+      ]
+    }
+  }
 }
