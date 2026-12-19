@@ -317,3 +317,25 @@ test('Adviser reviews a stranded role pair only when its alternative has open an
  assert.deepEqual([fixture.active,fixture.role,fixture.primary,fixture.backup,fixture.workplace,fixture.logged],[true,'Farmer','Woodcutter','Farmer',401,true]);
  assert.deepEqual(fixture.other,[['Woodcutter','Builder'],['Woodcutter','Builder'],['Woodcutter','Builder']]);assert.deepEqual(errors,[]);
 });
+
+test('Paid rebuild and Adviser maintenance use distinct eligibility rules and clear both stale flags on destruction',{timeout:50000},async t=>{
+ const {p,errors}=await launch(t);
+ const data=await p.evaluate(()=>{
+  speed=0;S.progression.chapter=1;kingdomState().rank=1;S.day=9;S.time=11;S.events=[];
+  S.r.wood=200;S.r.stone=200;
+  const c=townPosition(),a=S.workers[0],g=governance();
+  Object.assign(a,{role:'Mayor',primaryRole:'Mayor'});g.mayorId=a.id;g.policies.repairs=true;
+  const make=(id,type,x,hp,progress=1)=>({id,type,realm:'Overworld',x:c.x+x,z:c.z+4,hp,progress,level:1,rotation:0,fire:0});
+  const hall={...make(801,'civic',0,100),z:c.z},standing={...make(802,'house',-4,57),adviserRepair:true};
+  const paid={...make(803,'house',4,75,.4),playerRebuildOrder:{requestedAt:S.elapsed,startedAt:S.elapsed}};
+  const destroyed=make(804,'house',10,0);
+  S.buildings=[hall,standing,paid,destroyed];navRevision++;
+  const jobs=()=>[buildJob(standing),buildJob(paid),buildJob(destroyed)];
+  const day=jobs();g.policies.repairs=false;const policyOff=jobs();g.policies.repairs=true;
+  S.events=[{realm:'Overworld',hp:60}];const assault=jobs();S.events=[];S.time=2;const night=jobs();
+  paid.hp=0;paid.adviserRepair=true;buildingIncident(paid,'raider','Fixture collapse');
+  return {day,policyOff,assault,night,cleanup:!paid.adviserRepair&&!paid.playerRebuildOrder&&paid.destroyedBy?.cause==='raider',destroyed:destroyed.hp===0&&!destroyed.rebuildRequest}
+ });
+ assert.deepEqual(data,{day:[true,true,false],policyOff:[false,true,false],assault:[false,false,false],night:[false,false,false],cleanup:true,destroyed:true});
+ assert.deepEqual(errors,[]);
+});
