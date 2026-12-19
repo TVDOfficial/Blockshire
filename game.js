@@ -2199,7 +2199,7 @@ function harvestRestriction(n,targetOnly=false){
  if(blocked(n.x,n.z))return 'Blocked by a structure';
  if(S.roads.some(r=>r.realm===R()&&dist2(n,r)<1))return 'Blocked by a road';
  if(targetOnly)return '';
- const limit=storageGatherFailure(gatheringOutput(n));if(limit)return limit;
+ const limit=storageGatherFailure(roomyHarvest(n));if(limit)return limit;
  if(!gatheringApproaches(n,n).length)return netherSurfaceMineral(n)?'No dry path beside this deposit':'No clear space beside this resource';
  return ''
 }
@@ -2360,10 +2360,7 @@ function workerStorageIssue(cargo,base=storageCapacity()){
 }
 function roleStorageIssue(w,role,site=backupSite(w,role)){
  if(role==='Miner'){
-  if(site){const output=mineYield(site,false),stock=levelOf(site)>=2?mineLoad(site):{};
-   for(const k of Object.keys(output))output[k]+=stock[k]||0;
-   return workerStorageIssue(output)
-  }
+  if(site)return mineAccepts(site).accepted?null:workerStorageIssue(mineAccepts(site).needed);
   const state={};gatheringCandidates(w,role,state);return state.issue||null
  }
  if(role==='Fisher'&&site)return workerStorageIssue({food:6});
@@ -2552,11 +2549,11 @@ function gatheringCandidates(w,role,storageState=null,ignoreCapacity=false){
   choices=choices.filter(n=>!orders.has(n.id)&&(n.building||!occupied.has(n.id)));
   if(ignoreCapacity)return choices;
   const available=choices,hadChoices=choices.length,base=storageCapacity(),naturalRoom={};
-  choices=choices.filter(n=>n.building==='farm'?Object.keys(wheatHarvestBatch(n)).length>0:n.building?storageFits(gatheringOutput(n),{},base):(naturalRoom[n.type]??=storageFits(gatheringOutput(n),{},base)));
+  choices=choices.filter(n=>n.building==='farm'?Object.keys(wheatHarvestBatch(n)).length>0:n.building?storageFits(gatheringOutput(n),{},base):(naturalRoom[n.type]??=storageFits(roomyHarvest(n,base),{},base)));
   if(storageState&&hadChoices&&!choices.length){
    storageState.limited=true;
    const source=role==='Miner'?(available.find(n=>n.type==='stone')||available[0]):available[0];
-   storageState.issue=workerStorageIssue(gatheringOutput(source),base)
+   storageState.issue=workerStorageIssue(roomyHarvest(source,base),base)
   }
  }
  return choices
@@ -3243,17 +3240,31 @@ function villageStonePriority(w){
  }
  scan.retry=S.elapsed+3;delete scan.started;return false
 }
+// Every mined material has its own storage slot. A full one is left in the
+// seam (nothing is dug and wasted) while the others keep coming up.
+function mineAccepts(b){
+ const base=storageCapacity(),load=levelOf(b)>=2?mineLoad(b):{},output={},needed={},skipped=[];
+ for(const [k,n] of Object.entries(mineYield(b,false))){
+  needed[k]=n+(load[k]||0);
+  if(!storedResource(k)||needed[k]<=storageMaterialFree(k,S.r,base))output[k]=n;else skipped.push(k)
+ }
+ return {output,needed,skipped,accepted:Object.keys(output).length>0}
+}
+// A cart holding only a blocked material goes back down so it cannot halt the
+// whole mine. Its cargo stays aboard until there is room for it.
+function mineCartParked(b){
+ return mineCart(b).state==='ready'&&!mineCartCanUnload(b)&&loadCount(mineLoad(b))<mineCapacity(b)&&mineAccepts(b).accepted
+}
 function approachMine(w,b,dt){let p=mineAccess(w,b);if(!p){w.waitReason=mineEntranceLanes(b).failure?.reason||'No walking route to the Mine entrance';return false}let arrived=walk(w,p,dt);if(arrived&&dist2(w,p)<.35){w.angle=Math.atan2(b.x-w.x,b.z-w.z);return true}if(w.route===null||arrived){delete w.mineApproach;w.mineRetry=S.elapsed+1}return false}
-function tickMineCarts(dt){for(let b of buildings().filter(b=>b.type==='mine'&&complete(b)&&levelOf(b)>=2)){let c=mineCart(b),duration=levelOf(b)>=3?1.5:2.5;if(c.state==='underground'&&loadCount(mineLoad(b))>=mineCapacity(b)){c.state='rising';c.progress=0;uiDirty=true}if(c.state==='rising'||c.state==='descending'){c.progress=Math.min(1,(c.progress||0)+dt/duration);if(c.progress>=1){c.state=c.state==='rising'?'ready':'underground';c.progress=0;uiDirty=true}}}}
+function tickMineCarts(dt){for(let b of buildings().filter(b=>b.type==='mine'&&complete(b)&&levelOf(b)>=2)){let c=mineCart(b),duration=levelOf(b)>=3?1.5:2.5;if(mineCartParked(b)){c.state='descending';c.progress=0;uiDirty=true}if(c.state==='underground'&&loadCount(mineLoad(b))>=mineCapacity(b)){c.state='rising';c.progress=0;uiDirty=true}if(c.state==='rising'||c.state==='descending'){c.progress=Math.min(1,(c.progress||0)+dt/duration);if(c.progress>=1){c.state=c.state==='rising'?'ready':'underground';c.progress=0;uiDirty=true}}}}
 // Existing Nether carts may contain ore from an older game version. Let
 // that already-mined cargo leave the cart, even if its new intake is full.
 function mineCartCanUnload(b){const load=mineLoad(b);return b.realm==='Nether'&&(load.ore||0)>0||storageHasRoomFor(load)}
 function takeMineCart(w,b){let c=mineCart(b);if(c.state!=='ready'||!loadCount(mineLoad(b))||w.carry)return false;const stock=mineLoad(b),oldOre=b.realm==='Nether'?stock.ore||0:0;if(oldOre)delete stock.ore;const cargo=takeRoomyCargo(stock);if(oldOre)cargo.ore=oldOre;if(!Object.keys(cargo).length){w.waitReason='Minecart waiting for storage space';return false}w.carry=cargo;if(b.realm==='Overworld'&&(w.carry.iron||w.carry.diamonds))w.deepMineCargo=true;if(!loadCount(stock)){c.state='descending';c.progress=0;}leaveMine(w);w.phase='return';w.timer=0;w.waitReason='Delivering minecart load';clearWorkerRoute(w);uiDirty=true;return true}
 function mineWorker(w,dt){let b=assignedWorkplace(w);if(!b){leaveMine(w);idleWander(w,dt,'Needs a completed mine');return}let level=levelOf(b),cart=level>=2?mineCart(b):null,haulers=level>=2?mineStaff(b,'Hauler').filter(v=>v.role==='Hauler'&&!v.clearOrder&&!v.manualOrder&&!v.boatTrip&&!v.ferryOrder):[],fallback=cart?.state==='ready'&&!haulers.length&&mineStaff(b,'Miner').filter(v=>v.role==='Miner'&&!v.manualOrder&&!v.clearOrder&&!v.carry).sort((a,b)=>a.id-b.id)[0]===w;
- if(fallback){leaveMine(w);if(!mineCartCanUnload(b)){waitForWork(w,dt,'Minecart waiting for storage space',workerStorageIssue(mineLoad(b)));return}w.waitReason='Collecting minecart · no hauler';if(approachMine(w,b,dt))takeMineCart(w,b);return}
- const output=mineYield(b,false),load=cart?mineLoad(b):{},fits={};
- for(const [k,n] of Object.entries(output))fits[k]=n+(load[k]||0);
- const limit=storageGatherFailure(fits);
+ if(fallback&&!mineCartParked(b)){leaveMine(w);if(!mineCartCanUnload(b)){waitForWork(w,dt,'Minecart waiting for storage space',workerStorageIssue(mineLoad(b)));return}w.waitReason='Collecting minecart · no hauler';if(approachMine(w,b,dt))takeMineCart(w,b);return}
+ const {output,needed:fits,accepted}=mineAccepts(b),load=cart?mineLoad(b):{};
+ const limit=accepted?'':storageGatherFailure(fits);
  if(limit&&(!cart||cart.state==='underground')){
   if(cart&&loadCount(load)){cart.state='rising';cart.progress=0;uiDirty=true}
   leaveMine(w);waitForWork(w,dt,limit,workerStorageIssue(fits));return
@@ -3263,14 +3274,20 @@ function mineWorker(w,dt){let b=assignedWorkplace(w);if(!b){leaveMine(w);idleWan
  w.waitReason='Mining underground';w.mineWork=(w.mineWork||0)+dt;if(w.mineWork<[5,4,3.2][level-1])return;w.mineWork=0;if(level===1){leaveMine(w);w.carry=output;w.phase='return';w.waitReason='Delivering mined resources';clearWorkerRoute(w);return}
  let stock=mineLoad(b),room=mineCapacity(b)-loadCount(stock);if(storageIntakeFree('diamonds')>(stock.diamonds||0)&&mineProspect(b,room)){stock.diamonds=(stock.diamonds||0)+1;room--}if(b.realm==='Overworld'&&room>0&&storageIntakeFree('iron')>(stock.iron||0)){stock.iron=(stock.iron||0)+1;room--}if(level===3&&b.realm==='Overworld'&&room>0&&storageIntakeFree('gems')>(stock.gems||0)&&Math.random()<.15)output.gems=1;for(let [k,n] of Object.entries(output)){let amount=Math.min(room,n);if(amount>0)stock[k]=(stock[k]||0)+amount;room-=amount;if(room<=0)break}if(room<=0){cart.state='rising';cart.progress=0}uiDirty=true
 }
-function haulWorker(w,dt){let b=assignedWorkplace(w);if(!b){idleWander(w,dt,'Needs a level 2 mine');return}let c=mineCart(b);if(c.state==='ready'&&!mineCartCanUnload(b)){waitForWork(w,dt,'Minecart waiting for storage space',workerStorageIssue(mineLoad(b)));return}w.waitReason=c.state==='ready'?'Collecting minecart':'Waiting for minecart';if(!approachMine(w,b,dt))return;if(c.state==='ready')takeMineCart(w,b)}
+function haulWorker(w,dt){let b=assignedWorkplace(w);if(!b){idleWander(w,dt,'Needs a level 2 mine');return}let c=mineCart(b);if(c.state==='ready'&&!mineCartCanUnload(b)&&!mineCartParked(b)){waitForWork(w,dt,'Minecart waiting for storage space',workerStorageIssue(mineLoad(b)));return}w.waitReason=c.state==='ready'?'Collecting minecart':'Waiting for minecart';if(!approachMine(w,b,dt))return;if(c.state==='ready')takeMineCart(w,b)}
 function mineWorkerActions(b){let staff=[...mineStaff(b,'Miner'),...mineStaff(b,'Hauler')];return staff.map(w=>'<button class="mine-assign" onclick="inspectWorker('+w.id+')">Manage '+escapeText(w.name)+'</button>').join('')}
 function mineEntranceNote(b){
  const check=mineEntranceLanes(b),problem=check.gradeFailure;
  if(!check.candidates.length&&problem)return '<p class="bad">'+MINE_GRADE_REASON+' · X '+problem.tile.x+' · Z '+problem.tile.z+'</p>';
  return check.stairs.length?'<p class="muted">Entrance steps connect the shaft to the approach.</p>':''
 }
-function mineInspector(b){let miners=mineStaff(b,'Miner'),haulers=mineStaff(b,'Hauler'),inside=miners.filter(w=>w.insideMineId===b.id),list=staff=>staff.length?staff.map(w=>'<button class="mine-worker" onclick="inspectWorker('+w.id+')"><b>'+escapeText(w.name)+'</b><small>'+escapeText(workerStatus(w))+' ›</small></button>').join(''):'<p class="muted">No workers assigned</p>';let lv=levelOf(b),c=lv>=2?mineCart(b):null,load=loadCount(mineLoad(b));let deep=b.realm==='Overworld'?'<div class="upgrade-box"><b>Deep Mining</b><p class="muted">'+(lv<2?'Level 2 opens iron seams.':lv<3?'Iron is loaded into the minecart. Level 3 opens the deep shaft.':'Rare diamond seams need iron pickaxes; diamonds are delivered by cart.')+'</p>'+(b.ironPickaxes?'<p class="good">Iron pickaxes equipped</p>':mineCanOutfit(b)?'<button '+(can(MINE_PICKAXE_COST)?'':'disabled ')+'onclick="fitMinePickaxes('+b.id+')">Fit iron pickaxes · '+costText(MINE_PICKAXE_COST)+'</button>':'')+' <button onclick="openDeepMining('+b.id+')">Prospecting quest</button></div>':'';return mineEntranceNote(b)+deep+'<div class="upgrade-box"><b>Miners · '+workplaceStaff(b,'Miner').length+'/'+jobSlots(b,lv,'Miner')+'</b><p class="muted">'+inside.length+' underground · '+(miners.length-inside.length)+' outside</p>'+(lv<3?'<p class="muted">Next level: '+jobSlots(b,lv+1,'Miner')+' Miner positions. Another completed Mine adds '+jobSlots(b,1,'Miner')+' more.</p>':'')+list(miners)+(c?'<b>Haulers · '+workplaceStaff(b,'Hauler').length+'/'+jobSlots(b,lv,'Hauler')+'</b>'+list(haulers)+'<p>Minecart · '+({underground:'Filling',rising:'On its way up',ready:'Ready for collection',descending:'Returning underground'}[c.state]||c.state)+'</p><div class="meter"><i style="width:'+Math.min(100,load/mineCapacity(b)*100)+'%"></i></div><p class="muted">'+load+' / '+mineCapacity(b)+' items · '+(load?costText(mineLoad(b)):'Empty')+'</p><p class="muted">'+(haulers.length?'Haulers deliver cart loads to storage.':'No hauler assigned: a miner will collect the full cart.')+'</p>':'<p class="muted">Miners bring each load to storage. Upgrade to level 2 for a minecart and Hauler jobs.</p>')+workplaceAppointmentControls(b)+'</div>'}
+function mineStorageNote(b){
+ if(!complete(b))return '';
+ const {skipped,output}=mineAccepts(b);if(!skipped.length)return '';
+ const list=keys=>keys.map(k=>storageName(k).toLowerCase()).join(' and '),name=list(skipped),kept=Object.keys(output);
+ return '<div class="upgrade-box"><b>'+name[0].toUpperCase()+name.slice(1)+' storage full</b><p class="muted">'+(kept.length?'Miners leave '+(skipped.length>1?'these':'it')+' underground and keep bringing up '+list(kept)+'.':'The mine is paused until there is room for something it produces.')+'</p></div>'
+}
+function mineInspector(b){let miners=mineStaff(b,'Miner'),haulers=mineStaff(b,'Hauler'),inside=miners.filter(w=>w.insideMineId===b.id),list=staff=>staff.length?staff.map(w=>'<button class="mine-worker" onclick="inspectWorker('+w.id+')"><b>'+escapeText(w.name)+'</b><small>'+escapeText(workerStatus(w))+' ›</small></button>').join(''):'<p class="muted">No workers assigned</p>';let lv=levelOf(b),c=lv>=2?mineCart(b):null,load=loadCount(mineLoad(b));let deep=b.realm==='Overworld'?'<div class="upgrade-box"><b>Deep Mining</b><p class="muted">'+(lv<2?'Level 2 opens iron seams.':lv<3?'Iron is loaded into the minecart. Level 3 opens the deep shaft.':'Rare diamond seams need iron pickaxes; diamonds are delivered by cart.')+'</p>'+(b.ironPickaxes?'<p class="good">Iron pickaxes equipped</p>':mineCanOutfit(b)?'<button '+(can(MINE_PICKAXE_COST)?'':'disabled ')+'onclick="fitMinePickaxes('+b.id+')">Fit iron pickaxes · '+costText(MINE_PICKAXE_COST)+'</button>':'')+' <button onclick="openDeepMining('+b.id+')">Prospecting quest</button></div>':'';return mineEntranceNote(b)+deep+mineStorageNote(b)+'<div class="upgrade-box"><b>Miners · '+workplaceStaff(b,'Miner').length+'/'+jobSlots(b,lv,'Miner')+'</b><p class="muted">'+inside.length+' underground · '+(miners.length-inside.length)+' outside</p>'+(lv<3?'<p class="muted">Next level: '+jobSlots(b,lv+1,'Miner')+' Miner positions. Another completed Mine adds '+jobSlots(b,1,'Miner')+' more.</p>':'')+list(miners)+(c?'<b>Haulers · '+workplaceStaff(b,'Hauler').length+'/'+jobSlots(b,lv,'Hauler')+'</b>'+list(haulers)+'<p>Minecart · '+({underground:'Filling',rising:'On its way up',ready:'Ready for collection',descending:'Returning underground'}[c.state]||c.state)+'</p><div class="meter"><i style="width:'+Math.min(100,load/mineCapacity(b)*100)+'%"></i></div><p class="muted">'+load+' / '+mineCapacity(b)+' items · '+(load?costText(mineLoad(b)):'Empty')+'</p><p class="muted">'+(haulers.length?'Haulers deliver cart loads to storage.':'No hauler assigned: a miner will collect the full cart.')+'</p>':'<p class="muted">Miners bring each load to storage. Upgrade to level 2 for a minecart and Hauler jobs.</p>')+workplaceAppointmentControls(b)+'</div>'}
 // Herding is a reserved animal escort, not an inventory delivery.
 function penPoint(b,side,along=0){let a=(b.rotation||0)*Math.PI/2,dx=Math.round(Math.sin(a)),dz=Math.round(Math.cos(a));return{x:b.x+dx*side+dz*along,z:b.z+dz*side-dx*along}}
 function herdGate(b){return penPoint(b,(specs.pen.size-.4)/2)}
@@ -3363,6 +3380,17 @@ function gatheringOutput(n,site=null){
  if(b?.type==='treefarm')cargo.wood+=7;
  return cargo
 }
+// What a natural deposit yields right now. Its named material must fit in full;
+// a by-product (such as the stone around a redstone seam) is only packed if it fits.
+function roomyHarvest(n,base=storageCapacity()){
+ const cargo=gatheringOutput(n);
+ if(n.building||!Object.hasOwn(cargo,n.type))return cargo;
+ for(const k of Object.keys(cargo))if(k!==n.type&&storedResource(k)){
+  const room=Math.floor(storageMaterialFree(k,S.r,base));
+  if(room<=0)delete cargo[k];else if(room<cargo[k])cargo[k]=room
+ }
+ return cargo
+}
 function wheatHarvestBatch(n,site=null){
  const food=gatheringOutput(n,site).food,base=storageCapacity(),cargo={};
  if(storageMaterialFree('food',S.r,base)>=food)cargo.food=food;
@@ -3373,7 +3401,7 @@ function wheatHarvestBatch(n,site=null){
  return cargo
 }
 function wheatBatchForSite(b){return wheatHarvestBatch({type:'food',building:'farm',id:'b'+b.id},b)}
-function clearYield(n){return S.depleted[n.id]?{}:gatheringOutput(n)}
+function clearYield(n){return S.depleted[n.id]?{}:roomyHarvest(n)}
 // Take only stock that can be accepted. Surplus stays in the workplace, not on a blocked villager.
 function takeRoomyCargo(source,maximum=Infinity){
  const base=storageCapacity(),cargo={};
@@ -3493,7 +3521,7 @@ if(!w.target?.approach||!candidates.find(n=>n.id===w.target.id&&(!farmEnclosure(
   manualHarvestScan=null;
   delete w.manualBlockedSince;finishManual(w);toast('No safe gathering route. Clear a path or try another worker.');uiDirty=true;return
  }
-}if(role==='Farmer'&&cropField(assignedWorkplace(w)?.type)&&wheatStage(assignedWorkplace(w))<3){w.waitReason=assignedWorkplace(w).type==='melon'?'Waiting for garden crops to ripen':'Waiting for wheat to ripen';return}if(!routedWildJob(w))w.waitReason=candidates.length?'Searching for a reachable resource · retrying':'No available resources for this job';debugLog('worker',w.waitReason,{worker:w.id,name:w.name,role:w.role,candidates:candidates.length},'gather-wait-'+w.id,12);if(/no safe route|no available|no reachable storage/i.test(w.waitReason||'')){if(role==='Woodcutter')timberWaitStaging(w,dt,true);else waitForWork(w,dt,w.waitReason)}return}if(role==='Woodcutter')timberWaiting.delete(w);w.waitReason=null;w.idleGoal=null;if(role==='Herder'){let p=candidates.find(n=>n.id===w.target.id);if(p)w.target=p}let arrived=gatherTravel(w,dt);if(arrived){delete w.manualBlockedSince;w.phase='work';w.waitReason=cropField(w.target.building)?(w.target.building==='melon'?(w.timer>=1.4?'Reseeding garden beds':'Picking garden crops'):(w.timer>=1.4?'Sowing new wheat':'Reaping wheat')):w.target.type==='wood'?'Chopping timber':w.target.type==='food'?'Gathering food':w.target.villageStone?'Clearing village stone':'Mining surface deposit';w.timer+=dt*(role==='Farmer'?cropRate():1);if(w.timer>=((role==='Farmer'&&w.target.building)?2.4/(1+.20*(levelOf(assignedWorkplace(w)||{level:1})-1)):2.4)){let t=w.target,cargo=transportCargo(w,t.building==='farm'?wheatHarvestBatch(t):gatheringOutput(t));const limit=Object.keys(cargo).length?storageGatherFailure(cargo):'No room for this harvest in Food or Wheat storage';
+}if(role==='Farmer'&&cropField(assignedWorkplace(w)?.type)&&wheatStage(assignedWorkplace(w))<3){w.waitReason=assignedWorkplace(w).type==='melon'?'Waiting for garden crops to ripen':'Waiting for wheat to ripen';return}if(!routedWildJob(w))w.waitReason=candidates.length?'Searching for a reachable resource · retrying':'No available resources for this job';debugLog('worker',w.waitReason,{worker:w.id,name:w.name,role:w.role,candidates:candidates.length},'gather-wait-'+w.id,12);if(/no safe route|no available|no reachable storage/i.test(w.waitReason||'')){if(role==='Woodcutter')timberWaitStaging(w,dt,true);else waitForWork(w,dt,w.waitReason)}return}if(role==='Woodcutter')timberWaiting.delete(w);w.waitReason=null;w.idleGoal=null;if(role==='Herder'){let p=candidates.find(n=>n.id===w.target.id);if(p)w.target=p}let arrived=gatherTravel(w,dt);if(arrived){delete w.manualBlockedSince;w.phase='work';w.waitReason=cropField(w.target.building)?(w.target.building==='melon'?(w.timer>=1.4?'Reseeding garden beds':'Picking garden crops'):(w.timer>=1.4?'Sowing new wheat':'Reaping wheat')):w.target.type==='wood'?'Chopping timber':w.target.type==='food'?'Gathering food':w.target.villageStone?'Clearing village stone':'Mining surface deposit';w.timer+=dt*(role==='Farmer'?cropRate():1);if(w.timer>=((role==='Farmer'&&w.target.building)?2.4/(1+.20*(levelOf(assignedWorkplace(w)||{level:1})-1)):2.4)){let t=w.target,cargo=transportCargo(w,t.building==='farm'?wheatHarvestBatch(t):roomyHarvest(t));const limit=Object.keys(cargo).length?storageGatherFailure(cargo):'No room for this harvest in Food or Wheat storage';
 if(limit){w.timer=2.4;waitForWork(w,dt,limit,workerStorageIssue(cargo));return}
 if(cropField(t.building)){const field=assignedWorkplace(w);if(!field||wheatStage(field)!==3){resetGatherRoute(w,'Waiting for crops to ripen',false);return}seedWheat(field)}
  w.carry=cargo;farmOutputMarkOrigin(w,t.building&&buildings().find(b=>'b'+b.id===t.id),cargo,t.building==='farm');if(t.building==='treefarm'){let b=buildings().find(b=>'b'+b.id===t.id);if(b){b.timberReady=S.elapsed+3*DAY_SECONDS;objectsDirty=true}}else if(!t.building){depleteNode(t,!!w.manualOrder)}markCarriedSource(w.carry,t.type==='food'&&!t.building?(w.manualOrder?'brush':'berries'):t.type);debugLog('worker','Resource gathered',{worker:w.id,name:w.name,cargo:{...w.carry},target:t.id});delete w.gatherWatch;w.phase='return';w.timer=0;w.target=null}}}
@@ -5162,7 +5190,9 @@ function recordRealmQuestDelivery(w,resource,count,announce=true){
 }
 function realmStorySatisfied(realm,q=realmQuestState(realm)){
  if(realm==='End')return !!completedBlockshireCampaign()||q.done||q.delivered&&S.progression?.journal?.endExpedition===true;
- return q.done||S.progression?.journal?.[q.storyId]===true||kingdomState().rank>=4||(S.progression?.chapter||0)>q.chapter;
+ // An old completion mark still counts where villagers really settled the realm.
+ // Reaching a high rank without ever going there does not.
+ return q.done||q.founded&&(q.delivered||S.progression?.journal?.[q.storyId]===true);
 }
 function realmStoryRow(row,realm){
  const quest=REALM_QUESTS[realm],action='realm'+realm,hint='Use Build → Realms to place the portal. Visit the realm, send a scout, found an outpost and deliver '+quest.label+'.';
@@ -5764,7 +5794,10 @@ function villagePracticeCard(q){
   }else if(pending){
    detail+='<p class="muted">Construction in progress. Assign a Builder to finish the grinder.</p>';
    buttons='<button onclick="focusRealmQuestSite('+pending.id+')">Show construction</button>';
-  }else buttons='<button onclick="questNavigate(\'guideGrinder\')">Show Mob grinder in Build</button>';
+  }else{
+   detail+='<p class="muted">Next: '+escapeText(grinderNextStep().detail)+'.</p>';
+   buttons=grinderStepButton()
+  }
  }else if(!done&&!lock)buttons='<button onclick="questNavigate(\''+q.type+'\')">Open '+specs[q.type].name+' blueprint</button>';
  return '<section class="upgrade-box"><b>'+(done?'✓ ':'○ ')+q.title+'</b><p>'+q.steps+'</p>'+detail+
   (!done&&lock?'<p class="muted">'+escapeText(lock)+'</p>':'')+buttons+
@@ -5954,6 +5987,7 @@ function storyQuests(){
   if(item.id==='endExpedition'){if(item.done)p.journal.endExpedition=true;continue}
   if(item.id==='fireResponse'){item.done=recordedFireResponse();continue}
   if(item.id==='lockdownStory'){item.done=lockdownStorySatisfied();continue}
+  if(STORY_LESSONS.has(item.id)){if(item.done)p.journal[item.id]=true;else delete p.journal[item.id];continue}
   if(item.id==='assistantBackups'){if(assistantBackupDone())p.journal.assistantBackups=true;continue}
   if(item.id==='riverRuin'){if(item.done)p.journal[item.id]=true;else delete p.journal[item.id];continue}
   if(item.done||item.chapter<c&&item.id!=='scout')p.journal[item.id]=true;
@@ -5961,7 +5995,10 @@ function storyQuests(){
  }
  return [...first,...later]
 }
-function activeQuest(){let c=chapterIndex(),all=storyQuests();return all.find(q=>q.chapter===c&&!q.done)||all.find(q=>q.chapter<c&&!q.done)||null}
+// Required lessons are never ticked off by rank. A save that passed them
+// without doing them sees them again before later chapter goals.
+const STORY_LESSONS=new Set(['redstonePlans','mobGrinder','netherExpedition']);
+function activeQuest(){let c=chapterIndex(),all=storyQuests();return all.find(q=>q.chapter<c&&!q.done&&STORY_LESSONS.has(q.id))||all.find(q=>q.chapter===c&&!q.done)||all.find(q=>q.chapter<c&&!q.done)||null}
 // A quest can be read while walking, but task actions that use the town
 // camera, an inspector or placement must return to the town HUD first.
 function returnToTownForQuest(){
@@ -6992,7 +7029,15 @@ function renderSelection(force=false){
 }
 window.clearPatrol=()=>{S.patrol=[];renderUI()};
 const cats=['Village','Production','Defence','Roads','Redstone','Kingdom','Realms'];
-function buildCategories(){return cats.filter(c=>c==='Village'||Object.entries(specs).some(([k,t])=>t.cat===c&&!t.hidden&&!techLocked(k)))}
+// Blueprints whose chapter has opened but which still need something stay in
+// the catalogue with that reason, so a prerequisite is never a mystery.
+function blueprintPreviewLock(type){
+ const t=specs[type];
+ if(!t||t.hidden||R()!=='Overworld'||chapterIndex()<1||type==='hall')return '';
+ const lock=techLocked(type);
+ return lock&&!/^(Unlocks in Chapter|Complete: )/.test(lock)?lock:''
+}
+function buildCategories(){return cats.filter(c=>c==='Village'||Object.entries(specs).some(([k,t])=>t.cat===c&&!t.hidden&&(!techLocked(k)||blueprintPreviewLock(k))))}
 function renderTabs(){
  const categories=buildCategories(),tabs=$('tabs');
  if(!categories.includes(tab))tab='Village';
@@ -7116,11 +7161,12 @@ function renderTiles(force=false){
  if($('buildDock').classList.contains('mobile-open'))refreshBuildGuidance();
  const plans=Object.entries(specs).filter(([k,t])=>t.cat===tab&&!t.hidden&&!techLocked(k)&&!(R()==='Overworld'&&k==='hall'));
  if(tab==='Village')plans.sort(([a],[b])=>(VILLAGE_BUILD_ORDER[a]??40)-(VILLAGE_BUILD_ORDER[b]??40));
+ const previews=Object.entries(specs).filter(([k,t])=>t.cat===tab).map(([k,t])=>[k,t,blueprintPreviewLock(k)]).filter(x=>x[2]);
  const storyPlans=tab==='Redstone'&&R()==='Overworld'&&chapterIndex()>=3;
  const extras=(storyPlans?1:0)+(tab==='Village'&&R()==='Overworld'?1:0)+(tab==='Roads'||tab==='Defence'?1:0);
- syncBuildCatalogue(plans.length+extras);
+ syncBuildCatalogue(plans.length+extras+previews.length);
  blueprintInfo.hidden=$('buildDock').dataset.buildDensity==='compact';if(blueprintInfo.hidden&&readingBlueprints){readingBlueprints=false;blueprintInfo.setAttribute('aria-pressed','false')}
- const catalogPoint=buildCataloguePoint();const key=tab+'|'+mode+'|'+removePathMode+'|'+chapterIndex()+'|'+buildings().length+'|'+plans.map(([k,t])=>k+':'+Object.entries(localConstructionQuote(k,catalogPoint)).map(([r,n])=>r+n+((S.r[r]||0)<n?'!':'')).join('/')+':'+constructionCapacityText(k)+':'+!!assemblyWorkshopRequirement(k)).join(',')+'|'+has('hall')+'|'+R()+'|'+civicName()+'|'+kingdomState().rank+'|'+availableCottageStyles().join(',');
+ const catalogPoint=buildCataloguePoint();const key=tab+'|'+mode+'|'+removePathMode+'|'+chapterIndex()+'|'+buildings().length+'|'+plans.map(([k,t])=>k+':'+Object.entries(localConstructionQuote(k,catalogPoint)).map(([r,n])=>r+n+((S.r[r]||0)<n?'!':'')).join('/')+':'+constructionCapacityText(k)+':'+!!assemblyWorkshopRequirement(k)).join(',')+'|'+previews.map(x=>x[0]+x[2]).join(',')+'|'+has('hall')+'|'+R()+'|'+civicName()+'|'+kingdomState().rank+'|'+availableCottageStyles().join(',');
  if(!force&&key===renderTiles.key)return;
  renderTiles.key=key;
  const rows=[],q="'";
@@ -7132,6 +7178,7 @@ function renderTiles(force=false){
   const costs=buildTileCost(planCost),costName=Object.entries(planCost).map(([resource,amount])=>amount+' '+resource).join(', ');
   rows.push('<button class="tile build-plan'+(mode===k?' active':'')+'" title="'+escapeText(detail+(reason?' · '+reason:'')+growthPriceLabel(k,catalogPoint))+'"'+(unavailable?' data-unavailable="true"':'')+' data-blueprint-description="'+escapeText(name+' · '+detail+(reason?' · '+reason:''))+'" aria-label="'+escapeText(name+(costName?', '+costName:'')+(reason?', '+reason+', view requirements':''))+'" onclick="'+(unavailable?'inspectBlueprintRequirements':'choose')+'('+q+k+q+')">'+buildTileArt(k,t.icon)+'<b>'+escapeText(name)+'</b><small class="blueprint-cost">'+(limit?escapeText(limit):costs||'No material cost')+'</small></button>');
  }
+ for(const [k,t,lock] of previews)rows.push('<button class="tile build-plan build-locked" data-unavailable="true" title="'+escapeText(lock)+'" data-blueprint-description="'+escapeText(t.name+' · Locked · '+lock+' · '+t.desc)+'" aria-label="'+escapeText(t.name+', locked, '+lock+', view requirements')+'" onclick="inspectBlueprintRequirements('+q+k+q+')">'+buildTileArt(k,t.icon)+'<b>'+escapeText(t.name)+'</b><small class="blueprint-lock">'+escapeText(lock)+'</small></button>');
  if(tab==='Village'&&R()==='Overworld')rows.splice(plans[0]?.[0]==='house'?1:0,0,'<button class="tile build-shortcut" onclick="selectTownCore()">'+buildTileArt('town','🏛️')+'<b>'+escapeText(civicName())+'</b><small>Upgrade &amp; govern</small></button>');
  if(tab==='Roads')rows.push('<button class="tile build-shortcut '+(removePathMode?'active':'')+'" onclick="togglePathRemoval()">'+buildTileArt('remove','✕')+'<b>Remove paths</b><small>Click or drag</small></button>');
  if(tab==='Defence')rows.push('<button class="tile build-shortcut '+(mode==='patrol'?'active':'')+'" onclick="choose('+q+'patrol'+q+')">'+buildTileArt('route','↝')+'<b>Patrol route</b><small>Click waypoints</small></button>');
@@ -9510,43 +9557,87 @@ window.setRedstoneWireLayout=(id,mask)=>{
 };
 function isPowered(b){return circuitPower().has(b.id)}
 function redstoneWorkshopUnlocked(){return !techLocked('lever')}
+// Rank alone never proves a lesson happened. Only a working lamp, a powered
+// machine, a delivered haul or an existing grinder counts for older saves.
+function redstoneStoryEvidence(j,grinders){
+ return j.wiredLamp===true||j.poweredWorkshop===true||j.villagePractice_grinder===true||grinders.length>0
+}
 function redstoneStory(){
  const p=S.progression,j=p.journal??={};
+ if(p.redstoneStory&&p.redstoneStory.version!==2){
+  const state=p.redstoneStory,legacy=Array.isArray(state.legacyGrinderIds)?state.legacyGrinderIds:[];
+  if(state.grandfathered)state.plans=redstoneStoryEvidence(j,legacy);
+  Object.assign(state,{version:2,plans:!!state.plans,grandfathered:false,legacyGrinderIds:legacy});
+ }
  if(!p.redstoneStory){
   // This runs before gameplay is available. Old completed/queued grinders are
   // not removed or made to earn a second reward; new construction isn't exempt.
   const existing=S.buildings.filter(b=>b.realm==='Overworld'&&b.type==='grinder'&&b.hp>0);
-  const passed=kingdomState().rank>=4||(p.chapter||0)>=4;
-  p.redstoneStory={plans:passed||j.wiredLamp===true||j.villagePractice_grinder===true||existing.length>0,grandfathered:passed,legacyGrinderIds:existing.map(b=>b.id)};
+  p.redstoneStory={version:2,plans:redstoneStoryEvidence(j,existing),grandfathered:false,legacyGrinderIds:existing.map(b=>b.id)};
  }
  return p.redstoneStory
 }
 function grinderStoryComplete(){
  const state=redstoneStory(),j=S.progression.journal;
- if(state.grandfathered||j.villagePractice_grinder===true)return true;
+ if(j.villagePractice_grinder===true)return true;
  if(S.buildings.some(b=>b.realm==='Overworld'&&b.type==='grinder'&&state.legacyGrinderIds?.includes(b.id)&&complete(b))){
   markVillagePractice('grinder');return true
  }
  return false
 }
+// The next thing standing between the player and a first haul, in the order the
+// game needs it: plans, Workshop, town prerequisites, grinder, then power.
+function grinderNextStep(){
+ const overworld=type=>S.buildings.filter(b=>b.realm==='Overworld'&&b.type===type&&b.hp>0);
+ const plants=overworld('grinder'),plant=plants.find(complete),pending=!plant&&plants[0],workshop=overworld('redstoneworkshop');
+ const build=(id,type,detail,route='guideBlueprint:'+type)=>({id,type,detail,route,label:'Show '+specs[type].name+' in Build'});
+ const site=(id,b,detail,label)=>({id,site:b.id,detail,label});
+ if(plant){
+  if(R()==='Overworld'&&isPowered(plant))return site('haul',plant,'Powered · wait for the first haul and keep storage space free','Locate Mob grinder');
+  const switchable=buildings().some(b=>b.type==='lever'&&complete(b)&&dist2(b,plant)<9);
+  return switchable?site('power',plant,'Switch on a connected lever','Locate Mob grinder'):build('lever','lever','Place a lever against the grinder, then switch it on')
+ }
+ if(!redstoneStory().plans)return {id:'plans',detail:'Read the Redstone plans first',route:'guideRedstoneStoryPlans',label:'Show Redstone plans in Build'};
+ if((!pending||pendingAssemblyKits(pending))&&!workshop.some(complete)){
+  return workshop.length?site('workshop',workshop[0],'Let a Builder finish the Redstone Workshop','Locate Redstone Workshop'):build('workshop','redstoneworkshop','Build a Redstone Workshop first','guideLockdownWorkshop')
+ }
+ if(pending)return site('construction',pending,pendingAssemblyKits(pending)?'Builders are collecting two Workshop kits':'Let a Builder finish the grinder','Show grinder construction');
+ if(!has('forge')){
+  const forge=overworld('forge')[0];
+  return forge?site('forge',forge,'Let a Builder finish the Blacksmith','Locate Blacksmith'):build('forge','forge','Build a Blacksmith first')
+ }
+ const missing=8-S.workers.filter(w=>w.realm==='Overworld'&&w.hp>0&&!isChild(w)).length;
+ if(missing>0)return {id:'adults',detail:'Grow the village: '+missing+' more adult'+(missing===1?'':'s')+' needed',route:'house',label:'Show Cottage in Build'};
+ return build('grinder','grinder','Workshop ready · place the Mob grinder','guideGrinder')
+}
+function grinderStepButton(){
+ if(R()!=='Overworld')return '';
+ const step=grinderNextStep();
+ return '<button class="gold" onclick="followGrinderStep()">'+escapeText(step.label)+'</button> '
+}
+window.followGrinderStep=()=>{
+ if(R()!=='Overworld'||grinderStoryComplete())return;
+ const step=grinderNextStep();
+ if(step.site!=null)return window.focusRealmQuestSite(step.site);
+ return Object.hasOwn(questMenuRoutes,step.route)?questNavigate(step.route):questNavigate(step.type||step.route)
+};
 function redstoneStoryRows(row){
- const plans=redstoneStory().plans,done=grinderStoryComplete(),grinder=S.buildings.find(b=>b.realm==='Overworld'&&b.type==='grinder'&&b.hp>0);
+ const plans=redstoneStory().plans,done=grinderStoryComplete(),opened=chapterIndex()>=3;
  return [
   row('redstonePlans',3,'Study the Redstone plans',plans,plans?'Plans learned':'Build → Redstone → Redstone plans','Open the Redstone tab in Build and read the Redstone plans.','redstonePlansHelp','Where to find the plans'),
-  row('mobGrinder',3,'Run a Mob grinder',done,done?'First haul complete':!plans?'Read Redstone plans first':grinder?(complete(grinder)?'Connect power and wait for the first haul':pendingAssemblyKits(grinder)?'Deliver two Workshop kits and finish construction':'Finish construction'):redstoneWorkshops('Overworld').length?'Build → Production → Mob grinder':'Build → Redstone → Redstone Workshop','Build a Workshop for new grinder parts, run a connected lever and wait for the first delivery.','grinderStoryHelp','How to run a grinder')
+  row('mobGrinder',3,'Run a Mob grinder',done,done?'First haul complete':opened?grinderNextStep().detail:'Opens in Chapter IV','Build a Redstone Workshop for the grinder parts, run a connected lever and wait for the first delivery.','grinderStoryHelp','How to run a grinder')
  ]
 }
 window.openRedstoneStoryHelp=grinder=>{
  const state=redstoneStory(),done=grinder?grinderStoryComplete():state.plans;
  const title=grinder?'Run a Mob grinder':'Study the Redstone plans';
  const existing=grinder&&S.buildings.find(b=>b.realm==='Overworld'&&b.type==='grinder'&&b.hp>0),legacy=existing&&!existing.assemblyKits;
- const site=buildings().find(b=>b.type==='grinder'&&b.hp>0);
- const action=done||R()!=='Overworld'?'':!state.plans?'<button class="gold" onclick="questNavigate(&quot;guideRedstoneStoryPlans&quot;)">Show Redstone plans in Build</button> ':site&&grinder?'<button class="gold" onclick="focusRealmQuestSite('+site.id+')">'+(complete(site)?'Locate Mob grinder':'Show grinder construction')+'</button> ':grinder?'<button class="gold" onclick="questNavigate(&quot;guideGrinder&quot;)">Show Mob grinder in Build</button> ':'';
+ const action=done||R()!=='Overworld'?'':grinder?grinderStepButton():'<button class="gold" onclick="questNavigate(&quot;guideRedstoneStoryPlans&quot;)">Show Redstone plans in Build</button> ';
+ const next=grinder&&!done&&R()==='Overworld'?'<div class="goal-progress">Next: '+escapeText(grinderNextStep().detail)+'</div>':'';
  modal('<div class="eyebrow">Chapter 4 · Main quest</div><h1>'+title+'</h1>'+
-  (done?'<div class="goal-progress good">✓ Completed</div>':'')+
+  (done?'<div class="goal-progress good">✓ Completed</div>':'')+next+
   (grinder?'<ol class="goal-steps"><li>First read the <strong>Redstone plans</strong> from <strong>Build → Redstone</strong>.</li>'+(legacy?'<li>Your existing grinder does not need new workshop kits.</li>':'<li>In <strong>Build → Redstone</strong>, place a <strong>Redstone Workshop</strong> and keep its loading door reachable. Wait for construction to finish.</li>')+'<li>In <strong>Build → Production</strong>, pick <strong>Mob grinder</strong>. Leave a clear front entrance and room for its 6 × 6 foundation. You need a Town Hall, a Blacksmith, eight adults and '+costText(specs.grinder.cost)+'.'+(legacy?'':' A Builder will collect two kits, one trip at a time. The redstone is included in the quoted cost.')+'</li><li>Once the grinder is complete, place a Lever against it or connect it with Redstone wire. Select the Lever and switch it on.</li><li>Keep the grinder powered until the first gold, arrows or ore reach storage.</li></ol>':
    '<ol class="goal-steps"><li>Open <strong>Build</strong> on the main toolbar.</li><li>Select the <strong>Redstone</strong> tab.</li><li>Open <strong>Redstone plans</strong> and select <strong>Learn the plans</strong> to unlock the Mob grinder blueprint.</li></ol>')+
-  (grinder&&!done&&state.plans&&!site&&techLocked('grinder')?'<p class="muted">Blueprint not yet visible: '+escapeText(techLocked('grinder'))+'.</p>':'')+
   action+'<button onclick="openObjectives()">Quest journal</button>');
 };
 window.openRedstoneStoryPlans=()=>{
@@ -12515,7 +12606,7 @@ function offlineWork(seconds){
    if(cropField(workplace?.type)&&wheatStage(workplace)!==3)break;
    let spot=workplace&&(w.role==='Fisher'?fishingSpot(workplace):buildingEntrance(workplace,cropField(workplace.type)?1.05-specs[workplace.type].size/2:.7));const range=workplace?null:wildHarvestRange(w);let candidates=workplace?(spot?[{...spot,type:w.role==='Miner'?'stone':'food',building:workplace.type}]:[]):makeNodes(R()).filter(n=>(w.role==='Miner'?['stone','ore','redstone'].includes(n.type):n.type===(w.role==='Woodcutter'?'wood':'food'))&&validNode(n,false,range)&&!workers().some(other=>other!==w&&(other.manualOrder?.id===n.id||other.clearOrder?.targetId===n.id)));
    const base=storageCapacity();
-   candidates=candidates.map(n=>({n,cargo:workplace?.type==='farm'?wheatHarvestBatch(n,workplace):gatheringOutput(n,workplace)})).filter(({cargo})=>Object.keys(cargo).length&&storageFits(cargo,{},base));
+   candidates=candidates.map(n=>({n,cargo:workplace?.type==='farm'?wheatHarvestBatch(n,workplace):workplace?.type==='mine'?mineAccepts(workplace).output:workplace?gatheringOutput(n,workplace):roomyHarvest(n,base)})).filter(({cargo})=>Object.keys(cargo).length&&storageFits(cargo,{},base));
    candidates.sort((a,b)=>dist2(w,a.n)-dist2(w,b.n));
    let result=null;
    for(const {n,cargo} of candidates.slice(0,6)){let approach=workplace?n:gatheringApproaches(w,n).find(p=>offlinePath(w,p));if(!approach||!storageFits(cargo)||!offlinePath(w,approach))continue;let depot=offlineDrop(w,approach,cargo);if(!depot)continue;let cost=dist2(w,approach)+dist2(approach,depot)+(w.role==='Miner'?7:w.role==='Fisher'?12:3);if(cost>remaining)continue;result={n,cargo,depot,cost};break}
@@ -14029,6 +14120,27 @@ function backupOptions(w){
  return backupAllowed(w)?roles.filter(r=>r!==primary&&!['Idle','Mayor'].includes(r)&&(r!=='Guard'||reserveDefenceConsent(w))&&!jobError(w,r)):[];
 }
 window.openWorkerBackup=id=>{const w=workers().find(w=>w.id===id);if(!w||!backupAllowed(w))return;const st=jobPickerFor(w);Object.assign(st,{kind:'backup',query:'',page:0});window.inspectWorker(id,'profession');renderSelection(true);document.querySelector('#selection [data-job-control=backup]')?.focus({preventScroll:true})};
+// The main profession and why it is paused, even while a backup job is under way.
+function mainJobBlocker(w){
+ const role=w.primaryRole;
+ if(!w.backupActive||!role||role===w.role||role==='Idle')return null;
+ const site=backupSite(w,role);
+ if(JOB_RULES[role]&&!site&&!(role==='Miner'&&surfaceMiningRealm(w.realm)))return {label:'Needs a free '+JOB_RULES[role].need,advice:''};
+ const issue=roleStorageIssue(w,role,site);
+ if(issue)return issue;
+ if(site&&REFINERS[site.type]){
+  const reason=refinerRecipes(site).map(r=>refinerDecision(site,r).reason).find(Boolean);
+  if(reason)return {label:reason,advice:'Select the '+specs[site.type].name+' to review its production limits.'}
+ }
+ if(role==='Firefighter')return {label:'No fires to fight',advice:''};
+ if(role==='Builder')return {label:'Nothing to build right now',advice:''};
+ if(role==='Farmer'&&cropField(site?.type)&&wheatStage(site)<3)return {label:'Crops are still growing',advice:''};
+ return professionReady(w,role)?{label:'Returning to the main job shortly',advice:''}:{label:'No work available right now',advice:''}
+}
+function mainJobNote(w){
+ const b=mainJobBlocker(w);if(!b)return '';
+ return '<p class="main-job-paused"><b>Main job paused · '+escapeText(professionLabel(w.primaryRole))+'</b><br>'+escapeText(b.label)+(b.advice?'. '+escapeText(b.advice):'')+'</p>'
+}
 function backupControls(w,overview=false){
  if(!backupAllowed(w))return '';
  const primary=displayedRole(w),unavailable=w.backupRole&&jobError(w,w.backupRole);
@@ -14038,7 +14150,7 @@ function backupControls(w,overview=false){
  if(overview){
   const exact=w.backupSiteId==null?null:S.buildings.find(b=>b.id===w.backupSiteId);
   const site=w.backupSiteId==null?'':exact&&specs[exact.type]?specs[exact.type].name+' #'+exact.id:'Workplace #'+w.backupSiteId;
-  const active=w.role!==primary?'<p class="muted worker-temporary-duty">Working as '+escapeText(professionLabel(w.role))+'</p>':'';
+  const active=w.role!==primary?'<p class="muted worker-temporary-duty">Working as '+escapeText(professionLabel(w.role))+'</p>'+mainJobNote(w):'';
   const warning=w.backupSiteId!=null&&!backupSite(w,w.backupRole)?'<p class="muted">Backup workplace is full or unavailable; waits for a free slot.</p>':unavailable?'<p class="muted">Saved backup currently unavailable.</p>':'';
   return '<section class="worker-backup-row backup-profession" data-inspector-part="backup"><button type="button" onclick="openWorkerBackup('+w.id+')"><span class="worker-job-copy"><small>Backup Role</small><strong>'+escapeText(w.backupRole?professionLabel(w.backupRole):'None')+(site?' <span class="worker-job-site"> · '+escapeText(site)+'</span>':'')+'</strong></span><b>'+(w.backupRole?'Change backup >':'Choose backup >')+'</b></button>'+active+warning+permission+'</section>'
  }
