@@ -100,7 +100,7 @@ for(const mobile of [false,true])test('A ripe staffed Level 2 wheat farm in an o
  });
  assert.equal(before.stage,3);assert.equal(before.staff,3);assert.ok(before.cargo.every(v=>v==null));
  assert.match(before.state,/Waiting for storage.*Food 1,639.*Wheat 712/);
- await p.locator('#selection').getByText('No recent deliveries',{exact:true}).first().waitFor();
+ await p.locator('#selection').getByText('No recent output',{exact:true}).first().waitFor();
  await p.evaluate(()=>{S.r.grain=0});
  const carrying=await p.waitForFunction(()=>{
   for(let i=0;i<4;i++){
@@ -133,5 +133,64 @@ for(const mobile of [false,true])test('A ripe staffed Level 2 wheat farm in an o
  },{},{timeout:25000});
  const ending=await p.evaluate(()=>({counts:[S.r.food,S.r.grain],cap:storageMaterialCap('grain'),measure:farmOutputRates(S.buildings.find(b=>b.id===5)).totals}));
  assert.deepEqual(ending.counts,[19,ending.cap]);assert.deepEqual(ending.measure,[0,4,9]);
+ assert.deepEqual(errors,[]);
+});
+
+for(const mobile of [false,true])test('automatic crops and productive pens report only actual foreground credits on '+(mobile?'touch':'desktop'),{timeout:80000},async t=>{
+ const {p,errors}=await launch(t,mobile);
+ const state=await p.evaluate(()=>{
+  speed=0;S.time=9;S.events=[];S.progression.tutorialDismissed=true;S.storageOverflow={};S.storageMaterialLimits={food:100};
+  S.r.food=60;delete S.farmOutput;
+  const b=(id,type,x,z,extra={})=>({id,type,x,z,realm:'Overworld',level:1,hp:100,fire:0,progress:1,rotation:0,...extra});
+  const farm=b(990,'autofarm',-4,-5,{autoFarmTime:37.8}),lever=b(991,'lever',-1,-5,{on:false});
+  const pen=b(992,'pen',5,-5,{animals:4,livestock:['cow','cow','chicken','chicken']});
+  const horseOnly=b(993,'pen',5,-12,{animals:0,horses:[{id:1},{id:2}]});
+  const unbuilt=b(994,'pen',-9,-12,{progress:.4,animals:4});
+  S.buildings.push(farm,lever,pen,horseOnly,unbuilt,b(995,'storage',8,-7));navRevision++;
+  if(storageMaterialCap('food')!==100)throw Error('Fixture requires 100 food capacity');
+  for(let i=0;i<45;i++)farmOutputRealStep(1);
+  const meter=farmOutputMeter();meter.world=2;
+  const totals=b=>farmOutputRates(b).totals[2],before=S.r.food;
+  tickGrinders(.3);
+  const off={food:S.r.food,billed:totals(farm),powered:isPowered(farm)};
+  lever.on=true;navRevision++;
+  const online=isPowered(farm);tickGrinders(.3);
+  const farmCount={bal:S.r.food-before,billed:totals(farm)};
+  tickGrinders(.3);
+  const afterSecond=totals(farm);
+  const credits=[], dawn=()=>{
+   S.time=23.995;
+   advanceClock(.2);
+   credits.push(totals(pen))
+  };
+  dawn();
+  S.r.food=99;dawn(); // room for one of two generated food
+  S.r.food=100;dawn();
+  const overflow=S.storageOverflow.food,readyBefore=totals(farm);
+  farm.autoFarmTime=38;tickGrinders(.3);
+  const full={farm:totals(farm),pen:totals(pen)};
+  // A skipped midnight still feeds the existing economy but never changes
+  // the numerator. A horse-only stable and a construction site add nothing.
+  S.r.food=50;S.time=23.5;
+  const clocks=[meter.real,meter.world];for(const w of S.workers)w.sleepState='camp';const skipped=skipNight();
+  const afterSkipPath=totals(pen);
+  flushStorageOverflow();
+  const afterDrain=totals(pen),afterClock=[meter.real,meter.world];
+  selectBuilding(farm.id);
+  return {off,online,farmCount,afterSecond,credits,overflow,readyBefore,full,skipped,afterSkipPath,afterDrain,clocks,afterClock,horse:totals(horseOnly),unbuilt:totals(unbuilt),town:farmOutputRates(null,0).totals}
+ });
+ assert.deepEqual(state.off,{food:60,billed:0,powered:false});
+ assert.equal(state.online,true);assert.deepEqual(state.farmCount,{bal:8,billed:8});assert.equal(state.afterSecond,8);
+ assert.deepEqual(state.credits,[2,3,3]);assert.equal(state.overflow,3);
+ assert.deepEqual(state.full,{farm:8,pen:3});assert.equal(state.readyBefore,8);
+ assert.deepEqual(state.clocks,state.afterClock);assert.equal(state.skipped,true);assert.equal(state.afterSkipPath,3);assert.equal(state.afterDrain,3);
+ assert.equal(state.horse,0);assert.equal(state.unbuilt,0);assert.deepEqual(state.town,[0,0,11]);
+ const panel=p.locator('#selection .farm-output');
+ await panel.getByText('Measured production').waitFor();
+ assert.match(await panel.innerText(),/Food.*640.*real hr.*4.*game hr/s);
+ await p.evaluate(()=>selectBuilding(992));
+ assert.match(await panel.innerText(),/Food.*240.*real hr.*1.5.*game hr/s);
+ await p.evaluate(()=>openEconomy());
+ assert.match(await p.locator('#farmEconomyRates').innerText(),/Food.*880.*real hr.*5.5.*game hr/s);
  assert.deepEqual(errors,[]);
 });

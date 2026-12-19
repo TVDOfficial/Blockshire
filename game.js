@@ -1367,7 +1367,7 @@ function dropPoint(w){
  if(search.points.length){const recovery=civicRescue(w);if(recovery){w.dropChoice=recovery;return recovery}}
  return null
 }
-function finishBuilding(b){delete b.accessRoad;if(isPiston(b))delete b.pistonStroke;debugLog('construction','Completed '+b.type,{building:b.id,x:b.x,z:b.z,level:levelOf(b)});worldSound('complete',b,.85);countConstructionCompletion(b);b.progress=1;recordMineExpansion(b);if(!b.relocating&&!b.farmOutputStart&&['farm','melon','treefarm'].includes(b.type)){const m=farmOutputMeter();b.farmOutputStart={real:m.real,world:m.world}}if(b.type==='storage')markVillagePractice('storage');if(b.type==='treefarm'&&b.realm==='Overworld')markVillagePractice('treefarm');if(b.type==='mine'&&b.realm==='Overworld')villageMineStory().completed=true;navRevision++;objectsDirty=true;if(b.type==='treefarm'&&!b.relocating)b.timberReady=S.elapsed+3*DAY_SECONDS;delete b.relocating;if(specs[b.type].cat==='Roads'&&!['sign','harbor'].includes(b.type)){S.roads=S.roads.filter(r=>!(r.realm===b.realm&&r.x===b.x&&r.z===b.z));S.roads.push({x:b.x,z:b.z,type:isBridge(b.type)?'bridge':b.type,realm:b.realm,...(isBridge(b.type)?{material:b.type}: {})});S.buildings=S.buildings.filter(r=>r!==b);navRevision++;markDevelopment();terrainDirty=true;if(selected?.id===b.id)selected=null;log(specs[b.type].name+' completed.');return}log(`${specs[b.type].name} completed.`);if(b.type==='nether'&&b.realm==='Overworld'){if(!S.unlocks.includes('Nether'))S.unlocks.push('Nether');syncNetherPortalLinks()}if(b.type==='end'&&!S.unlocks.includes('End'))S.unlocks.push('End');if(b.type==='house'){syncHousing();toast('Cottage ready! A vacant home attracts a new settler.');}else toast(`${specs[b.type].name} completed.`)}
+function finishBuilding(b){delete b.accessRoad;if(isPiston(b))delete b.pistonStroke;debugLog('construction','Completed '+b.type,{building:b.id,x:b.x,z:b.z,level:levelOf(b)});worldSound('complete',b,.85);countConstructionCompletion(b);b.progress=1;recordMineExpansion(b);if(!b.relocating&&!b.farmOutputStart&&FARM_OUTPUT_ROWS[b.type]){const m=farmOutputMeter();b.farmOutputStart={real:m.real,world:m.world}}if(b.type==='storage')markVillagePractice('storage');if(b.type==='treefarm'&&b.realm==='Overworld')markVillagePractice('treefarm');if(b.type==='mine'&&b.realm==='Overworld')villageMineStory().completed=true;navRevision++;objectsDirty=true;if(b.type==='treefarm'&&!b.relocating)b.timberReady=S.elapsed+3*DAY_SECONDS;delete b.relocating;if(specs[b.type].cat==='Roads'&&!['sign','harbor'].includes(b.type)){S.roads=S.roads.filter(r=>!(r.realm===b.realm&&r.x===b.x&&r.z===b.z));S.roads.push({x:b.x,z:b.z,type:isBridge(b.type)?'bridge':b.type,realm:b.realm,...(isBridge(b.type)?{material:b.type}: {})});S.buildings=S.buildings.filter(r=>r!==b);navRevision++;markDevelopment();terrainDirty=true;if(selected?.id===b.id)selected=null;log(specs[b.type].name+' completed.');return}log(`${specs[b.type].name} completed.`);if(b.type==='nether'&&b.realm==='Overworld'){if(!S.unlocks.includes('Nether'))S.unlocks.push('Nether');syncNetherPortalLinks()}if(b.type==='end'&&!S.unlocks.includes('End'))S.unlocks.push('End');if(b.type==='house'){syncHousing();toast('Cottage ready! A vacant home attracts a new settler.');}else toast(`${specs[b.type].name} completed.`)}
 function nightHours(){return S.time>=BEDTIME||S.time<SUNRISE}
 function lampsOn(){return R()==='Overworld'&&(S.time>=SUNSET||S.time<SUNRISE)}function nightLight(){return lampsOn()?(S.time>=SUNSET?.45+.55*clamp((S.time-SUNSET)/2,0,1):.45+.55*clamp((SUNRISE-S.time)/2,0,1)):0}
 function buildingEntrance(b,offset=.6){let q=structureSize(b)/2+offset,a=(b.rotation||0)*Math.PI/2;return {x:b.x+Math.sin(a)*q,z:b.z+Math.cos(a)*q}}
@@ -3282,8 +3282,8 @@ function traderTick(dt){if(R()!=='Overworld'){S.nextMerchant+=dt;if(S.trader){le
 window.focusTrader=()=>{if(!traderVisible())return toast('The trader is not in this realm.');let t=S.trader;target=[t.x,Math.max(0,ground(t.x,t.z)),t.z];distance=12;selected={kind:'trader'};mode=null;closeModal();renderUI()};
 window.openTrader=()=>tradeUI();
 function dailyFoodNeeded(){return Math.ceil((adults().length*5+S.workers.filter(isChild).length*3)*(seasonName()==='Winter'?1.25:1))}
-function beginCalendarDay(){S.day++;golemCalendarTick();seasonDay();villageMilestones();communityDay();for(let b of S.buildings.filter(b=>b.type==='pen'&&complete(b))){let l=levelOf(b),count=b.animals||0;if(count>=2){add('food',Math.floor(count/2)*l);if(l>=2&&count<5+5*l&&S.day%(l===3?2:3)===0){let kinds=penKinds(b),pair=kinds.find(k=>kinds.filter(a=>a===k).length>=2);if(pair){kinds.push(pair);b.animals=kinds.length;log('A new '+pair+' was born in the animal pen.')}}}}const ration=dailyFoodNeeded(),food=Math.min(S.r.food,ration);S.r.food-=food;advancedDay(food>=ration);if(food<ration||S.r.food===0)log('Food shortage: gather food before inviting more settlers.');if(S.r.food>0)add('gold',S.buildings.filter(b=>complete(b)&&['house','hall','civic'].includes(b.type)).reduce((n,b)=>n+(b.type==='house'?4*levelOf(b):4*(levelOf(b)-1)),0));log('Day '+S.day+' begins. '+food+' food consumed.');lifeDay()}
-function advanceClock(dt){let before=lampsOn(),remaining=dt;while(remaining>1e-8){let rate=nightHours()?NIGHT_RATE:DAY_RATE,bound=S.time<SUNRISE?SUNRISE:S.time<BEDTIME?BEDTIME:24;let to=(bound-S.time)/rate;if(remaining+1e-8>=to){S.time=bound;remaining=Math.max(0,remaining-to);if(bound===24){S.time=0;beginCalendarDay()}}else{S.time+=remaining*rate;remaining=0}}if(before!==lampsOn())objectsDirty=true}
+function beginCalendarDay(measureFarmProduction=false){S.day++;golemCalendarTick();seasonDay();villageMilestones();communityDay();for(let b of S.buildings.filter(b=>b.type==='pen'&&complete(b))){let l=levelOf(b),count=b.animals||0;if(count>=2){const stored=add('food',Math.floor(count/2)*l);if(measureFarmProduction)recordDirectFarmFood(b,stored);if(l>=2&&count<5+5*l&&S.day%(l===3?2:3)===0){let kinds=penKinds(b),pair=kinds.find(k=>kinds.filter(a=>a===k).length>=2);if(pair){kinds.push(pair);b.animals=kinds.length;log('A new '+pair+' was born in the animal pen.')}}}}const ration=dailyFoodNeeded(),food=Math.min(S.r.food,ration);S.r.food-=food;advancedDay(food>=ration);if(food<ration||S.r.food===0)log('Food shortage: gather food before inviting more settlers.');if(S.r.food>0)add('gold',S.buildings.filter(b=>complete(b)&&['house','hall','civic'].includes(b.type)).reduce((n,b)=>n+(b.type==='house'?4*levelOf(b):4*(levelOf(b)-1)),0));log('Day '+S.day+' begins. '+food+' food consumed.');lifeDay()}
+function advanceClock(dt){let before=lampsOn(),remaining=dt;while(remaining>1e-8){let rate=nightHours()?NIGHT_RATE:DAY_RATE,bound=S.time<SUNRISE?SUNRISE:S.time<BEDTIME?BEDTIME:24;let to=(bound-S.time)/rate;if(remaining+1e-8>=to){S.time=bound;remaining=Math.max(0,remaining-to);if(bound===24){S.time=0;beginCalendarDay(true)}}else{S.time+=remaining*rate;remaining=0}}if(before!==lampsOn())objectsDirty=true}
 function nightWatch(w){return nightHours()&&guardShift(w)?.name==='Night'}
 function sleepReadiness(){
  const people=workers().filter(w=>w.hp>0),present=people.filter(w=>!w.regionalDuty),guards=present.filter(w=>w.role==='Guard'),archers=present.filter(w=>nightHours()&&archerShift(w)==='Night'),sleepers=present.filter(w=>w.role!=='Guard'&&!archers.includes(w));
@@ -6476,6 +6476,7 @@ function wheatStage(b){const crop=b?.type==='melon'?b.gardenCrop:b?.wheat;if(!cr
 function seedWheat(b){const duration=DAY_SECONDS*(b.type==='melon'?.14:WHEAT_GROWTH_DAY_FRACTION)/(cropRate()*(1+.20*(levelOf(b)-1)));b[b.type==='melon'?'gardenCrop':'wheat']={seededAt:S.elapsed,readyAt:S.elapsed+duration};objectsDirty=uiDirty=true}
 // A bounded foreground window: no trades, wild harvests, skipped night, or offline catch-up.
 const FARM_RATE_WINDOW=15,FARM_RATE_MIN_SECONDS=30;
+const FARM_OUTPUT_ROWS={treefarm:[0],farm:[1,2],melon:[2],autofarm:[2],pen:[2]};
 function farmOutputMeter(){
  const m=S.farmOutput;
  if(m?.version===1&&Number.isFinite(m.real)&&m.real>=0&&Number.isFinite(m.world)&&m.world>=0&&Array.isArray(m.buckets)&&m.buckets.length&&m.buckets.length<=FARM_RATE_WINDOW)return m;
@@ -6510,10 +6511,20 @@ function recordFarmDelivery(w,gains,grain){
  if(!(n>0||wheat>0))return;
  source.left-=n;if(source.directGrain)source.grainLeft-=wheat;
  if(source.left<=0&&!(source.grainLeft>0))delete w.farmHarvestOrigin;
- const m=farmOutputMeter(),bucket=m.buckets.at(-1),key=source.site+'|'+source.settlement;
- const totals=bucket.farms[key]??=[0,0,0];
- if(source.kind==='wood')totals[0]+=n;else{totals[1]+=wheat;totals[2]+=n}
+ if(source.kind==='wood')recordFarmCredit(source.site,source.settlement,[n,0,0]);
+ else recordFarmCredit(source.site,source.settlement,[0,wheat,n]);
+}
+function recordFarmCredit(site,settlement,credited){
+ if(!credited.some(n=>n>0))return;
+ const bucket=farmOutputMeter().buckets.at(-1),totals=bucket.farms[site+'|'+settlement]??=[0,0,0];
+ for(let i=0;i<3;i++)totals[i]+=credited[i];
  uiDirty=true;
+}
+function recordDirectFarmFood(b,stored){
+ // These producers credit directly to storage (no villager delivery).
+ // Waiting overflow, skipped-day production and offline work aren't metered.
+ if(!Number.isInteger(b.id)||!['pen','autofarm'].includes(b.type)||!(stored>0))return;
+ recordFarmCredit(b.id,b.realm==='Overworld'?settlementOf(b):b.realm,[0,0,stored]);
 }
 function farmOutputRates(site=null,settlement=null){
  const m=farmOutputMeter(),first=m.buckets[0],start=site?.farmOutputStart;
@@ -6530,9 +6541,9 @@ function farmOutputRates(site=null,settlement=null){
 function farmRateText(n){return n.toLocaleString(undefined,{maximumFractionDigits:n<10?1:0})}
 function farmRateRows(data,indexes){
  if(data.real<FARM_RATE_MIN_SECONDS||data.world<.05)return '<p class="muted">Measuring production. Play at least 30 active seconds for an estimate.</p>';
- return indexes.map(i=>'<div class="row"><span>'+['Wood','Wheat (grain)','Food'][i]+'</span><span>'+(data.totals[i]>0?farmRateText(data.totals[i]*3600/data.real)+' / real hr · '+farmRateText(data.totals[i]/data.world)+' / game hr':'No recent deliveries')+'</span></div>').join('');
+ return indexes.map(i=>'<div class="row"><span>'+['Wood','Wheat (grain)','Food'][i]+'</span><span>'+(data.totals[i]>0?farmRateText(data.totals[i]*3600/data.real)+' / real hr · '+farmRateText(data.totals[i]/data.world)+' / game hr':'No recent output')+'</span></div>').join('');
 }
-function farmRateNote(){return '<small class="muted">Estimated from deliveries in the last 15 minutes of active play. Excludes pauses, skipped nights and offline catch-up.</small>'}
+function farmRateNote(){return '<small class="muted">Estimated from farm output credited to storage during the last 15 minutes of active play. Excludes pauses, skipped nights and offline catch-up.</small>'}
 function wheatStorageLine(b){
  const batch=wheatBatchForSite(b),food=storageQuantity('food'),grain=storageQuantity('grain'),unlocked=(S.progression?.chapter||0)>=1;
  if(!Object.keys(batch).length)return 'Waiting for storage: Food '+food+(unlocked?' · Wheat '+grain:'');
@@ -6562,8 +6573,8 @@ function farmCropStatus(b){
  return '<p class="wheat-stage">'+name+': '+['Recently sown','Sprouting','Growing','Ready to reap'][stage]+'</p><p class="muted">'+escapeText(detail)+'</p>'
 }
 function farmBuildingRateText(b){
- if(!complete(b)||!['farm','melon','treefarm'].includes(b.type))return '';
- return '<section class="farm-output"><b>Measured production</b>'+farmRateRows(farmOutputRates(b),b.type==='treefarm'?[0]:b.type==='melon'?[2]:[1,2])+farmRateNote()+(b.type==='farm'?'<p class="muted">Delivered Food goes into shared supplies. From Chapter II, wheat is stored separately for milling. Full storage can pause either output.</p>':'')+'</section>';
+ if(!complete(b)||!FARM_OUTPUT_ROWS[b.type])return '';
+ return '<section class="farm-output"><b>Measured production</b>'+farmRateRows(farmOutputRates(b),FARM_OUTPUT_ROWS[b.type])+farmRateNote()+(b.type==='farm'?'<p class="muted">Delivered Food goes into shared supplies. From Chapter II, wheat is stored separately for milling. Full storage can pause either output.</p>':'')+'</section>';
 }
 function farmSettlementRates(){
  const places=R()==='Overworld'?settlementCenters():[{id:R(),name:R()}];
@@ -7777,7 +7788,7 @@ function autoFarmTick(b,dt){
  b.autoFarmTime=Math.min(AUTO_FARM_CYCLE,Math.max(0,Number(b.autoFarmTime)||0)+dt);
  if(b.autoFarmTime<AUTO_FARM_CYCLE)return;
  b.autoFarmTime=0;
- add('food',AUTO_FARM_OUTPUT.food);
+ const stored=add('food',AUTO_FARM_OUTPUT.food);recordDirectFarmFood(b,stored);
  if(!S.progression?.journal?.poweredWorkshop&&redstoneWorkshopUnlocked())markWorkshop('poweredWorkshop');
  debugLog('game','Automatic crop farm deposited 8 food',{building:b.id});
  uiDirty=true
