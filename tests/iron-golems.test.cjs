@@ -378,12 +378,62 @@ test('Weathered Iron Golem stays readable and selectable from either side in day
    else await p.screenshot({path:path.join(process.env.GOLEM_ART_EVIDENCE,name+'.png')});
   }
  }
- assert.ok(poses.every(x=>x.rays.includes('golem')&&x.height>=2.2&&x.height<2.45&&x.span>=1.65&&x.span<=2.25&&x.faces<980),JSON.stringify(poses));
+ assert.ok(poses.every(x=>x.rays.includes('golem')&&x.height>=2.2&&x.height<2.45&&x.span>=1.65&&x.span<=2.25&&x.faces<1040),JSON.stringify(poses));
  await p.mouse.click(poses.at(-1).x,poses.at(-1).y);
  const panel=p.locator('#selection');
  await panel.getByText('Iron golem',{exact:true}).waitFor();
  await panel.getByText(/Resting on watch · 148 \/ 180 HP/).waitFor();
  assert.equal(await panel.getByRole('meter',{name:'Iron golem health'}).getAttribute('aria-valuenow'),'148');
  if(process.env.GOLEM_ART_EVIDENCE)await p.screenshot({path:path.join(process.env.GOLEM_ART_EVIDENCE,'inspector-night.png')});
+ assert.deepEqual(errors,[]);
+});
+
+test('Forged Golem castings have outward normals, closed seams, and crowns from above',{timeout:90000},async t=>{
+ const {p,errors}=await launch(t);
+ const checked=await p.evaluate(()=>{
+  const built=batches(()=>golemCasting(1,2,3,1.22,.813,.704,'#b6b2a1','#c7c0ac',.092));
+  const center=[1,2+.813*.50,3],edge=new Map();
+  const xyz=i=>Array.from(built.slice(i,i+3)),key=v=>v.map(n=>n.toFixed(6)).join(',');
+  let top=0,bottom=0,side=0,winding=true,outward=true,area=0;
+  for(let i=0;i<built.length;i+=27){
+   const verts=[xyz(i),xyz(i+9),xyz(i+18)],normals=[xyz(i+3),xyz(i+12),xyz(i+21)];
+   const [a,b,c]=verts,normal=normals[0],raw=cross(sub(b,a),sub(c,a));
+   winding&&=dot(raw,normal)>1e-5&&normals.every(n=>dot(n,normal)>.99999);
+   outward&&=dot(normal,sub(a,center))>.01;
+   if(verts.every(v=>Math.abs(v[1]-(2+.813))<.00001)){top++;winding&&=normal[1]>.9999;area+=Math.abs(raw[1])*.5}
+   else if(verts.every(v=>Math.abs(v[1]-2)<.00001)){bottom++;winding&&=normal[1]<-.9999}
+   else side++;
+   for(let j=0;j<3;j++){
+    const from=key(verts[j]),to=key(verts[(j+1)%3]),id=from<to?from+'|'+to:to+'|'+from;
+    const e=edge.get(id)||{count:0,balance:0};e.count++;e.balance+=from<to?1:-1;edge.set(id,e)
+   }
+  }
+  const home=townPosition(),spot=golemGroundPoint({...home,id:0},5,[]);
+  if(!spot)throw Error('No safe art fixture');
+  const g={...spot,id:999,realm:R(),settlementId:0,hp:147.5,angle:0,timer:0,patrolIndex:0,waitReason:'Resting on watch'};
+  S.owned.Overworld=['0,0','0,-1','0,1','-1,0','1,0','-1,-1','1,-1','1,1','-1,1'];worldBounds();
+  S.golems=[g];S.events=[];S.day=35;S.time=12;S.elapsed=60;S.incoming=null;S.workers=[];
+  window.gameHUD?.hidePanels();closeModal();resetTools();selected=null;S.progression.tutorialDismissed=true;questTrackerHidden=true;tutorialClear();
+  for(const n of makeNodes(R()))if(n.type!=='animals'&&dist2(n,g)<11)permanentlyClear(n);
+  navRevision++;terrainDirty=objectsDirty=uiDirty=true;lastDynamic=0;
+  const groundY=guardGround(g.x,g.z),mesh=batches(()=>ironGolemModel(g));
+  const crownX=g.x-.013,crownZ=g.z+.166,eye=[crownX,groundY+6,crownZ];
+  const d=rayMeshDepth({eye,dir:[0,-1,0]},mesh,0,mesh.length,8);
+  return {winding,outward,top,bottom,side,area,closed:[...edge.values()].every(e=>e.count===2&&e.balance===0),headSurface:Number.isFinite(d)?eye[1]-d-groundY:-1}
+ });
+ assert.deepEqual([checked.top,checked.bottom,checked.side],[6,6,32]);
+ assert.ok(checked.winding&&checked.outward&&checked.closed&&checked.area>.55,JSON.stringify(checked));
+ assert.ok(Math.abs(checked.headSurface-2.304)<.005,JSON.stringify(checked));
+ for(const [name,a,e] of [['crown-front-oblique',.50,.69],['crown-back-oblique',Math.PI+.46,.78],['crown-side-elevated',Math.PI*.58,1.05]]){
+  const pose=await p.evaluate(([a,e])=>{
+   const g=localIronGolems()[0],y=guardGround(g.x,g.z);
+   target=[g.x,y+1.14,g.z];distance=5.5;az=a;el=e;terrainDirty=objectsDirty=true;lastDynamic=0;
+   const r=canvas.getBoundingClientRect(),q=projectionOverlay(r.width,r.height)([g.x-.013,y+2.304,g.z+.166]);
+   const x=q[0]+r.left,yClick=q[1]+r.top,hit=pickWorld(x,yClick);
+   return {x,y:yClick,hit:hit?.kind}
+  },[a,e]);
+  assert.equal(pose.hit,'golem',name);
+  if(process.env.GOLEM_ART_EVIDENCE){await p.waitForTimeout(400);await p.screenshot({path:path.join(process.env.GOLEM_ART_EVIDENCE,name+'.png')})}
+ }
  assert.deepEqual(errors,[]);
 });

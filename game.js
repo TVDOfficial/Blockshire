@@ -11356,7 +11356,13 @@ function golemCasting(x,y,z,w,h,d,body,edge,bevel=.07){
  for(let j=0;j<2;j++)for(let i=0;i<8;i++){
   const k=(i+1)%8;golemArtFace(rings[j][i],rings[j+1][i],rings[j+1][k],rings[j][k],j===1?edge:body)
  }
- for(let i=0;i<8;i++)golemArtFace([x,y+h,z],rings[2][i],rings[2][(i+1)%8],null,edge)
+ // The XZ ring runs toward a downward normal. Reverse it at the
+ // crown; use its original winding underneath to close each casting.
+ const bottom=rings[0],crown=rings.at(-1);
+ for(let i=1;i<crown.length-1;i++){
+  golemArtFace(crown[0],crown[i+1],crown[i],null,edge);
+  golemArtFace(bottom[0],bottom[i],bottom[i+1],null,body)
+ }
 }
 function golemPatina(mark,normal,z){
  const [x,y,w,h,tint]=mark,offset=.002*normal;
