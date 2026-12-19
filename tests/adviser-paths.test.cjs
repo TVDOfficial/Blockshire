@@ -339,3 +339,45 @@ test('Paid rebuild and Adviser maintenance use distinct eligibility rules and cl
  assert.deepEqual(data,{day:[true,true,false],policyOff:[false,true,false],assault:[false,false,false],night:[false,false,false],cleanup:true,destroyed:true});
  assert.deepEqual(errors,[]);
 });
+test('Raised bridge approaches continue straight to a coherent crest even beside a tempting uphill side spur',{timeout:85000},async t=>{
+ const {p,errors}=await launch(t);
+ const result=await p.evaluate(()=>{
+  S.progression.chapter=2;kingdomState().rank=1;S.terrainVersion=1;delete S.overworldBiomesVersion;
+  S.r={...S.r,wood:200,stone:200,food:200,gold:160};S.owned.Overworld=[];
+  for(let x=-4;x<=4;x++)for(let z=-4;z<=4;z++)S.owned.Overworld.push(x+','+z);worldBounds();
+  for(const n of makeNodes(R()))if(n.type!=='animals')permanentlyClear(n);
+  const lanes=[2,3,4],river=[];
+  for(let z=7;z<24;z++)if(lanes.some(x=>wet(x,z)))river.push(z);
+  const near=Math.min(...river)-1,far=Math.max(...river)+1;
+  S.townPosition={x:3,z:near-9,rotation:0};S.terrainEdits={};
+  const edit=(x,z,y)=>S.terrainEdits[R()+':'+x+','+z]=y;
+  for(let x=-3;x<=9;x++)for(let z=near-9;z<=far+11;z++)edit(x,z,z>=far+5?1.4:z>=far+4?.7:0);
+  const civic={...S.townPosition,id:981,type:'civic',level:1,realm:R(),progress:1,hp:100};
+  const house={id:982,type:'house',x:3,z:far+9,rotation:2,level:1,realm:R(),progress:1,hp:100};
+  S.buildings=[civic,house];const road=(x,z,type='road')=>({x,z,type,realm:R()});
+  S.roads=[];for(let z=near;z<=far;z++)for(const x of lanes)S.roads.push(road(x,z,'bridge'));
+  for(let z=near-5;z<near;z++)S.roads.push(road(3,z));navRevision++;
+  const report={},plan=mayorAccessPlan('house',house,false,true,report),plannedRows=[];
+  for(let d=1;d<=6;d++)plannedRows.push(plan?.filter(p=>p.z===far+d).map(p=>p.x).sort((a,b)=>a-b)||[]);
+  // One saved high side spur, built by the player, competes with the
+  // longitudinal stair. It must survive without redirecting the flight.
+  const saved=road(1,far+3,'cobble');edit(1,far+3,.5);edit(0,far+3,.5);
+  S.roads.push(saved,road(0,far+3));
+  for(const q of plan||[])S.roads.push(road(q.x,q.z,q.type));
+  const reference=S.roads.map(x=>({...x}));navRevision++;
+  const flights=[far+3,far+4].flatMap(z=>[2,3].map(x=>{
+   const r=roadLookup().roads.get(x+','+z),s=r&&stairDirection(r),bounds=s&&roadStairBounds(r,s);
+   return {x,z,dx:s?.dx,dz:s?.dz,bounds}
+  }));
+  const walking=flights.map(q=>roadStepHeight(q.x,q.z+.49));
+  const crossable=[2,3].every(x=>Array.from({length:9},(_,i)=>far-3+i)
+   .every(z=>landEdge(navData(),x,z,LAND_DIRS.findIndex(([dx,dz])=>dx===0&&dz===1),false)));
+  terrainDirty=objectsDirty=true;
+  return {plannedRows,flights,walking,crossable,savedUnchanged:JSON.stringify(reference)===JSON.stringify(S.roads),dry:plan?.every(q=>!wet(q.x,q.z)),landing:report.roadRoute?.landing};
+ });
+ assert.deepEqual(result.plannedRows.slice(0,6),[[2,3,4],[2,3],[2,3],[2,3],[2,3],[2,3]]);
+ assert.ok(result.flights.every(q=>q.dx===0&&q.dz===1),JSON.stringify(result));
+ assert.equal(result.flights[0].bounds.hi,.5);assert.equal(result.flights[1].bounds.lo,-.5);
+ assert.ok(result.walking.every(y=>y>0)&&result.walking[2]>result.walking[0]);
+ assert.ok(result.savedUnchanged&&result.dry&&result.landing&&result.crossable);assert.deepEqual(errors,[]);
+});

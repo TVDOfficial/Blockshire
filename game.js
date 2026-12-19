@@ -9876,7 +9876,11 @@ function stairDirection(r){
   if(mineStairSurface(x,z)!==null||mineStairSurface(x+dx*.32,z+dz*.32)!==null)continue;
   options.push({dx,dz,rise,score});
  }
- const best=options.sort((a,b)=>b.score-a.score||a.rise-b.rise)[0]||null;
+ // A finished bridge approach is a single flight, not a collection of
+ // corners. Only prefer the axis when a real longitudinal stair exists.
+ const axis=options.length>1&&adviserBridgeMouths().approachAxes.get(k);
+ const aligned=v=>axis&&Math.abs(v.dx)===Math.abs(axis.dx)?1:0;
+ const best=options.sort((a,b)=>aligned(b)-aligned(a)||b.score-a.score||a.rise-b.rise)[0]||null;
  cache.set(k,best);return best
 }
 function roadStairBounds(r,st){
@@ -13527,11 +13531,13 @@ function mayorPavingTick(g,builder){
 }
 function mayorConnectedRoads(roads){let keys=new Set(roads.map(r=>r.x+','+r.z)),seen=new Set();if(!roads.length)return seen;let start=nearest(townLocal(0,2.6),roads),queue=[start];seen.add(start.x+','+start.z);for(let i=0;i<queue.length;i++){let q=queue[i];for(let [dx,dz] of [[1,0],[-1,0],[0,1],[0,-1]]){let x=q.x+dx,z=q.z+dz,k=x+','+z;if(keys.has(k)&&!seen.has(k)){seen.add(k);queue.push({x,z})}}}return seen}
 function entranceRoadTiles(b){let size=structureSize(b),angle=(b.rotation||0)*Math.PI/2,dx=Math.round(Math.sin(angle)),dz=Math.round(Math.cos(angle)),edge=(dx?b.x:b.z)+(dx||dz)*size/2,sign=dx||dz,front=sign>0?Math.ceil(edge+.5-PLACE_EPS):Math.floor(edge-.5+PLACE_EPS),cross=dx?b.z:b.x,out=[];for(let c=Math.floor(cross);c<=Math.ceil(cross);c++){if(Math.abs(c-cross)>.51)continue;out.push(dx?{x:front,z:c}:{x:c,z:front})}return out}
+const ADVISER_MOUTH_DEPTH=6;
 const adviserRoadKey=p=>p.x+','+p.z;
 let adviserMouthCache=null;
 function adviserBridgeMouths(roads){
  if(adviserMouthCache?.world===S&&adviserMouthCache.realm===R()&&adviserMouthCache.rev===navRevision)return adviserMouthCache;
- const spans=new Set(),byBank=new Map(),groups=new Map(),runs=[],tiles=new Map(roads.map(r=>[adviserRoadKey(r),r]));
+ roads??=mayorRoads();
+ const spans=new Set(),byBank=new Map(),groups=new Map(),runs=[],approachAxes=new Map(),tiles=new Map(roads.map(r=>[adviserRoadKey(r),r]));
  for(const b of roads){
   if(!isBridge(b.type))continue;
   const profile=bridgeProfile(b.x,b.z);if(!profile)continue;
@@ -13550,6 +13556,13 @@ function adviserBridgeMouths(roads){
    }
    if(!crosses)continue;
    const lane={deck:b,bank,outer:along(b,2),dx,dz,cross:dx?b.z:b.x};
+   for(let n=1;n<=ADVISER_MOUTH_DEPTH;n++){
+    const q=along(b,n),k=adviserRoadKey(q);
+    if(!ROAD_TYPES.has(tiles.get(k)?.type)||wet(q.x,q.z))break;
+    const other=approachAxes.get(k);
+    if(other===undefined)approachAxes.set(k,lane);
+    else if(other&&Math.abs(other.dx)!==Math.abs(dx))approachAxes.set(k,null);
+   }
    byBank.set(adviserRoadKey(bank)+'|'+key,lane);
    const group=[dx,dz,dx?b.x:b.z].join('|');
    if(!groups.has(group))groups.set(group,[]);
@@ -13565,7 +13578,7 @@ function adviserBridgeMouths(roads){
   }
   if(run.length)runs.push(run)
  }
- return adviserMouthCache={world:S,realm:R(),rev:navRevision,spans,byBank,runs,tiles}
+ return adviserMouthCache={world:S,realm:R(),rev:navRevision,spans,byBank,runs,tiles,approachAxes}
 }
 function adviserRoadNetwork(roads,bridgeData=adviserBridgeMouths(roads)){
  const {spans,byBank,tiles}=bridgeData,seen=new Set(),start=nearest(townLocal(0,2.6),roads);
@@ -13582,7 +13595,7 @@ function adviserRoadNetwork(roads,bridgeData=adviserBridgeMouths(roads)){
  return seen
 }
 function adviserLandingGoals(data,connected,material,valid,report){
- const {runs,spans}=data,goals=new Map(),nearMouth=new Set();
+ const {runs,spans}=data,goals=new Map(),nearMouth=new Set(),flightTiles=new Set();
  const path=(q)=>({...q,type:material});
  for(const tiles of runs){
   if(!tiles.some(lane=>connected.has(adviserRoadKey(lane.deck))))continue;
@@ -13592,27 +13605,59 @@ function adviserLandingGoals(data,connected,material,valid,report){
   const bankOK=lane=>connected.has(adviserRoadKey(lane.deck))&&!wet(lane.bank.x,lane.bank.z)&&valid(lane.bank,material)&&!spans.has(adviserRoadKey(lane.bank))&&Math.abs(bridgeDeckHeight(lane.deck.x,lane.deck.z)-ground(lane.bank.x,lane.bank.z))<=1.05;
   const edgeGrade=(a,b)=>Math.abs(ground(a.x,a.z)-ground(b.x,b.z))<=.75;
   const widthOK=tiles.every((lane,i)=>bankOK(lane)&&(!i||edgeGrade(lane.bank,tiles[i-1].bank)));
-  const taperOK=lane=>bankOK(lane)&&!wet(lane.outer.x,lane.outer.z)&&valid(lane.outer,material)&&!spans.has(adviserRoadKey(lane.outer))&&Math.abs(ground(lane.outer.x,lane.outer.z)-ground(lane.bank.x,lane.bank.z))<=1.05;
-  const pairs=tiles.slice(0,-1).map((l,i)=>[l,tiles[i+1]]).filter(pair=>pair.every(taperOK)&&edgeGrade(pair[0].bank,pair[1].bank)&&edgeGrade(pair[0].outer,pair[1].outer));
-  // Middle lanes win for wider mouths; a real clear pair may shift the
-  // narrowing after an obstruction without sliding off the bridge itself.
-  pairs.sort((a,b)=>Math.abs(a[0].cross+a[1].cross-tiles[0].cross-tiles.at(-1).cross)-Math.abs(b[0].cross+b[1].cross-tiles[0].cross-tiles.at(-1).cross));
-  const solo=tiles.filter(taperOK).sort((a,b)=>Math.abs(2*a.cross-tiles[0].cross-tiles.at(-1).cross)-Math.abs(2*b.cross-tiles[0].cross-tiles.at(-1).cross));
-  const taper=pairs[0]||solo.slice(0,1);
-  if(!taper.length){if(report)report.bridgeBlocked=true;continue}
-  const firstRow=widthOK?tiles:taper;
-  const apron=[firstRow.map(lane=>path(lane.bank)),taper.map(lane=>path(lane.outer))];
-  for(const lane of taper)goals.set(adviserRoadKey(lane.outer),apron)
+  const at=(lane,n)=>({x:lane.bank.x+(n-1)*lane.dx,z:lane.bank.z+(n-1)*lane.dz});
+  const rise=(q,p)=>ground(q.x,q.z)-ground(p.x,p.z);
+  const clear=q=>!wet(q.x,q.z)&&valid(q,material)&&!spans.has(adviserRoadKey(q));
+  const flight=(lanes)=>{
+   if(!lanes.every(bankOK))return null;
+   const rows=[lanes.map(l=>l.bank)];
+   let climbing=false;
+   for(let n=2;n<=ADVISER_MOUTH_DEPTH;n++){
+    const row=lanes.map(l=>at(l,n)),prev=rows.at(-1),grades=row.map((q,i)=>rise(q,prev[i]));
+    if(!row.every(clear)||grades.some(v=>Math.abs(v)>1.05))return null;
+    if(row.length===2&&(!edgeGrade(row[0],row[1])||grades.some(v=>Math.abs(v-grades[0])>.06)))return null;
+    rows.push(row);
+    if(grades.some(v=>Math.abs(v)>=.24)){climbing=true;continue}
+    // Also look ahead one tile on a low flat apron: putting the route
+    // terminus here used to make an immediate uphill sideways turn.
+    if(!climbing&&n<=3&&[n+1,n+2].some(step=>step<=4&&lanes.every(l=>{
+     const before=at(l,step-1),after=at(l,step),v=Math.abs(rise(after,before));
+     return clear(before)&&clear(after)&&v>=.24&&v<=1.05;
+    })))continue;
+    return rows;
+   }
+   return null;
+  };
+  const center=tiles[0].cross+tiles.at(-1).cross;
+  let choices=[];
+  for(let i=0;i<tiles.length;i++)for(const width of [1,2]){
+   if(i+width>tiles.length)continue;
+   const lanes=tiles.slice(i,i+width);
+   const rows=flight(lanes);
+   if(rows)choices.push({lanes,rows,bias:Math.abs(2*lanes.reduce((n,l)=>n+l.cross,0)/lanes.length-center)});
+  }
+  choices.sort((a,b)=>b.lanes.length-a.lanes.length||a.bias-b.bias);
+  const chosen=choices[0];
+  if(!chosen){if(report)report.bridgeBlocked=true;continue}
+  const {lanes,rows}=chosen;
+  const firstRow=widthOK?tiles.map(l=>l.bank):rows[0];
+  const apron=[firstRow,...rows.slice(1)].map(row=>row.map(path));
+  for(const row of apron)for(const q of row)
+   for(let x=-1;x<=1;x++)for(let z=-1;z<=1;z++)nearMouth.add((q.x+x)+','+(q.z+z));
+  if(rows.length>2)for(const row of apron.slice(0,-1))for(const q of row)flightTiles.add(adviserRoadKey(q));
+  for(const q of rows.at(-1))goals.set(adviserRoadKey(q),apron)
+
  }
- return {goals,nearMouth}
+ return {goals,nearMouth,flightTiles}
 }
 // Retrofit a connected approach that somebody has already started; never
 // pave an isolated bridge for its own sake or replace manual materials.
 function adviserCompleteBridgeLanding(roads,connected,builder,g){
  const data=adviserBridgeMouths(roads),{tiles}=data;
  const {goals}=adviserLandingGoals(data,connected,'road',(p,type)=>inside(p.x,p.z)&&own(p.x,p.z)&&(tiles.has(adviserRoadKey(p))||adviserPathGeometry(type,p,true)));
- for(const [key,apron] of goals){
-  if(!connected.has(key)||!ROAD_TYPES.has(tiles.get(key)?.type))continue;
+ for(const apron of new Set(goals.values())){
+  const pastBank=apron.slice(1).flat();
+  if(!pastBank.some(q=>{const k=adviserRoadKey(q);return connected.has(k)&&ROAD_TYPES.has(tiles.get(k)?.type)}))continue;
   const plan=apron.flat().filter(q=>!tiles.has(adviserRoadKey(q)));
   if(!plan.length)continue;
   const batch=adviserRoadGrade(plan,g);
@@ -13629,7 +13674,7 @@ let goal=q=>landing?.goals.has(key(q))||connected.has(key(q))&&(!bridgeData||!br
 let push=(q,path,cost)=>{let k=key(q);if(cost>=(seen.get(k)??Infinity))return;seen.set(k,cost);queue.push({q,path,cost})};
 for(let q of (workZone?[[1,0],[-1,0],[0,1],[0,-1],[2,0],[-2,0],[0,2],[0,-2]].map(([x,z])=>({x:Math.round(p.x)+x,z:Math.round(p.z)+z})):entranceRoadTiles(b))){if(!wet(q.x,q.z)&&valid(q,material))push(q,[[{...q,type:material}]],0)}
 for(let i=0;i<900&&queue.length;i++){queue.sort((a,b)=>a.cost-b.cost);let {q,path,cost}=queue.shift();if(cost!==seen.get(key(q)))continue;if(goal(q)){let out=[],used=new Set();const mouth=landing?.goals.get(key(q)),rows=mouth?[...mouth,...path.slice(0,-1).reverse()]:path.slice().reverse();for(let row of rows)for(let v of row){let k=key(v);if(!used.has(k)&&!roadMap.has(k)){used.add(k);out.push(v)}}if(report)report.roadRoute={minimum:out.slice(),landing:!!mouth};if(!workZone)adviserWidenPath(path.slice().reverse().map(row=>row[0]),out,used,roadMap,q=>free(q)&&!landing?.nearMouth.has(key(q)));return out}if(cost>=38)continue;
-for(let [dx,dz] of [[1,0],[-1,0],[0,1],[0,-1]]){let v={x:q.x+dx,z:q.z+dz};if(bridgeData?.spans.has(key(v)))continue;if(!wet(v.x,v.z)||roadMap.get(key(v))?.type==='bridge'){if(valid(v,material)&&(Math.abs(ground(q.x,q.z)-ground(v.x,v.z))<=1.05||roadMap.get(key(q))?.type==='bridge'||roadMap.get(key(v))?.type==='bridge'))push(v,[...path,[{...v,type:material}]],cost+1);continue}
+for(let [dx,dz] of [[1,0],[-1,0],[0,1],[0,-1]]){let v={x:q.x+dx,z:q.z+dz};if(bridgeData?.spans.has(key(v))||landing?.flightTiles.has(key(v)))continue;if(!wet(v.x,v.z)||roadMap.get(key(v))?.type==='bridge'){if(valid(v,material)&&(Math.abs(ground(q.x,q.z)-ground(v.x,v.z))<=1.05||roadMap.get(key(q))?.type==='bridge'||roadMap.get(key(v))?.type==='bridge'))push(v,[...path,[{...v,type:material}]],cost+1);continue}
 if(localOnly||techLocked('bridge'))continue;
 let bridgeGrade=workZone?material:adviserBridgeApproachGrade(roads),bridgeType=bridgeGrade==='quartz'&&!techLocked('quartzbridge')?'quartzbridge':bridgeGrade==='cobble'&&!techLocked('cobblebridge')?'cobblebridge':'bridge';
 // Cross a river as a straight, complete three-tile-wide span, including dry landings.
