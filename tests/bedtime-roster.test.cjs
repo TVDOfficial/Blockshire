@@ -58,6 +58,12 @@ for(const touch of [false,true])test((touch?'Touch':'Desktop')+' bedtime summary
  });
  const open=p.locator('#sleepStatus'),click=l=>touch?l.tap():l.click();
  assert.equal(await open.textContent(),'1/6 asleep');
+ const line=await p.evaluate(()=>{
+  const buttons=['[data-speed="0"]','[data-speed="1"]','#autoNight'].map(sel=>document.querySelector('.time-row '+sel).getBoundingClientRect());
+  const rows=buttons.map(r=>r.top+r.height/2),note=$('sleepStatus').getBoundingClientRect();
+  return {variation:Math.max(...rows)-Math.min(...rows),noteBelow:note.top>=buttons[2].bottom-1,noteVisible:note.left>=0&&note.right<=innerWidth+1};
+ });
+ assert.ok(line.variation<=3,JSON.stringify(line));assert.equal(line.noteBelow,true);assert.equal(line.noteVisible,true);
  await click(open);
  const preview=p.locator('#bedtimeRoster');
  await p.getByRole('heading',{name:'Bedtime status',exact:true}).waitFor();
