@@ -154,6 +154,13 @@ test('Horse carts use a full two-wide crossing or finish delivery on foot', {tim
   const landing=await route(true);
   roads(near);
   const wide=wetX(await route(true));
+  const tape=[2,3].map((x,i)=>({id:490+i,x,z:15,realm:R(),type:'cobblebridge',progress:0,hp:100}));
+  S.buildings.push(...tape);roads(near);
+  const tapedCart=await route(true),tapedFoot=await route(false);
+  S.buildings=S.buildings.filter(b=>!tape.includes(b));
+  roads([...near,...alternate]);S.buildings.push(...tape);navRevision++;
+  const tapedDetour=wetX(await route(true));
+  S.buildings=S.buildings.filter(b=>!tape.includes(b));
   roads([...one,...alternate]);
   const detour=wetX(await route(true));
   // A diagonal cannot cut across the missing inside corner. The turn is
@@ -176,11 +183,13 @@ test('Horse carts use a full two-wide crossing or finish delivery on foot', {tim
    }
    if(i%4===0)await new Promise(r=>setTimeout(r,5));
   }
-  return {foot,narrow,bottleneck,landing,wide,detour,loadedAndLeased,released,unchanged,reason,crossedWithCart,clippedCorner,supportedCorner,staggered,delivered:S.r.wood,cargo:w.carry};
+  return {foot,narrow,bottleneck,landing,wide,tapedCart,tapedFoot,tapedDetour,detour,loadedAndLeased,released,unchanged,reason,crossedWithCart,clippedCorner,supportedCorner,staggered,delivered:S.r.wood,cargo:w.carry};
  });
  assert.ok(result.foot.length>0&&result.foot.every(x=>x===2));
  assert.equal(result.narrow,null);assert.equal(result.bottleneck,null);assert.equal(result.landing,null);
  assert.ok(result.wide.length>0&&result.wide.every(x=>[2,3].includes(x)));
+ assert.equal(result.tapedCart,null);assert.equal(result.tapedFoot,null);
+ assert.ok(result.tapedDetour.length>0&&result.tapedDetour.every(x=>[10,11].includes(x)));
  assert.ok(result.detour.length>0&&result.detour.every(x=>[10,11].includes(x)));
  assert.ok(result.loadedAndLeased&&result.released&&result.unchanged);
  assert.match(result.reason,/On foot: no cart-safe route/);

@@ -170,7 +170,18 @@ function measurements(p){
    queued:plan.queued.length,work:[...navData().work]}
  })
 }
-for(const touch of [false,true])test((touch?'touch three-lane reverse':'desktop forward')+' paid bridge marks starting bank and fades only finished tiles, retaining old saves',{timeout:70000},async t=>{
+function assertExactTape(plan){
+ const pending=new Set(plan.ghost);
+ const edges=[];
+ for(const key of pending){
+  const [x,z]=key.split(',').map(Number);
+  for(const [dx,dz] of [[1,0],[-1,0],[0,1],[0,-1]]){
+   if(!pending.has((x+dx)+','+(z+dz)))edges.push([dx,dz,dx?x+dx*.5:z+dz*.5,dx?z-.5:x-.5]);
+  }
+ }
+ assert.deepEqual(plan.tape.map(t=>[t.dx,t.dz,t.edge,t.lo]).map(String).sort(),edges.map(String).sort());
+}
+for(const touch of [false,true])test((touch?'touch three-lane reverse':'desktop forward')+' paid bridge tapes only the unfinished perimeter, retaining old saves',{timeout:70000},async t=>{
  const {p,errors}=await launch(t,touch);p.setDefaultTimeout(10000);
  const plan=await fitCrossing(p,touch),act=loc=>touch?loc.tap():loc.click();
  await p.evaluate(()=>window.changeTab('Roads'));
@@ -194,8 +205,7 @@ for(const touch of [false,true])test((touch?'touch three-lane reverse':'desktop 
  const queued=await measurements(p);
  assert.equal(await p.evaluate(()=>S.r.wood),price.wood-price.cost);
  assert.equal(queued.ghost.length,plan.cells.length);
- assert.equal(new Set(queued.tape.map(t=>t.key)).size,1,JSON.stringify(queued.tape));
- assert.ok(queued.tape.every(t=>plan.dir>0?t.edge<(plan.lo+plan.hi)/2:t.edge>(plan.lo+plan.hi)/2));
+ assertExactTape(queued);
  assert.ok(queued.colors.includes('0.949')&&queued.colors.includes('0.157'),JSON.stringify(queued.colors));
  assert.ok(queued.positions.every(x=>x.above&&x.deck)&&queued.blocked);
  await proofShot(p,plan,touch?'phone-queued-three-wide':'desktop-queued');
@@ -207,13 +217,13 @@ for(const touch of [false,true])test((touch?'touch three-lane reverse':'desktop 
  const part=await measurements(p);
  assert.ok(part.ghost.length>0&&part.ghost.length<queued.ghost.length,JSON.stringify(part));
  assert.ok(part.built.every(k=>!part.ghost.includes(k))&&part.blocked);
- assert.equal(part.tape[0].edge,queued.tape[0].edge);
+ assertExactTape(part);
  await proofShot(p,plan,touch?'phone-partly-built':'desktop-partly-built');
  await p.evaluate(()=>saveGame(true));
  await p.reload({waitUntil:'domcontentloaded'});await p.locator('#loading.hidden').waitFor({state:'attached'});
  await p.evaluate(()=>{speed=0;closeModal();renderUI()});
  const restored=await measurements(p);
- assert.deepEqual(restored.ghost.sort(),part.ghost.sort());assert.equal(restored.tape[0].edge,queued.tape[0].edge);
+ assert.deepEqual(restored.ghost.sort(),part.ghost.sort());assertExactTape(restored);
  await p.evaluate(()=>{for(const b of buildings())delete b.bridgeOrder;navRevision++;saveGame(true)});
  await p.reload({waitUntil:'domcontentloaded'});await p.locator('#loading.hidden').waitFor({state:'attached'});
  await p.evaluate(()=>{speed=0;closeModal();renderUI()});
@@ -235,21 +245,21 @@ for(const touch of [false,true])test((touch?'touch three-lane reverse':'desktop 
  assert.deepEqual(errors,[]);
 });
 
-test('separate queued jobs retain separate warning tape, including an east-to-west entry',async t=>{
+test('separate jobs have separate exact perimeter tape regardless of order direction',async t=>{
  const {p,errors}=await launch(t);
  const result=await p.evaluate(()=>{
   const work=(id,x,z,order)=>({id,x,z,type:'bridge',realm:R(),hp:100,progress:.2,rotation:0,bridgeOrder:order});
   const horizontal=[work(51,6,-14,[51,6,-14,-1,0]),work(52,5,-14,[51,6,-14,-1,0]),work(53,4,-14,[51,6,-14,-1,0])];
   const vertical=[work(61,-7,-18,[61,-7,-18,0,1]),work(62,-7,-17,[61,-7,-18,0,1])];
   S.buildings.push(...horizontal,...vertical);navRevision++;
-  const jobs=bridgeWorkPlan(),p=jobs.tape.find(q=>q.key===51),q=jobs.tape.find(q=>q.key===61);
+  const jobs=bridgeWorkPlan(),p=jobs.tape.find(q=>q.dx===1&&q.edge===6.5&&q.lo===-14.5),q=jobs.tape.find(q=>q.dz===-1&&q.edge===-18.5&&q.lo===-7.5);
   const records=JSON.stringify(S.buildings),v=bridgeGhostGeometry();
   const same=JSON.stringify(S.buildings)===records&&bridgeGhostGeometry()===v;
   return {p,q,count:jobs.tape.length,same,queued:jobs.queued.length}
  });
- assert.equal(result.count,2,JSON.stringify(result));
+ assert.equal(result.count,14,JSON.stringify(result));
  assert.equal(result.p.dx,1);assert.ok(result.p.edge>5);
- assert.equal(result.q.dz,1);assert.ok(result.q.edge<-17);
+ assert.equal(result.q.dz,-1);assert.ok(result.q.edge<-17);
  assert.ok(result.same);assert.equal(result.queued,5);
  assert.deepEqual(errors,[]);
 });
@@ -269,5 +279,52 @@ test('selected graphics renderer actually composites unfinished deck pixels',asy
   return {length:mesh.length,changed:empty!==ghost,engine:renderer.name};
  },plan);
  assert.ok(stats.length>0&&stats.changed,JSON.stringify(stats));
+ assert.deepEqual(errors,[]);
+});
+
+
+test('taped bridge upgrades block incoming civilians and allow evacuation on the existing deck',{timeout:70000},async t=>{
+ const {p,errors}=await launch(t,false);
+ const check=await p.evaluate(async()=>{
+  speed=0;S.buildings=[];S.roads=[];S.owned.Overworld=['0,0','0,1','0,2'];worldBounds();
+  const x=0,mid=Math.round(river(x)),wetTiles=[];
+  for(let z=mid-7;z<=mid+7;z++){
+   S.terrainEdits[R()+':'+x+','+z]=0;
+   if(wet(x,z))wetTiles.push(z);
+  }
+  const low=wetTiles[0],high=wetTiles.at(-1);
+  const bridge=(z)=>({x,z,type:'bridge',material:'bridge',realm:R()});
+  for(let z=low-1;z<=high+1;z++)S.roads.push(bridge(z));
+  for(const n of makeNodes(R()))if(Math.abs(n.x)<3&&n.z>=low-5&&n.z<=high+5&&n.type!=='animals')permanentlyClear(n);
+  const order=(z,id)=>({x,z,id,type:'cobblebridge',realm:R(),hp:100,progress:0,rotation:0});
+  S.buildings=[order(low,701),order(high,702)];navRevision++;
+  const from={x,z:low-1},outside={x,z:high+1},onDeck={x,z:mid,role:'Forager'},inside={x,z:low},nav=navData();
+  const denied=workConnector(nav,constructionAccess(nav,from),from,inside);
+  const allowed=workConnector(nav,constructionAccess(nav,{...from,role:'Builder',buildSite:701}),from,inside);
+  const wrong=workConnector(nav,constructionAccess(nav,{...from,role:'Builder',buildSite:702}),from,inside);
+  const workerRoute=async(w,p)=>{
+   const task=requestLandRoute(w,p,true);for(let i=0;i<160&&!task?.done;i++)await new Promise(r=>setTimeout(r,10));
+   return {done:task?.done,route:task?.result?.route||null}
+  };
+  const worker=await workerRoute(from,outside);
+  const search=fallbackLandSearch({from:{...from,...constructionAccess(nav,from)},to:outside,nav,full:true});
+  let result=search.next();
+  while(!result.done)result=search.next();
+  const fallback={done:result.done,route:result.value?.route||null};
+  const w={...from,role:'Forager',route:[inside],routeKey:routeKeyFor(inside)};
+  walk(w,inside,1,false);
+  const cachedUnchanged=w.z===from.z;
+  let escaped=false,moves=0;
+  for(let i=0;i<100;i++){
+   S.elapsed+=.1;if(constructionEgressTick(onDeck,.1))moves++;
+   if(!wet(Math.round(onDeck.x),Math.round(onDeck.z))){escaped=true;break}
+  }
+  return {denied,allowed,wrong,worker,fallback,cachedUnchanged,escaped,moves,mid,final:onDeck.z,cells:[...bridgeWorkPlan().cells]}
+ });
+ assert.deepEqual(check.cells.map(k=>k.split(',')[0]),['0','0']);
+ assert.deepEqual([check.denied,check.allowed,check.wrong],[false,true,false]);
+ assert.ok(check.worker.done&&check.fallback.done,JSON.stringify(check));
+ assert.equal(check.worker.route,null);assert.equal(check.fallback.route,null);
+ assert.ok(check.cachedUnchanged&&check.escaped&&check.moves>1,JSON.stringify(check));
  assert.deepEqual(errors,[]);
 });

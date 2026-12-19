@@ -739,7 +739,7 @@ function wheatFenceObstacles(b){
 }
 function cropGateVisible(b){return !adjoiningFieldIntervals(b)[0].some(e=>e.lo<.75&&e.hi>-.75)}
 let netherBridgeDeckOpen=false;
-function navData(){if(navCache?.revision===navRevision&&navCache.realm===R()&&navCache.state===S)return navCache;let obs=buildings().filter(b=>b.hp>0&&!ROAD_TYPES.has(b.type)&&!(['redwire','daylightsensor','pressureplate','repeater','spiketrap'].includes(b.type)&&complete(b))).flatMap(b=>cropField(b.type)&&complete(b)?wheatFenceObstacles(b):[{x:b.x,z:b.z,rx:structureSize(b)*.5,rz:structureSize(b)*.5,gate:b.type==='gate'&&complete(b),rotation:b.rotation||0,buildingId:b.id,buildingType:b.type}]);for(const b of buildings())if(pistonHead(b))obs.push({x:b.pistonStroke.x,z:b.pistonStroke.z,rx:.48,rz:.48,buildingId:b.id,buildingType:'piston-head'});let roads=new Map(S.roads.filter(onrealm).map(r=>[r.x+','+r.z,r.type]));let resource=new Map();for(let n of makeNodes(R()))if(!resourceHidden(n)&&(!S.depleted[n.id]||n.type==='wood'&&growStage(n)>=2)&&!blocked(n.x,n.z)&&!roads.has(n.x+','+n.z)&&['wood','food','stone','ore','quartz','gems','redstone'].includes(n.type)){const radius=n.type==='wood'?.24:n.type==='food'?.41:.46;resource.set(n.x+','+n.z,{x:n.x,z:n.z,rx:radius,rz:radius})}let buckets=new Map();for(let o of [...obs,...netherFortressBoxes(),...campObstacles().map(o=>({...o,campObstacle:true})),...resource.values()])for(let x=Math.floor(o.x-o.rx-1);x<=Math.ceil(o.x+o.rx+1);x++)for(let z=Math.floor(o.z-o.rz-1);z<=Math.ceil(o.z+o.rz+1);z++){let k=x+','+z;if(!buckets.has(k))buckets.set(k,[]);buckets.get(k).push(o)}navCache={revision:navRevision,realm:R(),state:S,roads,buckets,work:new Set(),burning:R()==='Nether'?new Set(S.roads.filter(r=>netherTimberBridge(r)&&r.burning).map(r=>r.x+','+r.z)):new Set()};navCache.work=pathWorkBypasses();return navCache}
+function navData(){if(navCache?.revision===navRevision&&navCache.realm===R()&&navCache.state===S)return navCache;let obs=buildings().filter(b=>b.hp>0&&!ROAD_TYPES.has(b.type)&&!isBridge(b.type)&&!(['redwire','daylightsensor','pressureplate','repeater','spiketrap'].includes(b.type)&&complete(b))).flatMap(b=>cropField(b.type)&&complete(b)?wheatFenceObstacles(b):[{x:b.x,z:b.z,rx:structureSize(b)*.5,rz:structureSize(b)*.5,gate:b.type==='gate'&&complete(b),rotation:b.rotation||0,buildingId:b.id,buildingType:b.type}]);for(const b of buildings())if(pistonHead(b))obs.push({x:b.pistonStroke.x,z:b.pistonStroke.z,rx:.48,rz:.48,buildingId:b.id,buildingType:'piston-head'});let roads=new Map(S.roads.filter(onrealm).map(r=>[r.x+','+r.z,r.type]));let resource=new Map();for(let n of makeNodes(R()))if(!resourceHidden(n)&&(!S.depleted[n.id]||n.type==='wood'&&growStage(n)>=2)&&!blocked(n.x,n.z)&&!roads.has(n.x+','+n.z)&&['wood','food','stone','ore','quartz','gems','redstone'].includes(n.type)){const radius=n.type==='wood'?.24:n.type==='food'?.41:.46;resource.set(n.x+','+n.z,{x:n.x,z:n.z,rx:radius,rz:radius})}let buckets=new Map();for(let o of [...obs,...netherFortressBoxes(),...campObstacles().map(o=>({...o,campObstacle:true})),...resource.values()])for(let x=Math.floor(o.x-o.rx-1);x<=Math.ceil(o.x+o.rx+1);x++)for(let z=Math.floor(o.z-o.rz-1);z<=Math.ceil(o.z+o.rz+1);z++){let k=x+','+z;if(!buckets.has(k))buckets.set(k,[]);buckets.get(k).push(o)}navCache={revision:navRevision,realm:R(),state:S,roads,buckets,work:new Set(),burning:R()==='Nether'?new Set(S.roads.filter(r=>netherTimberBridge(r)&&r.burning).map(r=>r.x+','+r.z)):new Set()};navCache.work=pathWorkBypasses();navCache.workGroups=constructionWorkGroups(navCache);return navCache}
 // Only tape off a component whose entire exterior ring is dry, walkable and grade-connected.
 const PATH_WORK_STEPS=[[1,0],[-1,0],[0,1],[0,-1]];
 function pathWorkBypasses(){
@@ -787,73 +787,24 @@ let bridgeWorkMemo=null;
 const bridgeGhostUploads=new WeakMap();
 function bridgeWorkPlan(){
  if(bridgeWorkMemo?.state===S&&bridgeWorkMemo.realm===R()&&bridgeWorkMemo.rev===navRevision)return bridgeWorkMemo;
- const queued=buildings().filter(b=>b.hp>0&&b.progress<1&&isBridge(b.type)),groups=new Map(),legacy=new Map(),tape=[];
- const cell=(x,z)=>x+','+z;
- for(const b of queued){
-  const o=b.bridgeOrder;
-  if(Array.isArray(o)&&o.length===5&&o.every(Number.isFinite)){
-   if(!groups.has(o[0]))groups.set(o[0],[]);
-   groups.get(o[0]).push(b);
-  }else legacy.set(cell(b.x,b.z),b);
+ const queued=buildings().filter(b=>b.hp>0&&b.progress<1&&isBridge(b.type));
+ const cells=new Set(queued.map(b=>b.x+','+b.z)),tape=[];
+ for(const {x,z} of queued)for(const [dx,dz] of PATH_WORK_STEPS){
+  if(cells.has((x+dx)+','+(z+dz)))continue;
+  const xx=x+dx*.5,zz=z+dz*.5;
+  tape.push({dx,dz,edge:dx?xx:zz,lo:(dx?z:x)-.5,hi:(dx?z:x)+.5,y:Math.max(ground(x,z),bridgeDeckHeight(x+dx*.46,z+dz*.46))+.035});
  }
- if(legacy.size){
-  const connected=new Map(S.roads.filter(r=>onrealm(r)&&isBridge(r.type)).map(b=>[cell(b.x,b.z),b]));
-  for(const [k,b] of legacy)connected.set(k,b);
-  const seen=new Set();
-  for(const [k,b] of legacy){
-   if(seen.has(k))continue;
-   const all=[b];seen.add(k);
-   for(const q of all)for(const [dx,dz] of PATH_WORK_STEPS){
-    const id=cell(q.x+dx,q.z+dz);
-    if(!seen.has(id)&&connected.has(id)){seen.add(id);all.push(connected.get(id))}
-   }
-   groups.set('legacy-'+b.id,all);
-  }
- }
- for(const [key,group] of groups){
-  const original=typeof key==='number'?group[0].bridgeOrder:null;
-  const sample=group.find(q=>wet(q.x,q.z))||group[0],profile=bridgeProfile(sample.x,sample.z);
-  const dx=profile?.dx??(original?.[3]?1:0),dz=profile?.dz??(dx?0:1);
-  const along=q=>q.x*dx+q.z*dz,cross=q=>q.x*dz+q.z*dx;
-  const lo=profile?.lo??Math.min(...group.map(along)),hi=profile?.hi??Math.max(...group.map(along)),mid=(lo+hi)/2;
-  let side;
-  if(original){
-   const start=original[1]*dx+original[2]*dz,dir=original[3]*dx+original[4]*dz;
-   side=start<mid?-1:start>mid?1:dir>0?-1:dir<0?1:0;
-  }
-  if(!side){
-   const built=group.filter(q=>q.progress===undefined);
-   const low=built.filter(q=>along(q)<=mid).length,high=built.length-low;
-   side=low!==high?(low>high?-1:1):along(townPosition())<mid?-1:1;
-  }
-  const bank=side<0?lo:hi,lanes=[...new Set(group.map(cross))].sort((a,b)=>a-b);
-  for(const lane of lanes){
-   let a=bank;
-   for(let i=0;i<7&&wet(a*dx+lane*dz,a*dz+lane*dx);i++)a+=side;
-   const x=a*dx+lane*dz,z=a*dz+lane*dx;
-   if(!inside(x,z)||wet(x,z))continue;
-   tape.push({key,dx,dz,edge:a-side*.26,lane,y:Math.max(ground(x,z),bridgeDeckHeight(x,z))+.035});
-  }
- }
- tape.sort((a,b)=>String(a.key).localeCompare(String(b.key))||a.dx-b.dx||a.edge-b.edge||a.lane-b.lane);
- const runs=[],painted=new Set();
- for(const q of tape){
-  const line=[q.dx,q.edge,q.lane].join('|');if(painted.has(line))continue;painted.add(line);
-  const last=runs.at(-1);
-  if(last&&last.key===q.key&&last.dx===q.dx&&last.edge===q.edge&&last.hi===q.lane-.5&&Math.abs(last.y-q.y)<.13)last.hi=q.lane+.5;
-  else runs.push({...q,lo:q.lane-.5,hi:q.lane+.5});
- }
- return bridgeWorkMemo={state:S,realm:R(),rev:navRevision,tape:runs,queued};
+ return bridgeWorkMemo={state:S,realm:R(),rev:navRevision,tape,queued,cells};
 }
 function drawBridgeWorkTape(){
  yOffset=0;
- for(const {dx,dz,edge,y,lo:from,hi:to} of bridgeWorkPlan().tape){
-  const lo=from+.055,hi=to-.055,n=Math.ceil((hi-lo)/.22),step=(hi-lo)/n;
-  const point=u=>({x:edge*dx+u*dz,z:edge*dz+u*dx});
-  for(const u of [lo,hi]){const {x,z}=point(u);cube(x,y,z,.071,.85,.071,'#65513b')}
+ for(const {dx,edge,y,lo:from,hi:to} of bridgeWorkPlan().tape){
+  const lo=from+.025,hi=to-.025,n=Math.ceil((hi-lo)/.22),step=(hi-lo)/n;
+  const point=u=>({x:dx?edge:u,z:dx?u:edge});
+  for(const u of [lo,hi]){const {x,z}=point(u);cube(x,y,z,.055,.49,.055,'#65513b')}
   for(let i=0;i<n;i++){
    const {x,z}=point(lo+(i+.5)*step);
-   cube(x,y+.66,z,dx?.044:step,.134,dz?.044:step,i%2?'#282824':'#f2c64b');
+   cube(x,y+.40,z,dx?.045:step,.086,dx?step:.045,i%2?'#282824':'#f2c64b');
   }
  }
 }
@@ -877,11 +828,87 @@ function syncBridgeGhost(next){
  const geometry=bridgeGhostGeometry();
  if(bridgeGhostUploads.get(next)!==geometry){next.update('bridgeGhost',geometry);bridgeGhostUploads.set(next,geometry)}
 }
-function pathWorkCrosses(nav,w,p){
- if(!nav.work.size||w.workExempt)return false;
- const n=Math.max(1,Math.ceil(dist2(w,p)*4));
- for(let i=1;i<=n;i++)if(nav.work.has(Math.round(w.x+(p.x-w.x)*i/n)+','+Math.round(w.z+(p.z-w.z)*i/n)))return true;
- return false
+function constructionWorkGroups(nav){
+ const all=new Set([...nav.work,...bridgeWorkPlan().cells]),groups=new Map();
+ for(const k of all){
+  if(groups.has(k))continue;
+  const q=[k];groups.set(k,k);
+  for(let i=0;i<q.length;i++){
+   const [x,z]=q[i].split(',').map(Number);
+   for(const [dx,dz] of PATH_WORK_STEPS){
+    const n=(x+dx)+','+(z+dz);
+    if(all.has(n)&&!groups.has(n)){groups.set(n,k);q.push(n)}
+   }
+  }
+ }
+ return groups
+}
+function constructionAccess(nav,w){
+ if(!nav.workGroups?.size)return {workAssigned:null,workExit:null};
+ const b=w.role==='Builder'&&w.buildSite!=null&&S.buildings.find(b=>b.id===w.buildSite&&onrealm(b)&&b.hp>0&&b.progress<1);
+ const workAssigned=b?(nav.workGroups.get(b.x+','+b.z)||null):null;
+ const workExit=nav.workGroups.get(Math.round(w.x)+','+Math.round(w.z))||null;
+ return {workAssigned,workExit}
+}
+function workPointAllowed(nav,w,x,z){
+ const group=nav.workGroups?.get(Math.round(x)+','+Math.round(z));
+ return !group||w.workAssigned===group||w.workExit===group
+}
+function workConnector(nav,w,a,b){
+ if(!nav.workGroups?.size)return true;
+ let previous=nav.workGroups.get(Math.round(a.x)+','+Math.round(a.z));
+ const n=Math.max(1,Math.ceil(dist2(a,b)*8));
+ for(let i=1;i<=n;i++){
+  const x=Math.round(a.x+(b.x-a.x)*i/n),z=Math.round(a.z+(b.z-a.z)*i/n),group=nav.workGroups.get(x+','+z);
+  if(group&&group!==w.workAssigned&&(group!==w.workExit||previous!==group))return false;
+  previous=group
+ }
+ return true
+}
+function pathWorkCrosses(nav,w,p){return !workConnector(nav,w,w,p)}
+// Occupants already inside may leave. If a finished bridge landing is
+// sealed on both sides, let only its stranded occupants walk to dry land.
+const constructionEvacuations=new WeakMap();
+function constructionEgressTick(w,dt){
+ const nav=navData(),groups=nav.workGroups;
+ if(!groups?.size||w.boatTrip||w.station||w.sleepState==='indoors'||w.insideMineId||w.insideMayorHall)return false;
+ const x=Math.round(w.x),z=Math.round(w.z),here=x+','+z,group=groups.get(here),access=constructionAccess(nav,w);
+ if(group&&group===access.workAssigned)return false;
+ const water=wet(x,z)&&nav.roads.get(here)==='bridge';
+ if(!group&&!water)return false;
+ let route=constructionEvacuations.get(w);
+ if(route?.rev!==navRevision||route.state!==S||(!route.path?.length&&route.key!==here)){
+  const search=(allowTape,insideWork)=>{
+   const q=[{x,z,next:null}],seen=new Set([here]);
+   for(let i=0;i<q.length&&i<96;i++){
+    const from=q[i],key=from.x+','+from.z;
+    if(i>0&&!groups.has(key)&&(!wet(from.x,from.z)||insideWork&&!water)){
+     const path=[];for(let p=from;p.next;p=p.next)path.unshift({x:p.x,z:p.z});
+     return path
+    }
+    for(const [dx,dz] of PATH_WORK_STEPS){
+     const x=from.x+dx,z=from.z+dz,k=x+','+z;
+     if(seen.has(k)||!inside(x,z)||!allowTape&&groups.has(k)||!walkable(x,z)||!netherFireEdge(from,{x,z}))continue;
+     if(i===0&&!segmentClear(w.x,w.z,x,z))continue;
+     seen.add(k);q.push({x,z,next:from})
+    }
+   }
+   return null
+  };
+  const safe=!group&&search(false,false),path=safe?null:search(true,!!group);
+  route={state:S,rev:navRevision,path,key:here};constructionEvacuations.set(w,route);
+  if(path){if(w.transport?.stage==='ready'&&w.transport.kind==='cart')cartContinueOnFoot(w);clearWorkerRoute(w)}
+ }
+ if(!route.path?.length)return false;
+ const p=route.path[0],d=dist2(w,p),step=Math.min(d,dt*2.4);
+ const X=d>1e-6?w.x+(p.x-w.x)*step/d:p.x,Z=d>1e-6?w.z+(p.z-w.z)*step/d:p.z;
+ if(!segmentClear(w.x,w.z,X,Z)){constructionEvacuations.delete(w);return false}
+ if(d>.012)w.angle=Math.atan2(p.x-w.x,p.z-w.z);
+ w.x=X;w.z=Z;
+ if(step>.002){w.walkDistance=(w.walkDistance||0)+step;w.movedAt=S.elapsed}
+ if(step>=d)route.path.shift();
+ w.waitReason='Leaving construction area';
+ return true
 }
 const NETHER_TIMBER_FIRE_DELAY=10,NETHER_TIMBER_MIN_BURN=3,NETHER_BRIDGE_FIRE_WARNING='Wood bridges catch fire in the Nether. Choose cobblestone or quartz for a permanent crossing.';
 let netherBridgeProof=null,netherEvacPlans=new WeakMap();
@@ -1086,7 +1113,7 @@ function failRouteWorker(){
 }
 function requestLandRoute(w,p,full=false,cart=false){
  const nav=navData();
- const snapshot=()=>({type:'snapshot',nav:{realm:nav.realm,roads:nav.burning.size?new Map([...nav.roads].filter(([key])=>!nav.burning.has(key))):nav.roads,buckets:nav.buckets,work:nav.burning.size?new Set([...nav.work,...nav.burning]):nav.work},edits:S.terrainEdits||{},terrainVersion:S.terrainVersion,overworldBiomes:nav.realm==='Overworld'&&S.overworldBiomesVersion===1?overworldBiomeRows:null,netherPools:nav.realm==='Nether'&&S.netherPoolsVersion===1?netherPoolRows:null,min:MIN,max:MAX});
+ const snapshot=()=>({type:'snapshot',nav:{realm:nav.realm,roads:nav.burning.size?new Map([...nav.roads].filter(([key])=>!nav.burning.has(key))):nav.roads,buckets:nav.buckets,workGroups:nav.workGroups},edits:S.terrainEdits||{},terrainVersion:S.terrainVersion,overworldBiomes:nav.realm==='Overworld'&&S.overworldBiomesVersion===1?overworldBiomeRows:null,netherPools:nav.realm==='Nether'&&S.netherPoolsVersion===1?netherPoolRows:null,min:MIN,max:MAX});
  if(routeSnapshot!==nav){
   routeSnapshot=nav;routeResults.clear();
   for(const t of routePending.values()){t.done=true;t.result=null}
@@ -1098,11 +1125,11 @@ function requestLandRoute(w,p,full=false,cart=false){
   routeWorker.onmessage=e=>{const t=routePending.get(e.data.id);if(t)finishLandRoute(t,e.data.result)};
   routeWorker.onerror=failRouteWorker;routeWorker.postMessage(snapshot())
  }catch(e){failRouteWorker()}
- const workExempt=w.role==='Builder'&&w.buildSite!=null;
- const k=[cart?'cart':'foot',w.kind==='raid'?'r':workExempt?'b':'w',full||'local',Math.round(w.x*20),Math.round(w.z*20),Math.round(p.x*20),Math.round(p.z*20)].join('|'),cached=routeResults.get(k);
+ const access=constructionAccess(nav,w);
+ const k=[cart?'cart':'foot',w.kind==='raid'?'r':'w',access.workAssigned,access.workExit,full||'local',Math.round(w.x*20),Math.round(w.z*20),Math.round(p.x*20),Math.round(p.z*20)].join('|'),cached=routeResults.get(k);
  if(cached){routeMetrics.cacheHits++;return cached}
  if(routePending.size>=32)return null;
- const from={x:w.x,z:w.z,kind:w.kind,workExempt,cart},to={x:p.x,z:p.z};
+ const from={x:w.x,z:w.z,kind:w.kind,...access,cart},to={x:p.x,z:p.z};
  const t={done:false,result:null,started:performance.now(),nav,full,id:++routeSerial,from,to,context:{from:{x:w.x,z:w.z},to,actor:w.id,role:w.role||w.kind}};
  routePending.set(t.id,t);routeResults.set(k,t);
  if(routeResults.size>512){for(const [key,v] of routeResults){if(v.done){routeResults.delete(key);break}}}
@@ -1114,7 +1141,7 @@ function requestLandRoute(w,p,full=false,cart=false){
  // Legacy selection probes are optimistic while the worker verifies the candidate. Actual movement never consumes a speculative route.
  function landPath(w,p){let t=requestLandRoute(w,p);if(!t||!t.done)return [{x:p.x,z:p.z}];if(!t.result)return null;return t.result.final?t.result.route:[...t.result.route,{x:p.x,z:p.z}]}
 
-function* searchLandPath(w,p,nav){let raid=w.kind==='raid',cart=w.cart,direct=dist2(w,p),directRoute=null;if(direct<7&&!pathWorkCrosses(nav,w,p)&&walkable(p.x,p.z,null,raid)&&routeConnectorClear(w.x,w.z,p.x,p.z,raid,cart)){let count=Math.max(1,Math.ceil(direct*2)),ok=true,previous=ground(Math.round(w.x),Math.round(w.z));for(let i=1;i<=count;i++){let x=Math.round(w.x+(p.x-w.x)*i/count),z=Math.round(w.z+(p.z-w.z)*i/count),g=ground(x,z);if(Math.abs(g-previous)>1.05&&nav.roads.get(x+','+z)!=='bridge'){ok=false;break}previous=g}if(ok){directRoute=direct<.02?[]:[{x:p.x,z:p.z}];let nearby=false;if(!raid&&direct>1.5&&nav.roads.size&&optionalRoadBudget>0){for(let i=0;i<=count&&!nearby;i++){let x=Math.round(w.x+(p.x-w.x)*i/count),z=Math.round(w.z+(p.z-w.z)*i/count);for(let dx=-2;dx<=2&&!nearby;dx++)for(let dz=-2;dz<=2;dz++)if(nav.roads.has((x+dx)+','+(z+dz))){nearby=true;break}}}if(!nearby)return directRoute;optionalRoadBudget--}}let sx=clamp(Math.round(w.x),MIN,MAX-1),sz=clamp(Math.round(w.z),MIN,MAX-1),gx=clamp(Math.round(p.x),MIN,MAX-1),gz=clamp(Math.round(p.z),MIN,MAX-1),key=(x,z)=>(x-MIN)*WORLD_SIZE+z-MIN,start=key(sx,sz),goals=[];let startOptions=[];for(let x=sx-1;x<=sx+1;x++)for(let z=sz-1;z<=sz+1;z++)if(inside(x,z)&&routeConnectorClear(w.x,w.z,x,z,raid,cart))startOptions.push({x,z});startOptions.sort((a,b)=>dist2(w,a)-dist2(w,b));if(!startOptions.length)return directRoute;sx=startOptions[0].x;sz=startOptions[0].z;start=key(sx,sz);if(walkable(gx,gz,null,raid))goals.push({x:gx,z:gz});else{for(let radius=1;radius<=5&&!goals.length;radius++){for(let x=gx-radius;x<=gx+radius;x++)for(let z=gz-radius;z<=gz+radius;z++)if(Math.max(Math.abs(x-gx),Math.abs(z-gz))===radius&&walkable(x,z,null,raid))goals.push({x,z})}}if(!goals.length)return directRoute;let goalSet=new Set(goals.map(a=>key(a.x,a.z))),heur=(x,z)=>{let best=Infinity;for(let g of goals)best=Math.min(best,Math.hypot(x-g.x,z-g.z));return best*.72};let open=new RouteHeap();open.push({x:sx,z:sz,k:start,g:0,f:heur(sx,sz)});let prev=new Map(),scores=new Map([[start,0]]),tries=0,roads=nav.roads;while(open.length&&tries++<(directRoute?96:12000)){if(tries%24===0)yield;let q=open.pop();routeMetrics.expanded++;if(q.g!==scores.get(q.k))continue;if(goalSet.has(q.k)){let route=[],at=q.k;while(at!==start){route.unshift({x:Math.floor(at/WORLD_SIZE)+MIN,z:at%WORLD_SIZE+MIN});at=prev.get(at);if(at===undefined)return null}if(Math.hypot(w.x-sx,w.z-sz)>.08)route.unshift({x:sx,z:sz});if(walkable(p.x,p.z,null,raid)&&routeConnectorClear(q.x,q.z,p.x,p.z,raid,cart)&&Math.hypot(q.x-p.x,q.z-p.z)>.02)route.push({x:p.x,z:p.z});if(directRoute){let length=0,prev=w;for(let step of route){length+=dist2(prev,step);prev=step}if(dist2(prev,p)>.22||length>direct*1.45+.35)return directRoute}return route}for(let dir=0;dir<8;dir++){let [dx,dz]=LAND_DIRS[dir],x=q.x+dx,z=q.z+dz,k=key(x,z);if(directRoute&&Math.hypot(x-w.x,z-w.z)+Math.hypot(x-p.x,z-p.z)>direct*1.45+.35)continue;if(!landEdge(nav,q.x,q.z,dir,raid,cart))continue;let cost=q.g+Math.hypot(dx,dz)*(roads.has(x+','+z)?.72:1)+Math.abs(ground(x,z)-ground(q.x,q.z))*.28+(!w.workExempt&&nav.work.has(x+','+z)?40000:0);if(cost>=(scores.get(k)??Infinity))continue;scores.set(k,cost);prev.set(k,q.k);open.push({x,z,k,g:cost,f:cost+heur(x,z)})}}return directRoute}
+function* searchLandPath(w,p,nav){if(!workPointAllowed(nav,w,p.x,p.z))return null;let raid=w.kind==='raid',cart=w.cart,direct=dist2(w,p),directRoute=null;if(direct<7&&!pathWorkCrosses(nav,w,p)&&walkable(p.x,p.z,null,raid)&&routeConnectorClear(w.x,w.z,p.x,p.z,raid,cart)){let count=Math.max(1,Math.ceil(direct*2)),ok=true,previous=ground(Math.round(w.x),Math.round(w.z));for(let i=1;i<=count;i++){let x=Math.round(w.x+(p.x-w.x)*i/count),z=Math.round(w.z+(p.z-w.z)*i/count),g=ground(x,z);if(Math.abs(g-previous)>1.05&&nav.roads.get(x+','+z)!=='bridge'){ok=false;break}previous=g}if(ok){directRoute=direct<.02?[]:[{x:p.x,z:p.z}];let nearby=false;if(!raid&&direct>1.5&&nav.roads.size&&optionalRoadBudget>0){for(let i=0;i<=count&&!nearby;i++){let x=Math.round(w.x+(p.x-w.x)*i/count),z=Math.round(w.z+(p.z-w.z)*i/count);for(let dx=-2;dx<=2&&!nearby;dx++)for(let dz=-2;dz<=2;dz++)if(nav.roads.has((x+dx)+','+(z+dz))){nearby=true;break}}}if(!nearby)return directRoute;optionalRoadBudget--}}let sx=clamp(Math.round(w.x),MIN,MAX-1),sz=clamp(Math.round(w.z),MIN,MAX-1),gx=clamp(Math.round(p.x),MIN,MAX-1),gz=clamp(Math.round(p.z),MIN,MAX-1),key=(x,z)=>(x-MIN)*WORLD_SIZE+z-MIN,start=key(sx,sz),goals=[];let startOptions=[];for(let x=sx-1;x<=sx+1;x++)for(let z=sz-1;z<=sz+1;z++)if(inside(x,z)&&workConnector(nav,w,w,{x,z})&&routeConnectorClear(w.x,w.z,x,z,raid,cart))startOptions.push({x,z});startOptions.sort((a,b)=>dist2(w,a)-dist2(w,b));if(!startOptions.length)return directRoute;sx=startOptions[0].x;sz=startOptions[0].z;start=key(sx,sz);if(workPointAllowed(nav,w,gx,gz)&&walkable(gx,gz,null,raid))goals.push({x:gx,z:gz});else{for(let radius=1;radius<=5&&!goals.length;radius++){for(let x=gx-radius;x<=gx+radius;x++)for(let z=gz-radius;z<=gz+radius;z++)if(Math.max(Math.abs(x-gx),Math.abs(z-gz))===radius&&workPointAllowed(nav,w,x,z)&&walkable(x,z,null,raid))goals.push({x,z})}}if(!goals.length)return directRoute;let goalSet=new Set(goals.map(a=>key(a.x,a.z))),heur=(x,z)=>{let best=Infinity;for(let g of goals)best=Math.min(best,Math.hypot(x-g.x,z-g.z));return best*.72};let open=new RouteHeap();open.push({x:sx,z:sz,k:start,g:0,f:heur(sx,sz)});let prev=new Map(),scores=new Map([[start,0]]),tries=0,roads=nav.roads;while(open.length&&tries++<(directRoute?96:12000)){if(tries%24===0)yield;let q=open.pop();routeMetrics.expanded++;if(q.g!==scores.get(q.k))continue;if(goalSet.has(q.k)){let route=[],at=q.k;while(at!==start){route.unshift({x:Math.floor(at/WORLD_SIZE)+MIN,z:at%WORLD_SIZE+MIN});at=prev.get(at);if(at===undefined)return null}if(Math.hypot(w.x-sx,w.z-sz)>.08)route.unshift({x:sx,z:sz});if(workConnector(nav,w,q,p)&&walkable(p.x,p.z,null,raid)&&routeConnectorClear(q.x,q.z,p.x,p.z,raid,cart)&&Math.hypot(q.x-p.x,q.z-p.z)>.02)route.push({x:p.x,z:p.z});if(directRoute){let length=0,prev=w;for(let step of route){length+=dist2(prev,step);prev=step}if(dist2(prev,p)>.22||length>direct*1.45+.35)return directRoute}return route}for(let dir=0;dir<8;dir++){let [dx,dz]=LAND_DIRS[dir],x=q.x+dx,z=q.z+dz,k=key(x,z);if(directRoute&&Math.hypot(x-w.x,z-w.z)+Math.hypot(x-p.x,z-p.z)>direct*1.45+.35)continue;if(!landEdge(nav,q.x,q.z,dir,raid,cart)||!workConnector(nav,w,q,{x,z}))continue;let cost=q.g+Math.hypot(dx,dz)*(roads.has(x+','+z)?.72:1)+Math.abs(ground(x,z)-ground(q.x,q.z))*.28;if(cost>=(scores.get(k)??Infinity))continue;scores.set(k,cost);prev.set(k,q.k);open.push({x,z,k,g:cost,f:cost+heur(x,z)})}}return directRoute}
 // A completed harbour is a land-side boarding point with a water-only connection.
 function harbors(){return buildings().filter(b=>b.type==='harbor'&&complete(b))}
 function harborAccess(b){let dir=shoreDirection(b.x,b.z);if(!dir)return null;let [dx,dz]=dir,water={x:b.x+dx,z:b.z+dz};let land=[{x:b.x-dx,z:b.z-dz},{x:b.x+dz,z:b.z-dx},{x:b.x-dz,z:b.z+dx}].find(p=>walkable(p.x,p.z)&&!wet(p.x,p.z));return land?{water,land}:null}
@@ -1134,7 +1161,7 @@ function walk(w,p,dt,allowFerry=true,full=false){if(w.boatTrip){boatStep(w,dt);r
  if(w.route===null)return false;let aim=w.route?.[0];if(!aim){if(w.routePartial){w.routeKey=null;w.routePartial=false;return false}if(!walkable(p.x,p.z,null,raid)){w.route=null;w.routeRetry=S.elapsed+1.4;return false}if(dist2(w,p)>.18){w.routeKey=null;return false}return true}
  if(aim.board){w.boatTrip={points:aim.board.map(q=>({...q})),index:0};clearWorkerRoute(w);return false}
  let d=dist2(w,aim),step=dt*(navData().roads.has(Math.round(w.x)+','+Math.round(w.z))?3.4:2.4)*transportPace(w),ratio=d>1e-6?Math.min(1,step/d):1,X=w.x+(aim.x-w.x)*ratio,Z=w.z+(aim.z-w.z)*ratio;
- if(cart&&!cartBridgeSegmentClear(navData(),wet,walkable,w.x,w.z,X,Z)){cartContinueOnFoot(w);return false}if(!segmentClear(w.x,w.z,X,Z,raid)){w.route=[];w.routeKey=null;return false}if(d>.012&&step>.001)w.angle=Math.atan2(aim.x-w.x,aim.z-w.z);w.x=X;w.z=Z;if(d>.002)w.movedAt=S.elapsed;w.walkDistance=(w.walkDistance||0)+Math.min(d,step);if(ratio===1)w.route.shift();if(w.route.length)return false;if(w.routePartial){w.routeKey=null;w.routePartial=false;return false}return true}
+ const nav=navData();if(cart&&!cartBridgeSegmentClear(nav,wet,walkable,w.x,w.z,X,Z)){cartContinueOnFoot(w);return false}if(!segmentClear(w.x,w.z,X,Z,raid)||!workConnector(nav,constructionAccess(nav,w),w,{x:X,z:Z})){w.route=[];w.routeKey=null;return false}if(d>.012&&step>.001)w.angle=Math.atan2(aim.x-w.x,aim.z-w.z);w.x=X;w.z=Z;if(d>.002)w.movedAt=S.elapsed;w.walkDistance=(w.walkDistance||0)+Math.min(d,step);if(ratio===1)w.route.shift();if(w.route.length)return false;if(w.routePartial){w.routeKey=null;w.routePartial=false;return false}return true}
 
 // Local +Z is the authored loading face. Use the same rotation and
 // footprint as buildingEntrance instead of searching all four walls.
@@ -2538,7 +2565,7 @@ function villageClearTick(w,dt){
 function clearingControls(w){if(isChild(w))return '';let o=w.clearOrder,count=villageClearNodes(!o?.byMayor).length;return o?'<p class="muted">'+(o.cleared||0)+' cleared · '+count+' remaining</p>'+(o.accessNeed?'<p class="info">Access report · '+(o.accessNeed.water?'River crossing':'Blocked route')+' · '+escapeText(o.accessNeed.status||'Awaiting mayor review')+'</p>':''):'<p class="muted">'+count+' wild resources on or overlapping claimed land. Clearing preserves buildings and farms.</p>'}
 function clearingButtons(w){if(w.role==='Mayor'||isChild(w)||!w.clearOrder&&primaryGuard(w))return '';return w.clearOrder?'<button class="gold" onclick="cancelVillageClear('+w.id+')">Cancel clearing</button>':'<button class="gold" '+(!villageClearNodes(true).length||w.boatTrip||w.ferryOrder||w.hp<=0?'disabled':'')+' onclick="startVillageClear('+w.id+')">Clear village</button>'}
 function leaveMayorOffice(w){if(!w.insideMayorHall)return;let b=S.buildings.find(b=>b.id===w.insideMayorHall&&b.realm===w.realm),p=b?buildingEntrance(b,.9):townLocal(0,2.6);w.x=p.x;w.z=p.z;delete w.insideMayorHall;clearWorkerRoute(w);w.waitReason=null;uiDirty=true}
-function guardTravelWatch(w){if(!['Guard','Archer'].includes(w.role)||w.station||w.boatTrip||w.ferryOrder||w.sleepState||w.defenceTarget!=null||w.waitReason!=='Patrolling'){delete w.guardTravel;return}let p=w.guardTravel;if(!p||p.realm!==R()||dist2(w,p)>2){w.guardTravel={x:w.x,z:w.z,realm:R(),since:S.elapsed};return}if(S.elapsed-p.since<12)return;let choices=defaultDefencePatrol(w).filter(q=>dist2(w,q)>3).sort((a,b)=>dist2(w,a)-dist2(w,b));let q=choices.find(q=>workers().every(a=>a===w||dist2(a,q)>.8))||choices[0];if(q){let from={x:w.x,z:w.z};w.x=q.x;w.z=q.z;w.lastSafeLand={x:q.x,z:q.z,realm:R()};w.patrol=(w.patrol||0)+1;delete w.guardProgress;w.guardStalls=0;clearWorkerRoute(w);debugLog('navigation','Patrol displacement watchdog recovered guard',{worker:w.id,from,to:q,stalledSeconds:S.elapsed-p.since},'guard-travel-'+w.id,5)}w.guardTravel={x:w.x,z:w.z,realm:R(),since:S.elapsed}}function workerTick(w,dt){if(w.transport&&!transportWorkerAllowed(w))releaseTransport(w);if(netherEvacuate(w,dt)||portalDuty(w))return;if(w.regionalDuty){let scout=regionalWorld().expeditions.find(e=>e.kind==='scout'&&e.units.includes(w.id));if(scout){scoutWorkerTick(w,scout,dt);return}if(regionalWorld().expeditions.some(e=>e.kind==='attack'&&e.units.includes(w.id))){w.waitReason='On regional military expedition';return}delete w.regionalDuty}guardTravelWatch(w);if(w.insideMayorHall&&(w.role!=='Mayor'||nightHours()||w.hp<=0||w.ferryOrder||w.boatTrip||w.carry||activeHostiles(w.realm)||!S.buildings.some(b=>b.id===w.insideMayorHall&&b.realm===w.realm&&complete(b)&&!b.fire)))leaveMayorOffice(w);if(w.herd&&(w.role!=='Herder'||nightHours()||w.hp<=0||w.clearOrder||w.ferryOrder||w.boatTrip||assignedWorkplace(w)?.id!==w.herd.pen))cancelHerd(w);if((w.insideMineId||w.mineEntry)&&(nightHours()||w.role!=='Miner'||w.manualOrder||w.clearOrder||w.ferryOrder||!assignedWorkplace(w)||assignedWorkplace(w).id!==(w.insideMineId||w.mineEntry?.id)))leaveMine(w);if(w.hp<=0){w.hp=100;Object.assign(w,townLocal(0,2.6));setRole(w,'Idle');log(`${w.name} recovered at camp after being injured.`);return}if(w.boatTrip){if(w.ferryOrder)ferryTick(w,dt);else boatStep(w,dt);return}if(!w.insideMineId&&!w.mineEntry&&!w.insideMayorHall&&!w.herd&&w.sleepState!=='indoors'&&!w.station&&!recoverWalker(w)){w.waitReason='Blocked terrain · awaiting safe access';return}let defenceAlert=w.role==='Guard'?activeHostiles(w.realm):archerAlert(w);const archeryDuty=archerDuty(w);if(archeryDuty==='rest'||archeryDuty==='off')archerStandDown(w);if(defenceAlert&&w.sleepState){let home=bedroom(w);if(w.sleepState==='indoors'&&home){let p=buildingEntrance(home,.8);if(walkable(p.x,p.z)){w.x=p.x;w.z=p.z}}delete w.sleepState;delete w.sleepHome;delete w.sleepSince;delete w.sleepFallback;delete w.sleepJourney;delete w.sleepRouteStatus;clearWorkerRoute(w);w.waitReason='Emergency defence · responding';uiDirty=true}if(!defenceAlert&&sleepTick(w,dt)){if(w.role==='Guard')guardStandDown(w);if(w.huntOrder?.stage==='swing'){w.huntOrder.stage='travel';delete w.attackAt;delete w.attackAngle}return}if(w.ferryOrder&&ferryTick(w,dt))return;if(w.huntOrder&&huntTick(w,dt))return;if(archeryDuty==='off'&&!w.carry){idleWander(w,dt,'Off duty · night watch resumes at 21:00',bedroom(w));return}if(!defenceAlert&&guardDuty(w)==='off'&&!w.carry){guardStandDown(w);idleWander(w,dt,'Off duty · night watch resumes at 21:00',bedroom(w));return}if(!defenceAlert&&netherLootWorkerTick(w,dt))return;if(!defenceAlert&&mayorRestTick(w,dt))return;foodReliefTick(w);backupProfessionTick(w);if(!defenceAlert&&storageTradeWorker(w,dt))return;if(storagePause(w,dt))return;if(w.clearOrder&&!defenceAlert){villageClearTick(w,dt);return}if(isChild(w)){idleWander(w,dt*.85,'Playing near home',bedroom(w));return}if(w.role==='Mayor'&&w.phase!=='return'){let hall=globalCivic(),usable=hall&&complete(hall)&&!hall.fire&&!activeHostiles(w.realm);if(w.insideMayorHall&&usable){w.waitReason='Inside '+civicName(hall)+' · managing village';return}let p=usable?buildingEntrance(hall,.9):townLocal(0,2.6);w.waitReason=usable?'Walking to '+civicName(hall):'Managing village at camp';if(walk(w,p,dt)&&usable&&dist2(w,p)<.4){w.angle=Math.atan2(hall.x-w.x,hall.z-w.z);w.insideMayorHall=hall.id;w.waitReason='Inside '+civicName(hall)+' · managing village';clearWorkerRoute(w);uiDirty=true}return}if((w.role==='Idle'||w.role==='Scout')&&w.phase!=='return'){idleWander(w,dt,w.role==='Scout'?'Awaiting a scout expedition':'Available');return}
+function guardTravelWatch(w){if(!['Guard','Archer'].includes(w.role)||w.station||w.boatTrip||w.ferryOrder||w.sleepState||w.defenceTarget!=null||w.waitReason!=='Patrolling'){delete w.guardTravel;return}let p=w.guardTravel;if(!p||p.realm!==R()||dist2(w,p)>2){w.guardTravel={x:w.x,z:w.z,realm:R(),since:S.elapsed};return}if(S.elapsed-p.since<12)return;let choices=defaultDefencePatrol(w).filter(q=>dist2(w,q)>3).sort((a,b)=>dist2(w,a)-dist2(w,b));let q=choices.find(q=>workers().every(a=>a===w||dist2(a,q)>.8))||choices[0];if(q){let from={x:w.x,z:w.z};w.x=q.x;w.z=q.z;w.lastSafeLand={x:q.x,z:q.z,realm:R()};w.patrol=(w.patrol||0)+1;delete w.guardProgress;w.guardStalls=0;clearWorkerRoute(w);debugLog('navigation','Patrol displacement watchdog recovered guard',{worker:w.id,from,to:q,stalledSeconds:S.elapsed-p.since},'guard-travel-'+w.id,5)}w.guardTravel={x:w.x,z:w.z,realm:R(),since:S.elapsed}}function workerTick(w,dt){if(w.transport&&!transportWorkerAllowed(w))releaseTransport(w);if(netherEvacuate(w,dt)||portalDuty(w)||constructionEgressTick(w,dt))return;if(w.regionalDuty){let scout=regionalWorld().expeditions.find(e=>e.kind==='scout'&&e.units.includes(w.id));if(scout){scoutWorkerTick(w,scout,dt);return}if(regionalWorld().expeditions.some(e=>e.kind==='attack'&&e.units.includes(w.id))){w.waitReason='On regional military expedition';return}delete w.regionalDuty}guardTravelWatch(w);if(w.insideMayorHall&&(w.role!=='Mayor'||nightHours()||w.hp<=0||w.ferryOrder||w.boatTrip||w.carry||activeHostiles(w.realm)||!S.buildings.some(b=>b.id===w.insideMayorHall&&b.realm===w.realm&&complete(b)&&!b.fire)))leaveMayorOffice(w);if(w.herd&&(w.role!=='Herder'||nightHours()||w.hp<=0||w.clearOrder||w.ferryOrder||w.boatTrip||assignedWorkplace(w)?.id!==w.herd.pen))cancelHerd(w);if((w.insideMineId||w.mineEntry)&&(nightHours()||w.role!=='Miner'||w.manualOrder||w.clearOrder||w.ferryOrder||!assignedWorkplace(w)||assignedWorkplace(w).id!==(w.insideMineId||w.mineEntry?.id)))leaveMine(w);if(w.hp<=0){w.hp=100;Object.assign(w,townLocal(0,2.6));setRole(w,'Idle');log(`${w.name} recovered at camp after being injured.`);return}if(w.boatTrip){if(w.ferryOrder)ferryTick(w,dt);else boatStep(w,dt);return}if(!w.insideMineId&&!w.mineEntry&&!w.insideMayorHall&&!w.herd&&w.sleepState!=='indoors'&&!w.station&&!recoverWalker(w)){w.waitReason='Blocked terrain · awaiting safe access';return}let defenceAlert=w.role==='Guard'?activeHostiles(w.realm):archerAlert(w);const archeryDuty=archerDuty(w);if(archeryDuty==='rest'||archeryDuty==='off')archerStandDown(w);if(defenceAlert&&w.sleepState){let home=bedroom(w);if(w.sleepState==='indoors'&&home){let p=buildingEntrance(home,.8);if(walkable(p.x,p.z)){w.x=p.x;w.z=p.z}}delete w.sleepState;delete w.sleepHome;delete w.sleepSince;delete w.sleepFallback;delete w.sleepJourney;delete w.sleepRouteStatus;clearWorkerRoute(w);w.waitReason='Emergency defence · responding';uiDirty=true}if(!defenceAlert&&sleepTick(w,dt)){if(w.role==='Guard')guardStandDown(w);if(w.huntOrder?.stage==='swing'){w.huntOrder.stage='travel';delete w.attackAt;delete w.attackAngle}return}if(w.ferryOrder&&ferryTick(w,dt))return;if(w.huntOrder&&huntTick(w,dt))return;if(archeryDuty==='off'&&!w.carry){idleWander(w,dt,'Off duty · night watch resumes at 21:00',bedroom(w));return}if(!defenceAlert&&guardDuty(w)==='off'&&!w.carry){guardStandDown(w);idleWander(w,dt,'Off duty · night watch resumes at 21:00',bedroom(w));return}if(!defenceAlert&&netherLootWorkerTick(w,dt))return;if(!defenceAlert&&mayorRestTick(w,dt))return;foodReliefTick(w);backupProfessionTick(w);if(!defenceAlert&&storageTradeWorker(w,dt))return;if(storagePause(w,dt))return;if(w.clearOrder&&!defenceAlert){villageClearTick(w,dt);return}if(isChild(w)){idleWander(w,dt*.85,'Playing near home',bedroom(w));return}if(w.role==='Mayor'&&w.phase!=='return'){let hall=globalCivic(),usable=hall&&complete(hall)&&!hall.fire&&!activeHostiles(w.realm);if(w.insideMayorHall&&usable){w.waitReason='Inside '+civicName(hall)+' · managing village';return}let p=usable?buildingEntrance(hall,.9):townLocal(0,2.6);w.waitReason=usable?'Walking to '+civicName(hall):'Managing village at camp';if(walk(w,p,dt)&&usable&&dist2(w,p)<.4){w.angle=Math.atan2(hall.x-w.x,hall.z-w.z);w.insideMayorHall=hall.id;w.waitReason='Inside '+civicName(hall)+' · managing village';clearWorkerRoute(w);uiDirty=true}return}if((w.role==='Idle'||w.role==='Scout')&&w.phase!=='return'){idleWander(w,dt,w.role==='Scout'?'Awaiting a scout expedition':'Available');return}
  if(transportWorkTick(w,dt))return;
 if(workingBuilder(w)&&w.phase!=='return'){if(!ruinBuilderTick(w,dt))builderTick(w,dt);return}
 if(w.role==='Miner'&&!w.manualOrder&&!w.carry&&w.phase!=='return'){if(preferredMinerSite(w)){mineWorker(w,dt);return}if(!surfaceMiningRealm(w.realm)){leaveMine(w);idleWander(w,dt,'Needs a reachable completed Mine');return}}if(w.role==='Hauler'&&w.phase!=='return'){haulWorker(w,dt);return}
@@ -3001,7 +3028,7 @@ function attackNearbyGolem(e,dt){
 }
 function ironGolemInspector(g){return g?'<div class="inspect-kicker">FRIENDLY DEFENDER</div><b>Iron golem</b><p>'+escapeText(g.waitReason||'Patrolling')+' · '+Math.ceil(g.hp)+' / '+IRON_GOLEM_HEALTH+' HP</p><p class="muted">'+GOLEM_GUIDE+'</p>':'This golem is no longer here.'}
 function eventTick(dt,guard){let lostProtection=false;for(let e of S.events.filter(e=>e.realm===R()&&e.hp>0)){e.age+=dt;e.timer-=dt;if(e.netherNative){netherNativeTick(e,dt);continue}if(e.introHazard){townThreatCombat(e,dt);continue}if(e.encounter&&(!guard||guard.hp<=0||guard.role!=='Guard')&&(e.encounter==='starter'||!golemForAttacker(e))){retireScheduledThreat(e,lostProtection?'':'The threat withdrew while the Barracks had no available Guard.');lostProtection=true;continue}if(attackNearbyGolem(e,dt)){if(e.age>(e.encounter==='wanderer'?75:e.mobType?110:65))retireScheduledThreat(e,'The attacker broke off and withdrew.');continue}if(e.encounter==='starter'||e.encounter==='wanderer'){wanderingZombieTick(e,dt,guard);continue}if(mobCombat(e,dt))continue;let targets=buildings().filter(b=>b.hp>0);let t=nearest(e,targets);let p=t||{x:0,z:0};if(e.kind==='dragon'){let a=e.age*.7;e.x=p.x+Math.cos(a)*6;e.z=p.z+Math.sin(a)*6;e.angle=-a;if(e.timer<=0){e.timer=5.5;if(t){t.fire=Math.max(t.fire,.75);t.hp=Math.max(0,t.hp-9/(1+.3*(levelOf(t)-1)));t.fireOrigin='Dragon attack';buildingIncident(t,'Dragon attack',t.hp<=0?'Destroyed directly by dragon fire.':'Struck by a dragon and set alight.');if(t.hp===0){t.fire=0;navRevision++;log(`${specs[t.type].name} destroyed by dragon fire.`)}fx.push({kind:'fire',x:e.x,z:e.z,y:6,tx:t.x,tz:t.z,ty:1.2,ttl:.9,max:.9});log(`Dragon set ${specs[t.type].name.toLowerCase()} alight!`);objectsDirty=true}else S.r.wood=Math.max(0,S.r.wood-2)}if(e.age>48){e.hp=0;log('The dragon flew away. Repair the damage.')}}else{if(t){let wall=nearest(e,targets.filter(b=>['wall','gate'].includes(b.type)&&dist2(b,e)<3));if(wall)p=wall}if((dist2(e,p)<(t?specs[p.type].size/2+1.5:1.5)||walk(e,p,dt*.57))&&e.timer<=0&&dist2(e,p)<(t?specs[p.type].size/2+1.5:1.5)){e.timer=3.2;e.attackAt=S.elapsed;e.attackingBuilding=t?p.id:null;if(t){p.hp=Math.max(0,p.hp-(e.mobType?3:12)*difficultySettings().damage/(1+.35*(levelOf(p)-1)));buildingIncident(p,e.mobType?'Hostile mob attack':'Raider attack',p.hp<=0?'Destroyed by '+hostileName(e)+'.':'Damaged by '+hostileName(e)+'.');if(p.hp===0){navRevision++;log(`${specs[p.type].name} destroyed by raiders.`)};objectsDirty=true}else{S.r.gold=Math.max(0,S.r.gold-5);S.r.food=Math.max(0,S.r.food-2)}}if(e.age>(e.mobType?110:65)){e.hp=0;log(e.mobType?'The hostile creature wandered away.':'Surviving raiders withdrew.')}}}S.events=S.events.filter(e=>e.hp>0);recordFirstTownRaidResolved()}
-function separateWorkers(dt){let list=workers().filter(w=>!portalDuty(w)&&!w.insideMineId&&!w.boatTrip&&!w.station&&!['indoors','camp'].includes(w.sleepState));if(traderVisible())list.push(S.trader);let bins=new Map();for(let i=0;i<list.length;i++){let w=list[i],k=Math.floor(w.x/2)+','+Math.floor(w.z/2);if(!bins.has(k))bins.set(k,[]);bins.get(k).push(i)}for(let i=0;i<list.length;i++){let a=list[i],cx=Math.floor(a.x/2),cz=Math.floor(a.z/2),near=[];for(let x=cx-1;x<=cx+1;x++)for(let z=cz-1;z<=cz+1;z++)for(let j of bins.get(x+','+z)||[])if(j>i)near.push(j);near.sort((a,b)=>a-b);for(let j of near){let b=list[j],dx=b.x-a.x,dz=b.z-a.z,d=Math.hypot(dx,dz);if(d>=.53)continue;let moving=w=>S.elapsed-(w.movedAt??-99)<.1&&!!w.route?.length;for(let [w,other,sign] of [[a,b,-1],[b,a,1]]){if(w.kind==='trader'&&w.phase==='trading')continue;if(w.herd||w.leisureUntil>S.elapsed||w.idleGoal&&!moving(w)||w.role==='Builder'&&(w.buildProbe||S.elapsed-(w.workingAt??-99)<.15))continue;let active=moving(w),push=Math.min(dt*.8,Math.max(0,(.53-d)*.22)),vx=d>.001?dx/d*sign:Math.cos((a.id+b.id)*2.4)*sign,vz=d>.001?dz/d*sign:Math.sin((a.id+b.id)*2.4)*sign;if(active){let next=w.route[0],mx=next.x-w.x,mz=next.z-w.z,mag=Math.hypot(mx,mz);if(mag<.001)continue;mx/=mag;mz/=mag;let side=vx*mz-vz*mx;if(Math.abs(side)<.05)side=1;vx=mz*Math.sign(side);vz=-mx*Math.sign(side);push=Math.min(push,dt*.4)}let x=w.x+vx*push,z=w.z+vz*push;if(segmentClear(w.x,w.z,x,z)){w.x=x;w.z=z}}}}}
+function separateWorkers(dt){let list=workers().filter(w=>!portalDuty(w)&&!w.insideMineId&&!w.boatTrip&&!w.station&&!['indoors','camp'].includes(w.sleepState));if(traderVisible())list.push(S.trader);let bins=new Map();for(let i=0;i<list.length;i++){let w=list[i],k=Math.floor(w.x/2)+','+Math.floor(w.z/2);if(!bins.has(k))bins.set(k,[]);bins.get(k).push(i)}for(let i=0;i<list.length;i++){let a=list[i],cx=Math.floor(a.x/2),cz=Math.floor(a.z/2),near=[];for(let x=cx-1;x<=cx+1;x++)for(let z=cz-1;z<=cz+1;z++)for(let j of bins.get(x+','+z)||[])if(j>i)near.push(j);near.sort((a,b)=>a-b);for(let j of near){let b=list[j],dx=b.x-a.x,dz=b.z-a.z,d=Math.hypot(dx,dz);if(d>=.53)continue;let moving=w=>S.elapsed-(w.movedAt??-99)<.1&&!!w.route?.length;for(let [w,other,sign] of [[a,b,-1],[b,a,1]]){if(w.kind==='trader'&&w.phase==='trading')continue;if(w.herd||w.leisureUntil>S.elapsed||w.idleGoal&&!moving(w)||w.role==='Builder'&&(w.buildProbe||S.elapsed-(w.workingAt??-99)<.15))continue;let active=moving(w),push=Math.min(dt*.8,Math.max(0,(.53-d)*.22)),vx=d>.001?dx/d*sign:Math.cos((a.id+b.id)*2.4)*sign,vz=d>.001?dz/d*sign:Math.sin((a.id+b.id)*2.4)*sign;if(active){let next=w.route[0],mx=next.x-w.x,mz=next.z-w.z,mag=Math.hypot(mx,mz);if(mag<.001)continue;mx/=mag;mz/=mag;let side=vx*mz-vz*mx;if(Math.abs(side)<.05)side=1;vx=mz*Math.sign(side);vz=-mx*Math.sign(side);push=Math.min(push,dt*.4)}let x=w.x+vx*push,z=w.z+vz*push;const nav=navData();if(segmentClear(w.x,w.z,x,z)&&workConnector(nav,constructionAccess(nav,w),w,{x,z})){w.x=x;w.z=z}}}}}
 // On narrow bridges agents can pass through each other briefly rather than mutually blocking.
 // The merchant is not a villager: no housing, rations or worker assignment.
 function traderHere(){return R()==='Overworld'&&!nightHours()&&S.trader?.phase==='trading'&&S.trader.realm===R()}
@@ -11102,7 +11129,7 @@ function playerStop(){
  }
 }
 function playerJump(){if(player&&Math.abs(player.y-playerHeight(player.x,player.z))<.06&&player.vy<=0)player.vy=5.5}
-function playerViewTarget(){if(!player)return;let p=player;target=p.firstPerson?[p.x-Math.sin(az)*Math.cos(el),p.y+1.48-Math.sin(el),p.z-Math.cos(az)*Math.cos(el)]:[p.x,p.y+1,p.z]}function playerToggleView(){if(!player)return;endPlayerLook();player.firstPerson=!player.firstPerson;if(player.firstPerson){player.thirdDistance=distance;el=0}else{player.kit.open=false;player.kit.pending=null;distance=player.thirdDistance||5.8;el=.42;if(document.pointerLockElement===canvas)document.exitPointerLock()}$('playerView').textContent=player.firstPerson?'Third person':'First person';$('playerCrosshair').hidden=!player.firstPerson;playerViewTarget();syncWalkKit(true);focusWalkWorld();lastDynamic=0}function playerTick(dt){if(!player)return;if(player.realm!==R()){playerStop();return}let p=player,axis=(a,b)=>Number(playerKeys.has(a))-Number(playerKeys.has(b)),forward=axis('w','s')+axis('arrowup','arrowdown')-playerStick.y,side=axis('d','a')+axis('arrowright','arrowleft')+playerStick.x,len=Math.hypot(forward,side);if(len>1){forward/=len;side/=len}let vx=-Math.sin(az)*forward+Math.cos(az)*side,vz=-Math.cos(az)*forward-Math.sin(az)*side,step=dt*(playerKeys.has('shift')?5.6:3.6),oldX=p.x,oldZ=p.z;let attempt=(x,z)=>{const pass=()=>walkable(x,z)&&segmentClear(p.x,p.z,x,z)&&playerHeight(x,z)<=p.y+.52;const canEvacuate=R()==='Nether'&&navData().burning.size&&(netherBridgeProof?.state===S?!netherBaseNode(p,netherBridgeProof.safe):!walkable(p.x,p.z));if(!(canEvacuate?withTimberDeck(pass):pass()))return false;p.x=x;p.z=z;return true};if(len>.08){p.angle=Math.atan2(vx,vz);if(!attempt(p.x+vx*step,p.z+vz*step)){attempt(p.x+vx*step,p.z);attempt(p.x,p.z+vz*step)}}let moved=Math.hypot(p.x-oldX,p.z-oldZ);p.moving=moved>.0001;p.walkDistance+=moved;let floor=playerHeight(p.x,p.z);p.vy-=15*dt;p.y+=p.vy*dt;if(p.y<=floor){p.y=floor;p.vy=0}p.jump=Math.max(0,p.y-floor);playerViewTarget();syncWalkKit();}
+function playerViewTarget(){if(!player)return;let p=player;target=p.firstPerson?[p.x-Math.sin(az)*Math.cos(el),p.y+1.48-Math.sin(el),p.z-Math.cos(az)*Math.cos(el)]:[p.x,p.y+1,p.z]}function playerToggleView(){if(!player)return;endPlayerLook();player.firstPerson=!player.firstPerson;if(player.firstPerson){player.thirdDistance=distance;el=0}else{player.kit.open=false;player.kit.pending=null;distance=player.thirdDistance||5.8;el=.42;if(document.pointerLockElement===canvas)document.exitPointerLock()}$('playerView').textContent=player.firstPerson?'Third person':'First person';$('playerCrosshair').hidden=!player.firstPerson;playerViewTarget();syncWalkKit(true);focusWalkWorld();lastDynamic=0}function playerTick(dt){if(!player)return;if(player.realm!==R()){playerStop();return}let p=player,axis=(a,b)=>Number(playerKeys.has(a))-Number(playerKeys.has(b)),forward=axis('w','s')+axis('arrowup','arrowdown')-playerStick.y,side=axis('d','a')+axis('arrowright','arrowleft')+playerStick.x,len=Math.hypot(forward,side);if(len>1){forward/=len;side/=len}let vx=-Math.sin(az)*forward+Math.cos(az)*side,vz=-Math.cos(az)*forward-Math.sin(az)*side,step=dt*(playerKeys.has('shift')?5.6:3.6),oldX=p.x,oldZ=p.z;let attempt=(x,z)=>{const nav=navData(),pass=()=>walkable(x,z)&&segmentClear(p.x,p.z,x,z)&&workConnector(nav,constructionAccess(nav,p),p,{x,z})&&playerHeight(x,z)<=p.y+.52;const canEvacuate=R()==='Nether'&&navData().burning.size&&(netherBridgeProof?.state===S?!netherBaseNode(p,netherBridgeProof.safe):!walkable(p.x,p.z));if(!(canEvacuate?withTimberDeck(pass):pass()))return false;p.x=x;p.z=z;return true};if(len>.08){p.angle=Math.atan2(vx,vz);if(!attempt(p.x+vx*step,p.z+vz*step)){attempt(p.x+vx*step,p.z);attempt(p.x,p.z+vz*step)}}let moved=Math.hypot(p.x-oldX,p.z-oldZ);p.moving=moved>.0001;p.walkDistance+=moved;let floor=playerHeight(p.x,p.z);p.vy-=15*dt;p.y+=p.vy*dt;if(p.y<=floor){p.y=floor;p.vy=0}p.jump=Math.max(0,p.y-floor);playerViewTarget();syncWalkKit();}
 // First-person utility tools. Only a confirmed shallow cut changes the settlement save.
 const WALK_KIT_REACH=4.5,WALK_KIT_TORCH_LIMIT=3,WALK_KIT_CUT_LIMIT=9;
 const walkKitIcons={
