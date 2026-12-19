@@ -146,3 +146,57 @@ test('Queued cottage rebuilds and urgent repairs get the next Builder without in
  assert.deepEqual(data,{active:98,front:true,wood:130-fixture.prices.wood,stone:120-fixture.prices.stone,paid:fixture.prices,revision:true,roadStillWaiting:true});
  assert.deepEqual(errors,[]);
 });
+
+test('An idle Woodcutter with Adviser-assigned Builder backup takes a real queued home despite cooldown',{timeout:80000},async t=>{
+ const {p,errors}=await launch(t),panel=p.locator('#selection');
+ const data=await p.evaluate(()=>{
+  S.day=34;S.time=9.93;S.elapsed=17966.194;S.events=[];S.roads=[];S.incoming=null;S.progression.chapter=2;
+  S.owned.Overworld=['0,0','1,0','-1,0','0,-1','1,-1','-1,-1'];worldBounds();
+  for(const n of makeNodes(R()))if(n.type!=='animals')permanentlyClear(n);
+  for(let x=-23;x<=14;x++)for(let z=-16;z<=6;z++)if(!wet(x,z))S.terrainEdits[R()+':'+x+','+z]=0;
+  const h={id:98,type:'house',x:-18.5,z:-5.5,realm:R(),progress:1,hp:0,rotation:0,level:2,style:2};
+  const w={...newWorker(35),id:36,name:'Willow',role:'Woodcutter',primaryRole:'Woodcutter',backupRole:'Builder',mayorBackup:true,
+   x:-2.80064,z:5,phase:'seek',backupBlockedSince:17839.962,backupCheck:18028.1578,backupNext:18028,
+   waitReason:'No available resources within gathering range'};
+  const busy={...newWorker(36),role:'Builder',primaryRole:'Builder',carry:{wood:4},phase:'return',x:-2,z:2};
+  S.workers=[w,busy];S.buildings=[h];S.r.wood=21;S.r.stone=4;navRevision++;
+  selectBuilding(h.id);return rebuildCost(h)
+ });
+ await panel.getByRole('button',{name:'Queue rebuild'}).click();
+ const holds=await p.evaluate(cost=>{
+  const [w,busy]=S.workers,b=S.buildings[0],desc=()=>pendingRebuildStatus(b);
+  const onShort=backupRebuildText(w);
+  S.r.wood=cost.wood;S.r.stone=cost.stone;S.events=[{realm:'Overworld',hp:12}];
+  const attack=desc(),noAttackWork=playerRebuildTick(w,.1)===false&&b.hp===0;
+  S.events=[];S.time=19.04;const dusk=desc(),noDuskWork=playerRebuildTick(w,.1)===false&&b.hp===0;
+  S.time=9.93;
+  // A route probe can report the primary ready while the worker is still
+  // idle. The explicit player order must not depend on that planner's result.
+  const ordinary=professionReady;let asked=false;professionReady=(person,role)=>{
+   if(person===w&&role==='Woodcutter'){asked=true;return true}
+   return ordinary(person,role)
+  };
+  const claimed=playerRebuildTick(w,.1)&&playerRebuildWalks.get(w)?.site===b;
+  professionReady=ordinary;
+  return {onShort,attack,noAttackWork,dusk,noDuskWork,claimed,asked,cargo:busy.carry,cost:b.rebuildRequest?.cost};
+ },data);
+ assert.match(holds.onShort,/Need \d+ wood.*\d+ stone/i);assert.match(holds.attack,/attack ends/i);assert.match(holds.dusk,/daylight/i);
+ assert.ok(holds.noAttackWork&&holds.noDuskWork&&holds.claimed&&!holds.asked);assert.deepEqual(holds.cargo,{wood:4});assert.deepEqual(holds.cost,data);
+ const started=await p.waitForFunction(()=>{
+  const b=S.buildings[0],w=S.workers[0];for(let j=0;j<4;j++){S.elapsed+=.07;workerTick(w,.07)}
+  return b.progress>0&&b.hp>0?{role:w.role,primary:w.primaryRole,backup:w.backupActive,id:w.buildSite,front:builderAtFront(b,w,.20),stocks:[S.r.wood,S.r.stone],cost:b.paidCost}:false
+ },null,{timeout:26000,polling:16});
+ assert.deepEqual(await started.jsonValue(),{role:'Builder',primary:'Woodcutter',backup:true,id:98,front:true,stocks:[0,0],cost:data});
+ const pause=await p.evaluate(()=>{
+  const b=S.buildings[0],w=S.workers[0],before=b.progress;S.events=[{realm:'Overworld',hp:10}];for(let i=0;i<4;i++){S.elapsed+=.1;workerTick(w,.1)}
+  return {paused:b.progress===before,priority:w.priorityBuildId,hold:w.waitReason,stillPaid:b.paidCost,repeated:b.rebuildRequest!=null};
+ });
+ assert.ok(pause.paused&&!pause.repeated);assert.equal(pause.priority,98);assert.match(pause.hold,/attack/i);assert.deepEqual(pause.stillPaid,data);
+ const resumed=await p.waitForFunction(()=>{
+  const b=S.buildings[0],w=S.workers[0];S.events=[];S.time=14;
+  for(let j=0;j<4;j++){S.elapsed+=.09;workerTick(w,.09)}
+  return b.progress===1?{stocks:[S.r.wood,S.r.stone],marker:b.playerRebuildOrder||false}:false
+ },null,{timeout:26000,polling:16});
+ assert.deepEqual(await resumed.jsonValue(),{stocks:[0,0],marker:false});
+ assert.deepEqual(errors,[]);
+});
