@@ -1,177 +1,169 @@
-/* Walk mode is a separate input overlay. Leave the town and quests behind it
-   interactive wherever there is no actual walk control. */
+/* Walk mode. A block-game HUD: a slot hotbar at the bottom centre, chunky bevelled
+   controls at the thumbs and three small buttons in a corner. The rest is world. */
 #playerQuick,
 #playerControls[hidden],
 #playerCrosshair[hidden],
 #playerJoystick,
-#playerJump { display: none }
-#playerControls { position: fixed; inset: 0; z-index: 12; pointer-events: none; color: #fff }
-#playerControls button { pointer-events: auto; touch-action: manipulation }
-#playerActions {
-  position: absolute; display: flex; gap: 8px;
-  top: calc(110px + env(safe-area-inset-top, 0px));
-  right: max(14px, env(safe-area-inset-right, 0px));
-}
-#playerActions { z-index: 2 }
-#playerActions button {
-  min-height: 44px; padding: 7px 12px; white-space: nowrap;
-  color: #e8e9dc; background: #172722e8; border: 1px solid #829179a8; border-radius: 7px;
-  box-shadow: 0 2px 5px #09130d55; font-size: .88rem
-}
-#walkKitToggle[aria-expanded=true] { color: #f4db9f; border-color: #d9b970 }
-#playerControls button:focus-visible { outline: 2px solid #f0d286; outline-offset: 2px }
-#playerCrosshair {
-  position: absolute; z-index: 2; left: 50%; top: 50%; width: 15px; height: 15px;
-  transform: translate(-50%, -50%); color: #f0ece0e8; filter: drop-shadow(0 0 1.5px #07150f);
-  pointer-events: none
-}
-#playerCrosshair::before,#playerCrosshair::after {
-  position: absolute; content: ''; background: linear-gradient(to right,currentColor 0 30%,transparent 30% 70%,currentColor 70%)
-}
-#playerCrosshair::before { width: 100%; height: 1px; left: 0; top: 7px }
-#playerCrosshair::after { width: 100%; height: 1px; left: 0; top: 7px; transform: rotate(90deg) }
-#playerCrosshair[data-aim=ready] { color: #fcdea0 }
-#playerCrosshair[data-aim=marked] { color: #ffcf6d; background: radial-gradient(circle,currentColor 0 1px,transparent 1.6px) }
-.playerHelp {
-  position: absolute; bottom: 24px; left: 50%; transform: translateX(-50%);
-  background: #14251ddd; padding: 10px 15px; border-radius: 12px; white-space: nowrap;
-}
-.player-mode :is(.bottom, .left, .right, .cam, #managementDock, #mobileNav, #mapDock, #playerQuick, .statusDock) {
-  display: none !important;
-}
-.phone-shell .player-mode {
-  --walk-bottom: max(12px, env(safe-area-inset-bottom, 0px));
-  --walk-left: max(12px, env(safe-area-inset-left, 0px));
-  --walk-right: max(12px, env(safe-area-inset-right, 0px));
-  --walk-stick: clamp(88px, min(27vw, 25dvh), 124px);
-  --walk-jump: clamp(56px, 16dvh, 70px);
-  --walk-controls-bottom: var(--walk-bottom);
-  --walk-movement-top: calc(var(--walk-controls-bottom) + var(--walk-stick));
-  --walk-quest-top: calc(var(--mobile-top, 95px) + 10px);
-}
-.phone-shell .player-mode:has(#warning[style*="block"]) { --walk-quest-top: calc(var(--mobile-top, 95px) + 42px) }
-.phone-shell #playerActions {
-  top: auto; right: auto; left: 50%; bottom: var(--walk-bottom);
-  transform: translateX(-50%);
-}
-.phone-shell #playerJoystick {
-  position: absolute; display: grid; place-items: center;
-  left: var(--walk-left); bottom: var(--walk-controls-bottom);
-  width: var(--walk-stick); height: var(--walk-stick); border-radius: 50%;
-  background: #14251d99; border: 2px solid #ffffff55;
-  pointer-events: auto; touch-action: none;
-}
-.phone-shell #playerThumb {
-  width: 38%; height: 38%; border-radius: 50%;
-  background: #e6edccaa; border: 2px solid #ffffff88; pointer-events: none;
-}
-.phone-shell #playerJump {
-  position: absolute; display: grid; place-content: center;
-  right: var(--walk-right); bottom: calc(var(--walk-controls-bottom) + (var(--walk-stick) - var(--walk-jump)) / 2);
-  width: var(--walk-jump); height: var(--walk-jump); padding: 0; border-radius: 50%;
-  background: #3d583dee; font-weight: bold;
-}
-.phone-shell .playerHelp { display: none }
-/* The expanded objective remains scrollable above the movement hitboxes.
-   The compact strip and both of its actions keep their normal tap targets. */
-.phone-shell.unified-hud body.player-mode #questGuide:not(.quest-collapsed) {
-  max-height: min(370px, 48dvh, max(56px, calc(100dvh - var(--walk-quest-top) - var(--walk-movement-top) - 8px)));
-  overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y;
-}
-@media (max-width: 559px) {
-  /* Phones get a separate 44px action row below the two thumb controls. */
-  .phone-shell .player-mode { --walk-controls-bottom: calc(var(--walk-bottom) + 52px) }
-  .phone-shell #playerActions {
-    display: grid; grid-template-columns: 1fr 1fr;
-    width: min(288px, calc(100vw - var(--walk-left) - var(--walk-right)));
-    left: var(--walk-left); right: var(--walk-right); margin-inline: auto; transform: none;
-  }
-}
+#playerJump,
+#walkKitToggle[hidden],#walkKitPanel[hidden],#walkHeldTool[hidden],#walkKitUndo[hidden],#walkKitUse[hidden] { display: none !important }
+.unified-hud .top>.clock-dock>#playerQuick { display: inline-flex !important }
+.unified-hud .player-mode .top>.clock-dock>#playerQuick { display: none !important }
 
-/* First-person tools: one slotted inventory strip and a quieter separate action group. */
-#walkKitToggle[hidden],#walkKitPanel[hidden],#walkHeldTool[hidden],#walkKitUndo[hidden] { display: none !important }
+#playerControls {
+  --slot-edge: #0c0f0d; --slot-face: #6d6f6b; --slot-light: #a9aca5; --slot-dark: #3d403c;
+  --slot-bevel: inset 2px 2px 0 var(--slot-light), inset -2px -2px 0 var(--slot-dark);
+  position: fixed; inset: 0; z-index: 12; pointer-events: none; color: #fff
+}
+#playerControls button {
+  pointer-events: auto; touch-action: manipulation; -webkit-user-select: none; user-select: none;
+  margin: 0; color: #fff; background: var(--slot-face); border: 2px solid var(--slot-edge); border-radius: 0;
+  box-shadow: var(--slot-bevel); font: 700 .85rem/1.1 system-ui; text-shadow: 1px 1px 0 #1d1f1c
+}
+#playerControls button:hover:not(:disabled) { background: #7d8079 }
+#playerControls button:active:not(:disabled) { box-shadow: inset 2px 2px 0 var(--slot-dark), inset -2px -2px 0 var(--slot-light); background: #5b5d59 }
+#playerControls button:focus-visible { outline: 2px solid #f6e27b; outline-offset: 2px }
+.walk-pixel { width: 16px; height: 16px; flex: none; fill: currentColor; filter: drop-shadow(1px 1px 0 #1d1f1c) }
+
+/* Corner buttons */
+#playerActions {
+  position: absolute; z-index: 2; display: flex; gap: 4px;
+  top: calc(104px + env(safe-area-inset-top, 0px)); right: max(14px, env(safe-area-inset-right, 0px))
+}
+#playerActions button { position: relative; display: flex; align-items: center; gap: 8px; min-height: 40px; padding: 6px 12px; white-space: nowrap }
+#playerActions #walkKitToggle[aria-expanded=true] { color: #fff6a0 }
+#playerPackCount { position: absolute; right: 4px; bottom: 2px; font: 800 11px/1 system-ui; color: #fff }
+
+/* Crosshair inverts whatever is behind it, so it reads on snow and at night. */
+#playerCrosshair {
+  position: absolute; z-index: 2; left: 50%; top: 50%; width: 18px; height: 18px; transform: translate(-50%, -50%);
+  color: #fff; mix-blend-mode: difference; pointer-events: none
+}
+#playerCrosshair::before,#playerCrosshair::after { position: absolute; content: ''; background: currentColor }
+#playerCrosshair::before { width: 18px; height: 2px; left: 0; top: 8px }
+#playerCrosshair::after { width: 2px; height: 18px; left: 8px; top: 0 }
+#playerCrosshair[data-aim=ready],#playerCrosshair[data-aim=marked] { mix-blend-mode: normal; color: #ffe27a; filter: drop-shadow(1px 1px 0 #0009) }
+
+.playerHelp {
+  position: absolute; bottom: 24px; left: 50%; transform: translateX(-50%); padding: 8px 13px; white-space: nowrap;
+  background: #000a; text-shadow: 1px 1px 0 #000
+}
 #playerControls:has(#walkKitPanel:not([hidden])) .playerHelp { display: none }
+.player-mode :is(.bottom, .left, .right, .cam, #managementDock, #mobileNav, #mapDock, .statusDock) { display: none !important }
+
+/* Hotbar */
 #walkKitPanel {
-  position: absolute; z-index: 2; left: 50%; bottom: max(24px, env(safe-area-inset-bottom, 0px));
-  transform: translateX(-50%); width: min(410px, calc(100vw - 24px)); pointer-events: none;
-  color: #f4efdf; font-family: system-ui
+  position: absolute; z-index: 2; left: 0; right: 0; bottom: max(14px, env(safe-area-inset-bottom, 0px));
+  pointer-events: none; color: #fff; font-family: system-ui
 }
-.walk-kit-row { display: flex; align-items: stretch; justify-content: center; gap: 8px }
-.walk-kit-slots,.walk-kit-actions { display: flex; min-width: 0; align-items: stretch; gap: 3px; padding: 3px; border-radius: 8px }
-.walk-kit-slots {
-  background: #101e1adf; border: 1px solid #8d9d787a; box-shadow: 0 3px 12px #030a0790;
+.walk-kit-row { display: flex; align-items: center; justify-content: center; gap: 10px }
+.walk-kit-slots { display: flex; padding: 2px; gap: 0; background: var(--slot-edge) }
+.walk-kit-actions { display: flex; gap: 6px }
+#playerControls [data-walk-tool] {
+  position: relative; display: grid; place-items: center; width: 54px; height: 54px; min-width: 0; padding: 0;
+  background: #8b8b8bd9; border: 0; box-shadow: inset 3px 3px 0 #373737, inset -3px -3px 0 #f4f4f4b8
 }
-.walk-kit-actions { align-self: center; flex: 0 0 auto; gap: 4px; padding-inline: 0 }
-.walk-kit-row button {
-  position: relative; display: flex; align-items: center; justify-content: center; gap: 3px;
-  flex: none; min-width: 44px; min-height: 46px; padding: 4px 7px; border-radius: 5px;
-  font: 620 .78rem/1.05 system-ui; color: #ecede2; background: #253932; border: 1px solid #a1aa782b;
+#playerControls [data-walk-tool]:hover { background: #9d9d9dd9 }
+#playerControls [data-walk-tool][aria-pressed=true] {
+  z-index: 1; outline: 4px solid #f5f5f5; outline-offset: -1px; box-shadow: inset 3px 3px 0 #373737, inset -3px -3px 0 #f4f4f4b8, 0 0 0 5px #0c0f0d
 }
-.walk-kit-row [data-walk-tool] { flex-direction: column; gap: 3px; width: 66px; min-height: 50px }
-.walk-kit-row button > kbd {
-  font: 600 9px/1 system-ui; position: absolute; left: 4px; top: 4px; color: #c6c0a8a8;
-}
-.walk-kit-row button[aria-pressed=true] {
-  color: #fff0c9; background: #314335; border-color: #d6b673;
-  box-shadow: inset 0 0 0 1px #e7c37a41, inset 0 -3px 0 #b18c4f;
-}
-.walk-kit-row button[aria-pressed=true] > kbd { color: #edc581 }
-#walkKitUse,#walkKitUndo { background: #15241ff2; border-color: #899c728f; min-width: 58px; padding-inline: 10px }
-#walkKitUse { color: #f0c981; border-color: #deb56ea3; padding-inline: 13px }
-#walkKitUse:disabled,#walkKitUndo:disabled { color: #b9c0b1; opacity: .58; border-color: #63715a8a }
-#walkKitUse:not(:disabled):hover { background: #303a29; border-color: #e7c580 }
+/* The chosen tool is named above the bar, so the slots carry only their picture. */
+#playerControls [data-walk-tool]>span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap }
+#playerControls [data-walk-tool]>kbd { position: absolute; right: 5px; bottom: 4px; font: 800 11px/1 system-ui; color: #fff; text-shadow: 1px 1px 0 #2a2a2a; background: none; border: 0; padding: 0 }
+#walkKitPanel svg:not(.walk-pixel) { width: 26px; height: 26px; overflow: visible; stroke: #fff; stroke-width: 1.9; stroke-linecap: square; stroke-linejoin: miter; fill: none; filter: drop-shadow(1px 1px 0 #0009) }
+#walkKitPanel svg.walk-tool-art { width: 38px; height: 38px; stroke-width: .18; stroke-linejoin: round }
+#walkKitUse,#walkKitUndo { position: relative; display: flex; align-items: center; justify-content: center; min-width: 58px; min-height: 46px; padding: 6px 13px }
+#playerControls #walkKitUse { background: #5f8a3c; --slot-light: #95bf68; --slot-dark: #34521f }
+#playerControls :is(#walkKitUse,#walkKitUndo):disabled { opacity: .55 }
+#walkKitPanel .walk-kit-actions kbd { margin-right: 6px; font: 800 10px/1 system-ui; color: #fffc; background: none; border: 0; padding: 0 }
 .walk-kit-info {
-  display: flex; align-items: center; justify-content: center; gap: 7px;
-  height: 21px; margin-bottom: 5px; font-size: .75rem; white-space: nowrap;
+  display: flex; align-items: baseline; justify-content: center; gap: 10px; min-height: 20px; margin-bottom: 8px;
+  font-size: .86rem; font-weight: 700; white-space: nowrap; text-shadow: 1px 1px 0 #000, 0 0 4px #000b
 }
-#walkKitAim {
-  overflow: hidden; text-overflow: ellipsis; padding: 3px 7px;
-  border-radius: 4px; background: #0c1816bb; color: #f3f0e3
-}
-#walkKitSupply { flex: none; padding: 3px 6px; border-radius: 4px; background: #0c1816bb; color: #e0ca98 }
-#walkKitSupply:empty { display: none }
-.walk-kit-notice {
-  position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap
-}
-#walkKitPanel svg {
-  width: 20px; height: 20px; overflow: visible; stroke: currentColor;
-  stroke-width: 1.65; stroke-linecap: round; stroke-linejoin: round; fill: none
-}
-#walkKitPanel .walk-tool-art { width: 27px; height: 27px; margin: -4px 0 -3px; stroke-width: .18; stroke-linejoin: round }
+#walkKitAim { overflow: hidden; text-overflow: ellipsis; color: #fff }
+#walkKitSupply,#walkBagStatus { flex: none; color: #ffe9a0; font-size: .78rem }
+#walkKitSupply:empty,#walkBagStatus:empty { display: none }
+.walk-kit-notice { position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap }
 /* Placed and sized by drawWalkViewModel. It sits beneath every control and never takes a pointer. */
 #walkHeldTool { position: absolute; z-index: -1; pointer-events: none }
-.phone-shell #walkKitPanel {
-  width: min(350px, calc(100vw - var(--walk-left) - var(--walk-right)));
-  bottom: calc(var(--walk-controls-bottom) + var(--walk-stick) + 10px)
+
+/* Phones: nothing but the world, a goal chip, three corner buttons, thumbs and the hotbar. */
+.phone-shell .player-mode {
+  --walk-bottom: max(8px, env(safe-area-inset-bottom, 0px));
+  --walk-left: max(12px, env(safe-area-inset-left, 0px));
+  --walk-right: max(12px, env(safe-area-inset-right, 0px));
+  --walk-top: calc(8px + env(safe-area-inset-top, 0px));
+  --walk-stick: clamp(100px, 30vw, 124px);
+  --walk-slot: min(52px, calc((100vw - 28px) / 5));
+  --walk-thumb-bottom: calc(var(--walk-bottom) + var(--walk-slot) + 46px);
+  --mobile-top: calc(var(--walk-top) + 46px)
 }
-.phone-shell .walk-kit-row [data-walk-tool] { width: 48px; min-height: 44px; padding-inline: 2px; gap: 2px; font-size: .68rem }
-.phone-shell .walk-kit-row button > kbd { display: none }
-.phone-shell .walk-kit-actions { gap: 3px }
-.phone-shell #walkKitUse,.phone-shell #walkKitUndo {
-  min-width: 44px; min-height: 44px; max-width: 73px; padding-inline: 5px; font-size: .72rem; white-space: normal
+.phone-shell.unified-hud .player-mode .top { display: none !important }
+.phone-shell #playerActions { top: var(--walk-top); right: var(--walk-right) }
+.phone-shell #playerActions button { display: grid; place-items: center; width: 44px; height: 44px; min-height: 44px; padding: 0; background: #6d6f6bd0 }
+.phone-shell #playerActions span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%) }
+.phone-shell #playerActions #walkKitToggle { display: none !important }
+.phone-shell .playerHelp { display: none }
+.phone-shell #playerJoystick {
+  position: absolute; display: grid !important; place-items: center; left: var(--walk-left); bottom: var(--walk-thumb-bottom);
+  width: var(--walk-stick); height: var(--walk-stick); background: #5557538f; pointer-events: auto; touch-action: none;
+  clip-path: polygon(31% 0, 69% 0, 69% 31%, 100% 31%, 100% 69%, 69% 69%, 69% 100%, 31% 100%, 31% 69%, 0 69%, 0 31%, 31% 31%)
 }
-.phone-shell #walkKitPanel svg { width: 18px; height: 18px }
-.phone-shell #walkKitPanel .walk-tool-art { width: 24px; height: 24px }
-.phone-shell .walk-kit-info { font-size: .69rem; margin-bottom: 3px }
-@media (max-width: 559px) {
- .phone-shell #playerActions:has(#walkKitToggle:not([hidden])) { grid-template-columns: repeat(3,minmax(0,1fr)) }
- .phone-shell #playerActions:has(#walkKitToggle:not([hidden])) button { padding-inline: 4px; font-size: .82rem }
+.phone-shell #playerJoystick i { position: absolute; width: 0; height: 0; border: 7px solid transparent; border-top-width: 0; border-bottom: 9px solid #ffffffd9; pointer-events: none }
+.phone-shell #playerJoystick i:nth-child(1) { top: 8% }
+.phone-shell #playerJoystick i:nth-child(2) { right: 7%; transform: rotate(90deg) }
+.phone-shell #playerJoystick i:nth-child(3) { bottom: 8%; transform: rotate(180deg) }
+.phone-shell #playerJoystick i:nth-child(4) { left: 7%; transform: rotate(-90deg) }
+.phone-shell #playerThumb { width: 33%; height: 33%; background: #d9dcd4cc; box-shadow: inset 2px 2px 0 #fff, inset -2px -2px 0 #70736c; pointer-events: none }
+.phone-shell :is(#playerJump,#playerSprint) {
+  position: absolute; display: grid !important; place-items: center; width: 60px; height: 60px; padding: 0; background: #6d6f6bd0;
+  right: var(--walk-right); bottom: var(--walk-thumb-bottom)
 }
-@media (orientation: landscape) and (max-height: 480px) {
- .phone-shell #walkKitPanel {
-   bottom: calc(var(--walk-bottom) + 49px);
-   width: min(353px, calc(100vw - var(--walk-left) - var(--walk-right) - 2 * var(--walk-stick) - 10px))
- }
+.phone-shell #playerSprint { width: 48px; height: 48px; right: calc(var(--walk-right) + 68px) }
+.phone-shell :is(#playerJump,#playerSprint) span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%) }
+.phone-shell #playerJump .walk-pixel { width: 28px; height: 28px }
+.phone-shell #playerSprint .walk-pixel { width: 20px; height: 20px }
+#playerControls #playerSprint[aria-pressed="true"] { color: #fff6a0; box-shadow: inset 2px 2px 0 var(--slot-dark), inset -2px -2px 0 var(--slot-light) }
+html:not(.phone-shell) #playerSprint { display: none !important }
+.phone-shell #walkKitPanel { bottom: var(--walk-bottom) }
+.phone-shell #playerControls [data-walk-tool] { width: var(--walk-slot); height: var(--walk-slot) }
+.phone-shell #playerControls [data-walk-tool]>kbd { display: none }
+.phone-shell .walk-kit-info { font-size: .78rem; margin-bottom: 7px; padding-inline: 12px }
+.phone-shell #walkBagStatus { display: none }
+.phone-shell .walk-kit-actions {
+  position: absolute; right: var(--walk-right); bottom: calc(var(--walk-thumb-bottom) - var(--walk-bottom) + 68px); flex-direction: column-reverse; align-items: flex-end
+}
+.phone-shell :is(#walkKitUse,#walkKitUndo) { min-width: 60px; min-height: 46px; max-width: 120px; padding-inline: 9px; font-size: .8rem }
+.phone-shell #walkKitPanel .walk-kit-actions kbd,.phone-shell #playerControls #walkKitUse:disabled { display: none }
+
+/* The goal sits beside the corner buttons as one line and unfolds below them. */
+.phone-shell.unified-hud body.player-mode #questGuide { top: var(--walk-top); left: var(--walk-left); z-index: 13 }
+.phone-shell.unified-hud body.player-mode #questGuide.quest-collapsed { width: min(260px, calc(100vw - var(--walk-left) - var(--walk-right) - 148px)); background: #16271fb8 }
+.phone-shell.unified-hud body.player-mode #questGuide.quest-collapsed :is(#questInlineHint,.quest-go,.quest-journal) { display: none !important }
+.phone-shell.unified-hud body.player-mode #questGuide.quest-collapsed :is(.touch-quest-summary,.quest-short-summary) { grid-template-columns: minmax(0, 1fr); padding: 0 }
+.phone-shell.unified-hud body.player-mode #questGuide.quest-collapsed .quest-summary { min-height: 40px; max-width: none; width: 100% }
+.phone-shell.unified-hud body.player-mode #questGuide:not(.quest-collapsed) {
+  top: calc(var(--walk-top) + 50px); max-height: min(300px, calc(100dvh - var(--walk-top) - var(--walk-thumb-bottom) - var(--walk-stick) - 62px));
+  overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y
+}
+.phone-shell.unified-hud .player-mode #toast { top: calc(var(--walk-top) + 52px); bottom: auto }
+
+@media (orientation: landscape) and (max-height: 600px) {
+  .phone-shell .player-mode { --walk-stick: clamp(96px, 32dvh, 124px); --walk-slot: 46px; --walk-thumb-bottom: max(16px, var(--walk-bottom)) }
+  .phone-shell.unified-hud body.player-mode #questGuide:not(.quest-collapsed) { top: var(--walk-top); width: min(340px, calc(100vw - var(--walk-left) - var(--walk-right) - 160px)); max-height: calc(100dvh - var(--walk-top) - var(--walk-thumb-bottom) - var(--walk-stick) - 10px) }
+}
+@media (orientation: landscape) and (max-width: 640px) {
+  .phone-shell .player-mode { --walk-slot: 44px }
+  .phone-shell #playerSprint { right: var(--walk-right); bottom: calc(var(--walk-thumb-bottom) + 66px) }
+  .phone-shell .walk-kit-actions { bottom: calc(var(--walk-thumb-bottom) - var(--walk-bottom) + 122px) }
 }
 
-/* Distinct HUD action; the unpainted gap separates it from the clock card. */
+/* Village HUD entry point. A word on large screens, an icon on phones. */
 .unified-hud .top>.clock-dock {
-  grid-column:3;grid-row:1;align-self:start;display:flex;flex-direction:column;align-items:stretch;gap:7px;min-width:0;
-  pointer-events:none
+  grid-column:3;grid-row:1;align-self:start;display:flex;flex-direction:column;align-items:stretch;gap:7px;min-width:0;pointer-events:none
 }
 .unified-hud .top>.clock-dock>.time {pointer-events:auto}
 .unified-hud .top>.clock-dock>#playerQuick {
-  display:inline-flex;align-self:flex-end;align-items:center;justify-content:center;gap:7px;pointer-events:auto;
+  align-self:flex-end;align-items:center;justify-content:center;gap:7px;pointer-events:auto;
   min-height:40px;padding:6px 14px;color:#213321;background:#d2dfac;
   border:1px solid #e3edc6;border-radius:9px;box-shadow:0 2px 9px #06150c80;
   font-size:.86rem;font-weight:720;line-height:1.15;white-space:nowrap
@@ -181,44 +173,14 @@
 }
 .unified-hud .top>.clock-dock>#playerQuick:hover {background:#e1ebca}
 .unified-hud .top>.clock-dock>#playerQuick:focus-visible {outline:2px solid #f5d393;outline-offset:2px}
-.phone-shell.unified-hud .top>.clock-dock>#playerQuick {min-height:44px}
+.phone-shell.unified-hud .top>.clock-dock>#playerQuick {
+  align-self:stretch;width:48px;min-height:48px;padding:0;font-size:0;gap:0;margin-left:auto;
+  border:2px solid #07110c;border-radius:4px;box-shadow:inset 2px 2px 0 #ffffff80,inset -2px -2px 0 #6f7f4c99
+}
+.phone-shell.unified-hud .top>.clock-dock>#playerQuick::before {width:20px;height:22px}
 @media (max-width:740px), (max-height:560px) and (max-width:950px) {
  html:not(.phone-shell).unified-hud .top>.clock-dock {grid-column:2}
 }
 @media (max-width:420px) and (orientation:portrait) {
  html:not(.phone-shell).unified-hud .top>.clock-dock {grid-column:1;grid-row:2}
-}
-.phone-shell #playerSprint {position:absolute;left:var(--walk-left);bottom:calc(var(--walk-controls-bottom) + var(--walk-stick) + 7px);min-height:38px;padding:4px 12px;border-radius:9px;background:#263a2eeb}
-#playerSprint[aria-pressed="true"] {color:#ffde8f;border-color:#dabe75}
-html:not(.phone-shell) #playerSprint {display:none}
-#walkBagStatus {flex:none;color:#e8d2a5;padding:2px 5px;border-radius:4px;background:#10211ae0}
-.phone-shell #walkKitPanel .walk-kit-row {flex-wrap:wrap; gap:3px;justify-content:center}
-.phone-shell #walkKitPanel .walk-kit-slots {display:flex;flex-wrap:wrap;justify-content:center;gap:2px}
-.phone-shell #walkKitPanel .walk-kit-slots button {min-width:42px;padding-inline:4px}
-.phone-shell #walkKitPanel .walk-kit-info {font-size:10px;max-width:calc(100vw - 24px)}
-#playerPack {
-  position:absolute;top:calc(162px + env(safe-area-inset-top,0px));right:max(14px,env(safe-area-inset-right,0px));min-height:44px;
-  padding:5px 11px;color:#e9e8dc;background:#172722ed;border:1px solid #829179a8;border-radius:7px
-}
-.phone-shell #playerPack {
-  top:auto;right:var(--walk-right);bottom:calc(var(--walk-controls-bottom) + var(--walk-stick) + 7px)
-}
-.phone-shell #playerSprint {
-  left:calc(var(--walk-left) + var(--walk-stick) + 5px);
-  bottom:calc(var(--walk-controls-bottom) + 8px);min-height:44px;
-}
-.phone-shell #playerPack {
-  right:calc(var(--walk-right) + var(--walk-jump) + 7px);
-  bottom:calc(var(--walk-controls-bottom) + 8px);
-}
-.phone-shell #walkKitPanel .walk-kit-slots button {width:44px;min-width:44px}
-@media (orientation:landscape) and (max-height:480px) {
-  .phone-shell #playerSprint,.phone-shell #playerPack {bottom:var(--walk-bottom)}
-}
-#walkKitUse[hidden] {display:none!important}
-@media (orientation:portrait) and (max-height:640px) {
- .phone-shell.unified-hud body.player-mode #questGuide {z-index:13}
- .phone-shell.unified-hud body.player-mode:has(#walkKitPanel:not([hidden])) #questGuide:not(.quest-collapsed) {
-   max-height:max(64px,min(42dvh,calc(100dvh - var(--walk-quest-top) - var(--walk-movement-top) - 78px)))
- }
 }

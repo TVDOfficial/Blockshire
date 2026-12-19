@@ -96,7 +96,7 @@ function cloudOpenLocalPreview(){
  if(cloudSaveShape(save))S=hydrateSave(save);
  cloud.localOnly=true;cloud.mode='guest'
 }
-function cloudReplacementAllowed(){if(!cloud.user)return true;toast('Account worlds cannot be replaced by a local backup. You can still export this world.');return false}
+function cloudReplacementAllowed(){if(!cloud.user)return true;toast('Your village is kept in your account, so browser backups are not used.');return false}
 function cloudSaveShape(s){return s?.version===2&&Array.isArray(s.workers)&&s.workers.length&&Array.isArray(s.buildings)&&s.r&&['Overworld','Nether','End'].every(r=>Array.isArray(s.owned?.[r]))}
 function cloudProjection(s){
  // Snapshots contain the whole village. This projection decides *when* to write:
@@ -180,10 +180,10 @@ function cloudRenderGate(focus=false){
  $('accountGateSwitch').hidden=!conflict||cloud.preserveFailed;
  $('accountGateCancel').hidden=cloud.mode!=='blocked';
  $('accountGateSignOut').hidden=!cloud.user||busy;
- $('accountGateExport').hidden=!cloud.preserveFailed;
+ $('accountGateDiscard').hidden=!cloud.preserveFailed;
  $('accountGateStatus').textContent=guest?(cloud.error||'Create or access your account with Google to play.'):cloudStatus();
  if(focus){
-  const target=['accountGateGoogle','accountGateSwitch','accountGateRetry','accountGateExport'].map($).find(e=>!e.hidden);
+  const target=['accountGateGoogle','accountGateSwitch','accountGateRetry','accountGateDiscard'].map($).find(e=>!e.hidden);
   target?.focus({preventScroll:true})
  }
 }
@@ -274,8 +274,8 @@ async function cloudLoadAuthority({booting=false}={}){
   const cached=cloudJSON(cloudKey()),meta=cloudJSON(cloudKey()+'-meta');
   if(Number.isFinite(meta?.lastWrite))cloud.lastWrite=meta.lastWrite;
   if(cloudSaveShape(cached)&&meta?.pending&&cloudDigest(cached)!==cloudDigest(save)){
-   if(!cloudStore(cloudKey()+'-unsynced',JSON.stringify(cached,(k,v)=>k==='diagnosticLog'?undefined:v)))throw Error('Browser storage full. Export this device’s village before continuing.');
-   cloudNotice('Unsynced changes were saved as a local export. The account version was kept.')
+   if(!cloudStore(cloudKey()+'-unsynced',JSON.stringify(cached,(k,v)=>k==='diagnosticLog'?undefined:v)))throw Error('Browser storage is full. Free some space, then try again.');
+   cloudNotice('This device had changes that never synced. Your account village was kept.')
   }
   cloud.revision=revision;cloud.updatedAt=updatedAt||null;cloud.pending=false;
   cloudSetLocalAuthority(save);cloud.base=cloudDigest(S);cloud.mode='ready';cloud.ready=true;cloudMeta();
@@ -283,7 +283,7 @@ async function cloudLoadAuthority({booting=false}={}){
   // No account save exists. Never stage or upload an old browser village.
   // Confirm revision zero with Postgres before exposing the new playable world.
   S=initial();S.offlineAt=Date.now();S.offlineEligible=false;
-  cloud.revision=0;cloud.base=null;cloud.pending=true;cloud.mode='ready';cloud.ready=true;cloud.starting=true;
+  cloud.fresh=true;cloud.revision=0;cloud.base=null;cloud.pending=true;cloud.mode='ready';cloud.ready=true;cloud.starting=true;
   try{await cloudWrite({initial:true})}finally{cloud.starting=false}
   if(loadingReplacementSave)return;
   if(cloud.mode==='revoked')return;
@@ -420,7 +420,7 @@ window.openCloudSaves=()=>{
  const conflict=['blocked','cancelled','revoked'].includes(cloud.mode),offline=cloud.mode==='offline',ready=cloudCanPlay();
  const account=cloud.user?.name||cloud.user?.email||'Google account';
  const email=cloud.user?.email&&cloud.user.email!==account?cloud.user.email:'';
- const note=cloud.user&&cloudRead(cloudKey()+'-notice'),exportable=cloud.user&&cloudRead(cloudKey()+'-unsynced');
+ const note=cloud.user&&cloudRead(cloudKey()+'-notice');
  const title=cloud.mode==='blocked'?'Already playing on another device':cloud.mode==='revoked'?'Play paused on this device':'Account';
  const button=(caption,action,style='')=>'<button type="button" class="'+style+'" onclick="'+action+'">'+caption+'</button>';
  const actions=cloud.localOnly?'':!cloud.user?button('Sign in with Google','cloudSignIn()','gold'):
@@ -438,8 +438,8 @@ window.openCloudSaves=()=>{
   (conflict?'<p>Switching pauses the other device and opens the latest confirmed cloud save. Changes that haven’t synced there won’t transfer.</p>':
    cloud.user?'<p>Progress saves automatically. Only one device can play at a time.</p>':'')+
   (note?'<p class="muted">'+escapeText(note)+'</p>':'')+
-  (cloud.preserveFailed?'<p class="bad">Browser storage is full. Export this device’s village before switching.</p>':'')+
-  '<div class="account-actions">'+actions+(exportable||cloud.preserveFailed?button('Export unsynced village','cloudExportUnsynced()'):'')+'</div></section>'+
+  (cloud.preserveFailed?'<p class="bad">Browser storage is full, so this device’s unsynced changes cannot be set aside.</p>':'')+
+  '<div class="account-actions">'+actions+(cloud.preserveFailed?button('Discard unsynced changes','cloudDiscardUnsynced()'):'')+'</div></section>'+
   (cloud.user?'<section class="account-card account-session" aria-labelledby="accountSignOutHeading"><h2 id="accountSignOutHeading">Sign out</h2><p class="muted">This device returns to sign-in. Your latest synced village stays in your account.</p>'+button('Sign out','cloudSignOut()')+'</section>':'')+
   '</div>'+(ready?'<footer class="window-actions">'+button('Back to settings','gameMenu()')+button('Back to game','closeModal()','gold')+'</footer>':''),
   {kind:ready?'cloud-saves':'cloud-device-lock',pauseWorld:!ready,focus:ready?'button[onclick="gameMenu()"]':undefined})
@@ -473,14 +473,20 @@ window.cloudSignOut=async()=>{
   cloudRemove(cloudHint);loadingReplacementSave=true;location.reload()
  }catch(e){cloud.error=e.message;cloudRefreshPanel()}
 };
-window.cloudExportUnsynced=()=>{
- const raw=cloudRead(cloudKey()+'-unsynced')||(cloud.preserveFailed?JSON.stringify(S,(k,v)=>k==='diagnosticLog'?undefined:v):null);
- if(!raw)return;
- const url=URL.createObjectURL(new Blob([raw],{type:'application/json'})),a=document.createElement('a');
- a.href=url;a.download='blockshire-unsynced-village.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
- if(cloud.preserveFailed){cloud.preserveFailed=false;cloudLockedUI()}
-};
 
+// Only offered when this browser has no room left to set the changes aside.
+window.cloudDiscardUnsynced=()=>{
+ if(!cloud.preserveFailed||!confirm('Discard the changes on this device that have not synced? Your account village is not affected.'))return;
+ cloud.preserveFailed=false;cloudLockedUI()
+};
+// A short confirmation on every signed-in start, so a second device never leaves you guessing.
+function showSignedInNotice(){
+ const el=$('signedInNotice');if(!el||!cloud.user||!cloudCanPlay())return;
+ const name=String(cloud.user.name||cloud.user.email||'').trim().split(/\s+/)[0];
+ el.querySelector('b').textContent=(cloud.fresh?'Welcome to Blockshire':'Welcome back')+(name?', '+name:'');
+ el.querySelector('small').textContent=cloud.fresh?'Signed in. Your new village saves to your account.':'Signed in. Day '+S.day+' village loaded from your account.';
+ el.hidden=false;clearTimeout(showSignedInNotice.timer);showSignedInNotice.timer=setTimeout(()=>{el.hidden=true},6000)
+}
 
 function hash(x,z,s=0){let n=Math.imul(x+4096,374761393)+Math.imul(z+4096,668265263)+Math.imul(s+17,1274126177);n=Math.imul(n^(n>>>13),1274126177);return ((n^(n>>>16))>>>0)/4294967296}
 const river=x=>13+Math.sin(x*.115)*4+Math.sin(x*.28)*1.4;
@@ -6241,21 +6247,18 @@ function mouseDragControls(){
  Object.entries(MOUSE_DRAG_LAYOUTS).map(([key,v])=>'<option value="'+key+'" '+(key===mouseDragLayout?'selected':'')+'>'+v.label+'</option>').join('')+
  '</select></p><p class="muted" id="mouseDragHelp" aria-live="polite">'+MOUSE_DRAG_LAYOUTS[mouseDragLayout].help+'</p><p class="muted">Affects mouse controls in the settlement view only.</p></div>';
 }
-function helpUI(){modal('<div class="eyebrow">Field guide</div><h1>Controls</h1><h3>Explore</h3>'+mouseDragControls()+'<p>Left-click to select and scroll to zoom. On touchscreens, drag with one finger to pan. Double-tap and keep the second finger down, then drag up to zoom in or down to zoom out. You can also pinch to zoom and twist to turn. Slide two fingers together to tilt up or down and turn left or right, even diagonally. If it zooms instead, lift both fingers and start again. Reset tilt restores the normal angle. Change one-finger drag in Menu.</p><h3>Build</h3><p>Open Build and select a blueprint. On a phone, tap the terrain to position the preview, then tap Build here. Use Find if the preview leaves the screen. On a computer, left-click a green placement tile to build. Press R to rotate the blueprint. Left-drag draws paths while a line tool is active; Shift + left-drag pans instead.</p><h3>Manage</h3><p>Select a villager or building to inspect it. Follow the current quest for your next step.</p><button onclick="gameMenu()">‹ Settings</button> <button class="gold" onclick="closeModal()">Back to game</button> <button onclick="restartTutorial();closeModal()">Restart guided tips</button>')}
+function helpUI(){modal('<div class="eyebrow">Field guide</div><h1>Controls</h1><h3>Explore</h3>'+mouseDragControls()+'<p>Left-click to select and scroll to zoom. On touchscreens, drag with one finger to pan. Double-tap and keep the second finger down, then drag up to zoom in or down to zoom out. You can also pinch to zoom and twist to turn. Slide two fingers together to tilt up or down and turn left or right, even diagonally. If it zooms instead, lift both fingers and start again. Reset tilt restores the normal angle. Change one-finger drag in Menu.</p><h3>Build</h3><p>Open Build and select a blueprint. On a phone, tap the terrain to position the preview, then tap Build here. Use Find if the preview leaves the screen. On a computer, left-click a green placement tile to build. Press R to rotate the blueprint. Left-drag draws paths while a line tool is active; Shift + left-drag pans instead.</p><h3>Manage</h3><p>Select a villager or building to inspect it. Follow the current quest for your next step.</p><button onclick="gameMenu()">‹ Settings</button> <button class="gold" onclick="closeModal()">Back to game</button> <button onclick="resumeQuestGuide()">Resume guided quests</button>')}
 function titleScreen(){let existing=S.tutorialIntroduced||S.day>1||S.elapsed>1||S.buildings.some(b=>b.type==='house');modal('<div class="title-menu"><img src="logo.svg" alt=""><div class="title-kicker">KINGDOMS &amp; CONQUEST</div><h1>Blockshire</h1><div class="title-rule"></div><div class="title-actions"><button class="gold" onclick="enterKingdom()">'+(existing?'Continue':'Start playing')+'</button>'+(existing?'<button onclick="resetGame()">New game</button>':'')+'</div></div>');$('dialog').classList.add('title-screen')}
 window.enterKingdom=()=>{S.tutorialIntroduced=true;saveGame(true);closeModal();renderUI()};
 function menuRow(icon,title,desc,action){return '<button class="menu-row" onclick="'+action+'"><span class="menu-symbol" aria-hidden="true">'+icon+'</span><span class="menu-label"><b>'+title+'</b><small>'+desc+'</small></span><span class="menu-chevron" aria-hidden="true">›</span></button>'}
-window.gameMenu=()=>{modal('<h1>Settings</h1><div class="pause-summary"><img src="logo.svg" alt=""><div><b>Blockshire</b><small>'+escapeText(tier())+' · Day '+S.day+'</small></div><span class="pause-tag">'+(speed===0?'Paused':'Running')+'</span></div><button id="resumeSettings" class="gold resume-game" onclick="closeModal()">Back to game</button>'+'<section class="menu-section settings-quick"><h3>Account</h3>'+menuRow('☁','Manage account',escapeText(cloudStatus()),'openCloudSaves()').replace('<small>','<small id="settingsAccountStatus">')+'</section>'+audioControls()+'<section class="menu-section settings-quick"><h3>Save &amp; recovery</h3>'+(cloud.user?menuRow('↓','Export save','Download a backup of this kingdom','exportKingdom()'):menuRow('↓','Save game','Save your current kingdom','saveGame();closeModal()')+menuRow('↗','Save & world management','Export, import and recover a world','openSaveManagement()'))+'</section><section class="menu-section"><h3>Gameplay & preferences</h3>'+(!cloud.user?menuRow('◷','Gameplay · Offline progress','Work while you are away','openOfflineSettings()'):'')+menuRow('♜','Leadership','Settlement governance and assistant controls','openGovernance()')+menuRow('▣','Graphics','Visual quality and performance','graphicsSettings()')+menuRow('⌨','Controls & tutorials','Camera, building and tutorial tips','helpUI()')+'</section><section class="menu-section"><h3>Support</h3>'+menuRow('≡','Diagnostics','Game logs, worker status and performance','openDiagnostics()')+'</section>'+(!cloud.user?'<details class="menu-section advanced-world"><summary>Reset options</summary><button class="menu-row danger reset-world-row" onclick="resetGame()"><span class="menu-symbol" aria-hidden="true">↻</span><span class="menu-label"><b>Reset world</b><small>Start again from day one · backup retained</small></span><span class="menu-chevron" aria-hidden="true">›</span></button></details>':'')+'<footer class="settings-app-version" aria-label="Blockshire application version">Version <span id="gameApplicationVersion">'+escapeText(APP_VERSION)+'</span></footer>',{kind:'settings',focus:'#resumeSettings'})};
-const saveTransferOptions=()=>({modal:(html,options)=>modal(html,{...options,pauseWorld:true}),back:window.openSaveManagement,storage:()=>{try{return window.localStorage}catch{return null}},key:KEY,current:()=>S,mapOptions:{building:type=>Object.hasOwn(specs,type)?specs[type]:null,surface:(save,x,z)=>wet(x,z,'Overworld',save)?null:ground(x,z,'Overworld',save)},rules:{buildings:new Set(Object.keys(specs)),roles:new Set(roles)},reopen:()=>{loadingReplacementSave=true;location.reload()}});
-window.openSaveTransfer=()=>{if(cloudReplacementAllowed())window.BlockshireSaveTransfer?.open(saveTransferOptions())};
-window.restoreSaveTransfer=()=>{if(cloudReplacementAllowed())window.BlockshireSaveTransfer?.restore(saveTransferOptions())};
-window.openSaveManagement=()=>modal('<div class="eyebrow">Game menu</div><h1>Saved worlds</h1><section class="menu-section">'+menuRow('↓','Export save','Download a backup','exportKingdom()')+menuRow('↑','Import save','Load a backup file','importKingdom()')+(window.BlockshireSaveTransfer?menuRow('⇄','Move to another device','Copy or paste a local save code','openSaveTransfer()')+(BlockshireSaveTransfer.hasBackup(saveTransferOptions())?menuRow('↶','Restore transfer backup','Switch back to the previous local village','restoreSaveTransfer()'):''):'')+menuRow('↶','Recover autosave','Restore the previous autosave','recoverKingdom()')+menuRow('↶','Restore previous village','Recover a world from before a reset','restoreVillage()')+preTestRecoveryRow()+'</section>'+'<section class="menu-section"><h3>Start over</h3><button class="danger" onclick="resetGame()">Reset kingdom</button><p class="muted">Start a new world. Your current kingdom is backed up before resetting.</p></section><button onclick="gameMenu()">‹ Settings</button>');
+window.gameMenu=()=>{modal('<h1>Settings</h1><div class="pause-summary"><img src="logo.svg" alt=""><div><b>Blockshire</b><small>'+escapeText(tier())+' · Day '+S.day+'</small></div><span class="pause-tag">'+(speed===0?'Paused':'Running')+'</span></div><button id="resumeSettings" class="gold resume-game" onclick="closeModal()">Back to game</button>'+'<section class="menu-section settings-quick"><h3>Account</h3>'+menuRow('☁','Manage account',escapeText(cloudStatus()),'openCloudSaves()').replace('<small>','<small id="settingsAccountStatus">')+'</section>'+audioControls()+questGuideSettings()+(cloud.user?'':'<section class="menu-section settings-quick"><h3>Save &amp; recovery</h3>'+menuRow('↓','Save game','Save your current kingdom','saveGame();closeModal()')+menuRow('↶','Recover a village','Autosave and earlier villages in this browser','openSaveManagement()')+'</section>')+'<section class="menu-section"><h3>Gameplay & preferences</h3>'+(!cloud.user?menuRow('◷','Gameplay · Offline progress','Work while you are away','openOfflineSettings()'):'')+menuRow('♜','Leadership','Settlement governance and assistant controls','openGovernance()')+menuRow('▣','Graphics','Visual quality and performance','graphicsSettings()')+menuRow('⌨','Controls & tutorials','Camera, building and tutorial tips','helpUI()')+'</section><section class="menu-section"><h3>Support</h3>'+menuRow('≡','Diagnostics','Game logs, worker status and performance','openDiagnostics()')+'</section>'+(!cloud.user?'<details class="menu-section advanced-world"><summary>Reset options</summary><button class="menu-row danger reset-world-row" onclick="resetGame()"><span class="menu-symbol" aria-hidden="true">↻</span><span class="menu-label"><b>Reset world</b><small>Start again from day one · backup retained</small></span><span class="menu-chevron" aria-hidden="true">›</span></button></details>':'')+'<footer class="settings-app-version" aria-label="Blockshire application version">Version <span id="gameApplicationVersion">'+escapeText(APP_VERSION)+'</span></footer>',{kind:'settings',focus:'#resumeSettings'})};
+window.openSaveManagement=()=>modal('<div class="eyebrow">Settings</div><h1>Recover a village</h1><section class="menu-section">'+menuRow('↶','Recover autosave','Restore the previous autosave','recoverKingdom()')+menuRow('↶','Restore previous village','Recover a world from before a reset','restoreVillage()')+preTestRecoveryRow()+'</section>'+'<section class="menu-section"><h3>Start over</h3><button class="danger" onclick="resetGame()">Reset kingdom</button><p class="muted">Start a new world. Your current kingdom is backed up before resetting.</p></section><button onclick="gameMenu()">‹ Settings</button>');
 window.openResourceLedger=()=>{modal('<div class="eyebrow">Kingdom inventory</div><h1>Resources</h1><div class="inventory-grid">'+Object.entries(S.r).filter(([k,v])=>v>0||['wood','stone','food','gold'].includes(k)||NETHER_RELICS.has(k)&&relicsDiscovered()).map(([k,v])=>'<div><span>'+(icons[k]||'')+' '+escapeText(storageName(k))+'</span><b>'+(storedResource(k)?storageQuantity(k):Math.floor(v).toLocaleString())+'</b></div>').join('')+'</div><button onclick="openTownStorage()">Manage storage</button> <button class="gold" onclick="closeModal()">Done</button>')};
 
 window.restoreVillage=()=>{if(!cloudReplacementAllowed())return;try{let b=JSON.parse(localStorage.getItem(KEY+'-backup'));if(!b?.workers?.length)return toast('No backed-up village found.');if(!confirm('Restore your previous village?'))return;S=b;S.offlineAt=Date.now();S.offlineEligible=false;worldBounds();lockdownMainState();migrateIronGolems();migrateGrowth();migrateVisits();syncHousing();navRevision++;mode=null;selected=null;saveAt=S.elapsed;terrainDirty=objectsDirty=true;home();closeModal();renderUI();saveGame(true);toast('Previous village restored.')}catch(e){toast('Unable to restore village.')}};
 
 window.resetGame=()=>{if(!cloudReplacementAllowed())return;modal('<div class="eyebrow">Start over</div><h1>Reset your kingdom?</h1><p>This will erase your current active village, including buildings, villagers, resources and progression, and start a new game from day one.</p><p>A backup of your current village will be retained in this browser for recovery.</p><label for="resetWorldConfirm">Type RESET to confirm</label><input id="resetWorldConfirm" type="text" autocomplete="off" spellcheck="false" oninput="document.getElementById(\'confirmWorldReset\').disabled=this.value.trim().toUpperCase()!==\'RESET\'" onkeydown="event.stopPropagation()"><button onclick="gameMenu()">Cancel</button> <button id="confirmWorldReset" class="danger" disabled onclick="confirmResetGame()">Reset world</button>',{pauseWorld:true})};window.confirmResetGame=()=>{if($('resetWorldConfirm')?.value.trim().toUpperCase()!=='RESET')return;try{localStorage.setItem(KEY+'-backup',JSON.stringify(S));localStorage.setItem(KEY+'-recovery',JSON.stringify(S))}catch(e){toast('Reset cancelled: unable to back up current village');return}loadingReplacementSave=true;try{localStorage.setItem(KEY,JSON.stringify(initial()))}catch(e){loadingReplacementSave=false;toast('Reset cancelled: browser storage unavailable');return}location.reload()};
-function compactHUD(){return true}function revealInspector(){if(!$('right').classList.contains('show')){inspectorSize(false);inspectorResetScroll()}if(window.gameHUD){window.gameHUD.open('inspector');return}$('right').classList.remove('folded');$('left').classList.remove('show');$('right').classList.add('show')}function selectBuilding(id){revealInspector();selected={kind:'building',id};mode=null;uiDirty=true;renderUI()}
+function compactHUD(){return true}function revealInspector(){if(!$('right').classList.contains('show')){inspectorSize(touchGame());inspectorResetScroll()}if(window.gameHUD){window.gameHUD.open('inspector');return}$('right').classList.remove('folded');$('left').classList.remove('show');$('right').classList.add('show')}function selectBuilding(id){revealInspector();selected={kind:'building',id};mode=null;uiDirty=true;renderUI()}
 window.repairBuilding=id=>{let b=S.buildings.find(b=>b.id===id);if(!b||b.hp<=0)return;if(!can({wood:5,stone:3}))return toast('Repair costs 5 wood and 3 stone.');pay({wood:5,stone:3});b.hp=Math.min(100,b.hp+35);if(b.hp===100)delete b.adviserRepair;objectsDirty=true;renderUI();toast('Building repaired.')};window.removeBuilding=id=>{let b=S.buildings.find(b=>b.id===id);if(b?.linkedNetherOrigin!=null||b?.type==='nether'&&realmJournal().trips.Nether?.portal===id)return toast('Change this portal from the Overworld after villagers return.');if(!b||b.type==='civic')return;if(b.hp>0&&b.progress<1&&!b.relocating)return window.cancelBuildOrder(id);if(b.clearing!=null&&complete(b))return toast('Archers are still climbing down.');if(complete(b)||storageBuildingCapacity(b)>0)return openStorageRemoval(b,false);removeBuildingImmediately(b)};window.claimTerritory=k=>unlock(k);
 function saleGoodLabel(good){return good==='grain'?'wheat':good}
 function workerStatus(w){let text=workerStatusText(w);return !w.transport&&S.elapsed<w.cartRouteNoticeUntil&&!w.boatTrip&&!w.sleepState?text+' · On foot: no cart-safe route (bridges must be two tiles wide)':text}
@@ -7224,7 +7227,7 @@ function tutorialGuide(){
   const msg=inline.querySelector('p');
   if(msg&&msg.textContent!==tip)msg.textContent=tip;
  }
- const fallback=!tutorialVisible(inline)&&!tutorialVisible($('questGuide')?.querySelector('.quest-short-summary'))&&!touchPlacement()&&!right&&!left&&!build.classList.contains('mobile-open')&&!expandMode&&(!document.body.dataset.hudPanel||document.body.dataset.hudPanel==='none');
+ const fallback=!(player&&touchGame())&&!tutorialVisible(inline)&&!tutorialVisible($('questGuide')?.querySelector('.quest-short-summary'))&&!touchPlacement()&&!right&&!left&&!build.classList.contains('mobile-open')&&!expandMode&&(!document.body.dataset.hudPanel||document.body.dataset.hudPanel==='none');
  el.hidden=!fallback;
  if(fallback){
   // On compact layouts the old floating hint is deliberately hidden by CSS.
@@ -7236,8 +7239,22 @@ function tutorialGuide(){
   if(action.textContent!=='Show me where')action.textContent='Show me where';
  }else el.style.removeProperty('display');
 }
+window.turnOffTips=()=>{window.dismissTutorial();toast('Tips are off. Resume guided quests in Settings.')};
 window.dismissTutorial=()=>{earlyQuestControls=null;S.progression.tutorialDismissed=true;$('tutorialHint').hidden=true;$('tutorialHint').style.removeProperty('display');$('dialog').querySelector('.guide-modal-tip')?.remove();tutorialClear();saveGame(true);renderQuestGuide()};
-window.restartTutorial=()=>{if(chapterIndex()>0){toast('Chapter I is complete. Use the quest journal for optional instructions.');return}S.progression.tutorialDismissed=false;S.progression.guideSeen={};questCollapsed=false;saveGame(true);renderQuestGuide();tutorialGuide()};
+function questGuideRunning(){return !questTrackerHidden&&!S.progression.tutorialDismissed}
+function setQuestTrackerHidden(hidden){questTrackerHidden=hidden;try{localStorage.setItem(KEY+'-quest-hidden',hidden?'1':'0')}catch(_){}}
+function questGuideSettings(){
+ const q=activeQuest(),next=q?escapeText(q.title):'Every quest is complete';
+ return '<section class="menu-section settings-quick" id="questGuideSettings"><h3>Guided quests · '+(questGuideRunning()?'On':'Off')+'</h3>'+
+  (questGuideRunning()?menuRow('■','Stop guided quests','Hide quests and tips. Your progress is kept.','stopQuestGuide()')
+   :menuRow('▶',chapterIndex()===0&&!Object.values(S.progression.goals||{}).some(Boolean)?'Start guided quests':'Resume guided quests','Next: '+next,'resumeQuestGuide()'))+
+  menuRow('◎','Quest journal','Every quest, finished and still to do','openObjectives()')+'</section>'
+}
+window.stopQuestGuide=()=>{setQuestTrackerHidden(true);stopQuestMenuCoach();window.dismissTutorial();gameMenu();$('questGuideSettings')?.querySelector('button')?.focus()};
+window.resumeQuestGuide=()=>{
+ setQuestTrackerHidden(false);S.progression.guideWelcome=true;S.progression.tutorialDismissed=false;S.progression.guideSeen={};questCollapsed=touchGame();
+ closeModal();window.gameHUD?.hidePanels();saveGame(true);renderQuestGuide();tutorialGuide();toast('Guided quests are on. Stop them any time in Settings.')
+};
 
 let questRefreshAt=0,questCollapsed=false;try{let stored=localStorage.getItem(KEY+'-quest-compact');questCollapsed=stored===null?touchGame():stored==='1'}catch(_){}
 const questShortViewport=matchMedia('(max-height:480px)');
@@ -7286,8 +7303,7 @@ window.toggleQuestTracker=()=>{
  const widget=$('questGuide'),panel=document.body.dataset.hudPanel;
  if(!widget||panel==='placement'||panel==='world-tool'||panel==='modal')return;
  const showing=widget.getClientRects().length>0;
- questTrackerHidden=showing;
- try{localStorage.setItem(KEY+'-quest-hidden',showing?'1':'0')}catch(_){}
+ setQuestTrackerHidden(showing);
  if(!showing&&panel&&panel!=='none')window.gameHUD?.hidePanels();
  renderQuestGuide();tutorialGuide();window.gameHUD?.sync();
 };
@@ -7303,7 +7319,7 @@ function renderQuestGuide(){let el=$('questGuide');if(!el)return;el.hidden=quest
  const optionalShortcut=!collapsed&&!questTrackerHidden&&availableOptionalQuests().length>0;
  el.classList.toggle('quest-short',short);el.classList.toggle('quest-collapsed',collapsed);let gather=q?.id==='resources'?firstGatherer():null,plan=onboardingPlan(q),html=collapsed&&short?'<div class="quest-short-summary"><button type="button" class="quest-summary" onclick="toggleQuestWidget()" aria-expanded="false" aria-label="Expand current quest" title="'+escapeText(q?.title||(campaign?'Campaign complete':'Kingdom established'))+'"><span class="quest-short-copy"><small>Chapter '+(c+1)+' · '+done+'/'+current.length+'</small><b>'+escapeText(q?.title||(campaign?'Campaign complete':'Kingdom established'))+'</b></span><span class="quest-expand" aria-hidden="true">＋</span></button><button type="button" class="' +questActionClass+ ' quest-go" onclick="questQuickAction()" title="'+escapeText((q?.original?'Show me where':plan?.label||q?.label||'Kingdom'))+'" aria-label="'+escapeText((q?.original?'Show me where':plan?.label||q?.label||'Kingdom'))+'"><span>'+escapeText(touchQuestActionLabel(plan,q))+'</span></button><button type="button" class="quest-journal" onclick="openObjectives()" aria-label="Open quest journal">Journal</button></div>':collapsed&&touchGame()?'<div class="touch-quest-summary"><button class="quest-summary" onclick="toggleQuestWidget()" aria-expanded="false" aria-label="Expand current quest" title="'+escapeText(q?.title||(campaign?'Campaign complete':'Kingdom established'))+'"><span><small>Chapter '+(c+1)+' · '+done+'/'+current.length+'</small><b>'+escapeText(q?.title||(campaign?'Campaign complete':'Kingdom established'))+'</b></span><span class="quest-expand" aria-hidden="true">＋</span></button><button class="' +questActionClass+ ' quest-go" onclick="questQuickAction()" aria-label="'+escapeText((q?.original?'Show me where':plan?.label||q?.label||'Kingdom'))+'">'+escapeText(touchQuestActionLabel(plan,q))+'</button></div>':collapsed?'<button class="quest-summary" onclick="toggleQuestWidget()" aria-expanded="false" aria-label="Expand current quest"><span class="quest-summary-icon">◆</span><span><small>Chapter '+(c+1)+' · '+done+'/'+current.length+'</small><b>'+escapeText(q?.title||(campaign?'Campaign complete':'Kingdom established'))+'</b></span><span class="quest-expand">＋</span></button>':'<div class="quest-topline'+(optionalShortcut?' quest-topline-optional':'')+'"><small>Chapter '+(c+1)+' <span>· '+done+'/'+current.length+'</span></small><button class="quest-journal" onclick="openObjectives()" aria-label="Open quest journal">Journal ›</button>'+ (optionalShortcut?'<button type="button" class="quest-journal quest-optional-link" onclick="openAvailableOptionalQuests()">Optional quests</button>':'')+'<button class="quest-minimize" onclick="toggleQuestWidget()" aria-label="Minimize current quest" aria-expanded="true">−</button></div><div class="quest-copy"><b>'+escapeText(q?.title||(campaign?'Campaign complete':'Your empire is established'))+'</b><span>'+escapeText(q?.detail||(campaign?'Keep building in free play':'Continue developing your kingdom'))+'</span><div class="quest-meter"><i style="width:'+(current.length?done/current.length*100:100)+'%"></i></div></div>'+onboardingCard(plan)+'<div class="quest-buttons"><button class="' +questActionClass+ ' quest-go" onclick="questQuickAction()">'+escapeText(q?.original?'Show me where':plan?.label||(gather?'Focus '+gather.name:q?.label||'Kingdom'))+' <span aria-hidden="true">›</span></button><button class="quest-all" onclick="questGuideAction()" aria-label="Quest instructions">?</button></div>'+(gather?'<div class="quest-help-actions"><button onclick="openQuestHelp()">Why is this stalled?</button><button onclick="openDebugLogs(\'worker\')">Logs</button></div>':'');
  if(plan&&(!short||!collapsed)){
-  const skip='<button type="button" aria-label="Turn off guided tips" onclick="dismissTutorial()">Skip tips</button>';
+  const skip='<button type="button" aria-label="Turn off guided tips" onclick="turnOffTips()"><span class="tips-label">Turn off tips</span><span class="tips-x" aria-hidden="true">×</span></button>';
   if(collapsed)html+='<div id="questInlineHint" class="onboard-next"><p>'+escapeText(plan.tip)+'</p>'+skip+'</div>';
   else html=html.replace('<div class="onboard-next">','<div id="questInlineHint" class="onboard-next">').replace('</div><div class="quest-buttons">',skip+'</div><div class="quest-buttons">');
  }
@@ -7797,6 +7813,40 @@ let inspectorPointerDown=false,inspectorCompact=false;
 function inspectorResetScroll(){let panel=$('right'),el=$('selection');if(panel)panel.scrollTop=0;if(el){el.scrollTop=0;let body=el.querySelector('.worker-inspector');if(body)body.scrollTop=0}}
 function inspectorSize(compact){inspectorCompact=!!compact;$('right').classList.toggle('inspector-compact',inspectorCompact);let b=$('inspectorSnap');if(b){b.setAttribute('aria-expanded',String(!inspectorCompact));b.setAttribute('aria-label',inspectorCompact?'Expand inspector':'Minimize inspector')}if(!compact)inspectorResetScroll()}
 window.toggleInspectorSize=()=>inspectorSize(!inspectorCompact);
+// On a phone the sheet covers part of the world. Ease the camera just far
+// enough that whatever was tapped stays visible beside or above it.
+function inspectorName(){
+ if(selected?.kind==='building'){const b=S.buildings.find(b=>b.id===selected.id);return b?buildingTitle(b):'Inspector'}
+ return {town:civicCore()?buildingTitle(civicCore()):'Town Square',chest:'Supply chest'}[selected?.kind]||'Inspector'
+}
+let selectionGlide=0;
+function selectionPoint(){
+ const kind=selected?.kind,id=selected?.id;if(!kind)return null;
+ const p=kind==='block'?selected:kind==='resource'?makeNodes(R()).find(n=>n.id===id):kind==='building'?S.buildings.find(b=>b.id===id):
+  kind==='animal'?animalList().find(a=>a.id===id):kind==='worker'?S.workers.find(w=>w.id===id):kind==='hostile'?S.events.find(e=>e.id===id):kind==='town'?townLocal(0,0):kind==='trader'?S.trader:null;
+ return p&&(p.realm===undefined||p.realm===R())&&Number.isFinite(p.x)&&Number.isFinite(p.z)?p:null
+}
+const kindIsLarge=()=>selected?.kind==='building'||selected?.kind==='town';
+function keepSelectionInView(){
+ cancelAnimationFrame(selectionGlide);if(!touchGame()||player||!selected)return;
+ selectionGlide=requestAnimationFrame(()=>{
+  const sheet=$('right');if(!sheet.classList.contains('show')||player)return;
+  const p=selectionPoint();if(!p)return;
+  const r=sheet.getBoundingClientRect(),view=canvas.getBoundingClientRect(),side=r.width<view.width*.8,Y=ground(Math.round(p.x),Math.round(p.z))+.8;
+  const at=projectionOverlay(view.width,view.height)([p.x,Y,p.z]);if(!at)return;
+  const top=(document.querySelector('.top')?.getBoundingClientRect().bottom||0)+34,bottom=side?view.height-70:r.top-34,edge=kindIsLarge()?Math.min(96,view.width*.24):32,onRight=r.left+r.width/2>view.width/2,right=side&&onRight?r.left-edge:view.width-edge,from=side&&!onRight?r.right+edge:edge;if(from>right||top>bottom)return;
+  if(at[1]>=top&&at[1]<=bottom&&at[0]>=from&&at[0]<=right)return;
+  const want=[clamp(at[0],from,right),at[1]>bottom||at[1]<top?(top+bottom)/2:at[1]];
+  const a=panPlane(view.left+at[0],view.top+at[1],Y),b=panPlane(view.left+want[0],view.top+want[1],Y);if(!a||!b)return;
+  const dx=a[0]-b[0],dz=a[2]-b[2],started=performance.now(),span=matchMedia('(prefers-reduced-motion: reduce)').matches?1:240;let done=0;
+  const step=now=>{
+   const t=clamp((now-started)/span,0,1),e=t*t*(3-2*t);target[0]=clamp(target[0]+dx*(e-done),MIN,MAX);target[2]=clamp(target[2]+dz*(e-done),MIN,MAX);done=e;
+   if(t<1&&!player&&sheet.classList.contains('show'))selectionGlide=requestAnimationFrame(step)
+  };
+  selectionGlide=requestAnimationFrame(step)
+ })
+}
+canvas.addEventListener('pointerdown',()=>cancelAnimationFrame(selectionGlide));
 function bindInspectorInput(){let el=$('selection');if(!el||el.dataset.stableInput)return;el.dataset.stableInput='1';el.addEventListener('pointerdown',()=>{inspectorPointerDown=true},true);let release=()=>setTimeout(()=>{inspectorPointerDown=false},0);window.addEventListener('pointerup',release,true);window.addEventListener('pointercancel',release,true);window.addEventListener('blur',()=>{inspectorPointerDown=false})}
 function inspectorRestoreDetails(root,opened){for(let d of root.querySelectorAll('details[data-inspector-section]'))d.open=opened.has(d.dataset.inspectorSection)}
 function patchInspectorParts(oldBody,newBody,opened){
@@ -7826,7 +7876,8 @@ function renderSelection(force=false){
  let el=$('selection'),panel=$('right');bindInspectorInput();
  const worker=selected?.kind==='worker',roleCheck=worker&&workerSheet==='profession',w=worker?S.workers.find(w=>w.id===selected.id):null;
  if(!worker)workerSheet='details';
- const title=panel.querySelector('h2'),text=roleCheck&&w?w.name+' · Profession':w?w.name:'Inspector';if(title.textContent!==text)title.textContent=text;
+ const title=panel.querySelector('h2'),text=roleCheck&&w?w.name+' · Profession':w?w.name:touchGame()?inspectorName():'Inspector';if(title.textContent!==text)title.textContent=text;
+ panel.dataset.kind=mode||removePathMode?'tool':selected?.kind||'';
  panel.classList.toggle('role-sheet',roleCheck);
  const key=R()+'|'+(selected?.kind||'')+'|'+(selected?.id??selected?.key??'')+'|'+(mode||'')+'|'+workerSheet+(selected?.guideFirstJob?'|guided':''),same=key===inspectorLastKey;
  if(same&&!force&&(inspectorPointerDown||document.activeElement?.matches?.('#selection select,#selection input,#selection textarea,#selection [data-job-control]'))){if(w)refreshVisibleProfessionCounts(el,w.realm);return}
@@ -7839,7 +7890,7 @@ function renderSelection(force=false){
  if(same&&oldBody&&nextBody&&oldActions&&nextActions){patchInspectorParts(oldBody,nextBody,opened);if(oldActions.outerHTML!==nextActions.outerHTML)oldActions.replaceWith(nextActions)}
  else if(same&&!worker&&el.querySelector('.building-details')&&template.content.querySelector('.building-details')&&el.querySelector('.building-actions')&&template.content.querySelector('.building-actions')){let details=el.querySelector('.building-details'),next=template.content.querySelector('.building-details'),actions=el.querySelector('.building-actions'),nextA=template.content.querySelector('.building-actions');if(details.innerHTML!==next.innerHTML)details.innerHTML=next.innerHTML;if(actions.innerHTML!==nextA.innerHTML)actions.innerHTML=nextA.innerHTML;inspectorRestoreDetails(el,opened)}
  else {el.replaceChildren(template.content);inspectorRestoreDetails(el,opened)}
- if(!same){inspectorSize(false);inspectorResetScroll()}
+ if(!same){inspectorSize(touchGame()&&!roleCheck);inspectorResetScroll();keepSelectionInView()}
  inspectorLastMarkup=html;inspectorLastKey=key;
 }
 window.clearPatrol=()=>{S.patrol=[];renderUI()};
@@ -14771,9 +14822,7 @@ window.openVillageOverview=()=>{let alerts=villageAlerts(),jobs=buildings().filt
  if(villageOverviewTab==='discoveries')content='<h3>Unclaimed discoveries · '+found.length+'</h3>'+(found.length?found.map(q=>'<div class="row line"><span>'+escapeText(q.name)+'</span><button onclick="focusDiscovery(\''+q.id+'\')">Locate</button></div>').join(''):'<p>No unclaimed discoveries.</p>');
  modal('<div class="eyebrow">Kingdom</div><h1>Settlement overview</h1><div class="settings-tabs">'+[['summary','Overview'],['construction','Construction'],['discoveries','Discoveries']].map(([k,label])=>'<button class="'+(villageOverviewTab===k?'gold':'')+'" aria-pressed="'+(villageOverviewTab===k)+'" onclick="setOverviewTab(\''+k+'\')">'+label+'</button>').join('')+'</div>'+content)};
 
-window.exportKingdom=()=>{let blob=new Blob([JSON.stringify(S,(k,v)=>k==='diagnosticLog'?undefined:v,2)],{type:'application/json'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='blockshire-day-'+S.day+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)};
 function loadKingdomData(raw){if(!cloudReplacementAllowed())return;let b=JSON.parse(raw);if(b?.version!==2||!Array.isArray(b.workers)||!b.workers.length||!Array.isArray(b.buildings)||!b.owned||!['Overworld','Nether','End'].every(r=>Array.isArray(b.owned[r]))||!b.r)throw Error('Invalid Blockshire save');for(const w of b.workers)migrateGuardBackup(w);localStorage.setItem(KEY+'-backup',JSON.stringify(S));b.offlineAt=Date.now();b.offlineEligible=false;localStorage.setItem(KEY,JSON.stringify(b));loadingReplacementSave=true;location.reload()}
-window.importKingdom=()=>{if(!cloudReplacementAllowed())return;let input=document.createElement('input');input.type='file';input.accept='.json,application/json';input.onchange=async()=>{try{if(input.files[0]&&confirm('Replace current village? A backup will be retained.'))loadKingdomData(await input.files[0].text())}catch(e){toast('Unable to import: '+e.message)}};input.click()};
 window.recoverKingdom=()=>{if(!cloudReplacementAllowed())return;try{let raw=localStorage.getItem(KEY+'-recovery');if(!raw)return toast('No recovery save yet.');if(confirm('Restore the previous autosave?'))loadKingdomData(raw)}catch(e){toast('Recovery failed: '+e.message)}};
 function villageMilestones(){let m=S.milestones??={};for(let [id,done,reward,title] of [['ten',S.workers.length>=10,{gold:30},'Ten residents'],['twentyfive',S.workers.length>=25,{gold:75},'Twenty-five residents'],['roads',S.roads.length>=25,{wood:15},'Connected village'],['food',S.r.food>=100,{gold:20},'Food surplus'],['research',Object.keys(researchState().done).length>=3,{gold:40},'Centre of learning']])if(done&&!m[id]){m[id]=true;for(let [k,v] of Object.entries(reward))add(k,v);log('Milestone achieved: '+title+' · '+costText(reward))}}
 
@@ -16434,7 +16483,7 @@ function endPlayerStick(id=null){
  if(pointer!==null)setWalkCapture($('playerJoystick'),pointer,true)
 }
 function playerHeight(x,z){return guardGround(x,z)}
-function playerStart(){if(player)return playerStop();const focusOrigin=document.activeElement;let p=townLocal(0,2.6),spots=[p];for(let r=1;r<=8;r++)for(let i=0;i<16;i++)spots.push({x:p.x+Math.cos(i*Math.PI/8)*r,z:p.z+Math.sin(i*Math.PI/8)*r});let spawn=spots.find(q=>walkable(q.x,q.z));if(!spawn)return toast('No safe spawn near town square');stopFollowing();if(expandMode)toggleExpansion(false);resetTools();closeModal();window.gameHUD?.hidePanels();playerCamera={az,el,distance,target:target.slice(),focusOrigin};player={id:-999,kind:'visitor',role:'Idle',name:'Visitor',gender:'male',hairStyle:0,hairColor:0,skinTone:1,x:spawn.x,z:spawn.z,realm:R(),angle:az+Math.PI,walkDistance:0,phase:'seek',jump:0,vy:0,y:playerHeight(spawn.x,spawn.z),moving:false,firstPerson:true,kit:newWalkKit()};playerKeys.clear();endPlayerStick();distance=5.8;el=0;playerViewTarget();document.body.classList.add('player-mode');$('playerControls').hidden=false;$('playerSprint').setAttribute('aria-pressed','false');$('playerView').textContent='Third person';$('playerCrosshair').hidden=false;$('playerEnter').textContent='Back to village';$('playerQuick').textContent='Back to village';syncWalkKit(true);focusWalkWorld();lastDynamic=0}
+function playerStart(){if(player)return playerStop();const focusOrigin=document.activeElement;let p=townLocal(0,2.6),spots=[p];for(let r=1;r<=8;r++)for(let i=0;i<16;i++)spots.push({x:p.x+Math.cos(i*Math.PI/8)*r,z:p.z+Math.sin(i*Math.PI/8)*r});let spawn=spots.find(q=>walkable(q.x,q.z));if(!spawn)return toast('No safe spawn near town square');stopFollowing();if(expandMode)toggleExpansion(false);resetTools();closeModal();window.gameHUD?.hidePanels();playerCamera={az,el,distance,target:target.slice(),focusOrigin};player={id:-999,kind:'visitor',role:'Idle',name:'Visitor',gender:'male',hairStyle:0,hairColor:0,skinTone:1,x:spawn.x,z:spawn.z,realm:R(),angle:az+Math.PI,walkDistance:0,phase:'seek',jump:0,vy:0,y:playerHeight(spawn.x,spawn.z),moving:false,firstPerson:true,kit:newWalkKit()};playerKeys.clear();endPlayerStick();distance=5.8;el=0;playerViewTarget();document.body.classList.add('player-mode');$('playerControls').hidden=false;$('playerSprint').setAttribute('aria-pressed','false');$('playerView').querySelector('span').textContent='Third person';$('playerCrosshair').hidden=false;$('playerEnter').textContent='Back to village';$('playerQuick').textContent='Back to village';syncWalkKit(true);focusWalkWorld();lastDynamic=0}
 function playerStop(){
  if(!player)return;
  const active=document.activeElement,restoreFocus=active===canvas||$('playerControls').contains(active),origin=playerCamera?.focusOrigin;
@@ -16454,7 +16503,7 @@ function playerJump(){
  if(Math.abs(player.y-playerHeight(player.x,player.z))<.06&&player.vy<=0){player.vy=5.5;player.jumpQueuedUntil=0}
  else player.jumpQueuedUntil=performance.now()+180
 }
-function playerViewTarget(){if(!player)return;let p=player;target=p.firstPerson?[p.x-Math.sin(az)*Math.cos(el),p.y+1.48-Math.sin(el),p.z-Math.cos(az)*Math.cos(el)]:[p.x,p.y+1,p.z]}function playerToggleView(){if(!player)return;endWalkHold();endPlayerLook();player.firstPerson=!player.firstPerson;if(player.firstPerson){player.thirdDistance=distance;player.kit.open=true;el=0}else{player.kit.pending=null;distance=player.thirdDistance||5.8;el=.42;if(document.pointerLockElement===canvas)document.exitPointerLock()}$('playerView').textContent=player.firstPerson?'Third person':'First person';$('playerCrosshair').hidden=!player.firstPerson;playerViewTarget();syncWalkKit(true);focusWalkWorld();lastDynamic=0}function playerTick(dt){if(!player)return;if(player.realm!==R()){playerStop();return}let p=player,walkBefore=p.walkDistance;if(stepOutOfCottageRubble(p,dt)){p.y=playerHeight(p.x,p.z);p.vy=0;p.moving=p.walkDistance>walkBefore;playerViewTarget();return}let axis=(a,b)=>Number(playerKeys.has(a))-Number(playerKeys.has(b)),forward=axis('w','s')+axis('arrowup','arrowdown')-playerStick.y,side=axis('d','a')+axis('arrowright','arrowleft')+playerStick.x,len=Math.hypot(forward,side);if(len>1){forward/=len;side/=len}let vx=-Math.sin(az)*forward+Math.cos(az)*side,vz=-Math.cos(az)*forward-Math.sin(az)*side,step=dt*(playerKeys.has('shift')||p.sprint?6.2:3.6),oldX=p.x,oldZ=p.z;let attempt=(x,z)=>{const nav=navData(),pass=()=>walkable(x,z)&&segmentClear(p.x,p.z,x,z)&&workConnector(nav,constructionAccess(nav,p),p,{x,z})&&playerHeight(x,z)<=p.y+.52;const canEvacuate=R()==='Nether'&&navData().burning.size&&(netherBridgeProof?.state===S?!netherBaseNode(p,netherBridgeProof.safe):!walkable(p.x,p.z));if(!(canEvacuate?withTimberDeck(pass):pass()))return false;p.x=x;p.z=z;return true};if(len>.08){p.angle=Math.atan2(vx,vz);if(!attempt(p.x+vx*step,p.z+vz*step)){attempt(p.x+vx*step,p.z);attempt(p.x,p.z+vz*step)}}let moved=Math.hypot(p.x-oldX,p.z-oldZ);p.moving=moved>.0001;p.walkDistance+=moved;let floor=playerHeight(p.x,p.z);p.vy-=15*dt;p.y+=p.vy*dt;if(p.y<=floor){p.y=floor;p.vy=p.jumpQueuedUntil>performance.now()?5.5:0;p.jumpQueuedUntil=0}p.jump=Math.max(0,p.y-floor);
+function playerViewTarget(){if(!player)return;let p=player;target=p.firstPerson?[p.x-Math.sin(az)*Math.cos(el),p.y+1.48-Math.sin(el),p.z-Math.cos(az)*Math.cos(el)]:[p.x,p.y+1,p.z]}function playerToggleView(){if(!player)return;endWalkHold();endPlayerLook();player.firstPerson=!player.firstPerson;if(player.firstPerson){player.thirdDistance=distance;player.kit.open=true;el=0}else{player.kit.pending=null;distance=player.thirdDistance||5.8;el=.42;if(document.pointerLockElement===canvas)document.exitPointerLock()}$('playerView').querySelector('span').textContent=player.firstPerson?'Third person':'First person';$('playerCrosshair').hidden=!player.firstPerson;playerViewTarget();syncWalkKit(true);focusWalkWorld();lastDynamic=0}function playerTick(dt){if(!player)return;if(player.realm!==R()){playerStop();return}let p=player,walkBefore=p.walkDistance;if(stepOutOfCottageRubble(p,dt)){p.y=playerHeight(p.x,p.z);p.vy=0;p.moving=p.walkDistance>walkBefore;playerViewTarget();return}let axis=(a,b)=>Number(playerKeys.has(a))-Number(playerKeys.has(b)),forward=axis('w','s')+axis('arrowup','arrowdown')-playerStick.y,side=axis('d','a')+axis('arrowright','arrowleft')+playerStick.x,len=Math.hypot(forward,side);if(len>1){forward/=len;side/=len}let vx=-Math.sin(az)*forward+Math.cos(az)*side,vz=-Math.cos(az)*forward-Math.sin(az)*side,step=dt*(playerKeys.has('shift')||p.sprint?6.2:3.6),oldX=p.x,oldZ=p.z;let attempt=(x,z)=>{const nav=navData(),pass=()=>walkable(x,z)&&segmentClear(p.x,p.z,x,z)&&workConnector(nav,constructionAccess(nav,p),p,{x,z})&&playerHeight(x,z)<=p.y+.52;const canEvacuate=R()==='Nether'&&navData().burning.size&&(netherBridgeProof?.state===S?!netherBaseNode(p,netherBridgeProof.safe):!walkable(p.x,p.z));if(!(canEvacuate?withTimberDeck(pass):pass()))return false;p.x=x;p.z=z;return true};if(len>.08){p.angle=Math.atan2(vx,vz);if(!attempt(p.x+vx*step,p.z+vz*step)){attempt(p.x+vx*step,p.z);attempt(p.x,p.z+vz*step)}}let moved=Math.hypot(p.x-oldX,p.z-oldZ);p.moving=moved>.0001;p.walkDistance+=moved;let floor=playerHeight(p.x,p.z);p.vy-=15*dt;p.y+=p.vy*dt;if(p.y<=floor){p.y=floor;p.vy=p.jumpQueuedUntil>performance.now()?5.5:0;p.jumpQueuedUntil=0}p.jump=Math.max(0,p.y-floor);
  const plateKey=Math.round(p.x)+','+Math.round(p.z)+':'+(Math.abs(p.y-floor)<.1&&Math.abs(p.x-Math.round(p.x))<.43&&Math.abs(p.z-Math.round(p.z))<.43);
  if(p.plateKey!==plateKey){p.plateKey=plateKey;samplePressurePlates(true)}
  playerViewTarget();tickWalkHold();syncWalkKit();}
@@ -16694,7 +16743,7 @@ function syncWalkKit(force=false){
  const use=$('walkKitUse');$('walkKitUseLabel').textContent=k.aim.label;use.disabled=!!k.aim.reason;use.hidden=k.tool==='pick'&&!k.pending&&!k.aim.work&&!k.aim.interaction;
  $('walkKitUndo').hidden=k.tool!=='pick'||!k.undo.length;$('walkKitUndo').disabled=!k.undo.length;
  $('walkKitSupply').textContent=k.tool==='torch'?k.torch.size+' / '+WALK_KIT_TORCH_LIMIT+' torches':k.tool==='pick'?k.cuts+' / '+WALK_KIT_CUT_LIMIT+' cuts':'';
- $('walkBagStatus').textContent=walkBagSize()+'/'+WALK_BAG_LIMIT+' carried';$('walkBagStatus').title=walkBagText();
+ $('walkBagStatus').textContent=walkBagSize()+'/'+WALK_BAG_LIMIT+' carried';$('walkBagStatus').title=walkBagText();$('playerPackCount').textContent=walkBagSize()||'';
  for(const b of panel.querySelectorAll('[data-walk-tool]'))b.setAttribute('aria-pressed',String(b.dataset.walkTool===k.tool))
 }
 function toggleWalkKit(){
@@ -16794,12 +16843,25 @@ function walkKitKey(e,key){
  if(key!=='t'&&!player.kit.open||!Object.hasOwn(keymap,key))return false;
  e.preventDefault();if(!e.repeat)keymap[key]();return true
 }
+// Chunky pixel icons in the same voxel language as the tools.
+const walkButtonArt={
+ jump:['...##...','..####..','.######.','########','...##...','...##...','...##...','...##...'],
+ run:['#...#...','##..##..','###.###.','########','########','###.###.','##..##..','#...#...'],
+ exit:['##....##','###..###','.######.','..####..','..####..','.######.','###..###','##....##'],
+ view:['........','.##.....','########','##....##','##.##.##','##.##.##','##....##','########'],
+ pack:['.######.','########','##.##.##','########','###..###','###..###','########','########'],
+ tools:['..####..','.##..##.','##.##.##','...##..#','...##...','...##...','...##...','...##...']
+};
+function walkButtonFace(id,label){
+ const cells=walkButtonArt[id].map((row,y)=>[...row].map((c,x)=>c==='#'?'M'+x+' '+y+'h1v1h-1z':'').join('')).join('');
+ return '<svg class="walk-pixel" viewBox="0 0 8 8" aria-hidden="true" shape-rendering="crispEdges"><path d="'+cells+'"/></svg><span>'+label+'</span>'
+}
 function attachWalkKit(panel){
- const toggle=document.createElement('button');toggle.type='button';toggle.id='walkKitToggle';toggle.hidden=true;toggle.textContent='Tools';
+ const toggle=document.createElement('button');toggle.type='button';toggle.id='walkKitToggle';toggle.hidden=true;toggle.innerHTML=walkButtonFace('tools','Tools');
  toggle.setAttribute('aria-expanded','false');toggle.setAttribute('aria-controls','walkKitPanel');toggle.setAttribute('aria-keyshortcuts','T');
  $('playerActions').append(toggle);
- const pack=document.createElement('button');pack.type='button';pack.id='playerPack';pack.textContent='Pack';pack.setAttribute('aria-keyshortcuts','I');pack.onclick=openWalkPack;
- panel.append(pack);
+ const pack=document.createElement('button');pack.type='button';pack.id='playerPack';pack.innerHTML=walkButtonFace('pack','Pack')+'<small id="playerPackCount" aria-hidden="true"></small>';pack.setAttribute('aria-keyshortcuts','I');pack.onclick=openWalkPack;
+ $('playerActions').prepend(pack);
  const kit=document.createElement('section');kit.id='walkKitPanel';kit.hidden=true;kit.setAttribute('aria-label','First-person tools');
  kit.innerHTML='<div class="walk-kit-info"><span id="walkKitAim"></span><small id="walkKitSupply"></small><small id="walkBagStatus" aria-label="Supply pack"></small></div>'+
   '<div class="walk-kit-row"><div class="walk-kit-slots" role="group" aria-label="Equip a tool">'+[['inspect','Inspect','1'],['pick','Pickaxe','2'],['torch','Torch','3'],['axe','Axe','4'],['sword','Sword','5']].map(([id,label,key])=>
@@ -17038,8 +17100,8 @@ for(const tool of ['pick','torch','axe','sword'])walkKitIcons[tool]=walkToolIcon
 // Where the fist rests. The same pose is used everywhere; only its size and anchor follow the screen.
 function walkViewLayout(w,h,touch){
  if(h>w){
-  const stick=clamp(Math.min(w*.27,h*.25),88,124),bar=touch?h-150-stick:h-118;
-  return {scale:Math.min(w*.0235,(bar-h*.40)*.052),gx:w*.85,gy:bar-clamp((h-640)*.06,-2,12),turn:-.20,roll:-.13,reach:.45}
+  const bar=touch?h-182:h-118;
+  return {scale:Math.min(w*.0205,(bar-h*.42)*.052),gx:w*.87,gy:bar,turn:-.20,roll:-.13,reach:.45}
  }
  if(h<=480)return {scale:h*.0245,gx:w*.845,gy:h*.80};
  return {scale:Math.min(h*.0235,w*.0178),gx:w*.80,gy:h*.80}
@@ -17174,7 +17236,7 @@ function initPlayerControls(){
  const b=document.createElement('button');b.type='button';b.id='playerEnter';b.textContent='Walk around';b.onclick=playerStart;b.classList.add('tool-row');b.dataset.symbol='↟';$('home').after(b);
  const quick=document.createElement('button');quick.type='button';quick.id='playerQuick';quick.textContent='Walk around';quick.onclick=playerStart;$('autoNight').closest('.clock-dock').append(quick);
  const panel=document.createElement('div');panel.id='playerControls';panel.hidden=true;
- panel.innerHTML='<div class="playerHelp">WASD / arrows · Space jump · Shift run · V camera · T tools · Drag to look</div><div id="playerActions" role="group" aria-label="Walk controls"><button type="button" id="playerView" aria-keyshortcuts="V">First person</button><button type="button" id="playerExit" aria-keyshortcuts="Escape">Back to village <span aria-hidden="true">✕</span></button></div><div id="playerCrosshair" hidden aria-hidden="true"></div><div id="playerJoystick" aria-label="Movement joystick"><div id="playerThumb"></div></div><button type="button" id="playerSprint" aria-pressed="false">Run</button><button type="button" id="playerJump"><span aria-hidden="true">↑</span> Jump</button>';
+ panel.innerHTML='<div class="playerHelp">WASD / arrows · Space jump · Shift run · V camera · T tools · Drag to look</div><div id="playerActions" role="group" aria-label="Walk controls"><button type="button" id="playerView" aria-keyshortcuts="V">'+walkButtonFace('view','First person')+'</button><button type="button" id="playerExit" aria-keyshortcuts="Escape">'+walkButtonFace('exit','Back to village')+'</button></div><div id="playerCrosshair" hidden aria-hidden="true"></div><div id="playerJoystick" aria-label="Movement joystick"><i></i><i></i><i></i><i></i><div id="playerThumb"></div></div><button type="button" id="playerSprint" aria-pressed="false">'+walkButtonFace('run','Run')+'</button><button type="button" id="playerJump">'+walkButtonFace('jump','Jump')+'</button>';
  document.body.append(panel);attachWalkKit(panel);
  $('playerSprint').onclick=()=>{if(!player)return;player.sprint=!player.sprint;$('playerSprint').setAttribute('aria-pressed',String(player.sprint));focusWalkWorld()};
  $('playerExit').onclick=playerStop;$('playerView').onclick=playerToggleView;
@@ -17202,7 +17264,7 @@ function initPlayerControls(){
 }
 
 function loadingStage(text,percent){let status=$('loadingStatus'),bar=$('loadingProgress');if(status)status.textContent=text;if(bar)bar.style.width=percent+'%'}
-async function boot(){loadingStage('Reading your saved settlement…',18);await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));await cloudBoot();if(!cloudCanPlay()||loadingReplacementSave){cloudLockedUI();return}document.body.removeAttribute('data-account-pending');$('accountGate').hidden=true;initPlayerControls();migrateRedstonePorts();syncNetherPortalLinks();constructionBook();migrateAutomaticBuilders();for(const w of S.workers)migrateGuardBackup(w);$('toast').hidden=true;$('toast').textContent='';S.diagnosticLog=Array.isArray(S.diagnosticLog)?S.diagnosticLog.slice(-300):[];migrateMayorSigns();worldBounds();lockdownMainState();migrateIronGolems();if(S.townPosition)home();for(let w of S.workers){cancelHerd(w);clearLeisure(w);delete w.idleUntil;delete w.buildLastMove;delete w.dropChoice;delete w.dropRetry}hd=qualityMode!=='Low';$('quality').textContent=graphicsLabel();syncHousing();syncJobs();governance();S.workers.forEach(w=>{ensureIdentity(w);clearWorkerRoute(w);delete w.jobFailures;delete w.jobRetryAt;delete w.waitReason;delete w.idleGoal;delete w.idleUntil;delete w.buildApproach;delete w.buildRouteRevision});if(S.trader)ensureIdentity(S.trader);migrateClearing();lifeInit();riverStoryState();villageMineStory();queueRiverSurvey();let returnReport=settleOffline();reconcileBlockshireCampaign(false);saveGame(true);loadingStage('Preparing villagers and interface…',48);renderTabs();renderUI();await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));loadingStage('Building terrain and starting graphics…',75);await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));try{const started=await tryGPU(true);if(!started){loadingStage('Starting compatibility graphics…',95);const next=makeSoftware();try{primeRenderer(next);switchRenderer(next)}catch(e){next.surface?.remove();throw e}if(!new URLSearchParams(location.search).has('cpu'))showRenderNotice('Compatibility graphics · click FPS for details')}loadingStage('Your settlement is ready',100)}catch(e){console.error(e);$('fatal').style.display='block';$('fatalText').textContent=e.message;return}last=performance.now();if(cloud.user&&cloud.ready){cloud.base=cloudDigest(S);cloud.pending=false;cloudMeta();saveGame(true)}installCloudWatch();requestAnimationFrame(frame);if(document.hidden)visibilityChanged();S.tutorialIntroduced=true;if(shouldShowOfflineRecap(returnReport))window.openLifeReturn();else if(!S.progression.guideWelcome&&!S.progression.tutorialDismissed&&S.day===1&&S.elapsed<1&&!S.harvest)tutorialWelcome()};
+async function boot(){loadingStage('Reading your saved settlement…',18);await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));await cloudBoot();if(!cloudCanPlay()||loadingReplacementSave){cloudLockedUI();return}document.body.removeAttribute('data-account-pending');$('accountGate').hidden=true;initPlayerControls();migrateRedstonePorts();syncNetherPortalLinks();constructionBook();migrateAutomaticBuilders();for(const w of S.workers)migrateGuardBackup(w);$('toast').hidden=true;$('toast').textContent='';S.diagnosticLog=Array.isArray(S.diagnosticLog)?S.diagnosticLog.slice(-300):[];migrateMayorSigns();worldBounds();lockdownMainState();migrateIronGolems();if(S.townPosition)home();for(let w of S.workers){cancelHerd(w);clearLeisure(w);delete w.idleUntil;delete w.buildLastMove;delete w.dropChoice;delete w.dropRetry}hd=qualityMode!=='Low';$('quality').textContent=graphicsLabel();syncHousing();syncJobs();governance();S.workers.forEach(w=>{ensureIdentity(w);clearWorkerRoute(w);delete w.jobFailures;delete w.jobRetryAt;delete w.waitReason;delete w.idleGoal;delete w.idleUntil;delete w.buildApproach;delete w.buildRouteRevision});if(S.trader)ensureIdentity(S.trader);migrateClearing();lifeInit();riverStoryState();villageMineStory();queueRiverSurvey();let returnReport=settleOffline();reconcileBlockshireCampaign(false);saveGame(true);loadingStage('Preparing villagers and interface…',48);renderTabs();renderUI();await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));loadingStage('Building terrain and starting graphics…',75);await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));try{const started=await tryGPU(true);if(!started){loadingStage('Starting compatibility graphics…',95);const next=makeSoftware();try{primeRenderer(next);switchRenderer(next)}catch(e){next.surface?.remove();throw e}if(!new URLSearchParams(location.search).has('cpu'))showRenderNotice('Compatibility graphics · click FPS for details')}loadingStage('Your settlement is ready',100)}catch(e){console.error(e);$('fatal').style.display='block';$('fatalText').textContent=e.message;return}last=performance.now();if(cloud.user&&cloud.ready){cloud.base=cloudDigest(S);cloud.pending=false;cloudMeta();saveGame(true)}installCloudWatch();showSignedInNotice();requestAnimationFrame(frame);if(document.hidden)visibilityChanged();S.tutorialIntroduced=true;if(shouldShowOfflineRecap(returnReport))window.openLifeReturn();else if(!S.progression.guideWelcome&&!S.progression.tutorialDismissed&&S.day===1&&S.elapsed<1&&!S.harvest)tutorialWelcome()};
 const CONSTRUCTION_RANK_PREMIUM=[0,.05,.10,.16,.22,.28];
 function constructionSubject(type){return specs[type]?.cat!=='Roads'&&!['wall','gate','redwire','redlamp','lever','daylightsensor','redbutton','pressureplate','repeater','piston','stickypiston','pistonblock','pistonpanel','spiketrap','civic','hall','townmove'].includes(type)}
 let constructionCentersCache=null;
@@ -17978,5 +18040,6 @@ $('accountGateRetry').onclick=()=>location.reload();
 $('accountGateSwitch').onclick=()=>window.cloudSwitchDevice();
 $('accountGateCancel').onclick=()=>window.cloudCancelDevice();
 $('accountGateSignOut').onclick=()=>window.cloudSignOut();
-$('accountGateExport').onclick=()=>window.cloudExportUnsynced();
+$('accountGateDiscard').onclick=()=>window.cloudDiscardUnsynced();
+$('signedInNotice').onclick=()=>{$('signedInNotice').hidden=true};
 window.blockshireDiagnostics=()=>({engine:renderer?.name,backgroundEnabled,backgroundMode,backgroundDebt:0,backgroundSkippedSeconds,backgroundSimulatedSeconds,rank:tier(),populationCap:populationCap(),gpuInfo,gpuErrors:gpuErrors.map(e=>({...e})),quality:qualityMode,fps:perfFPS,frameWorkMs:perfMS,framePhases:frameSummary(),framePhaseLast:{...frameProfile},geometryProfile:{totals:geometryTotals,recent:geometrySamples},pathfinding:{...routeMetrics,scope:'since-load-or-clear',recentUnsuccessfulProbes:recentRouteProbes.map(p=>({...p,from:{...p.from},to:{...p.to}}))},workerActivity:workerDiagnosticGroups(),renderStats:renderer?.stats?.(),frames:frameCount,realm:R(),day:S.day,time:S.time,lighting:worldLighting(),elapsed:S.elapsed,resources:{...S.r},storage:{used:storageUsed(),capacity:storageCapacity(),pending:{...S.storageOverflow}},workers:S.workers.map(w=>({...w})),buildings:S.buildings.map(b=>({...b})),owned:[...S.owned[R()]],events:S.events.map(e=>({...e})),depleted:{...S.depleted},trader:S.trader?{...S.trader}:null,nextMerchant:S.nextMerchant,nextEvent:S.nextEvent,mode,regional:regionalWorld()});boot().catch(e=>{console.error('Blockshire startup failed',e);debugLog('error','Startup failed',{message:String(e?.message||e)});loadingStage('Unable to start your settlement',100);$('fatal').style.display='block';$('fatalText').textContent=String(e?.message||e);});
