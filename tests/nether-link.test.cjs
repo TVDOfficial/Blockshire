@@ -1,6 +1,7 @@
 'use strict';
 const { test }=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm');
 const source=fs.readFileSync(require.resolve('../game.js'),'utf8');
+const apronCode=source.slice(source.indexOf('function portalApronApproaches('),source.indexOf('function cottageRubble('));
 const linkCode=source.slice(source.indexOf('function syncNetherPortalLinks(){'),source.indexOf('function portalLand(realm,origin=null){'));
 function fixture(){
  const base={x:19.5,z:1.5,realm:'Overworld',type:'nether',hp:100,progress:1,id:13,rotation:2};
@@ -12,8 +13,8 @@ function fixture(){
   own:(x,z)=>S.owned[S.realm].includes(tile(x,z)),buildings:()=>S.buildings.filter(b=>b.realm===S.realm),
   MAX:100,structureSize:()=>4,inside:()=>false,dist2:(a,b)=>Math.hypot(a.x-b.x,a.z-b.z),footprintCells:(x,z)=>[{x,z}],wet:(x,z)=>!!S.blockedWater,ground:()=>0,foundationHeight:()=>0,
   accessibleApproaches:g=>[{x:g.x+2.68,z:g.z},{x:g.x-2.68,z:g.z}],PATH_WORK_STEPS:[[1,0],[-1,0],[0,1],[0,-1]],
-  portalSegmentClear:()=>!S.blockedExit});
- vm.runInContext(linkCode,context);
+  walkable:()=>!S.blockedExit,portalSegmentClear:()=>!S.blockedExit});
+ vm.runInContext(apronCode+linkCode,context);
  return {base,other,S,...context}
 }
 test('portals mirror 1:1 with one free Nether partner per completed origin, including older saves',()=>{

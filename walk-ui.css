@@ -215,3 +215,10 @@ html:not(.phone-shell) #playerSprint {display:none}
 @media (orientation:landscape) and (max-height:480px) {
   .phone-shell #playerSprint,.phone-shell #playerPack {bottom:var(--walk-bottom)}
 }
+#walkKitUse[hidden] {display:none!important}
+@media (orientation:portrait) and (max-height:640px) {
+ .phone-shell.unified-hud body.player-mode #questGuide {z-index:13}
+ .phone-shell.unified-hud body.player-mode:has(#walkKitPanel:not([hidden])) #questGuide:not(.quest-collapsed) {
+   max-height:max(64px,min(42dvh,calc(100dvh - var(--walk-quest-top) - var(--walk-movement-top) - 78px)))
+ }
+}
