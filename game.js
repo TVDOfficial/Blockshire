@@ -10953,18 +10953,23 @@ if(w.kind==='trader'){part(0,1.53,0,.53,.16,.5,'#345e91');part(0,1.30,-.23,.5,.3
 }
 // Tools use the exact same shoulder transform as the gripping hand.
 const cargo=!rest&&!driver&&carriedKind(w);
-let role=fireDuty.has(w)?'Firefighter':w.role,huntSword=!rest&&role!=='Firefighter'&&!!w.huntOrder,arch=!huntSword&&role==='Archer',tool=huntSword||['Woodcutter','Miner','Builder','Guard','Archer','Farmer','Smith','Firefighter','Herder','Fisher'].includes(role);
+// The walking player carries the equipped walk tool in the right hand and swings it with the first-person blow.
+let kit=w.kind==='visitor'&&!rest&&w.kit?.open?w.kit.tool:null,blow=kit?walkActorSwing(w.kit):null,role=fireDuty.has(w)?'Firefighter':{pick:'Miner',axe:'Woodcutter'}[kit]||w.role,huntSword=!rest&&role!=='Firefighter'&&!!w.huntOrder||kit==='sword',arch=!huntSword&&role==='Archer',tool=huntSword||kit==='torch'||['Woodcutter','Miner','Builder','Guard','Archer','Farmer','Smith','Firefighter','Herder','Fisher'].includes(role);
 for(let side of [-1,1]){
- let armed=!rest&&!driver&&!mounted&&tool&&!cargo&&(arch?side===-1:side===1),swinging=armed&&(working||attacking);
- let r=driver?HORSE_DRIVER_REACH:mounted?HORSE_RIDER_REACH:rest?-(side===1?.51:.28)*rest:cargo?-1.08:arch&&attacking?(side===-1?-1.35:-1.05):swinging?(attacking?-1.45+.65*Math.sin((S.elapsed-w.attackAt)*8):work):working&&workstation?.kind==='sawmill'?-.9+Math.sin(S.elapsed*8+side*.6)*.19:working&&workstation?.kind==='market'?-.63+Math.sin(S.elapsed*9+side*.5)*.22:armed?-.34-side*swing*.36:-side*swing*.8,p=[1.04,0],X=side*.35;
+ let armed=!rest&&!driver&&!mounted&&tool&&!cargo&&(arch||kit?side===-1:side===1),swinging=armed&&(working||attacking);
+ let r=driver?HORSE_DRIVER_REACH:mounted?HORSE_RIDER_REACH:rest?-(side===1?.51:.28)*rest:cargo?-1.08:arch&&attacking?(side===-1?-1.35:-1.05):swinging?(attacking?-1.45+.65*Math.sin((S.elapsed-w.attackAt)*8):work):working&&workstation?.kind==='sawmill'?-.9+Math.sin(S.elapsed*8+side*.6)*.19:working&&workstation?.kind==='market'?-.63+Math.sin(S.elapsed*9+side*.5)*.22:armed?(kit?(kit==='torch'?-1.16:-.46)-swing*.16+blow.arm:-.34-side*swing*.36):-side*swing*.8,p=[1.04,0],X=side*.35;
  const joint=(xx,yy,zz,ww,hh,dd,col)=>part(X+xx,yy,zz,ww,hh,dd,col,p,r);
  joint(0,.79,0,.20,.28,.23,shirt);joint(0,.66,.025,.175,.16,.19,skin);joint(0,.53,.085,.19,.16,.21,skin);
  if(!rest&&military&&w.equip){joint(0,.91,0,.25,.18,.27,'#9eafb8');joint(0,.67,.015,.19,.19,.21,'#8799a6');joint(0,.53,.05,.19,.10,.20,'#6c7c86')}
  if(!rest&&!cargo&&side===-1&&guardTorchVisible(w)){joint(0,.54,.11,.060,.41,.070,'#815332');joint(0,.90,.11,.095,.075,.095,'#b96737');joint(0,.971,.102,.077,.095,.075,'#ee954b');joint(.018,1.035,.103,.048,.063,.051,'#f9c267');continue}
  if(cargo||!armed){if(!rest&&role==='Guard'&&!cargo&&side===-1){joint(0,.49,.19,.34,.44,.07,'#805838');joint(0,.50,.235,.30,.40,.035,'#a07b4a');joint(0,.65,.263,.10,.10,.045,'#bac2c2');for(let q of [-1,1])joint(q*.15,.50,.24,.035,.40,.05,'#7c8587')}continue}
  // Grip center: (X, .61, .105). Shaft/handle intersects the closed fist, never floats.
- let wood='#8e6542',metal='#aab9bc',edge='#dbe5e3';const held=(xx,yy,zz,ww,hh,dd,col)=>{let st=v.length;cube(X+xx,yy,zz-.035,ww,hh,dd,col);transformGeometry(st,0,0,0,0,arch?0:(huntSword||role==='Guard')?.72:role==='Firefighter'?0:1.10,.61,.085);transformGeometry(st,0,0,0,0,r,1.04,0);transformGeometry(st,x,base+bob,z,a)};
- if(arch){
+ let wood='#8e6542',metal='#aab9bc',edge='#dbe5e3';const held=(xx,yy,zz,ww,hh,dd,col)=>{let st=v.length;cube(X+xx,yy,zz-.035,ww,hh,dd,col);transformGeometry(st,0,0,0,0,(arch?0:(huntSword||role==='Guard')?.72:role==='Firefighter'?0:1.10)+(kit?blow.wrist:0),.61,.085);transformGeometry(st,0,0,0,0,r,1.04,0);transformGeometry(st,x,base+bob,z,a)};
+ if(kit==='torch'){
+  const h=.10+.028*Math.sin(now*11)+.014*Math.sin(now*19);
+  held(0,.40,.12,.07,.50,.07,wood);held(0,.86,.12,.10,.10,.10,'#4a3d33');
+  held(0,.95,.12,.13,h,.13,'#f08a2d');held(0,.96,.12,.085,h+.075,.085,'#ffc552');held(0,.98,.12,.045,h+.11,.045,'#ffe9a8');
+ }else if(arch){
   held(0,.55,.11,.07,.18,.08,wood);
   for(let i=-3;i<=3;i++){let f=i/3; held(0,.57+i*.105,.12+.19*f*f,.065,.13,.075,'#a97a45')}
   held(0,.26,.34,.024,.71,.023,'#ddd4b6');
@@ -11502,7 +11507,13 @@ function guardTorchVisible(w){
  return w.role==='Guard'&&w.kind!=='raid'&&lampsOn()&&!w.sleepState&&!w.carry&&!w.station&&w.hp>0&&!activeHostiles(w.realm)&&
   (guardShift(w)?.name==='Night'&&nightHours()||S.time>=SUNSET&&S.time<BEDTIME&&guardDuty(w)==='patrol')
 }
-function activeLights(){let list=R()!=='Nether'&&lampsOn()&&moveId!=='town'?(civicCore()?[{...townLocal(1.38,1.32),y:townHeight()+2.12,power:.58}]:[{...townLocal(-1.5,.8),y:townHeight()+2.12,power:.58},{...townLocal(0,STARTER_CAMP_FIRE_Z),y:townHeight()+.65,power:.40}]):[];for(let b of buildings()){if(b.id===moveId||moveId==='town'&&b.type==='civic'||!complete(b))continue;let gy=ground(b.x,b.z);if(b.type==='redlamp'&&isPowered(b))list.push({x:b.x,y:gy+2,z:b.z,power:.9});else if(b.type==='lamp'&&isPowered(b))list.push({x:b.x,y:gy+2.12,z:b.z,power:.64+.15*(levelOf(b)-1)});else if(lampsOn()&&['house','hall','civic','market','forge','barracks','storage','lumber'].includes(b.type))list.push({x:b.x,y:gy+1.5,z:b.z+structureSize(b)/2+.3,power:.24});if(b.fire>0)list.push({x:b.x,y:gy+2,z:b.z,power:1.1*b.fire})}if(lampsOn())for(const w of workers().filter(guardTorchVisible).sort((a,b)=>Math.hypot(a.x-target[0],a.z-target[2])-Math.hypot(b.x-target[0],b.z-target[2])).slice(0,3))list.push({x:w.x-.33*Math.cos(w.angle||0),z:w.z+.33*Math.sin(w.angle||0),y:guardGround(w.x,w.z)+1.05,power:.44});if(player?.kit?.torch.size)for(const q of walkTorchVisuals())list.push({...q,y:ground(q.x,q.z)+.87,power:lampsOn()?.72:.33});if(player?.kit?.open&&player.kit.tool==='torch'){const phase=performance.now()*.008;list.unshift({x:player.x-.21*Math.sin(az)+.23*Math.cos(az),z:player.z-.21*Math.cos(az)-.23*Math.sin(az),y:player.y+1.21,power:.91+.055*Math.sin(phase)+.025*Math.sin(phase*2.37)})}list.push(...minerHeadlights());return list.sort((a,b)=>Math.hypot(a.x-target[0],a.z-target[2])-Math.hypot(b.x-target[0],b.z-target[2])).slice(0,MAX_LAMPS)}
+// A carried torch lights the ground from the hand that holds it, in either camera.
+function walkHeldLight(){
+ const a=player.firstPerson?az+Math.PI:player.angle,t=performance.now()*.001;
+ const flicker=(dolphinMotion.matches?0:.045*Math.sin(t*7.3)+.03*Math.sin(t*12.7+1.3)+.02*Math.sin(t*3.1))*.9;
+ return {x:player.x+.42*Math.sin(a)-.30*Math.cos(a),z:player.z+.42*Math.cos(a)+.30*Math.sin(a),y:player.y+1.42,power:(.97+flicker)*(1-.72*worldLighting().day*(R()==='Overworld')),held:true}
+}
+function activeLights(){let list=R()!=='Nether'&&lampsOn()&&moveId!=='town'?(civicCore()?[{...townLocal(1.38,1.32),y:townHeight()+2.12,power:.58}]:[{...townLocal(-1.5,.8),y:townHeight()+2.12,power:.58},{...townLocal(0,STARTER_CAMP_FIRE_Z),y:townHeight()+.65,power:.40}]):[];for(let b of buildings()){if(b.id===moveId||moveId==='town'&&b.type==='civic'||!complete(b))continue;let gy=ground(b.x,b.z);if(b.type==='redlamp'&&isPowered(b))list.push({x:b.x,y:gy+2,z:b.z,power:.9});else if(b.type==='lamp'&&isPowered(b))list.push({x:b.x,y:gy+2.12,z:b.z,power:.64+.15*(levelOf(b)-1)});else if(lampsOn()&&['house','hall','civic','market','forge','barracks','storage','lumber'].includes(b.type))list.push({x:b.x,y:gy+1.5,z:b.z+structureSize(b)/2+.3,power:.24});if(b.fire>0)list.push({x:b.x,y:gy+2,z:b.z,power:1.1*b.fire})}if(lampsOn())for(const w of workers().filter(guardTorchVisible).sort((a,b)=>Math.hypot(a.x-target[0],a.z-target[2])-Math.hypot(b.x-target[0],b.z-target[2])).slice(0,3))list.push({x:w.x-.33*Math.cos(w.angle||0),z:w.z+.33*Math.sin(w.angle||0),y:guardGround(w.x,w.z)+1.05,power:.44});if(player?.kit?.torch.size)for(const q of walkTorchVisuals())list.push({...q,y:ground(q.x,q.z)+.87,power:lampsOn()?.72:.33});if(player?.kit?.open&&player.kit.tool==='torch')list.unshift(walkHeldLight());list.push(...minerHeadlights());return list.sort((a,b)=>Math.hypot(a.x-target[0],a.z-target[2])-Math.hypot(b.x-target[0],b.z-target[2])).slice(0,MAX_LAMPS)}
 function lightArray(){let a=new Float32Array(MAX_LAMPS*4);activeLights().forEach((l,i)=>a.set([l.x,l.y,l.z,l.power],i*4));return a}
 // Nearby lanterns illuminate the actual material instead of painting an amber
 // overlay. Both renderers leave the ambient/daylight curve unchanged.
@@ -14785,7 +14796,7 @@ function finishWalkGather(plan){
   worldSound('attack',player,.65);
  }
  const bag=walkBag();bag[plan.material]=(bag[plan.material]||0)+plan.units;
- k.strikeAt=performance.now();lastDynamic=0;uiDirty=true;saveGame(true);
+ walkStrike();lastDynamic=0;uiDirty=true;saveGame(true);
  walkKitSetNotice('Packed '+plan.units+' '+storageName(plan.material)+'. Deliver at the supply chest.');syncWalkKit(true);
  return true
 }
@@ -14837,10 +14848,7 @@ function walkWorldInteract(cx,cy,hit=null){
 }
 const walkKitIcons={
  inspect:'<svg aria-hidden="true" viewBox="0 0 28 28"><path d="M3 14c3-5 6-7.5 11-7.5s8 2.5 11 7.5c-3 5-6 7.5-11 7.5S6 19 3 14Z"/><circle cx="14" cy="14" r="3.1"/></svg>',
- pick:'<svg aria-hidden="true" viewBox="0 0 28 28"><path class="tool-grip" d="M6 24L19 9"/><path d="M8 5c8-2 14 1 16 9l-4-3-3-4-9-2z" class="tool-metal"/><path d="M7 22l2 2M9 20l2 2"/></svg>',
- torch:'<svg aria-hidden="true" viewBox="0 0 28 28"><path class="tool-grip" d="M9 26l7-14"/><path class="tool-flame" d="M15 15c-4-1-4-5-1-7 0 2 2 2 2 0 2-1 2-4 2-5 5 3 7 10 2 12z"/></svg>',
- axe:'<svg aria-hidden="true" viewBox="0 0 28 28"><path class="tool-grip" d="M6 24 19 7"/><path class="tool-metal" d="M15 6 23 3 25 12 19 15 13 11Z"/></svg>',
- sword:'<svg aria-hidden="true" viewBox="0 0 28 28"><path class="tool-metal" d="M10 16 22 3 25 3 25 8 14 20Z"/><path class="tool-grip" d="M5 23 12 16M7 15 15 23"/></svg>',
+ // The four tool pictures are drawn from the held models by walkToolIcon.
 };
 function newWalkKit(){return {open:true,tool:'pick',torch:new Map(),undo:[],cuts:0,pending:null,aim:null,checkedAt:-Infinity,markKey:'',buttonKey:'',torchRevision:null}}
 function fieldTileKey(x,z){return R()+':'+x+','+z}
@@ -14954,7 +14962,7 @@ function walkKitCaption(k){
 function syncWalkKit(force=false){
  const k=player?.kit,button=$('walkKitToggle');if(!button)return;
  const view=!!player?.firstPerson,visible=!!(view&&k?.open&&!blockingWorldInput());
- const toggleHidden=!view,expanded=String(visible),panel=$('walkKitPanel'),held=$('walkHeldTool'),heldHidden=!visible||k.tool==='inspect';
+ const toggleHidden=!view,expanded=String(visible),panel=$('walkKitPanel'),held=$('walkHeldTool'),heldHidden=!visible;
  if(button.hidden!==toggleHidden)button.hidden=toggleHidden;
  if(button.getAttribute('aria-expanded')!==expanded)button.setAttribute('aria-expanded',expanded);
  if(panel.hidden===visible)panel.hidden=!visible;
@@ -14993,7 +15001,7 @@ function toggleWalkKit(){
 }
 function equipWalkTool(tool){
  if(!walkKitAvailable()||!player.kit.open||!Object.hasOwn(walkKitIcons,tool))return;
- const k=player.kit;endWalkHold();overlayKey='';k.tool=tool;k.pending=null;k.equipAt=performance.now();walkViewDrawAt=-Infinity;
+ const k=player.kit;endWalkHold();overlayKey='';if(k.tool!==tool){k.equipFrom=k.tool;k.equipAt=performance.now();k.strikeAt=null}k.tool=tool;k.pending=null;
  walkKitSetNotice('');syncWalkKit(true)
 }
 function finishWalkDig(){
@@ -15005,7 +15013,7 @@ function walkKitUse(){
  const k=player.kit,a=walkKitAim();k.aim=a;
  if(a.reason){walkKitSetNotice(a.reason);syncWalkKit(true);return false}
  if(a.interaction)return walkWorldInteract(0,0,a.object);
- if(a.work){k.strikeAt=performance.now();return finishWalkGather(a.work)}
+ if(a.work)return finishWalkGather(a.work);
  if(k.tool==='inspect'){
   if(a.object?.kind==='chest'){
    focusWalkWorld();playerKeys.clear();endPlayerStick();endPlayerLook();window.openResourceLedger()
@@ -15015,7 +15023,7 @@ function walkKitUse(){
  if(k.tool==='torch'){
   const p=a.target,key=fieldTileKey(p.x,p.z),already=k.torch.has(key);
   if(already)k.torch.delete(key);else k.torch.set(key,{x:p.x,z:p.z,realm:R()});
-  k.strikeAt=performance.now();lastDynamic=0;if(!already)worldSound('place',p,.38);
+  walkStrike();lastDynamic=0;if(!already)worldSound('place',p,.38);
   walkKitSetNotice(already?'Torch removed.':'Torch placed · temporary while walking.');
  }else{
   const plan=a.plan,now=performance.now();
@@ -15025,14 +15033,14 @@ function walkKitUse(){
   S.terrainEdits??={};S.terrainEdits[plan.key]=plan.to;
   k.undo.push({x:plan.p.x,z:plan.p.z,key:plan.key,height:plan.to,neighbours:plan.neighbours});k.cuts++;k.pending=null;
   finishWalkDig();walkKitSetNotice('Shallow cut complete · no resources gained.');
-  k.strikeAt=performance.now();worldSound('place',plan.p,.68);
+  walkStrike();worldSound('place',plan.p,.68);
  }
  syncWalkKit(true);return true
 }
 function endWalkHold(id=null,used=false){
  const k=player?.kit,h=k?.hold;if(!h||id!==null&&id!==h.id)return;
  k.hold=null;k.pending=null;overlayKey='';
- if(used&&!h.moved&&!h.did&&(h.tool==='inspect'||!h.key))walkWorldInteract(h.x,h.y);
+ if(used&&!h.moved&&!h.did&&(h.tool==='inspect'||!h.key)&&!walkWorldInteract(h.x,h.y)&&k.open&&(k.tool!=='inspect'||player.firstPerson))walkStrike();
 }
 function beginWalkHold(e){
  if(e.button!==0||!player?.kit||blockingWorldInput())return;
@@ -15040,19 +15048,21 @@ function beginWalkHold(e){
  if(k.hold)return;
  const a=player.firstPerson?walkKitAim():null;
  k.hold={id:e.pointerId,x:e.clientX,y:e.clientY,touch:e.pointerType==='touch',tool:player.firstPerson&&k.open?k.tool:'inspect',key:walkTargetKey(a),at:performance.now(),did:false,moved:false};
- if(a&&!a.reason&&k.tool!=='inspect')k.strikeAt=performance.now();overlayKey='';
+ // A hit lands at the half-way point of a blow, so held work finishes on an impact.
+ if(a&&k.tool!=='inspect'&&(!a.reason||document.pointerLockElement===canvas))walkStrike(a.reason?0:walkBlowMs(a));overlayKey='';
 }
 function trackWalkHold(e){
  const h=player?.kit?.hold;if(!h||e.pointerId!==h.id)return;
  if(Math.hypot(e.clientX-h.x,e.clientY-h.y)>10){h.moved=true;if(h.touch)endWalkHold(e.pointerId)}
 }
+function walkBlowMs(a){const tool=player.kit.tool;return tool==='pick'||tool==='axe'?(a.work?.duration??500)/1.5:0}
 function walkTargetKey(a){return a?.work?.key??a?.plan?.key??null}
 function tickWalkHold(){
  const k=player?.kit,h=k?.hold;
  if(!h||h.did||h.tool==='inspect'||!h.key||!walkKitAvailable()||!k.open)return;
  const now=performance.now();if(now-(h.sampledAt??-1000)<65)return;h.sampledAt=now;
  const a=walkKitAim();if(a.reason||walkTargetKey(a)!==h.key){endWalkHold(h.id);return}
- if(now-(k.strikeAt??0)>265)k.strikeAt=now;
+ walkStrike(walkBlowMs(a));
  if(now-h.at<(a.work?.duration??500))return;
  h.did=true;
  if(a.work)finishWalkGather(a.work);else{k.pending={key:a.plan.key,at:h.at};walkKitUse()}
@@ -15127,116 +15137,327 @@ function drawWalkTorches(now){
  }
 }
 
-// The held item is a small camera-space voxel mesh, not a menu icon pasted over the scene.
-// Paint in its own canvas so it cannot intersect world geometry, cast a floating shadow or require a second GL context.
-const walkViewBlocks={
-  hand:[
-    [.36,-.27,.11,.31,.43,.24,'#344838',.80],
-    [.27,-.18,.07,.259,.10,.228,'#657349',.80],
-    [.25,-.17,.05,.257,.055,.229,'#aa8554',.80],
-    [.15,-.10,.015,.22,.24,.19,'#684a35',.76],
-    [.032,-.016,-.019,.224,.202,.193,'#835e40',.57],
-    [-.047,.061,-.052,.111,.085,.159,'#bc8b5c',.31],
-    [.024,.005,-.111,.172,.109,.052,'#ad7e54',.44],
-    [.033,-.042,-.133,.143,.047,.035,'#c09562',.44],
-  ],
-  pick:[
-    [0,.122,.012,.076,.641,.082,'#8f653d',.06],
-    [-.014,.168,-.026,.029,.50,.014,'#bc8e59',.06],
-    [.013,-.191,.012,.105,.087,.105,'#544230',.06],
-    [-.016,.396,.022,.297,.091,.122,'#84948f',.06],
-    [-.156,.362,.02,.151,.084,.100,'#73847f',.28],
-    [-.229,.332,.015,.071,.063,.072,'#b5beb0',.52],
-    [.112,.385,.027,.124,.087,.107,'#6d7f7e',-.24],
-    [.181,.356,.021,.065,.071,.074,'#b5beb0',-.44],
-    [-.027,.365,-.042,.068,.103,.021,'#62736d',.06],
-    [-.039,.361,-.054,.024,.023,.013,'#c3aa73',.06],
-    [-.006,.280,.014,.097,.061,.103,'#4b4536',.06],
-    [-.021,.289,-.043,.042,.018,.012,'#998261',.06],
-  ],
-  axe:[
-    [0,.10,.01,.075,.58,.08,'#906138',.02],
-    [-.015,.10,-.04,.031,.49,.014,'#c49160',.02],
-    [-.089,.34,.021,.24,.18,.102,'#75877c',-.10],
-    [-.214,.37,.021,.055,.22,.115,'#aebbad',-.11],
-    [.021,.322,.028,.105,.09,.112,'#596b60',.02],
-  ],
-  sword:[
-    [0,.022,.01,.076,.27,.076,'#88613f',.01],
-    [0,.16,.01,.281,.062,.092,'#ba9b60',.01],
-    [0,.377,.013,.109,.395,.067,'#bdc9bc',.01],
-    [-.043,.377,-.016,.027,.39,.017,'#d3ded1',.01],
-    [0,.592,.015,.076,.075,.047,'#becbbf',.01],
-  ],
-  torch:[
-    [-.01,.112,.012,.088,.579,.088,'#8c5e37',.10],
-    [-.031,.09,-.032,.023,.48,.017,'#bb8a54',.10],
-    [-.021,.301,.012,.117,.123,.120,'#493d32',.10],
-    [-.027,.273,.012,.122,.036,.123,'#9d774f',.10],
-    [-.033,.350,.013,.137,.045,.128,'#6b5140',.10],
-  ]
+// First-person equipment. Every item is a real voxel grid held in a voxel fist, projected onto its
+// own canvas above the world, so it looks the same in every renderer and can never clip into a wall.
+// Grid axes: x thickness (the palm is +x), y up the handle, z away from the player. One unit is one voxel.
+const WALK_VIEW_LEAN=.50,WALK_FIST_TOP=3,WALK_FIST_BOTTOM=-2,WALK_VIEW_DEPTH=34;
+const walkViewInk={
+ w:'#a5733f',W:'#c4925a',d:'#7c522d',D:'#5d3c22',l:'#54402f',L:'#75593f',
+ k:'#54646b',s:'#839599',m:'#a6b6b8',h:'#ccd8d5',H:'#f0f6f0',
+ g:'#8d6a2e',G:'#c79b4b',Y:'#ecca7c',r:'#a8493b',c:'#3a2f28',e:'#ef7a2c'
 };
-const walkViewColors=new Map();
-let walkViewDrawAt=-Infinity,walkViewCtx=null,walkReducedMotion=null;
-function drawWalkViewModel(now){
- const surface=$('walkHeldTool'),k=player?.kit;
- if(!surface||surface.hidden||!k||k.tool==='inspect'||now-walkViewDrawAt<42)return;
- walkViewDrawAt=now;
- const w=surface.clientWidth,h=surface.clientHeight,dpr=Math.min(1.75,devicePixelRatio||1);
- if(!w||!h)return;
- if(surface.width!==Math.round(w*dpr)||surface.height!==Math.round(h*dpr)){surface.width=Math.round(w*dpr);surface.height=Math.round(h*dpr)}
- const ctx=walkViewCtx??=surface.getContext('2d');if(!ctx)return;
- ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,w,h);
- const reduced=(walkReducedMotion??=matchMedia('(prefers-reduced-motion: reduce)')).matches;
- const moving=player.moving&&!reduced,walk=player.walkDistance*6.8;
- const strike=reduced?0:Math.sin(Math.PI*clamp((now-(k.strikeAt??-1000))/245,0,1));
- const entry=reduced?0:1-clamp((now-(k.equipAt??-1000))/185,0,1);
- const sway=reduced?0:moving?Math.sin(walk)*.023:Math.sin(now*.0019)*.007;
- const angle=.18-strike*(k.tool==='torch'?.24:k.tool==='sword'?1.13:.9)+sway*.7,pitch=.19+strike*.33,yaw=-.30+sway*1.1;
- const c=Math.cos(angle),s=Math.sin(angle),cy=Math.cos(yaw),sy=Math.sin(yaw),cp=Math.cos(pitch),sp=Math.sin(pitch);
- const moveY=(moving?Math.cos(walk*2)*.014:0)-entry*.17+(reduced?0:clamp(player.vy*.003,-.018,.018));
- const local=(x,y,z)=>{
-  const X=x*c-y*s,Y=x*s+y*c,xx=X*cy+z*sy,zz=z*cy-X*sy;
-  return [xx,Y*cp-zz*sp,zz*cp+Y*sp]
+// Sprites read away from the player, left to right; x lists the voxel layers they fill.
+const walkViewSprites={
+ pick:[
+  {x:[-1,0],z:-7,top:15,rows:[
+   '....kssmmsk.....',
+   '..ksmhhhhhhmsk..',
+   '.ksmhmmmmmmhhmk.',
+   'ksmmsk.Wd.ksmhmk',
+   'kmsk...wd...kmhk',
+   'ksk....Wd....ksH',
+   'kk.....ww.....kH',
+   '.......Wd......k',
+   '.......wd.......',
+   '.......Wd.......',
+   '.......ww.......',
+   '.......Wd.......']},
+  {x:[-2,1],z:-2,top:14,rows:['.kssk.','.kmsk.','..lL..','..Ll..']},
+  {x:[-1,0],z:-1,top:-3,low:true,rows:['wd','Wd','lL','lD']},
+ ],
+ axe:[
+  {x:[-1,0],z:-3,top:17,rows:[
+   '..Wd....kH..',
+   '..wd..ksmhH.',
+   '.kWdsmmmmhhH',
+   'ksWdmmsmmmhH',
+   'kmwdmsmmmmhH',
+   '.kwdksmmmmhH',
+   '..Wd.kssmmhH',
+   '..wd...ksmhH',
+   '..Wd....kshH',
+   '..ww......kH',
+   '..Wd........',
+   '..wd........',
+   '..Wd........',
+   '..ww........']},
+  {x:[-2,1],z:-2,top:15,rows:['.kss.','.smm.','.smm.','.kss.','.Ll..']},
+  {x:[-1,0],z:-1,top:-3,low:true,rows:['wd','Wd','lL','lD']},
+ ],
+ sword:[
+  {x:[-1,0],z:-2,top:22,rows:[
+   '.hH.','.hH.','smhH','smhH','smhH','smhH','smhH','smhH','smhH','smhH','smhH','smhH','smhH','smhH','smhH','smhH']},
+  {x:[-1,0],z:-5,top:6,rows:['.gGYYYYGg.','gGGGrrGGGg','.gg.lL.gg.']},
+  {x:[-2,1],z:-3,top:6,rows:['.gGGg.','.gGGg.']},
+  {x:[-1,0],z:-1,top:-3,low:true,rows:['lL','Ll','GY','gG']},
+  {x:[-2,1],z:-1,top:-5,low:true,rows:['Gg']},
+ ],
+ torch:[
+  {x:[-1,0],z:-1,top:11,rows:['cc','cc','Wd','wd','Wd','ww','Wd','wd']},
+  {x:[-2,1],z:-1,top:11,rows:['cl','lc','gD']},
+  {x:[-1,0],z:-2,top:11,rows:['l..c','c..l','D..g']},
+  {x:[-1,0],z:-1,top:-3,low:true,rows:['Wd','wd','dD']},
+ ],
+ inspect:[]
+};
+const walkViewRGB=c=>[parseInt(c.slice(1,3),16),parseInt(c.slice(3,5),16),parseInt(c.slice(5,7),16)];
+function walkViewTone(c,v){return '#'+walkViewRGB(c).map(n=>Math.round(clamp(n*v,0,255)).toString(16).padStart(2,'0')).join('')}
+// Keep only exposed faces. The handle is cut flush with the fist, which is what lets hand and tool sort exactly.
+function walkViewMesh(cells,lean=0,cut=null,long=1){
+ const index=new Map(),points=[],mesh={points:null,faces:[],colors:[],lean,long},co=Math.cos(lean),si=Math.sin(lean),ink=new Map();
+ const edge=cut===null?null:(cut===WALK_FIST_TOP?Math.min:Math.max)(...[...cells.values()].map(q=>cut===WALK_FIST_TOP?q.y:q.y+1));
+ const vertex=(x,y,z)=>{
+  const key=x+','+y+','+z;if(index.has(key))return index.get(key);
+  const Y=y===edge?(cut+z*si)/co:y,n=points.length/3;
+  points.push(x,Y*co-z*si,z*long*co+Y*si);index.set(key,n);return n
  };
- const phone=touchGame(),cx=w*(phone?.55:.53),floor=h*(phone?.80:.78),focal=w*(phone?1.00:1.11);
- const polys=[],light=worldLighting().day;
- // Authored fire blocks remain legible even where the arm is lit only by the torch.
- if(k.tool==='torch'&&!reduced){
-  const glow=ctx.createRadialGradient(w*.44,h*.37,0,w*.44,h*.37,w*.23);
-  glow.addColorStop(0,'rgba(255,159,51,'+(.17+.018*Math.sin(now*.012))+')');glow.addColorStop(1,'rgba(255,139,29,0)');
-  ctx.fillStyle=glow;ctx.fillRect(0,0,w,h);
-  for(let i=0;i<3;i++){const t=(now*.0012+i*.37)%1,x=w*(.431+Math.sin(i+now*.003)*.025*t),y=h*(.34-t*.23);ctx.fillStyle='rgba(255,180,81,'+((1-t)*.74)+')';ctx.fillRect(x,y,2+i*.45,2+i*.45)}
+ for(const {x,y,z,c,emit} of cells.values())for(const [normal,quad] of faces){
+  if(cells.has((x+normal[0])+','+(y+normal[1])+','+(z+normal[2])))continue;
+  const axis=normal.findIndex(Boolean),sign=normal[axis],key=c+(emit?'*':'');
+  if(!ink.has(key)){ink.set(key,mesh.colors.length);mesh.colors.push({rgb:walkViewRGB(c),emit:!!emit})}
+  mesh.faces.push({v:quad.map(q=>vertex(x+q[0],y+q[1],z+q[2])),axis,sign,dir:axis*2+(sign>0?1:0),plane:[x,y,z][axis]+(sign>0?1:0),
+   x:x+.5,y:y+.5,z:z+.5,c:ink.get(key)});
  }
- const embers=k.tool==='torch'?[
-  [-.044,.409,-.004,.122,.137,.114,'#e98038',.11,1],
-  [-.063,.482,.021,.079,.111,.071,'#ffb950',.19,1],
-  [-.051,.555,-.001,.039,.070+(!reduced?Math.sin(now*.014)*.016:0),.043,'#ffd881',.25,1],
-  [-.021,.401,-.056,.058,.078,.044,'#f4a447',.07,1],
-  [-.036,.448,-.066,.032,.069,.033,'#ffe5a6',.11,1]
- ]:[];
- for(const [x,y,z,W,H,D,material,roll,emit=0] of [...walkViewBlocks.hand,...walkViewBlocks[k.tool],...embers]){
-  const rc=Math.cos(roll),rs=Math.sin(roll);
-  const base=walkViewColors.get(material)||color(material).map(v=>Math.round(v*255));
-  if(!walkViewColors.has(material))walkViewColors.set(material,base);
-  for(const [normal,quad] of faces){
-   const n=local(normal[0]*rc-normal[1]*rs,normal[0]*rs+normal[1]*rc,normal[2]);
-   if(n[2]>.12)continue;
-   const q=quad.map(([a,b,d])=>{
-    const X=(a-.5)*W,Y=(b-.5)*H;
-    const v=local(x+X*rc-Y*rs,y+X*rs+Y*rc,z+(d-.5)*D),depth=v[2]+1.31;
-    return [cx+(v[0]+sway)*focal/depth,floor-(v[1]+moveY)*focal/depth,depth]
-   });
-   const area=q.reduce((sum,p,i)=>sum+p[0]*q[(i+1)%4][1]-p[1]*q[(i+1)%4][0],0);
-   if(area<.14)continue;
-   const shade=emit?.98:(.51+.49*light)*(.65+.34*Math.max(0,n[1]*.69-n[0]*.50-n[2]*.53))+(k.tool==='torch'?.12*(1-light):0);
-   polys.push({q,z:q.reduce((v,r)=>v+r[2]*.25,0),rgb:base.map(v=>Math.round(Math.min(255,v*shade)))})
+ mesh.points=new Float32Array(points);mesh.px=new Float32Array(points.length/3*2);return mesh
+}
+const walkViewPut=(cells,x,y,z,c,emit)=>cells.set(x+','+y+','+z,{x,y,z,c,emit});
+function walkToolMesh(tool,low){
+ const cells=new Map();
+ for(const s of walkViewSprites[tool])if(!!s.low===low)s.rows.forEach((row,j)=>[...row].forEach((q,i)=>{
+  if(q!=='.')for(const x of s.x)walkViewPut(cells,x,s.top-j,s.z+i,walkViewInk[q])
+ }));
+ return cells
+}
+// Ten flame shapes on the same grid: a wide yellow heart, licking orange sides and a thin red tip.
+function walkFlameCells(cells,f){
+ for(let x=-2;x<2;x++)for(let z=-2;z<2;z++){
+  const core=(x===-1||x===0)&&(z===-1||z===0),corner=(x===-2||x===1)&&(z===-2||z===1);
+  const wave=Math.sin(f*Math.PI/5+x*2.1+z*1.3)+.6*Math.sin(f*Math.PI*2/5+x*1.1-z*2.4),tall=corner?0:core?4.6+wave*1.15:2+wave*.85;
+  for(let j=0;j<Math.round(tall);j++){
+   const t=j/Math.max(3.4,tall);
+   walkViewPut(cells,x,12+j,z,core?(t<.45?'#fff3bd':t<.72?'#ffd767':'#ff9c34'):t<.22?'#ffe07a':t<.5?'#ffb13e':'#f27a24',true)
   }
  }
- for(const {q,rgb} of polys.sort((a,b)=>b.z-a.z)){
-  ctx.beginPath();q.forEach((p,i)=>i?ctx.lineTo(p[0],p[1]):ctx.moveTo(p[0],p[1]));ctx.closePath();
-  ctx.fillStyle='rgb('+rgb.join(',')+')';ctx.fill();
-  ctx.strokeStyle=ctx.fillStyle;ctx.lineWidth=.64;ctx.stroke()
+ return cells
+}
+function walkHandCells(skin){
+ const cells=new Map(),tone=v=>walkViewTone(skin,v),grain=(x,y,z)=>[1,.975,1,.955,1.015,.985,1][((x*5+y*3+z*11)%7+7)%7];
+ // Four fingers close over the front of the handle; the thumb crosses on the near side.
+ for(let x=-2;x<2;x++)for(let y=-2;y<3;y++)for(let z=-2;z<2;z++){
+  const finger=x===-2||z===1,row=y+2;
+  walkViewPut(cells,x,y,z,tone(finger?[.80,.97,.82,1.02,1.04][row]*(x===-2&&z===-2?.78:1):.98*grain(x,y,z)))
+ }
+ for(let z=-3;z<1;z++)walkViewPut(cells,-3,z<-1?1:2,z,tone(z===0?1.12:z<-1?.97:1.06));
+ walkViewPut(cells,-3,2,-2,tone(1.04));
+ for(let z=-6;z<-2;z++)for(let x=-2;x<2;x++)for(let y=-2;y<2;y++)walkViewPut(cells,x,y,z,tone(.98*grain(x,y,z)));
+ return cells
+}
+// The sleeve is its own piece, hinged at the wrist and always pointing back to an elbow off screen.
+function walkSleeveCells(shirt){
+ const cells=new Map();
+ // Sleeve voxels are two units long: the arm needs no finer grain, and half the faces draw twice as fast.
+ for(let z=-13;z<0;z++)for(let x=-3;x<2;x++)for(let y=-2;y<3;y++)if(x===-3||x===1||y===-2||y===2||z===-1)
+  walkViewPut(cells,x,y,z,z>-3?walkViewTone('#72553d',z===-1?1.12:.88):walkViewTone(shirt,[1,.97,1.015,.985,.96][((x*3+y*7+z*4)%5+5)%5]*(z===-3||(z&3)===1?.93:1)));
+ return cells
+}
+const walkViewMeshes=new Map();
+function walkViewMeshFor(key,build){let m=walkViewMeshes.get(key);if(!m)walkViewMeshes.set(key,m=build());return m}
+function walkViewParts(tool,flame){
+ const top=tool==='inspect'?null:walkViewMeshFor(tool+(tool==='torch'?flame:''),()=>{
+  const cells=walkToolMesh(tool,false);return walkViewMesh(tool==='torch'?walkFlameCells(cells,flame):cells,WALK_VIEW_LEAN,WALK_FIST_TOP)
+ });
+ return {top,low:top&&walkViewMeshFor(tool+':low',()=>walkViewMesh(walkToolMesh(tool,true),WALK_VIEW_LEAN,WALK_FIST_BOTTOM)),
+  hand:walkViewMeshFor('hand',()=>walkViewMesh(walkHandCells(actorSkins[1]))),sleeve:walkViewMeshFor('sleeve',()=>walkViewMesh(walkSleeveCells('#b7a27d'),0,null,2))}
+}
+// Grid-to-camera rotation: turn about the handle, then pitch, then roll. Positive pitch tips the tool forward.
+function walkViewMatrix(yaw,pitch,roll){
+ const a=Math.cos(yaw),b=Math.sin(yaw),c=Math.cos(pitch),d=Math.sin(pitch),e=Math.cos(roll),f=Math.sin(roll);
+ const r0=[a,0,-b],r1=[-d*b,c,-d*a],r2=[c*b,d,c*a];
+ return [r0.map((v,i)=>e*v-f*r1[i]),r1.map((v,i)=>f*r0[i]+e*v),r2]
+}
+// Painter's order is exact inside one grid: an occluder is never farther from the eye on any axis.
+function walkViewPaint(mesh,m,at,eye,view,emitPolygon){
+ const {points,px,faces:list}=mesh,co=Math.cos(mesh.lean),si=Math.sin(mesh.lean),E=[eye[0],eye[1]*co+eye[2]*si,(eye[2]*co-eye[1]*si)/mesh.long];
+ for(let i=0,j=0;i<points.length;i+=3,j+=2){
+  const x=points[i],y=points[i+1],z=points[i+2],depth=Math.max(3,at[2]+m[2][0]*x+m[2][1]*y+m[2][2]*z),k=view.scale*WALK_VIEW_DEPTH/depth;
+  px[j]=view.x+(at[0]+m[0][0]*x+m[0][1]*y+m[0][2]*z)*k;px[j+1]=view.y-(at[1]+m[1][0]*x+m[1][1]*y+m[1][2]*z)*k
+ }
+ const seen=[];
+ for(const q of list)if((E[q.axis]-q.plane)*q.sign>0){q.far=Math.abs(q.x-E[0])+Math.abs(q.y-E[1])+Math.abs(q.z-E[2]);seen.push(q)}
+ seen.sort((a,b)=>b.far-a.far);
+ for(const q of seen)emitPolygon(q,mesh)
+}
+function walkViewOrder(parts,eye){
+ const {top,low,hand}=parts;
+ return (eye[1]>WALK_FIST_TOP?[low,hand,top]:eye[1]<WALK_FIST_BOTTOM?[top,hand,low]:[low,top,hand]).filter(Boolean)
+}
+const walkViewEye=(m,at)=>[0,1,2].map(i=>-(m[0][i]*at[0]+m[1][i]*at[1]+m[2][i]*at[2]));
+// Aim the sleeve from the elbow to the wrist, sharing the hand's roll.
+const WALK_VIEW_ELBOW=[25,-27,10];
+function walkSleevePose(m,at){
+ const unit=v=>{const n=Math.hypot(...v);return v.map(q=>q/n)},wrist=[0,1,2].map(i=>at[i]-4.2*m[i][2]),z=unit(wrist.map((v,i)=>v-WALK_VIEW_ELBOW[i]));
+ const side=m.map(r=>r[0]),along=side[0]*z[0]+side[1]*z[1]+side[2]*z[2],x=unit(side.map((v,i)=>v-along*z[i])),y=cross(z,x),turn=[0,1,2].map(i=>[x[i],y[i],z[i]]);
+ return {m:turn,at:wrist.map((v,i)=>v+.5*turn[i][0]-.5*turn[i][1])}
+}
+// Light from over the player's left shoulder: bright tops, mid sides, dark backs, whatever way the swing turns.
+function walkViewShade(mesh,m){
+ const co=Math.cos(mesh.lean),si=Math.sin(mesh.lean),axes=[[1,0,0],[0,co,si],[0,-si,co]],shade=[];
+ for(const a of axes){
+  const n=m.map(r=>r[0]*a[0]+r[1]*a[1]+r[2]*a[2]),lit=n[1]*.80-n[0]*.40-n[2]*.28;
+  shade.push(...[-lit,lit].map(v=>.69+(v>0?.38:.24)*v))
+ }
+ return shade
+}
+// Hotbar pictures are the held models themselves, so the slot always matches the hand.
+function walkToolIcon(tool){
+ const cells=new Map([...walkToolMesh(tool,false),...walkToolMesh(tool,true)]);
+ const grip={pick:'Wd',axe:'wd',torch:'wd'}[tool];
+ if(grip)for(let y=WALK_FIST_BOTTOM;y<4;y++)for(const x of [-1,0])for(const z of [-1,0])if(!cells.has(x+','+y+','+z))walkViewPut(cells,x,y,z,walkViewInk[grip[z+1]]);
+ if(tool==='sword')for(let y=-2;y<4;y++)for(const x of [-1,0])for(const z of [-1,0])walkViewPut(cells,x,y,z,walkViewInk[(y+z)%2?'l':'L']);
+ if(tool==='torch')walkFlameCells(cells,3);
+ const mesh=walkViewMesh(cells),m=walkViewMatrix(-1.08,.22,-.72),at=[0,0,90],shade=walkViewShade(mesh,m),paths=[];
+ let box=[1e9,1e9,-1e9,-1e9];
+ walkViewPaint(mesh,m,at,walkViewEye(m,at),{x:0,y:0,scale:1},(q,{px,colors})=>{
+  const ink=colors[q.c],fill=walkViewTone('#'+ink.rgb.map(n=>n.toString(16).padStart(2,'0')).join(''),ink.emit?1:shade[q.dir]*1.12);
+  const p=q.v.map(i=>{const x=px[i*2],y=px[i*2+1];box=[Math.min(box[0],x),Math.min(box[1],y),Math.max(box[2],x),Math.max(box[3],y)];return x.toFixed(2)+' '+y.toFixed(2)});
+  paths.push('<path d="M'+p.join('L')+'Z" fill="'+fill+'" stroke="'+fill+'"/>')
+ });
+ const size=Math.max(box[2]-box[0],box[3]-box[1])+.8;
+ return '<svg class="walk-tool-art" aria-hidden="true" viewBox="'+[(box[0]+box[2]-size)/2,(box[1]+box[3]-size)/2,size,size].map(v=>v.toFixed(2)).join(' ')+'">'+paths.join('')+'</svg>'
+}
+for(const tool of ['pick','torch','axe','sword'])walkKitIcons[tool]=walkToolIcon(tool);
+
+// Where the fist rests. The same pose is used everywhere; only its size and anchor follow the screen.
+function walkViewLayout(w,h,touch){
+ if(touch&&h>w){
+  const stick=clamp(Math.min(w*.27,h*.25),88,124),bar=h-150-stick;
+  return {scale:Math.min(w*.0235,(bar-h*.40)*.052),gx:w*.85,gy:bar-clamp((h-640)*.06,-2,12),turn:-.20,roll:-.13,reach:.45}
+ }
+ if(h<=480)return {scale:h*.0245,gx:w*.845,gy:h*.80};
+ return {scale:Math.min(h*.0235,w*.0178),gx:w*.80,gy:h*.80}
+}
+// Resting hold, per item: yaw, pitch, roll, then a small shift in voxels.
+const walkViewRest={
+ pick:[.92,-.20,.02,0,0,0],axe:[.88,-.20,.02,0,0,0],sword:[1.06,-.16,.10,0,-1,0],torch:[.62,-.40,-.02,0,-.5,0],inspect:[.55,-.50,.10,1,1,-2]
+};
+// Swings are time-based poses: [when, x, y, z, pitch, yaw, roll]. The hand travels as well as turns, as if from the elbow.
+const walkViewSwings={
+ pick:[[0,0,0,0,0,0,0],[.25,1.2,2.4,-3,-.42,0,-.05],[.50,-1.6,-2.2,6,.98,.05,.12],[.60,-1.3,-1.4,5,.80,.05,.10],[1,0,0,0,0,0,0]],
+ axe:[[0,0,0,0,0,0,0],[.28,2.6,2.2,-2,-.22,-.20,-.46],[.52,-2.2,-3.2,6,.62,.30,.62],[.62,-1.9,-2.6,5.2,.52,.26,.55],[1,0,0,0,0,0,0]],
+ sword:[[0,0,0,0,0,0,0],[.20,3.2,1.2,-1,-.10,-.30,-.42],[.48,-4.0,-4.2,3,.66,.06,1.02],[.60,-3.4,-8.5,1,.66,.02,.95],[.76,2.5,-9.5,-1,.34,0,.10],[1,0,0,0,0,0,0]],
+ torch:[[0,0,0,0,0,0,0],[.42,-1.2,-.4,7,.40,0,.04],[1,0,0,0,0,0,0]],
+ inspect:[[0,0,0,0,0,0,0],[.42,-1.5,1.2,7,.10,0,.1],[1,0,0,0,0,0,0]]
+};
+// Blades pass low on the way across and come back low, so the aim point always stays clear.
+const walkViewArc={pick:[.6,.10],axe:[3.4,.24],sword:[5.4,.46],torch:[0,0],inspect:[0,0]};
+const WALK_STRIKE_MS={pick:380,axe:450,sword:340,torch:280,inspect:260};
+function walkStrikeProgress(now,k=player?.kit){return k&&Number.isFinite(k.strikeAt)?clamp((now-k.strikeAt)/(k.strikeMs||WALK_STRIKE_MS[k.tool]||300),0,1):1}
+// A fresh blow waits for the current one to land, so held mining never snaps back to the start.
+function walkStrike(ms=0){
+ const k=player?.kit,now=performance.now();if(!k||walkStrikeProgress(now,k)<1)return;
+ k.strikeAt=now;k.strikeMs=ms||WALK_STRIKE_MS[k.tool]
+}
+// Third-person arm and wrist angles for the same blow.
+function walkActorSwing(k){
+ const t=walkStrikeProgress(performance.now(),k);if(t>=1)return {arm:0,wrist:0};
+ if(k.tool==='torch'||k.tool==='inspect')return {arm:-.5*Math.sin(Math.PI*t),wrist:.35*Math.sin(Math.PI*t)};
+ const lift=k.tool==='sword'?-1.45:-1.85,f=x=>x*x*(3-2*x),up=t<.28?f(t/.28):t<.5?1-f((t-.28)/.22):0,hit=t<.28?0:t<.5?f((t-.28)/.22):1-f((t-.5)/.5);
+ return {arm:lift*up-.12*hit,wrist:-.35*up+.85*hit}
+}
+function walkSwingPose(tool,t){
+ const keys=walkViewSwings[tool];if(t<=0||t>=1)return [0,0,0,0,0,0];
+ const i=keys.findIndex(q=>q[0]>=t),a=keys[i-1],b=keys[i],f=(t-a[0])/(b[0]-a[0]),s=i===2?f*f*(1.6-.6*f):f*f*(3-2*f);
+ const arc=i===2?Math.sin(Math.PI*f):i===4&&tool==='axe'?.8*Math.sin(Math.PI*f):0;
+ return a.slice(1).map((v,j)=>v+(b[j+1]-v)*s+(j===1?-arc*walkViewArc[tool][0]:j===3?arc*walkViewArc[tool][1]:0))
+}
+let walkViewCtx=null,walkReducedMotion=null,walkViewKey='',walkViewBox='';
+const walkView={at:0,walked:0,bob:0,lagAz:0,lagEl:0,air:0,fall:0,landAt:-1e9,land:0,light:null,lightAt:-1e9};
+// The same sky, weather, realm and lamps that light the ground tint the item.
+function walkViewLight(){
+ const l=worldLighting(),realm=R(),day=l.day,dusk=realm==='Overworld'?clamp((l.sky[0]-(.026+.404*day))/.18,0,1)*clamp(day*3,.35,1):0;
+ const base=realm==='Nether'?[.86,.47,.38]:realm==='End'?[.56,.47,.74]:
+  [.25+.75*day,.30+.70*day,.42+.57*day].map((v,i)=>v*[1+.12*dusk,1-.03*dusk,1-.16*dusk][i]*(weatherType()==='Rain'?.90:1));
+ let lamp=0;
+ for(const q of activeLights())if(!q.held){const d=Math.hypot(q.x-player.x,q.y-player.y-1.2,q.z-player.z);if(d<7)lamp+=q.power*(1-d/7)**2}
+ lamp=(1-Math.exp(-lamp*.8))*(1-.8*day);
+ return base.map((v,i)=>Math.min(1.12,v+lamp*[.64,.47,.28][i]))
+}
+function drawWalkViewModel(now,still=false){
+ const surface=$('walkHeldTool'),k=player?.kit,st=walkView;
+ if(!surface||surface.hidden||!k)return;
+ const w=innerWidth,h=innerHeight,dpr=Math.min(2,devicePixelRatio||1),lay=walkViewLayout(w,h,touchGame());
+ const reduced=(walkReducedMotion??=matchMedia('(prefers-reduced-motion: reduce)')).matches;
+ // Smoothed hand state, independent of the display's refresh rate.
+ const dt=clamp((now-st.at)/1000,0,.1),ease=rate=>1-Math.exp(-dt*rate),fresh=now-st.at>400||now<st.at;st.at=now;
+ const pace=dt>0?(player.walkDistance-st.walked)/dt:0;st.walked=player.walkDistance;
+ st.bob+=((player.moving?clamp(pace/3.6,0,1.75):0)-st.bob)*ease(9);
+ if(fresh||Math.abs(az-st.lagAz)>1.2)st.lagAz=az;if(fresh||Math.abs(el-st.lagEl)>1.2)st.lagEl=el;
+ st.lagAz+=(az-st.lagAz)*ease(13);st.lagEl+=(el-st.lagEl)*ease(13);
+ const flying=player.jump>.02;
+ if(flying)st.fall=Math.min(0,player.vy);else if(st.fall<-1){st.land=clamp(-st.fall*.34,0,2.4);st.landAt=now;st.fall=0}
+ st.air+=((flying?clamp(player.vy*-.22,-1.1,1.3):0)-st.air)*ease(12);
+ if(now-st.lightAt>180||fresh){st.lightAt=now;st.tint=walkViewLight();if(fresh||!st.light)st.light=st.tint.slice()}
+ st.light=st.light.map((v,i)=>Math.abs(st.tint[i]-v)<.004?st.tint[i]:v+(st.tint[i]-v)*ease(6));
+ // Switching lowers the old item, then raises the new one.
+ const since=now-(k.equipAt??-1e9),swap=!reduced&&k.equipFrom&&since<110,tool=swap?k.equipFrom:k.tool;
+ const stow=reduced||since>=300?0:swap?(since/110)**2:(1-(since-(k.equipFrom?110:0))/190)**2*(since<(k.equipFrom?300:190)?1:0);
+ const t=swap?1:walkStrikeProgress(now,k),blow=walkSwingPose(tool,t).map(v=>v*(reduced?.16:1)),rest=walkViewRest[tool];
+ const stride=player.walkDistance*2.35,breath=reduced?0:Math.sin(now*.0017),lag=reduced?[0,0]:[clamp(az-st.lagAz,-.22,.22),clamp(el-st.lagEl,-.2,.2)],bob=reduced?0:st.bob;
+ const land=reduced?0:st.land*Math.sin(Math.PI*clamp((now-st.landAt)/270,0,1));
+ const pose=[
+  rest[3]+blow[0]*(blow[0]<0?lay.reach??1:1)+Math.sin(stride)*.62*bob+lag[0]*5,
+  rest[4]+blow[1]-Math.abs(Math.cos(stride))*.62*bob+breath*.12+(reduced?0:st.air)-land-stow*17-lag[1]*-4,
+  rest[5]+blow[2],
+  rest[0]+(lay.turn||0)+blow[4]+lag[0]*.35,
+  rest[1]+blow[3]+Math.sin(stride*2)*.018*bob+breath*.008+stow*.35+lag[1]*.25,
+  rest[2]+(lay.roll||0)+blow[5]+Math.sin(stride)*.022*bob
+ ].map((v,i)=>i<3?Math.round(v*50)/50:Math.round(v*500)/500);
+ const burning=tool==='torch',flame=burning&&!reduced?Math.floor(now/85)%10:3,sparkStep=burning&&!reduced?Math.floor(now/33):0;
+ const tint=st.light.map(v=>Math.round(v*80)/80),key=[w,h,dpr,tool,flame,sparkStep,tint,pose].join('|');
+ if(key===walkViewKey&&!still)return;
+ walkViewKey=key;
+ // The canvas only covers the corner that the hand and its swing can reach.
+ const left=Math.floor(Math.max(0,lay.gx-lay.scale*(w<h?21:24))),top=Math.floor(Math.max(0,lay.gy-lay.scale*27)),W=w-left,H=h-top,box=[left,top,W,H].join();
+ if(walkViewBox!==box){walkViewBox=box;Object.assign(surface.style,{left:left+'px',top:top+'px',width:W+'px',height:H+'px'})}
+ if(surface.width!==Math.round(W*dpr)||surface.height!==Math.round(H*dpr)){surface.width=Math.round(W*dpr);surface.height=Math.round(H*dpr)}
+ const ctx=walkViewCtx??=surface.getContext('2d');if(!ctx)return;
+ ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,W,H);
+ const X=10,Y=-9,view={scale:lay.scale,x:lay.gx-left-X*lay.scale,y:lay.gy-top+Y*lay.scale};
+ const m=walkViewMatrix(pose[3],pose[4],pose[5]),at=[X+pose[0],Y+pose[1],WALK_VIEW_DEPTH+pose[2]],eye=walkViewEye(m,at),parts=walkViewParts(tool,flame);
+ const fire=[0,14*Math.cos(WALK_VIEW_LEAN),14*Math.sin(WALK_VIEW_LEAN)],dark=1-.6*(R()==='Overworld'?worldLighting().day:0),glow=burning?.96+(reduced?0:.05*Math.sin(now*.0093)+.035*Math.sin(now*.0217)):0;
+ const screen=q=>{const z=at[2]+m[2][0]*q[0]+m[2][1]*q[1]+m[2][2]*q[2],f=view.scale*WALK_VIEW_DEPTH/z;return [view.x+(at[0]+m[0][0]*q[0]+m[0][1]*q[1]+m[0][2]*q[2])*f,view.y-(at[1]+m[1][0]*q[0]+m[1][1]*q[1]+m[1][2]*q[2])*f,f]};
+ if(burning){
+  const [x,y,f]=screen(fire),r=f*6.2,halo=ctx.createRadialGradient(x,y,f,x,y,r),strength=.34*dark*glow;
+  halo.addColorStop(0,'rgba(255,186,84,'+strength.toFixed(3)+')');halo.addColorStop(.45,'rgba(255,150,52,'+(strength*.42).toFixed(3)+')');halo.addColorStop(1,'rgba(255,130,30,0)');
+  ctx.fillStyle=halo;ctx.fillRect(x-r,y-r,r*2,r*2)
+ }
+ let pen='',open=false;
+ const flush=()=>{if(open)ctx.fill();open=false};
+ const arm=walkSleevePose(m,at),armEye=walkViewEye(arm.m,arm.at),layers=walkViewOrder(parts,eye).map(mesh=>({mesh,m,at,eye})),sleeve={mesh:parts.sleeve,eye:armEye,...arm};
+ if(armEye[2]<0)layers.push(sleeve);else layers.unshift(sleeve);
+ for(const {mesh,m,at,eye} of layers){
+  const shade=walkViewShade(mesh,m),inks=new Map(),cuff=mesh===parts.sleeve?10:0;
+  walkViewPaint(mesh,m,at,eye,view,(q,{px,points,colors})=>{
+   const ink=colors[q.c];let warm=0;
+   if(glow&&!ink.emit){const a=q.v[0]*3,b=q.v[2]*3,d=Math.hypot((points[a]+points[b])/2-fire[0],(points[a+1]+points[b+1])/2-fire[1],(points[a+2]+points[b+2])/2-cuff*.5-fire[2]);warm=Math.round(dark*12*glow*Math.max(0,1-d/27))}
+   const slot=q.c*1000+q.dir*100+warm;let fill=inks.get(slot);
+   if(!fill)inks.set(slot,fill=ink.emit?'rgb('+ink.rgb.map(v=>Math.round(v*(q.dir===3?1:.97)))+')':
+    'rgb('+ink.rgb.map((v,i)=>Math.round(Math.min(255,v*shade[q.dir]*Math.max(tint[i],Math.min(1.18,tint[i]*.75+warm/12*[1.10,.78,.46][i]))))).join()+')');
+   if(fill!==pen){flush();pen=ctx.fillStyle=fill}
+   if(!open){ctx.beginPath();open=true}
+   // Grow each face by a third of a pixel so neighbouring voxels never show a seam.
+   const v=q.v,cx=(px[v[0]*2]+px[v[2]*2])/2,cy=(px[v[0]*2+1]+px[v[2]*2+1])/2;
+   for(let i=0;i<4;i++){const x=px[v[i]*2],y=px[v[i]*2+1],o=.35/Math.max(1,Math.hypot(x-cx,y-cy)),X=x+(x-cx)*o,Y=y+(y-cy)*o;i?ctx.lineTo(X,Y):ctx.moveTo(X,Y)}
+   ctx.closePath()
+  });
+  flush();pen=''
+ }
+ if(burning&&!reduced)for(let i=0;i<5;i++){
+  // Two grey puffs and three embers climb from the flame tip.
+  const smoke=i>2,life=(now*(smoke?.00052:.00085)+i*.37)%1,[x,y,f]=screen([fire[0],fire[1]+3+life*(smoke?6:5),fire[2]+1]),size=f*(smoke?.55+life*.6:.42-life*.2);
+  const drift=Math.sin(i*2.4+now*.0021)*f*(.5+life*1.1);
+  ctx.fillStyle=smoke?'rgba('+[96,90,84].map((v,j)=>Math.round(v*Math.max(.4,tint[j]))).join()+','+(.34*(1-life)).toFixed(2)+')':'rgba(255,'+Math.round(206-90*life)+',88,'+(1-life).toFixed(2)+')';
+  ctx.fillRect(x+drift-size/2,y-size/2,size,size)
  }
 }
 
