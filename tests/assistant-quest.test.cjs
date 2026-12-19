@@ -287,12 +287,12 @@ test('Delegation copy follows the appointed role on desktop and touch',async t=>
   await hall();
   await act(p.getByRole('button',{name:'Appoint an Adviser',exact:true}));
   await p.getByText('Appoint a villager to help with everyday work.',{exact:false}).waitFor();
-  assert.match(await p.locator('.gov-metrics').innerText(),/Available policies enabled\s+0 of 5/);
+  assert.match(await p.locator('.gov-metrics').innerText(),/Available policies enabled\s+0 of 7/);
   await act(p.getByRole('button',{name:'Appoint',exact:true}));
   const id=await p.evaluate(()=>electedMayor()?.id);
   assert(Number.isFinite(id));
   await act(p.getByRole('button',{name:'Close window',exact:true}));
-  for(const [rank,role,available,second] of [[1,'Adviser',5,false],[2,'Deputy Mayor',5,false],[3,'Deputy Mayor',5,false],[3,'Deputy Mayor',16,true],[4,'Capital Mayor',16,false]]){
+  for(const [rank,role,available,second] of [[1,'Adviser',7,false],[2,'Deputy Mayor',7,false],[3,'Deputy Mayor',7,false],[3,'Deputy Mayor',16,true],[4,'Capital Mayor',16,false]]){
    await p.evaluate(([rank,second])=>{
     kingdomState().rank=rank;
     const remote=regionalWorld().factions[0];remote.status=second?'annexed':'neutral';remote.loyalty=100;
@@ -309,7 +309,7 @@ test('Delegation copy follows the appointed role on desktop and touch',async t=>
    assert(text.includes('You lead the settlement.'));
    assert(text.includes('your '+role.toLowerCase()+' handles'));
    assert.doesNotMatch(text,/Mayor authority|Village mayor|Your mayor manages|of 23/i);
-   assert.match(text,new RegExp('Available policies enabled\\s+5 of '+available));
+   assert.match(text,new RegExp('Available policies enabled\\s+6 of '+available));
    assert.equal(await p.getByRole('button',{name:'Local steward',exact:true}).count(),available===16?1:0);
    await act(p.getByRole('button',{name:'Policies',exact:true}));
    await p.getByText('Choose which tasks your '+role.toLowerCase()+' may handle.',{exact:false}).waitFor();
