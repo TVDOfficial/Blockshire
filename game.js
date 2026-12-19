@@ -11895,32 +11895,71 @@ function hideWeatherOverlay(){
  // Free the pixel backing on inactive scenes instead of retaining a screen-size transparent surface.
  weatherCanvas.width=weatherCanvas.height=1;
 }
-// Clouds are keyed to world coordinates, never viewport percentages.
+// Project small, layered 3D voxel clouds at altitude into the existing atmosphere
+// canvas. They never add to terrain draw calls, lights, or shadow casters.
+const CLOUD_PUFFS=[
+ [0,0,0,1,.72,.49],[-.46,.05,.04,.42,.53,.40],[.46,.13,-.02,.43,.55,.44],
+ [-.17,.48,-.04,.53,.58,.49],[.20,.38,.09,.46,.49,.49],
+ [-.41,.28,.025,.35,.37,.38],[.59,.015,.025,.28,.25,.30],[.10,.70,-.10,.31,.36,.34]
+];
+const CLOUD_SIMPLE=[0,1,2,3,4],CLOUD_DETAIL=[0,1,2,3,4,5,6,7];
+const CLOUD_DAY_PALETTE=[[246,246,235],[217,230,238],[187,203,222],[163,184,207]];
+const CLOUD_NIGHT_PALETTE=[[156,173,201],[123,142,173],[101,122,154],[89,110,146]];
 function worldClouds(w,h,t,cap){
- const zoom=weatherEase(20,32,distance);
+ const zoom=weatherEase(20,30,distance);
  if(player||!zoom||!cap)return [];
- const project=projectionOverlay(w,h),step=32,wind=t*.28;
- const gx=Math.floor((target[0]-wind)/step),gz=Math.floor(target[2]/step),clouds=[];
+ const project=projectionOverlay(w,h),eye=eyePosition(),step=32,wind=t*.28;
+ const gx=Math.floor((target[0]-wind)/step),gz=Math.floor(target[2]/step),near=[];
  for(let i=gx-2;i<=gx+2;i++)for(let j=gz-2;j<=gz+2;j++){
-  if(hash(i,j,861)<.28)continue;
-  const x=i*step+hash(i,j,862)*step+wind,z=j*step+hash(i,j,863)*step;
-  const y=12+hash(i,j,864)*6,size=5+hash(i,j,865)*8;
-  const p=project([x,y,z]);
-  if(!p||p[2]<17||p[2]>115)continue;
-  const scale=h/(2*Math.tan(.73/2)*p[2]),r=size*scale;
-  if(p[0]+r<0||p[0]-r>w||p[1]+r*.28<0||p[1]-r*.28>h)continue;
-  const fade=zoom*weatherEase(17,32,p[2])*(1-weatherEase(92,115,p[2]));
-  clouds.push({i,j,x:p[0],y:p[1],r,fade,depth:p[2]});
+  if(hash(i,j,861)<.25)continue;
+  const x=i*step+hash(i,j,862)*step+wind,z=j*step+hash(i,j,863)*step,
+   y=13+hash(i,j,864)*8,size=6+hash(i,j,865)*8;
+  const p=project([x,y,z]);if(!p||p[2]<18||p[2]>116)continue;
+  const r=size*h/(2*Math.tan(.73/2)*p[2]);
+  if(p[0]+r<0||p[0]-r>w||p[1]+r*.46<0||p[1]-r*.37>h*.46)continue;
+  const above=1-weatherEase(h*.32,h*.47,p[1]+r*.24);
+  const fade=zoom*weatherEase(18,29,p[2])*(1-weatherEase(90,116,p[2]))*above;
+  if(fade>.018)near.push({i,j,x,y,z,size,fade,depth:p[2]});
  }
- return clouds.sort((a,b)=>a.depth-b.depth).slice(0,cap).reverse();
+ const indices=cap>2?CLOUD_DETAIL:CLOUD_SIMPLE;
+ return near.sort((a,b)=>a.depth-b.depth).slice(0,cap).reverse().map(q=>{
+  const yaw=(hash(q.i,q.j,873)-.50)*.58,cs=Math.cos(yaw),sn=Math.sin(yaw),
+   aspect=.92+hash(q.i,q.j,874)*.16,rise=.92+hash(q.i,q.j,875)*.27,
+   here=(a,b,c)=>[q.x+(a*cs+c*sn)*q.size,q.y+b*q.size*.39*rise,q.z+(c*cs-a*sn)*q.size*aspect];
+  const polygons=[];
+  for(const id of indices){
+   const [dx,dy,dz,sx,sy,sz]=CLOUD_PUFFS[id];
+   // Puffs share space, rather than stacking semi-transparent disconnected bars.
+   for(const [normal,verts] of faces){
+    const nx=normal[0]*cs+normal[2]*sn,ny=normal[1],nz=normal[2]*cs-normal[0]*sn;
+    const center=here(dx+normal[0]*sx/2,dy+normal[1]*sy/2,dz+normal[2]*sz/2);
+    if((eye[0]-center[0])*nx+(eye[1]-center[1])*ny+(eye[2]-center[2])*nz<=0)continue;
+    const points=verts.map(([a,b,c])=>project(here(dx+(a-.5)*sx,dy+(b-.5)*sy,dz+(c-.5)*sz)));
+    if(points.some(p=>!p))continue;
+    const tone=ny>0?0:ny<0?3:nx+nz*.65>.02?1:2;
+    polygons.push({points,tone,depth:points.reduce((n,p)=>n+p[2],0)*.25})
+   }
+  }
+  return {...q,polygons:polygons.sort((a,b)=>b.depth-a.depth)}
+ })
 }
-function paintWorldClouds(ctx,visibleClouds,cloud,daylight){
- for(const {x,y,r,fade} of visibleClouds){
-  ctx.fillStyle='rgba(219,230,238,'+cloud*(.065+daylight*.19)*fade+')';
-  ctx.beginPath();ctx.rect(x-r*.66,y+r*.07,r*1.30,r*.20);
-  ctx.rect(x-r*.39,y-r*.06,r*.78,r*.20);
-  ctx.rect(x-r*.15,y-r*.14,r*.43,r*.18);ctx.fill();
+function paintWorldClouds(ctx,visibleClouds,cloud,daylight,w,h){
+ if(!visibleClouds.length)return;
+ const gray=(cloud-.55)*36;
+ const palette=CLOUD_DAY_PALETTE.map((a,i)=>'rgb('+a.map((n,k)=>Math.round(CLOUD_NIGHT_PALETTE[i][k]+(n-CLOUD_NIGHT_PALETTE[i][k])*daylight-gray)).join(',')+')');
+ ctx.save();
+ // Fade into a high sky band, never over the settlement at screen centre.
+ ctx.beginPath();ctx.rect(0,0,w,h*.48);ctx.clip();
+ for(const {fade,polygons} of visibleClouds){
+  ctx.globalAlpha=(.70+.25*daylight)*fade;
+  for(const {points,tone} of polygons){
+   ctx.fillStyle=palette[tone];ctx.beginPath();
+   ctx.moveTo(points[0][0],points[0][1]);
+   for(let i=1;i<points.length;i++)ctx.lineTo(points[i][0],points[i][1]);
+   ctx.closePath();ctx.fill();
+  }
  }
+ ctx.restore();
 }
 function drawAtmosphere(t){
  if(R()!=='Overworld'){hideWeatherOverlay();return}
@@ -11954,7 +11993,7 @@ function drawAtmosphere(t){
  const ctx=weatherCtx;
  ctx.setTransform(cw/w,0,0,ch/h,0,0);ctx.clearRect(0,0,w,h);
  const daylight=worldLighting().day,drift=still?0:t/1000;
- paintWorldClouds(ctx,worldClouds(w,h,drift,cloudCount),a.cloud,daylight);
+ paintWorldClouds(ctx,worldClouds(w,h,drift,cloudCount),a.cloud,daylight,w,h);
  const mist=density*(.38+.62*daylight);
  if(mist>.003){
   const g=ctx.createRadialGradient(w*.5,h*.54,h*.17,w*.5,h*.54,Math.max(w,h)*.67);
