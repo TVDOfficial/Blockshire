@@ -2628,8 +2628,8 @@ function mineProspect(b,room){
  log('A miner broke into a diamond seam. Bring the minecart to storage.');
  return true
 }
-function recordDeepMineDelivery(w,resource,count){
- recordRealmQuestDelivery(w,resource,count);
+function recordDeepMineDelivery(w,resource,count,announce=true){
+ recordRealmQuestDelivery(w,resource,count,announce);
  if(!w.deepMineCargo||count<=0)return;
  if(resource==='iron')deepMiningRecord().deepMineIronDelivered=true;
  if(resource==='diamonds')deepMiningRecord().deepMineDiamondDelivered=true
@@ -3913,7 +3913,7 @@ window.openEyeCraft=()=>{
 window.craftEyeOfEnder=()=>{
  if($('dialog').dataset.window!=='eye-craft'||!$('modal').classList.contains('show'))return false;
  const block=eyeCraftBlock();if(block){toast(block);return false}
- pay(EYE_RECIPE);add('eyeOfEnder',1);saveGame(true);renderUI();openEyeCraft();return true
+ pay(EYE_RECIPE);add('eyeOfEnder',1);recordNetherSupplyCraft();saveGame(true);renderUI();openEyeCraft();return true
 };
 const portalNavCaches=new Map();
 function withRealm(realm,fn){
@@ -3934,7 +3934,7 @@ function realmJournal(){
   const t=saved?.trips?.[realm],w=t&&S.workers.find(w=>w.id===t.worker&&portalDuty(w));
   if(!w||records.has(w.id)||!Number.isSafeInteger(t.portal)||!Number.isFinite(t.deadline)||!pos(t.approach)||!pos(t.landing)||!pos(t.home))continue;
   const found=t.kind==='found';
-  if(!found&&!['scout','visit'].includes(t.kind)||!(found?['depart','building-site','clearing','building','return']:['depart','survey','return']).includes(t.phase)||w.realm!==(t.phase==='depart'?'Overworld':realm))continue;
+  if(!found&&!['scout','visit','resettle'].includes(t.kind)||!(found?['depart','building-site','clearing','building','return']:['depart','survey','return']).includes(t.phase)||w.realm!==(t.phase==='depart'?'Overworld':realm))continue;
   const plan=found?(pos(t.plan)&&pos(t.plan.approach)?{...pos(t.plan),approach:pos(t.plan.approach),clear:t.plan.clear&&typeof t.plan.clear.id==='string'&&pos(t.plan.clear.approach)?{id:t.plan.clear.id,approach:pos(t.plan.clear.approach)}:null}:null):(pos(t.plan?.lookout)?{lookout:pos(t.plan.lookout),supplies:supplies(t.plan.supplies),destination:Number.isSafeInteger(t.plan.destination)?t.plan.destination:null}:null);
   if(!plan||t.phase==='building'&&!S.buildings.some(b=>b.id===t.cottage&&b.realm===realm&&b.type==='house'&&b.portalOutpost))continue;
   const home=S.buildings.find(b=>b.id===t.home.house&&b.realm==='Overworld'&&b.type==='house');
@@ -4097,10 +4097,14 @@ function outpostCottage(realm){
  return cottages.find(b=>complete(b)&&(b.portalOutpost||b.mayorTag==='nether-colony'))||cottages.find(b=>complete(b))||null
 }
 function portalAdultsAtHome(){return adults().filter(w=>w.realm==='Overworld'&&w.hp>0&&!w.regionalDuty&&!w.boatTrip&&!w.ferryOrder)}
-function portalCandidates(realm,found=false,allowEmployed=true){
+function vacantRealmOutpost(realm){
+ const home=outpostCottage(realm);
+ return home&&!home.relocating&&!S.workers.some(w=>w.realm===realm&&w.hp>0&&!w.regionalDuty)?home:null
+}
+function portalCandidates(realm,found=false,allowEmployed=true,resettle=false){
  const hometown=portalAdultsAtHome();
  if(hometown.length<2)return [];
- if(found&&S.buildings.some(b=>b.realm===realm&&b.portalOutpost&&b.hp>0))return [];
+ if(resettle&&!vacantRealmOutpost(realm)||found&&!resettle&&S.buildings.some(b=>b.realm===realm&&b.portalOutpost&&b.hp>0))return [];
  const eligible=hometown.filter(w=>(found?workingBuilder(w):allowEmployed?!['Mayor','Guard','Archer'].includes(w.role)&&!['Mayor','Guard','Archer'].includes(w.primaryRole):w.role==='Idle')&&w.id!==governance().mayorId&&!w.clearOrder&&!w.manualOrder&&!w.carry&&!w.sleepState&&!w.herd&&!w.huntOrder&&!w.insideMineId&&!w.mineEntry&&!w.insideMayorHall&&!w.station&&!w.autoBuild&&(found||!w.backupActive)&&!w.storageSale&&!w.netherLootOrder&&
   (!found||!w.partnerId&&!w.children?.length&&!w.parents?.length));
  return found?eligible:eligible.sort((a,b)=>Number(b.role==='Idle')-Number(a.role==='Idle'))
@@ -4148,15 +4152,16 @@ function portalRealmThreat(realm,portal){
 }
 function dispatchRealmTrip(realm,kind,w,autonomous=false){
  const journal=realmJournal(),portal=realmPortal(realm);
- if(R()!=='Overworld'||!portal||activeHostiles('Overworld')||portalRealmThreat(realm,portal)||journal.trips[realm]||!portalCandidates(realm,kind==='found',kind==='scout'&&!autonomous).includes(w))return false;
+ if(!Object.hasOwn(PORTAL_REALMS,realm)||R()!=='Overworld'||!portal||activeHostiles('Overworld')||portalRealmThreat(realm,portal)||journal.trips[realm]||!portalCandidates(realm,kind==='found'||kind==='resettle',kind==='scout'&&!autonomous,kind==='resettle').includes(w))return false;
  if(kind==='visit'&&!outpostCottage(realm))return false;
  if(kind==='found'&&(!journal.reports[realm]||outpostCottage(realm)||!can(realmCottageQuote(realm))))return false;
+ if(kind==='resettle'&&!vacantRealmOutpost(realm))return false;
  const approach=portalEntrance(portal,w),landing=portalLand(realm,portal);
  if(!approach||!landing)return false;
  const plan=withRealm(realm,()=>{
   if(kind==='found')return portalCottageSite(landing);
   if(kind==='scout')return portalSurvey(landing);
-  const cottage=outpostCottage(realm),lookout=homeApproaches(cottage).find(q=>portalLandPath(landing,q));
+  const cottage=kind==='resettle'?vacantRealmOutpost(realm):outpostCottage(realm),lookout=cottage&&homeApproaches(cottage).find(q=>portalLandPath(landing,q));
   return lookout?{lookout,destination:cottage.id}:null
  });
  if(!plan)return false;
@@ -4223,13 +4228,23 @@ function realmTripsTick(dt){
    continue
   }
   if(t.phase==='survey'){
+   if(t.kind==='resettle'){
+    const site=vacantRealmOutpost(realm);
+    if(!site||site.id!==t.plan.destination||!realmPortal(realm,t.portal)){portalTripHome(realm,t,w,false);continue}
+    w.waitReason='Walking to the vacant '+realm+' outpost';
+    if(withRealm(realm,()=>portalStep(w,t,t.plan.lookout,dt))&&dist2(w,t.plan.lookout)<.35){
+     setHome(w,site);w.phase='seek';delete w.regionalDuty;delete w.waitReason;delete journal.trips[realm];clearWorkerRoute(w);
+     markRealmQuest(realm,'founded');log(w.name+' settled in the existing '+realm+' outpost cottage.');saveGame(true);uiDirty=true
+    }
+    continue
+   }
    if(t.kind==='visit'&&!S.buildings.some(b=>b.id===t.plan.destination&&complete(b)&&!b.relocating)){portalTripHome(realm,t,w,false);continue}
    w.waitReason=t.kind==='visit'?'Visiting the '+realm+' outpost':'Surveying '+realm+' resources';
    if(withRealm(realm,()=>portalStep(w,t,t.plan.lookout,dt))&&dist2(w,t.plan.lookout)<.35)portalTripPhase(t,w,'return');
    continue
   }
   if(t.phase==='return'){
-   w.waitReason=t.kind==='visit'?'Returning from the '+realm+' outpost':'Returning with the '+realm+' survey';
+   w.waitReason=['visit','resettle'].includes(t.kind)?'Returning from the '+realm+' outpost':'Returning with the '+realm+' survey';
    if(realm==='Nether'){
     const land=portalLand(realm,realmPortal(realm,t.portal));
     if(!land){w.waitReason='Waiting for the linked Nether portal landing';continue}
@@ -4277,6 +4292,55 @@ const REALM_QUESTS={
  Nether:{id:'netherQuest',storyId:'netherExpedition',chapter:3,type:'nether',title:'Into the Nether',resource:'quartz',label:'quartz',terrain:'Watch for lava and use clear dry approach tiles. Your outpost mine can supply quartz for the End portal.'},
  End:{id:'endQuest',storyId:'endExpedition',chapter:5,type:'end',title:'Beyond the End portal',resource:'gems',label:'gems',terrain:'Explore the pale terrain from the landing. An outpost mine can recover rare gems.'}
 };
+function completedBlockshireCampaign(){
+ const result=S.progression?.campaignComplete;
+ return result?.version===1&&(result.day===null||Number.isSafeInteger(result.day)&&result.day>=1)?result:null
+}
+function reconcileBlockshireCampaign(announce=false){
+ if(completedBlockshireCampaign()||kingdomState().rank<5)return false;
+ const j=S.progression?.journal;
+ if(!j?.endQuest?.delivered||!j.endExpedition&&!realmQuestState('End').done)return false;
+ S.progression.campaignComplete={version:1,day:Number.isSafeInteger(j.endQuest.deliveryDay)?j.endQuest.deliveryDay:null,realm:'End'};
+ j.endExpedition=true;uiDirty=true;
+ if(announce){log('Campaign complete: the End outpost delivered gems to the Empire.');toast('Campaign complete · your Empire can keep growing!')}
+ return true
+}
+function campaignCompletionMarkup(){
+ const record=completedBlockshireCampaign();
+ return record?'<section class="upgrade-box campaign-complete"><b>Campaign complete</b><p>'+(record.day==null?'Your earlier End gem delivery finished the campaign.':'The Empire finished its End expedition on Day '+record.day+'.')+' Keep building, exploring and trading in free play.</p></section>':''
+}
+function netherSupplyFlags(create=false){
+ const j=S.progression.journal??={};
+ return j.netherSupplyLine||(create?(j.netherSupplyLine={}):{})
+}
+function netherSupplyStarted(){return !!S.progression?.journal?.netherQuest?.delivered}
+function netherSupplyDone(){const j=netherSupplyFlags();return netherSupplyStarted()&&!!j.blazeRod&&!!j.enderPearl&&!!j.eye}
+function recordNetherSupplyReceipt(w,depot,gains){
+ if(w.realm!=='Nether'||w.netherLootOrder?.phase!=='deliver'||depot?.realm!=='Nether'||!complete(depot)||!['storage','warehouse','outpost'].includes(depot.type))return;
+ for(const resource of ['blazeRod','enderPearl'])if(gains[resource]>0){
+  const j=netherSupplyFlags(true);
+  if(!j[resource]){j[resource]=true;j.localDepot=true;uiDirty=true}
+ }
+}
+function recordNetherSupplyCraft(){
+ const j=netherSupplyFlags();if(j.eye||!j.blazeRod||!j.enderPearl)return;
+ j.eye=true;uiDirty=true;
+ if(netherSupplyDone()){log('Nether Supply Line complete: local relics became an Eye of Ender.');toast('Nether Supply Line complete · Eye of Ender crafted')}
+}
+function netherSupplyButton(){return netherSupplyStarted()?'<button type="button" onclick="openNetherSupplyLine()">Nether Supply Line'+(netherSupplyDone()?' · Complete':'')+'</button>':''}
+window.openNetherSupplyLine=()=>{
+ if(!netherSupplyStarted())return false;
+ const j=netherSupplyFlags(),depot=S.buildings.some(b=>b.realm==='Nether'&&complete(b)&&['storage','warehouse','outpost'].includes(b.type));
+ const row=(done,title,detail)=>'<section class="upgrade-box"><b>'+(done?'✓ ':'○ ')+title+'</b><p>'+detail+'</p></section>';
+ modal('<div class="eyebrow">Nether outpost · Optional quest</div><h1>Nether Supply Line</h1><p>The first quartz delivery proved the route. Keep a local depot running and turn relics from Nether creatures into an Eye for your End portal. This project does not block the main story.</p>'+
+ row(depot||j.localDepot,'Set up local storage','Visit the Nether and use Build → Village → Storage. A finished local Storage, warehouse or outpost can receive a delivered relic; the Nether has no supply chest.')+
+ row(j.blazeRod,'Deliver a Blaze rod','Protect the outpost, select a dropped Blaze rod and choose Collect loot. A villager must carry it to the local depot. Shared stock alone does not count.')+
+ row(j.enderPearl,'Deliver an Ender pearl','Collect a pearl dropped by an Enderman and let a villager unload it at the Nether depot.')+
+ row(j.eye,'Craft an Eye of Ender','Open Realms → Craft Eyes of Ender. One Blaze rod and one Ender pearl make an Eye you can use in the required End portal recipe.')+
+ (netherSupplyDone()?'<p class="good">✓ Nether Supply Line complete</p>':j.blazeRod&&j.enderPearl?'<button class="gold" onclick="openEyeCraft()">Craft Eyes of Ender</button>':'')+
+ '<button onclick="openRealms()">Back to Realms</button>',{kind:'nether-supply'});
+ return true
+};
 function realmQuestState(realm){
  const quest=REALM_QUESTS[realm];if(!quest)return null;
  const j=S.progression.journal??={},log=realmJournal(),gate=realmPortal(realm),outpost=outpostCottage(realm);
@@ -4285,7 +4349,7 @@ function realmQuestState(realm){
  const mine=S.buildings.find(b=>b.realm===realm&&b.type==='mine'&&b.hp>0&&complete(b)),mineOrder=!mine&&S.buildings.find(b=>b.realm===realm&&b.type==='mine'&&b.hp>0&&!complete(b));
  const flags=j[quest.id]||{},built=!!(gate||S.unlocks.includes(realm)),visited=!!(flags.visited||R()===realm||report||outpost);
  const surveyed=!!(report||outpost),founded=!!(flags.founded||outpost),delivered=!!flags.delivered;
- const expeditionDone=built&&visited&&surveyed&&founded,done=expeditionDone&&(!local.length||delivered);
+ const expeditionDone=built&&visited&&surveyed&&founded,done=expeditionDone&&delivered;
  const opened=!techLocked(quest.type)||built||R()===realm||!!trip;
  return {...quest,gate,pendingPortal,built,visited,surveyed,founded,report,trip,outpost,local,mine,mineOrder,delivered,done,opened};
 }
@@ -4294,17 +4358,24 @@ function markRealmQuest(realm,key){
  const flags=((S.progression.journal??={})[quest.id]??={});
  if(flags[key])return;flags[key]=true;uiDirty=true;
 }
-function recordRealmQuestDelivery(w,resource,count){
- if(count>0&&REALM_QUESTS[w.realm]?.resource===resource)markRealmQuest(w.realm,'delivered');
+function recordRealmQuestDelivery(w,resource,count,announce=true){
+  if(count<=0||REALM_QUESTS[w.realm]?.resource!==resource)return;
+ markRealmQuest(w.realm,'delivered');
+ if(w.realm==='End'){
+  const flags=S.progression.journal.endQuest;
+  if(!Number.isSafeInteger(flags.deliveryDay))flags.deliveryDay=S.day;
+  reconcileBlockshireCampaign(announce)
+ }
 }
 function realmStorySatisfied(realm,q=realmQuestState(realm)){
- return q.done||S.progression?.journal?.[q.storyId]===true||realm==='Nether'&&(kingdomState().rank>=4||(S.progression?.chapter||0)>q.chapter);
+ if(realm==='End')return !!completedBlockshireCampaign()||q.done||q.delivered&&S.progression?.journal?.endExpedition===true;
+ return q.done||S.progression?.journal?.[q.storyId]===true||kingdomState().rank>=4||(S.progression?.chapter||0)>q.chapter;
 }
 function realmStoryRow(row,realm){
  const quest=REALM_QUESTS[realm],action='realm'+realm,hint='Use Build → Realms to place the portal. Visit the realm, send a scout, found an outpost and deliver '+quest.label+'.';
  // Keep the early quest HUD cheap: it doesn't need outpost, resident or travel lookups for unopened realms.
  if((S.progression?.chapter||0)<quest.chapter&&!S.unlocks.includes(realm))return row(quest.storyId,quest.chapter,quest.title,false,'Opens in Chapter '+(quest.chapter+1),hint,action,'View expedition guide');
- const q=realmQuestState(realm),done=realmStorySatisfied(realm,q),detail=done?'Expedition complete':!q.gate?'Build the Overworld portal':!q.visited?'Visit '+realm:!q.surveyed?'Send a scout and await the survey':!q.founded?'Found an outpost cottage':'Deliver '+q.label+' from the outpost';
+ const q=realmQuestState(realm),done=realmStorySatisfied(realm,q),detail=done?'Expedition complete':!q.gate?'Build the Overworld portal':!q.visited?'Visit '+realm:!q.surveyed?'Send a scout and await the survey':!q.founded?'Found an outpost cottage':!q.local.length?'Settle an available Builder in the vacant outpost':'Deliver '+q.label+' from the outpost';
  return row(q.storyId,q.chapter,q.title,done,detail,hint,action,'View expedition guide')
 }
 function realmQuestAction(realm,q){
@@ -4324,6 +4395,11 @@ function realmQuestAction(realm,q){
   if(!home)return returnHome;
   if(q.trip)return button('View expedition','openRealms()');
   return !q.surveyed?button('Choose a scout','openRealms()'):button('Review outpost expedition','openRealms()');
+ }
+ if(!q.local.length&&vacantRealmOutpost(realm)){
+  if(!home)return returnHome;
+  const needs=portalCandidates(realm,true,false,true).length?'':' <p class="muted">In People, assign a spare adult without a household as Builder. Keep one other adult in the Overworld. The vacant cottage is already paid for.</p>';
+  return button('Send replacement settler',"openRealmResettle('"+realm+"')")+needs
  }
  if(!local)return visit;
  if(!q.mine)return q.mineOrder?button('Locate mine construction','focusRealmQuestSite('+q.mineOrder.id+')'):button('Review Mine blueprint',"questNavigate('mine')")+' '+button('Show Mine in Build',"questNavigate('guideMine')")+' <button type="button" onclick="questNavigate(\'expand\')">Open expansion map</button>';
@@ -4347,10 +4423,10 @@ window.openRealmQuest=realm=>{
   [q.surveyed,'Bring back a resource survey',q.report?'Survey returned on day '+q.report.day+'.':q.trip?'Expedition underway. Follow the villager’s status in Realms.':'From the Overworld, open Realms and choose an available civilian adult. The scout returns with a report and resumes their usual job.'],
   [q.founded,'Found an outpost cottage','After the survey, send an available Builder from Realms. They construct the cottage and settle there. Cost: '+costText(specs.house.cost)+'.']
  ];
- if(q.local.length||q.delivered)rows.push([q.delivered,'Deliver '+q.label+' in '+realm,'Build a local level 1 Mine ('+mineCost+'), assign a resident as Miner, and let them deliver '+q.label+' to local supplies. You can also order a reachable deposit mined on claimed land. If the Mine won’t fit, clear a 4 × 4 site or claim another dry plot. Leave room for '+q.label+' in storage.']);
+ rows.push([q.delivered,'Deliver '+q.label+' in '+realm,'Build a local level 1 Mine ('+mineCost+'), assign a resident as Miner, and let them deliver '+q.label+' to local supplies. You can also order a reachable deposit mined on claimed land. If the Mine won’t fit, clear a 4 × 4 site or claim another dry plot. Leave room for '+q.label+' in storage.']);
  const panel=rows.map(([done,title,body])=>'<section class="upgrade-box"><b>'+(done?'✓ ':'○ ')+escapeText(title)+'</b><p>'+escapeText(body)+'</p></section>').join('');
  modal('<div class="eyebrow">Chapter '+(q.chapter+1)+' · Main realm quest</div><h1>'+q.title+'</h1>'+panel+(q.done?'<p class="good">✓ Expedition complete</p>':realmStorySatisfied(realm,q)?'<p class="good">✓ Story milestone already passed. You can still explore at your own pace.</p>':'')+
-  realmQuestAction(realm,q)+' <button type="button" onclick="openObjectives()">Quest journal</button>');
+  (realm==='End'?campaignCompletionMarkup():netherSupplyButton())+realmQuestAction(realm,q)+' <button type="button" onclick="openObjectives()">Quest journal</button>');
 };
 function netherLinkMarkup(origin){
  const link=netherLanding(origin);
@@ -4383,10 +4459,25 @@ function realmUI(){
   const actions=inCapital&&portal&&!trip&&!blocked?'<div class="goal-actions"><button onclick="openRealmDispatch(\''+realm+'\',false)" '+(scoutBlock?'disabled':'')+'>Send scout</button>'+(outpost?'<button onclick="openRealmDispatch(\''+realm+'\',false,true)" '+(!visitors.length?'disabled':'')+'>Send visitor</button>':'')+(found?'<button onclick="openRealmDispatch(\''+realm+'\',true)" '+(!settlers.length||!can(realmCottageQuote(realm))?'disabled':'')+'>Found outpost · '+costText(realmCottageQuote(realm))+'</button>':'')+'</div>'+(scoutBlock?'<p class="muted">'+escapeText(scoutBlock)+'</p>':'')+(found&&!settlers.length?'<p class="muted">Founding requires an available Builder with no household to leave behind.</p>':''):'';
   return '<section class="life-card"><h3>'+title+'</h3><p>'+details[realm]+'</p><p>'+(!portal?'Complete and maintain an Overworld '+realm+' portal.':outpost?'Outpost cottage ready · '+residents(outpost).length+' resident(s)':pending&&!trip?'Outpost cottage is queued. Visit this realm and assign a Builder to finish it.':'Portal ready')+'</p>'+
    (realm==='Nether'&&portal?netherLinkMarkup(portal):'')+(trip?'<p>'+escapeText(worker?.name||'Scout')+' · '+escapeText(worker?.waitReason||'Preparing to depart')+'</p><button onclick="recallRealmTrip(\''+realm+'\')">Recall villager</button>':'')+survey+actions+
-   '<button onclick="travel(\''+realm+'\')" '+(!portal||R()===realm?'disabled':'')+'>'+(R()===realm?'Current realm':outpost?'Visit '+realm+' outpost':'Visit '+realm)+'</button>'+(realmQuestState(realm).opened?'<button type="button" onclick="openRealmQuest(\''+realm+'\')">View realm quest</button>':'')+'</section>'
+   '<button onclick="travel(\''+realm+'\')" '+(!portal||R()===realm?'disabled':'')+'>'+(R()===realm?'Current realm':outpost?'Visit '+realm+' outpost':'Visit '+realm)+'</button>'+(realmQuestState(realm).opened?'<button type="button" onclick="openRealmQuest(\''+realm+'\')">View realm quest</button>':'')+
+   (inCapital&&portal&&!blocked&&!trip&&vacantRealmOutpost(realm)?'<button onclick="openRealmResettle(\''+realm+'\')">Send replacement settler</button>':'')+
+   (realm==='Nether'?netherSupplyButton():campaignCompletionMarkup())+'</section>'
  }).join('');
  modal('<div class="eyebrow">Beyond the Overworld</div><h1>Realms</h1><p>Visit without moving villagers. Assign an available civilian adult as a temporary scout. They bring back a resource report, then return to their usual job. Once surveyed, send an available Builder to establish the first outpost cottage.</p>'+(R()!=='Overworld'?'<button class="gold" onclick="travel(\'Overworld\')">Return to Overworld</button>':'')+cards+(relicsDiscovered()?'<div class="window-actions">'+eyeCraftButton()+'</div>':'')+'<button onclick="closeModal()">Close</button>');
 }
+window.openRealmResettle=realm=>{
+ if(!Object.hasOwn(PORTAL_REALMS,realm)||R()!=='Overworld'||!realmPortal(realm)||!vacantRealmOutpost(realm))return false;
+ if(realm==='Nether'&&!portalLand(realm))return toast(netherLanding(realmPortal(realm)).problem);
+ const candidates=portalCandidates(realm,true,false,true);
+ if(!candidates.length)return toast('A spare Builder without a household is needed to settle here.');
+ modal('<div class="eyebrow">Portal expedition</div><h1>Resettle '+realm+'</h1><p>The Builder walks through the portal and moves into the existing vacant cottage. You do not pay for another cottage. Another adult stays in the Overworld.</p><label for="realmTraveller">Choose a villager</label><select id="realmTraveller">'+candidates.map(w=>'<option value="'+w.id+'">'+escapeText(w.name)+'</option>').join('')+'</select><button class="gold" onclick="sendRealmResettle(\''+realm+'\')">Send replacement settler</button><button onclick="openRealms()">Back to Realms</button>');
+ return true
+};
+window.sendRealmResettle=realm=>{
+ const w=S.workers.find(w=>w.id===Number($('realmTraveller')?.value));
+ if(!dispatchRealmTrip(realm,'resettle',w))return toast('The settler needs a clear, safe route and a vacant outpost cottage.');
+ closeModal();renderUI();return true
+};
 window.openRealmDispatch=(realm,found,visitor=false)=>{
  if(R()!=='Overworld'||!realmPortal(realm))return;
  if(realm==='Nether'&&!portalLand(realm))return toast(netherLanding(realmPortal(realm)).problem);
@@ -4859,7 +4950,7 @@ window.openVillagePractice=only=>{
   (!only&&startFamilyReady()?'<section class="upgrade-box"><b>'+(startFamilyDone()?'✓ ':'○ ')+START_FAMILY_TITLE+'</b><p>Upgrade a cottage to house a couple, then check who moves in together.</p>'+startFamilyLink()+'</section>':'')+VILLAGE_PRACTICE.filter(q=>(!only||q.id===only)&&villagePracticeVisible(q)).map(villagePracticeCard).join('')+(only?'<button onclick="openVillagePractice()">All village projects</button> ':'')+'<button onclick="openObjectives()">‹ Quest journal</button>');
 };
 function recordPracticeFishing(w,k,n){if(k==='food'&&n>0&&w.fishCargo)markVillagePractice('fishing')}
-window.openObjectives=()=>{renderGoals();let el=$('goals');modal('<div class="eyebrow">Kingdom progression</div><h1>'+escapeText(el.parentElement.querySelector('h3').textContent)+'</h1>'+(storageQuestPending()?storageQuestButton('journal'):'')+el.innerHTML+villagePracticeLink()+redstoneJournalLink()+lockdownJournalLink()+riverRuinQuestLink()+(chapterIndex()>=1?'<button onclick="openDeepMining()">Deep Mining · side quest</button> ':'')+'<button class="gold" onclick="openKingdom()">Kingdom ranks</button>')};
+window.openObjectives=()=>{renderGoals();let el=$('goals');modal('<div class="eyebrow">Kingdom progression</div><h1>'+escapeText(el.parentElement.querySelector('h3').textContent)+'</h1>'+(storageQuestPending()?storageQuestButton('journal'):'')+campaignCompletionMarkup()+el.innerHTML+villagePracticeLink()+netherSupplyButton()+redstoneJournalLink()+lockdownJournalLink()+riverRuinQuestLink()+(chapterIndex()>=1?'<button onclick="openDeepMining()">Deep Mining · side quest</button> ':'')+'<button class="gold" onclick="openKingdom()">Kingdom ranks</button>')};
 
 const VILLAGE_UPGRADE_TASKS=[['house','Cottage'],['farm','Wheat farm']];
 function recordVillageUpgrade(b){if(b?.realm==='Overworld'&&complete(b)&&levelOf(b)>=2&&VILLAGE_UPGRADE_TASKS.some(([type])=>type===b.type))(S.progression.journal??={})['villageUpgrade_'+b.type]=true}
@@ -5022,6 +5113,7 @@ function storyQuests(){
  realmStoryRow(q,'End')
  ];
  p.journal??={};for(let item of later){
+  if(item.id==='endExpedition'){if(item.done)p.journal.endExpedition=true;continue}
   if(item.id==='lockdownStory'){item.done=lockdownStorySatisfied();continue}
   if(item.id==='riverRuin'){if(item.done)p.journal[item.id]=true;else delete p.journal[item.id];continue}
   if(item.done||item.chapter<c&&item.id!=='scout')p.journal[item.id]=true;
@@ -5399,6 +5491,7 @@ function optionalQuestOffers(forNotice=true){const project=id=>VILLAGE_PRACTICE.
 {id:'transport',title:'Equip your workers',ready:chapterIndex()>=2&&ready('transport'),open:()=>window.openVillagePractice('transport')},
 {id:'mineExpansion',title:MINER_EXPANSION.title,ready:chapterIndex()>=2&&ready('mineExpansion'),open:()=>window.openVillagePractice('mineExpansion')},
 {id:'mining',title:'Deep Mining',ready:chapterIndex()>=1&&!j.deepMineReward&&buildings().some(b=>b.type==='mine'&&complete(b)),open:()=>window.openDeepMining()},
+{id:'netherSupplyLine',title:'Nether Supply Line',ready:netherSupplyStarted()&&!netherSupplyDone(),open:()=>window.openNetherSupplyLine()},
 {id:'redstone',title:'Redstone workshop',ready:redstoneWorkshopUnlocked()&&!j.wiredLamp,open:()=>window.openRedstoneWorkshop()},
 ]}
 function availableOptionalQuests(){return R()==='Overworld'?optionalQuestOffers(false).filter(q=>q.ready):[]}
@@ -5442,10 +5535,10 @@ function touchQuestActionLabel(plan,q){
  return plan?.label||q?.label||'Kingdom';
 }
 function renderQuestGuide(){let el=$('questGuide');if(!el)return;el.hidden=questTrackerHidden;syncQuestTrackerButton();let q=activeQuest(),c=chapterIndex(),all=storyQuests(),current=all.filter(v=>v.chapter===c),done=current.filter(v=>v.done).length;
- const questActionClass=q?.action==='proclaimVillage'?'rank-ready-action':'gold';
+ const questActionClass=q?.action==='proclaimVillage'?'rank-ready-action':'gold',campaign=completedBlockshireCampaign();
  const short=questShortViewport.matches,collapsed=short?!questShortExpanded:questCollapsed;
  const optionalShortcut=!collapsed&&!questTrackerHidden&&availableOptionalQuests().length>0;
- el.classList.toggle('quest-short',short);el.classList.toggle('quest-collapsed',collapsed);let gather=q?.id==='resources'?firstGatherer():null,plan=onboardingPlan(q),html=collapsed&&short?'<div class="quest-short-summary"><button type="button" class="quest-summary" onclick="toggleQuestWidget()" aria-expanded="false" aria-label="Expand current quest" title="'+escapeText(q?.title||'Kingdom established')+'"><span class="quest-short-copy"><small>Chapter '+(c+1)+' · '+done+'/'+current.length+'</small><b>'+escapeText(q?.title||'Kingdom established')+'</b></span><span class="quest-expand" aria-hidden="true">＋</span></button><button type="button" class="' +questActionClass+ ' quest-go" onclick="questQuickAction()" title="'+escapeText(plan?.label||q?.label||'Kingdom')+'" aria-label="'+escapeText(plan?.label||q?.label||'Kingdom')+'"><span>'+escapeText(touchQuestActionLabel(plan,q))+'</span></button><button type="button" class="quest-journal" onclick="openObjectives()" aria-label="Open quest journal">Journal</button></div>':collapsed&&touchGame()?'<div class="touch-quest-summary"><button class="quest-summary" onclick="toggleQuestWidget()" aria-expanded="false" aria-label="Expand current quest" title="'+escapeText(q?.title||'Kingdom established')+'"><span><small>Chapter '+(c+1)+' · '+done+'/'+current.length+'</small><b>'+escapeText(q?.title||'Kingdom established')+'</b></span><span class="quest-expand" aria-hidden="true">＋</span></button><button class="' +questActionClass+ ' quest-go" onclick="questQuickAction()" aria-label="'+escapeText(plan?.label||q?.label||'Kingdom')+'">'+escapeText(touchQuestActionLabel(plan,q))+'</button></div>':collapsed?'<button class="quest-summary" onclick="toggleQuestWidget()" aria-expanded="false" aria-label="Expand current quest"><span class="quest-summary-icon">◆</span><span><small>Chapter '+(c+1)+' · '+done+'/'+current.length+'</small><b>'+escapeText(q?.title||'Kingdom established')+'</b></span><span class="quest-expand">＋</span></button>':'<div class="quest-topline'+(optionalShortcut?' quest-topline-optional':'')+'"><small>Chapter '+(c+1)+' <span>· '+done+'/'+current.length+'</span></small><button class="quest-journal" onclick="openObjectives()" aria-label="Open quest journal">Journal ›</button>'+ (optionalShortcut?'<button type="button" class="quest-journal quest-optional-link" onclick="openAvailableOptionalQuests()">Optional quests</button>':'')+'<button class="quest-minimize" onclick="toggleQuestWidget()" aria-label="Minimize current quest" aria-expanded="true">−</button></div><div class="quest-copy"><b>'+escapeText(q?.title||'Your empire is established')+'</b><span>'+escapeText(q?.detail||'Continue developing your kingdom')+'</span><div class="quest-meter"><i style="width:'+(current.length?done/current.length*100:100)+'%"></i></div></div>'+onboardingCard(plan)+'<div class="quest-buttons"><button class="' +questActionClass+ ' quest-go" onclick="questQuickAction()">'+escapeText(plan?.label||(gather?'Focus '+gather.name:q?.label||'Kingdom'))+' <span aria-hidden="true">›</span></button><button class="quest-all" onclick="questGuideAction()" aria-label="Quest instructions">?</button></div>'+(gather?'<div class="quest-help-actions"><button onclick="openQuestHelp()">Why is this stalled?</button><button onclick="openDebugLogs(\'worker\')">Logs</button></div>':'');
+ el.classList.toggle('quest-short',short);el.classList.toggle('quest-collapsed',collapsed);let gather=q?.id==='resources'?firstGatherer():null,plan=onboardingPlan(q),html=collapsed&&short?'<div class="quest-short-summary"><button type="button" class="quest-summary" onclick="toggleQuestWidget()" aria-expanded="false" aria-label="Expand current quest" title="'+escapeText(q?.title||(campaign?'Campaign complete':'Kingdom established'))+'"><span class="quest-short-copy"><small>Chapter '+(c+1)+' · '+done+'/'+current.length+'</small><b>'+escapeText(q?.title||(campaign?'Campaign complete':'Kingdom established'))+'</b></span><span class="quest-expand" aria-hidden="true">＋</span></button><button type="button" class="' +questActionClass+ ' quest-go" onclick="questQuickAction()" title="'+escapeText(plan?.label||q?.label||'Kingdom')+'" aria-label="'+escapeText(plan?.label||q?.label||'Kingdom')+'"><span>'+escapeText(touchQuestActionLabel(plan,q))+'</span></button><button type="button" class="quest-journal" onclick="openObjectives()" aria-label="Open quest journal">Journal</button></div>':collapsed&&touchGame()?'<div class="touch-quest-summary"><button class="quest-summary" onclick="toggleQuestWidget()" aria-expanded="false" aria-label="Expand current quest" title="'+escapeText(q?.title||(campaign?'Campaign complete':'Kingdom established'))+'"><span><small>Chapter '+(c+1)+' · '+done+'/'+current.length+'</small><b>'+escapeText(q?.title||(campaign?'Campaign complete':'Kingdom established'))+'</b></span><span class="quest-expand" aria-hidden="true">＋</span></button><button class="' +questActionClass+ ' quest-go" onclick="questQuickAction()" aria-label="'+escapeText(plan?.label||q?.label||'Kingdom')+'">'+escapeText(touchQuestActionLabel(plan,q))+'</button></div>':collapsed?'<button class="quest-summary" onclick="toggleQuestWidget()" aria-expanded="false" aria-label="Expand current quest"><span class="quest-summary-icon">◆</span><span><small>Chapter '+(c+1)+' · '+done+'/'+current.length+'</small><b>'+escapeText(q?.title||(campaign?'Campaign complete':'Kingdom established'))+'</b></span><span class="quest-expand">＋</span></button>':'<div class="quest-topline'+(optionalShortcut?' quest-topline-optional':'')+'"><small>Chapter '+(c+1)+' <span>· '+done+'/'+current.length+'</span></small><button class="quest-journal" onclick="openObjectives()" aria-label="Open quest journal">Journal ›</button>'+ (optionalShortcut?'<button type="button" class="quest-journal quest-optional-link" onclick="openAvailableOptionalQuests()">Optional quests</button>':'')+'<button class="quest-minimize" onclick="toggleQuestWidget()" aria-label="Minimize current quest" aria-expanded="true">−</button></div><div class="quest-copy"><b>'+escapeText(q?.title||(campaign?'Campaign complete':'Your empire is established'))+'</b><span>'+escapeText(q?.detail||(campaign?'Keep building in free play':'Continue developing your kingdom'))+'</span><div class="quest-meter"><i style="width:'+(current.length?done/current.length*100:100)+'%"></i></div></div>'+onboardingCard(plan)+'<div class="quest-buttons"><button class="' +questActionClass+ ' quest-go" onclick="questQuickAction()">'+escapeText(plan?.label||(gather?'Focus '+gather.name:q?.label||'Kingdom'))+' <span aria-hidden="true">›</span></button><button class="quest-all" onclick="questGuideAction()" aria-label="Quest instructions">?</button></div>'+(gather?'<div class="quest-help-actions"><button onclick="openQuestHelp()">Why is this stalled?</button><button onclick="openDebugLogs(\'worker\')">Logs</button></div>':'');
  if(plan&&(!short||!collapsed)){
   const skip='<button type="button" aria-label="Turn off guided tips" onclick="dismissTutorial()">Skip tips</button>';
   if(collapsed)html+='<div id="questInlineHint" class="onboard-next"><p>'+escapeText(plan.tip)+'</p>'+skip+'</div>';
@@ -8255,7 +8348,7 @@ if(i===2)req.push(check(riverStoryComplete(),'Complete Across the River'),check(
 if(i===3)req.push(check(lockdownStorySatisfied(),'Complete Lockdown'),check(c&&levelOf(c)>=3,'Civic Palace'),check(count('barracks'),'Barracks'),check(count('wall')+count('gate')>=8,'8 completed wall or gate sections'));
 if(i===4)req.push(check(realmStorySatisfied('Nether'),'Complete Into the Nether'),check(redstoneStory().plans,'Study the Redstone plans'),check(grinderStoryComplete(),'Complete the first Mob grinder haul'),check(count('castle'),'Royal Castle'),check(inhabitedSettlements().length>=2,'2 inhabited settlements'),check(guards>=5,guards+' / 5 defenders'));
 if(i===5)req.push(check(count('palace'),'Royal Palace'),check(inhabitedSettlements().length>=4,'4 inhabited settlements'),check(S.workers.some(w=>w.realm==='Nether'&&!!houseFor(w)),'Inhabited Nether outpost'),check(royalMonarch(),'Crowned monarch'));return req}
-window.proclaimRank=(automatic=false)=>{let g=kingdomState(),n=g.rank+1;if(n>=RANKS.length||!rankRequirements(n).every(r=>r.ok))return false;g.rank=n;g.monarchId=n>=4?'player':null;log('Blockshire is now a '+RANKS[n].name+'! You are '+playerTitle(n)+'.');saveGame(true);renderUI();if(n===1&&!automatic){closeModal();window.gameHUD?.hidePanels();toast(villageMineRequired()?'Village proclaimed · build your first mine':'Village proclaimed · Across the River is ready');return true}if(!automatic)window.openKingdom();return true};
+window.proclaimRank=(automatic=false)=>{let g=kingdomState(),n=g.rank+1;if(n>=RANKS.length||!rankRequirements(n).every(r=>r.ok))return false;g.rank=n;g.monarchId=n>=4?'player':null;if(n===5)reconcileBlockshireCampaign(true);log('Blockshire is now a '+RANKS[n].name+'! You are '+playerTitle(n)+'.');saveGame(true);renderUI();if(n===1&&!automatic){closeModal();window.gameHUD?.hidePanels();toast(villageMineRequired()?'Village proclaimed · build your first mine':'Village proclaimed · Across the River is ready');return true}if(!automatic)window.openKingdom();return true};
 window.proclaimVillageFromQuest=()=>{
  if(kingdomState().rank!==0||!rankRequirements(1).every(r=>r.ok))return window.openKingdom();
  return window.proclaimRank()
@@ -10674,7 +10767,7 @@ function offlinePath(a,b){
 function offlineDrop(w,from,cargo){let sites=storageSites({...w,...from,carry:cargo});return sites.slice(0,8).find(p=>offlinePath(from,p))||null}
 function offlineDeposit(w,p,cargo){
  if(!storageFits(cargo))return false;
- for(let [k,v] of Object.entries(cargo)){S.r[k]=(S.r[k]||0)+v;recordDeepMineDelivery(w,k,v);recordPracticeFishing(w,k,v)}
+ for(let [k,v] of Object.entries(cargo)){S.r[k]=(S.r[k]||0)+v;recordDeepMineDelivery(w,k,v,false);recordPracticeFishing(w,k,v)}
  delete w.deepMineCargo;delete w.farmHarvestOrigin;w.x=p.x;w.z=p.z;w.carry=null;w.target=null;w.phase='seek';w.timer=0;w.waitReason=null;delete w.dropChoice;delete w.dropRetry;delete w.dropFailures;delete w.dropAttempted;delete w.fishCargo;clearWorkerRoute(w);S.harvest++;return true
 }
 function advanceOfflineBuild(w,b,work,report){
@@ -11678,7 +11771,7 @@ function storeResource(k,v){let n=storedResource(k)&&v>0?Math.min(v,storageIntak
 function flushStorageOverflow(){for(let [k,v] of Object.entries(S.storageOverflow||{})){let n=Math.min(v,storageIntakeFree(k));if(n<=0)continue;S.r[k]=(S.r[k]||0)+n;S.storageOverflow[k]-=n;if(S.storageOverflow[k]<=0)delete S.storageOverflow[k]}}
 // Storage limits stop new intake, not delivery of supplies already gathered.
 function depositCargo(w,depot,receipt=null){
- const original=w.carry||{},gains={},bonus={};
+ const previouslyComplete=completedBlockshireCampaign(),original=w.carry||{},gains={},bonus={};
  for(const [k,v] of Object.entries(original)){
   const n=v;
   if(n>0){
@@ -11690,10 +11783,10 @@ function depositCargo(w,depot,receipt=null){
   }
  }
  let creditedGrain=0;for(const [k,v] of Object.entries(bonus)){const accepted=Math.min(v,storageIntakeFree(k));S.r[k]=(S.r[k]||0)+accepted;if(k==='grain')creditedGrain=accepted}
- recordFarmDelivery(w,gains,creditedGrain);
+ recordFarmDelivery(w,gains,creditedGrain);recordNetherSupplyReceipt(w,depot,gains);
  noteStorageQuestFull();
  if(receipt)Object.assign(receipt,{gains,discarded:{}});
- w.carry=null;delete w.deepMineCargo;return true
+ w.carry=null;delete w.deepMineCargo;if(!previouslyComplete&&completedBlockshireCampaign())saveGame(true);return true
 }
 function storagePause(w,dt){
  if(['Woodcutter','Forager','Farmer'].includes(w.role)&&!storageGatherSpace(w)&&!w.manualOrder&&!w.clearOrder&&!w.carry){
@@ -12667,7 +12760,7 @@ function initPlayerControls(){
 }
 
 function loadingStage(text,percent){let status=$('loadingStatus'),bar=$('loadingProgress');if(status)status.textContent=text;if(bar)bar.style.width=percent+'%'}
-async function boot(){loadingStage('Reading your saved settlement…',18);await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));initPlayerControls();migrateRedstonePorts();syncNetherPortalLinks();constructionBook();migrateAutomaticBuilders();for(const w of S.workers)migrateGuardBackup(w);$('toast').hidden=true;$('toast').textContent='';S.diagnosticLog=Array.isArray(S.diagnosticLog)?S.diagnosticLog.slice(-300):[];migrateMayorSigns();worldBounds();lockdownMainState();migrateIronGolems();if(S.townPosition)home();for(let w of S.workers){cancelHerd(w);clearLeisure(w);delete w.idleUntil;delete w.buildLastMove;delete w.dropChoice;delete w.dropRetry}hd=qualityMode!=='Low';$('quality').textContent=graphicsLabel();syncHousing();syncJobs();governance();S.workers.forEach(w=>{ensureIdentity(w);clearWorkerRoute(w);delete w.jobFailures;delete w.jobRetryAt;delete w.waitReason;delete w.idleGoal;delete w.idleUntil;delete w.buildApproach;delete w.buildRouteRevision});if(S.trader)ensureIdentity(S.trader);migrateClearing();lifeInit();riverStoryState();villageMineStory();queueRiverSurvey();let returnReport=settleOffline();saveGame(true);loadingStage('Preparing villagers and interface…',48);renderTabs();renderUI();await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));loadingStage('Building terrain and starting graphics…',75);await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));try{const started=await tryGPU(true);if(!started){loadingStage('Starting compatibility graphics…',95);const next=makeSoftware();try{primeRenderer(next);switchRenderer(next)}catch(e){next.surface?.remove();throw e}if(!new URLSearchParams(location.search).has('cpu'))showRenderNotice('Compatibility graphics · click FPS for details')}loadingStage('Your settlement is ready',100)}catch(e){console.error(e);$('fatal').style.display='block';$('fatalText').textContent=e.message;return}last=performance.now();requestAnimationFrame(frame);if(document.hidden)visibilityChanged();S.tutorialIntroduced=true;if(shouldShowOfflineRecap(returnReport))window.openLifeReturn();else if(!S.progression.guideWelcome&&!S.progression.tutorialDismissed&&S.day===1&&S.elapsed<1&&!S.harvest)tutorialWelcome()};
+async function boot(){loadingStage('Reading your saved settlement…',18);await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));initPlayerControls();migrateRedstonePorts();syncNetherPortalLinks();constructionBook();migrateAutomaticBuilders();for(const w of S.workers)migrateGuardBackup(w);$('toast').hidden=true;$('toast').textContent='';S.diagnosticLog=Array.isArray(S.diagnosticLog)?S.diagnosticLog.slice(-300):[];migrateMayorSigns();worldBounds();lockdownMainState();migrateIronGolems();if(S.townPosition)home();for(let w of S.workers){cancelHerd(w);clearLeisure(w);delete w.idleUntil;delete w.buildLastMove;delete w.dropChoice;delete w.dropRetry}hd=qualityMode!=='Low';$('quality').textContent=graphicsLabel();syncHousing();syncJobs();governance();S.workers.forEach(w=>{ensureIdentity(w);clearWorkerRoute(w);delete w.jobFailures;delete w.jobRetryAt;delete w.waitReason;delete w.idleGoal;delete w.idleUntil;delete w.buildApproach;delete w.buildRouteRevision});if(S.trader)ensureIdentity(S.trader);migrateClearing();lifeInit();riverStoryState();villageMineStory();queueRiverSurvey();let returnReport=settleOffline();reconcileBlockshireCampaign(false);saveGame(true);loadingStage('Preparing villagers and interface…',48);renderTabs();renderUI();await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));loadingStage('Building terrain and starting graphics…',75);await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));try{const started=await tryGPU(true);if(!started){loadingStage('Starting compatibility graphics…',95);const next=makeSoftware();try{primeRenderer(next);switchRenderer(next)}catch(e){next.surface?.remove();throw e}if(!new URLSearchParams(location.search).has('cpu'))showRenderNotice('Compatibility graphics · click FPS for details')}loadingStage('Your settlement is ready',100)}catch(e){console.error(e);$('fatal').style.display='block';$('fatalText').textContent=e.message;return}last=performance.now();requestAnimationFrame(frame);if(document.hidden)visibilityChanged();S.tutorialIntroduced=true;if(shouldShowOfflineRecap(returnReport))window.openLifeReturn();else if(!S.progression.guideWelcome&&!S.progression.tutorialDismissed&&S.day===1&&S.elapsed<1&&!S.harvest)tutorialWelcome()};
 const CONSTRUCTION_RANK_PREMIUM=[0,.05,.10,.16,.22,.28];
 function constructionSubject(type){return specs[type]?.cat!=='Roads'&&!['wall','gate','redwire','redlamp','lever','daylightsensor','pressureplate','repeater','piston','stickypiston','pistonblock','pistonpanel','spiketrap','civic','hall','townmove'].includes(type)}
 let constructionCentersCache=null;

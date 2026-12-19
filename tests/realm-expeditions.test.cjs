@@ -75,6 +75,7 @@ async function launch(t,mobile,mode='full'){
 }
 for(const [realm,mobile] of [['Nether',false],['End',true]])test(realm+' dispatches, scouts, founds and visits by trusted '+(mobile?'touch':'desktop')+' controls',{timeout:100000},async t=>{
  const {p,click,button,card,menu,close,portal,check,ready}=await launch(t,mobile);
+ if(realm==='End')await p.evaluate(()=>{kingdomState().rank=5;S.progression.chapter=5;renderUI()});
  await portal(realm);
  const initial=await status(p,realm);
  await click(card(realm).getByRole('button',{name:'View realm quest',exact:true}));
@@ -197,12 +198,20 @@ for(const [realm,mobile] of [['Nether',false],['End',true]])test(realm+' dispatc
  await p.evaluate(r=>window.openRealmQuest(r),realm);
  await click(button('Choose a local Miner'));
  await click(p.locator('[data-profession="Miner"]:visible').first());
+ if(realm==='End')await p.evaluate(()=>{S.r.gold=0});
  const delivered=await p.evaluate(async()=>{
   const w=workers().find(w=>w.id===2);
   for(let i=0;i<480&&!realmQuestState(R()).delivered;i++){S.elapsed+=.22;workerTick(w,.22);if(i%6===0)await new Promise(r=>setTimeout(r,14))}
   return [realmQuestState(R()).delivered,S.r[REALM_QUESTS[R()].resource],workerStatus(w),S.r];
  });
  assert(delivered[0]&&delivered[1]>1,JSON.stringify(delivered));
+ if(realm==='End'){
+  const stamp=await p.evaluate(()=>({complete:completedBlockshireCampaign(),local:R(),worker:S.workers.find(w=>w.id===2)?.role,gold:S.r.gold,save:JSON.parse(localStorage.getItem(KEY)).workers.find(w=>w.id===2)?.carry}));
+  assert.equal(stamp.complete.realm,'End');assert.ok(stamp.complete.day>=1);assert.equal(stamp.worker,'Miner');assert.equal(stamp.gold,0);assert.equal(stamp.save,null,'campaign save must not duplicate cargo');
+  await p.evaluate(()=>openObjectives());
+  await p.getByText('Campaign complete',{exact:true}).last().waitFor();
+  await p.getByText(/Keep building, exploring and trading in free play/).waitFor();await close();
+ }
  await menu();await click(card(realm).getByRole('button',{name:'View realm quest',exact:true}));
  await p.getByText('Expedition complete',{exact:false}).waitFor();
  await click(button('Return to Overworld'));
@@ -371,7 +380,7 @@ test('Previously completed realm steps count, with a permanent story result and 
   delete realmJournal().reports.Nether;
   const retained=realmStorySatisfied('Nether');
   const oldEndAccessible=!techLocked('end')&&!!realmPortal('End');
-  return {before,done,rank,retained,oldEndAccessible,optional:availableOptionalQuests().some(q=>/nether|end/i.test(q.id)),sameLedger:j.netherQuest.founded===true&&j.netherQuest.delivered===true};
+  return {before,done,rank,retained,oldEndAccessible,optional:availableOptionalQuests().some(q=>['nether','end','netherExpedition','endExpedition'].includes(q.id)),sameLedger:j.netherQuest.founded===true&&j.netherQuest.delivered===true};
  });
  assert.deepEqual(stages,{before:false,done:true,rank:true,retained:true,oldEndAccessible:true,optional:false,sameLedger:true});
  check();
@@ -431,4 +440,42 @@ for(const mobile of [false,true])test('Back home is directly reachable from a Ne
  await click(back);
  assert.deepEqual(await p.evaluate(()=>({view:R(),saved:JSON.parse(localStorage.getItem('blockshire-save-v2')).realm,residents:S.workers.map(w=>[w.id,w.realm])})),{view:'Overworld',saved:'Overworld',residents});
  await back.waitFor({state:'hidden'});check();
+});
+
+
+test('A vacant End outpost cannot finish the campaign; a real replacement walks through free and legacy gem credit migrates', {timeout:90000},async t=>{
+ const {p,click,button,card,portal,ready,check}=await launch(t,false);
+ const init=await p.evaluate(()=>{
+  speed=0;kingdomState().rank=5;S.progression.chapter=5;S.events=[];
+  const site=withRealm('End',()=>portalCottageSite(portalLand('End')));
+  if(!site||site.clear)throw Error('No reachable dry vacant End cottage fixture');
+  const b={x:site.x,z:site.z,id:993,type:'house',realm:'End',hp:100,progress:1,level:1,rotation:0,portalOutpost:true};
+  S.buildings.push(b);navRevision++;
+  realmJournal().reports.End={day:1,supplies:{gems:1}};
+  S.progression.journal.endQuest={visited:true,founded:true};
+  S.progression.journal.endExpedition=true; // pre-receipt once-completed marker from an old no-resident save
+  const builder=S.workers.find(w=>w.id===2);
+  S.r.gold=0;for(const w of S.workers)if(w!==builder)setRole(w,'Idle');
+  if(!assignPrimaryRole(builder,'Builder'))throw Error('Builder unavailable');
+  return {rank:kingdomState().rank,done:realmStorySatisfied('End'),campaign:completedBlockshireCampaign(),home:b.id,cost:[S.r.wood,S.r.stone,S.r.gold]}
+ });
+ assert.deepEqual([init.rank,init.done,init.campaign],[5,false,null]);
+ await portal('End');await click(card('End').getByRole('button',{name:'Send replacement settler',exact:true}));
+ await p.locator('#realmTraveller').selectOption('2');
+ await click(button('Send replacement settler'));
+ assert.equal(await p.evaluate(()=>realmJournal().trips.End?.kind),'resettle');
+ await p.evaluate(()=>{speed=2;saveGame(true)});
+ await p.reload();await ready();
+ await p.waitForFunction(()=>S.workers.some(w=>w.id===2&&w.realm==='End'&&w.homeId===993&&!w.regionalDuty)&&!realmJournal().trips.End,{},{timeout:30000});
+ const legacy=await p.evaluate(()=>{
+  speed=0;
+  const noCost=[S.r.wood,S.r.stone,S.r.gold],stillPending=!completedBlockshireCampaign()&&!realmStorySatisfied('End');
+  S.progression.journal.endQuest.delivered=true;delete S.progression.journal.endQuest.deliveryDay;delete S.progression.campaignComplete;
+  saveGame(true);return {noCost,stillPending}
+ });
+ assert.deepEqual(legacy,{noCost:init.cost,stillPending:true});
+ await p.reload();await ready();
+ const migrated=await p.evaluate(()=>({rank:kingdomState().rank,record:completedBlockshireCampaign(),done:realmStorySatisfied('End'),messages:S.log.filter(s=>s.startsWith('Campaign complete:')).length}));
+ assert.deepEqual(migrated,{rank:5,record:{version:1,day:null,realm:'End'},done:true,messages:0});
+ check()
 });

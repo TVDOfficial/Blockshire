@@ -126,7 +126,7 @@ test('a Nether guard defeat yields field loot; only a villager delivery unlocks 
   if(!post||!hit)throw Error('No reachable Nether defence spot in fixture');
   const person=(role,spot)=>({...newWorker(),...spot,id:S.seq++,role,primaryRole:role,realm:'Nether',hp:100,ageStage:'adult',phase:'seek',timer:0});
   const guard=person('Guard',post),porter=person('Idle',hit);
-  S.workers.push(guard,porter);S.events=[];S.netherNextThreat=S.elapsed+1000;
+  S.workers.push(guard,porter);porter.carry={quartz:1};depositCargo(porter,depot);S.events=[];S.netherNextThreat=S.elapsed+1000;
   for(const type of ['blaze','enderman']){
    const foe={...hit,origin:{...hit},id:S.seq++,realm:'Nether',kind:'raid',mobType:type,netherNative:type,hp:1,maxhp:30,age:0,timer:2};
    S.events.push(foe);guard.timer=0;workerTick(guard,.05);
@@ -137,7 +137,7 @@ test('a Nether guard defeat yields field loot; only a villager delivery unlocks 
  });
  assert.equal(setup.realm,'Nether');
  assert.deepEqual(setup.phases,['blazeRod','enderPearl']);
- assert.deepEqual(setup.stock,[0,0]);assert.equal(setup.burn,0);assert.match(setup.noRecipe,/need one Blaze rod/i);
+ assert.deepEqual(setup.stock,[0,0]);assert.equal(await p.evaluate(()=>netherSupplyStarted()&&!netherSupplyDone()),true);assert.equal(setup.burn,0);assert.match(setup.noRecipe,/need one Blaze rod/i);
  for(const id of setup.ids){
   await p.evaluate(id=>{speed=0;closeModal();selected={kind:'netherLoot',id};revealInspector();renderSelection(true)},id);
   const collect=p.getByRole('button',{name:'Collect loot',exact:true});
@@ -146,13 +146,16 @@ test('a Nether guard defeat yields field loot; only a villager delivery unlocks 
   await p.evaluate(()=>{speed=3});
   await p.waitForFunction(id=>!S.workers.some(w=>w.netherLootOrder?.id===id),id,{timeout:22000});
  }
- const delivered=await p.evaluate(()=>{speed=0;closeModal();openEyeCraft();return [S.r.blazeRod,S.r.enderPearl,S.r.eyeOfEnder]});
+ const delivered=await p.evaluate(()=>{speed=0;closeModal();openRealms();return [S.r.blazeRod,S.r.enderPearl,S.r.eyeOfEnder]});
+ await p.getByRole('button',{name:'Nether Supply Line',exact:true}).click();
+ await p.getByRole('heading',{name:'Nether Supply Line',exact:true}).waitFor();
+ await p.getByRole('button',{name:'Craft Eyes of Ender',exact:true}).click();
  assert.ok(delivered[0]>=1&&delivered[1]>=1);assert.equal(delivered[2],0);
  await p.getByRole('button',{name:'Craft 1 Eye',exact:true}).click();
  const crafted=await p.evaluate(()=>{
   closeModal();window.travel('Overworld');
-  return {stock:[S.r.blazeRod,S.r.enderPearl,S.r.eyeOfEnder],cost:localConstructionQuote('end').eyeOfEnder,paidStock:can(localConstructionQuote('end'))};
+  return {completed:netherSupplyDone(),stock:[S.r.blazeRod,S.r.enderPearl,S.r.eyeOfEnder],cost:localConstructionQuote('end').eyeOfEnder,paidStock:can(localConstructionQuote('end'))};
  });
  assert.deepEqual(crafted.stock,[delivered[0]-1,delivered[1]-1,1]);
- assert.equal(crafted.cost,4);assert.equal(crafted.paidStock,false);assert.deepEqual(errors,[]);
+ assert.equal(crafted.cost,4);assert.equal(crafted.paidStock,false);assert.equal(crafted.completed,true);assert.deepEqual(errors,[]);
 });
