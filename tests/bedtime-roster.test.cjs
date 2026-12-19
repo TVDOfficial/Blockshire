@@ -68,7 +68,7 @@ for(const touch of [false,true])test((touch?'Touch':'Desktop')+' bedtime summary
  const preview=p.locator('#bedtimeRoster');
  await p.getByRole('heading',{name:'Bedtime status',exact:true}).waitFor();
  for(const [name,why] of [
-  ['Walking Home','Heading to bed'],['Blocked Beth','Bed and camp routes blocked'],['Delivery Drew','Carrying a load'],['Ferry Faye','Finishing ferry travel'],['No Bed Nell','No bed assigned']
+  ['Walking Home','Heading to bed'],['Blocked Beth','Bed and camp routes blocked'],['Delivery Drew','Carrying a load'],['Ferry Faye','Ferry trip resumes after bedtime'],['No Bed Nell','No bed assigned']
  ])await preview.locator('.bedtime-person').filter({hasText:name}).getByText(why,{exact:false}).waitFor();
  await preview.getByRole('heading',{name:'Guards · not counted',exact:true}).waitFor();
  await preview.getByText('Scout Sam',{exact:true}).waitFor();
@@ -109,5 +109,97 @@ test('Blocked bed attempts retry and may rest on safe owned ground without telep
  assert.match(r.waiting,/camp route blocked · retrying/);
  assert.ok(r.throttled&&r.field&&r.stayed&&r.ready);
  assert.equal(r.rest,'camp');assert.match(r.hint,/Resting safely outdoors/);
+ assert.deepEqual(errors,[]);
+});
+
+test('Chapter III calm autoplay rests an archer and a land-side ferry traveller without losing cargo or changing realms',async t=>{
+ const {p,errors}=await launch(t);
+ const result=await p.evaluate(async()=>{
+  S.time=22;S.day=12;S.events=[];S.autoSkipNight=true;S.progression.chapter=2;
+  S.growingTownThreat={version:1,cycle:0,nextDay:24};
+  for(const n of baseNodes('Overworld'))if(own(n.x,n.z))S.cleared[n.id]=true;
+  const house={id:810,type:'house',realm:'Overworld',x:-4,z:4,rotation:0,progress:1,hp:100,level:1};
+  const tower={id:811,type:'tower',realm:'Overworld',x:4,z:-4,rotation:0,progress:1,hp:100,level:1};
+  S.buildings.push(house,tower);navRevision++;
+  const archer=S.workers[0],traveller=newWorker(842),away=newWorker(843,'Nether'),other=newWorker(844,'Nether'),guard=newWorker(845);
+  const start=townLocal(2.7,2.7),foot=buildingEntrance(tower,.8),cargo={wood:3};
+  Object.assign(archer,foot,{role:'Archer',primaryRole:'Archer',workplaceId:tower.id,station:tower.id,homeId:house.id});
+  Object.assign(traveller,start,{role:'Woodcutter',primaryRole:'Woodcutter',ferryOrder:{from:901,to:902},carry:cargo,phase:'return',homeId:null});
+  Object.assign(away,{regionalDuty:'portal',realm:'Nether'});Object.assign(other,{realm:'Nether'});
+  Object.assign(guard,townLocal(-2.4,-3),{role:'Guard',primaryRole:'Guard',realm:'Overworld'});
+  S.workers=[archer,traveller,away,other,guard];
+  const initial=sleepReadiness().total;let archerReleased=false,landSlept=false,maxStep=0;
+  for(let i=0;i<320&&nightHours();i++){
+   const prev={x:traveller.x,z:traveller.z};
+   sim(.12);maxStep=Math.max(maxStep,dist2(prev,traveller));
+   archerReleased||=archer.sleepState==='going'&&archer.station==null;
+   landSlept||=['camp','indoors'].includes(traveller.sleepState);
+   if(i%3===0)await new Promise(r=>setTimeout(r,9));
+  }
+  return {initial,arched:archerReleased,landSlept,maxStep,time:S.time,day:S.day,cargo:traveller.carry===cargo,ferry:traveller.ferryOrder?.from,away:other.sleepState??null,rested:S.log.some(s=>s.includes('rested until sunrise'))}
+ });
+ assert.equal(result.initial,2);assert.equal(result.arched,true,JSON.stringify(result));assert.equal(result.time,6,JSON.stringify(result));assert.equal(result.day,13);
+ assert.equal(result.cargo,true);assert.equal(result.ferry,901);assert.equal(result.away,null);assert.equal(result.rested,true);assert.ok(result.maxStep<=.42,JSON.stringify(result));
+ assert.deepEqual(errors,[]);
+});
+test('Slow route checks cannot keep a calm safe villager awake forever; the same fallback waits for hazards and never covers an active sail',async t=>{
+ const {p,errors}=await launch(t,true);
+ const result=await p.evaluate(()=>{
+  const w=S.workers[0],p=townLocal(0,2.6),off=S.elapsed;Object.assign(w,p,{carry:{stone:2},phase:'return'});
+  S.progression.chapter=2;S.time=21.25;S.day=12;S.growingTownThreat={version:1,cycle:1,nextDay:12};S.events=[];
+  const old=checkedSettlementArrival;checkedSettlementArrival=()=>({state:'checking'});
+  try{
+   sleepTick(w,.05);S.elapsed=off+16;sleepTick(w,.05);
+   const scheduled={state:w.sleepState,skip:skipNight(),reason:sleepReadiness().scheduled};
+   S.growingTownThreat.nextDay=20;S.events.push({id:998,realm:'Overworld',hp:12});S.elapsed+=1;
+   sleepTick(w,.05);const hostile={state:w.sleepState,skip:skipNight()};
+   S.events=[];S.elapsed+=1;sleepTick(w,.05);
+   const calm={state:w.sleepState,field:w.sleepField,same:dist2(w,p)===0,ready:sleepReadiness().ready,cargo:w.carry.stone};
+   w.boatTrip={points:[{x:p.x+1,z:p.z}],index:0};
+   const afloat={ready:sleepReadiness().ready,why:awakeSleepReason(w),skip:skipNight()};delete w.boatTrip;
+   return {scheduled,hostile,calm,afloat}
+  }finally{checkedSettlementArrival=old}
+ });
+ assert.deepEqual(result,{scheduled:{state:'going',skip:false,reason:'griefer'},hostile:{state:'going',skip:false},calm:{state:'camp',field:true,same:true,ready:true,cargo:2},afloat:{ready:false,why:'Finishing ferry travel before going to bed',skip:false}});
+ assert.deepEqual(errors,[]);
+});
+
+test('Distant carriers actually walk a bridge and deliver from the reported 45–48 tile range when the route exists',async t=>{
+ const {p,errors}=await launch(t);
+ const result=await p.evaluate(async()=>{
+  S.time=8;S.events=[];S.owned.Overworld=['0,0','0,1','0,2','0,3'];
+  for(const n of baseNodes('Overworld'))S.cleared[n.id]=true;
+  const w=S.workers[0];Object.assign(w,{x:-7,z:47.6,role:'Miner',primaryRole:'Miner',phase:'return',carry:{stone:6,ore:1}});
+  for(let z=8;z<20;z++)if(wet(-4,z))S.roads.push({x:-4,z,realm:'Overworld',type:'bridge',material:'cobblebridge'});
+  navRevision++;
+  const camp=storageSites(w).find(q=>q.chest),old=()=>requestLandRoute(w,camp,44);
+  while(!old()?.done)await new Promise(r=>setTimeout(r,8));
+  const oldFinal=old().result?.final||false,dist=dist2(w,camp),stock=S.r.stone;
+  let first=null,crossed=false,maxStep=0;
+  for(let i=0;i<690&&w.carry;i++){
+   S.elapsed+=.12;const prev={x:w.x,z:w.z};workerTick(w,.12);
+   first??=w.dropChoice?.full;crossed||=w.z<12;maxStep=Math.max(maxStep,dist2(prev,w));
+   if(i%4===0)await new Promise(r=>setTimeout(r,5));
+  }
+  return {oldFinal,dist,first,crossed,maxStep,cargo:w.carry,added:S.r.stone-stock}
+ });
+ assert.equal(result.oldFinal,false);assert.ok(result.dist>44);assert.ok(result.first>44,JSON.stringify(result));
+ assert.equal(result.crossed,true);assert.ok(result.maxStep<=.42,JSON.stringify(result));assert.equal(result.cargo,null);assert.equal(result.added,6);
+ assert.deepEqual(errors,[]);
+});
+test('A worker cut off across the real river sleeps on unclaimed dry ground without a teleport, then still holds the load at dawn',async t=>{
+ const {p,errors}=await launch(t);
+ const found=await p.evaluate(async()=>{
+  const w=S.workers[0],at={x:-7,z:47.6},cargo={stone:6,ore:1};Object.assign(w,at,{role:'Miner',primaryRole:'Miner',phase:'return',carry:cargo});
+  for(const n of baseNodes('Overworld'))S.cleared[n.id]=true;
+  navRevision++;S.time=22;S.day=13;S.events=[];S.autoSkipNight=true;S.progression.chapter=2;S.growingTownThreat={version:1,cycle:0,nextDay:20};
+  const outside=!own(w.x,w.z);let maxWalk=0;
+  for(let i=0;i<255&&nightHours();i++){
+   sim(.12);maxWalk=Math.max(maxWalk,dist2(w,at));
+   if(i%3===0)await new Promise(r=>setTimeout(r,10));
+  }
+  return {outside,maxWalk,time:S.time,day:S.day,stock:w.carry===cargo,rested:S.log.some(s=>s.includes('rested until sunrise'))};
+ });
+ assert.deepEqual(found,{outside:true,maxWalk:0,time:6,day:14,stock:true,rested:true});
  assert.deepEqual(errors,[]);
 });

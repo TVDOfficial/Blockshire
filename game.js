@@ -1130,16 +1130,21 @@ function hallStorageApproaches(){
 }
 // A route can exist outside the normal 20-cell worker search even when the
 // door is close: a whole row of cottages can force a detour around either end.
-const SETTLEMENT_DETOUR_RADIUS=44,dropSearches=new WeakMap();
+const SETTLEMENT_DETOUR_RADIUS=44,SETTLEMENT_MAX_ROUTE_RADIUS=70,dropSearches=new WeakMap();
 function checkedSettlementArrival(w,p){
  if(!walkable(p.x,p.z))return {state:'blocked'};
  const completeRoute=t=>t.result?.final&&dist2(t.result.route.at(-1)||w,p)<.22;
- const local=requestLandRoute(w,p);
- if(!local?.done)return {state:'checking'};
- if(completeRoute(local))return {state:'ready',full:false};
- const wide=requestLandRoute(w,p,SETTLEMENT_DETOUR_RADIUS);
+ const distance=dist2(w,p);
+ if(distance<=20){
+  const local=requestLandRoute(w,p);
+  if(!local?.done)return {state:'checking'};
+  if(completeRoute(local))return {state:'ready',full:false};
+ }
+ // Longer expeditions can return from well beyond the original 44-cell budget.
+ const radius=Math.min(SETTLEMENT_MAX_ROUTE_RADIUS,Math.max(SETTLEMENT_DETOUR_RADIUS,Math.ceil(distance)+16));
+ const wide=requestLandRoute(w,p,radius);
  if(!wide?.done)return {state:'checking'};
- if(completeRoute(wide))return {state:'ready',full:SETTLEMENT_DETOUR_RADIUS};
+ if(completeRoute(wide))return {state:'ready',full:radius};
  // Keep existing legitimate harbour travel when both land legs connect.
  if(R()==='Overworld'&&harbors().length>=2&&exactRoute(w,p)!==null)return {state:'ready',full:false};
  return {state:'blocked'}
@@ -1484,18 +1489,25 @@ function archerPostStatus(b){
  }).join('');
  return '<div class="upgrade-box"><b>Archer watch</b>'+(text||'<p class="muted">No archer assigned.</p>')+'</div>'
 }
-const bedtimeAvoid=new WeakMap();
+const bedtimeAvoid=new WeakMap(), BEDTIME_ROUTE_WAIT=14;
+function resumeBedtimeDelivery(w){
+ w.dropAttempted=false;delete w.deliveryWatch;
+ if(!w.carry)return;
+ for(const k of ['dropChoice','dropRetry','dropChecking','dropFailures'])delete w[k];
+ dropSearches.delete(w)
+}
+function mayRestInPlace(w){return !activeHostiles(w.realm)&&!townThreatType()&&!buildings().some(b=>b.hp>0&&b.fire>0)&&!w.boatTrip&&(w.realm==='Overworld'||own(w.x,w.z))&&walkable(w.x,w.z)&&!wet(Math.round(w.x),Math.round(w.z))}
 function sleepTick(w,dt){
  const emergency=w.role==='Firefighter'&&buildings().some(b=>b.fire>0&&b.hp>0),hostile=activeHostiles(w.realm);
  const watch=guardDuty(w)||archerDuty(w),shouldSleep=watch?watch==='rest':nightHours();
  if(!shouldSleep||emergency||(w.role==='Guard'&&hostile||w.role==='Archer'&&archerAlert(w))){
-  if(w.sleepState){delete w.sleepState;delete w.sleepHome;delete w.sleepSince;delete w.sleepFallback;delete w.sleepRouteStatus;delete w.sleepJourney;delete w.sleepRetryAt;delete w.sleepRetryRevision;delete w.sleepField;bedtimeAvoid.delete(w);w.dropAttempted=false;delete w.deliveryWatch;clearWorkerRoute(w);uiDirty=true}
+  if(w.sleepState){delete w.sleepState;delete w.sleepHome;delete w.sleepSince;delete w.sleepFallback;delete w.sleepRouteStatus;delete w.sleepJourney;delete w.sleepRetryAt;delete w.sleepRetryRevision;delete w.sleepField;bedtimeAvoid.delete(w);resumeBedtimeDelivery(w);clearWorkerRoute(w);uiDirty=true}
   return false
  }
  const b=bedroom(w);if(w.sleepState==='indoors'&&b?.id===w.sleepHome)return true;
  if(w.sleepState==='camp'&&(!b||w.sleepFallback))return true;
  if(w.sleepState!=='going'||w.sleepHome!==(b?.id??null)){
-  clearLeisure(w);w.sleepState='going';w.sleepHome=b?.id??null;w.sleepSince=S.elapsed;delete w.sleepJourney;
+  clearLeisure(w);if(w.station&&walkable(w.x,w.z)){w.station=null;clearWorkerRoute(w)}w.sleepState='going';w.sleepHome=b?.id??null;w.sleepSince=S.elapsed;delete w.sleepJourney;
   w.dropAttempted=false;delete w.deliveryWatch;uiDirty=true
  }
  let journey=w.sleepJourney;
@@ -1521,8 +1533,8 @@ function sleepTick(w,dt){
    if(w.sleepRouteStatus!==next)uiDirty=true;
    w.sleepRouteStatus=next;w.sleepRetryRevision=navRevision;w.sleepRetryAt=S.elapsed+(waiting?.22:1.4);
    // Never teleport or claim a villager reached a bed. In calm conditions,
-   // a trapped resident already on safe owned ground may actually rest there.
-   if(!waiting&&!hostile&&S.elapsed-w.sleepSince>=5&&own(w.x,w.z)&&walkable(w.x,w.z)&&!wet(Math.round(w.x),Math.round(w.z))){
+   // a separated resident on safe dry ground may actually rest there.
+   if(S.elapsed-w.sleepSince>=(waiting?BEDTIME_ROUTE_WAIT:5)&&mayRestInPlace(w)){
     w.sleepState='camp';w.sleepFallback=true;w.sleepField=true;delete w.sleepRouteStatus;clearWorkerRoute(w);uiDirty=true
    }
    return true
@@ -2257,7 +2269,7 @@ function villageClearTick(w,dt){
 function clearingControls(w){if(isChild(w))return '';let o=w.clearOrder,count=villageClearNodes(!o?.byMayor).length;return o?'<p class="muted">'+(o.cleared||0)+' cleared · '+count+' remaining</p>'+(o.accessNeed?'<p class="info">Access report · '+(o.accessNeed.water?'River crossing':'Blocked route')+' · '+escapeText(o.accessNeed.status||'Awaiting mayor review')+'</p>':''):'<p class="muted">'+count+' wild resources on or overlapping claimed land. Clearing preserves buildings and farms.</p>'}
 function clearingButtons(w){if(w.role==='Mayor'||isChild(w)||!w.clearOrder&&primaryGuard(w))return '';return w.clearOrder?'<button class="gold" onclick="cancelVillageClear('+w.id+')">Cancel clearing</button>':'<button class="gold" '+(!villageClearNodes(true).length||w.boatTrip||w.ferryOrder||w.hp<=0?'disabled':'')+' onclick="startVillageClear('+w.id+')">Clear village</button>'}
 function leaveMayorOffice(w){if(!w.insideMayorHall)return;let b=S.buildings.find(b=>b.id===w.insideMayorHall&&b.realm===w.realm),p=b?buildingEntrance(b,.9):townLocal(0,2.6);w.x=p.x;w.z=p.z;delete w.insideMayorHall;clearWorkerRoute(w);w.waitReason=null;uiDirty=true}
-function guardTravelWatch(w){if(!['Guard','Archer'].includes(w.role)||w.station||w.boatTrip||w.ferryOrder||w.sleepState||w.defenceTarget!=null||w.waitReason!=='Patrolling'){delete w.guardTravel;return}let p=w.guardTravel;if(!p||p.realm!==R()||dist2(w,p)>2){w.guardTravel={x:w.x,z:w.z,realm:R(),since:S.elapsed};return}if(S.elapsed-p.since<12)return;let choices=defaultDefencePatrol(w).filter(q=>dist2(w,q)>3).sort((a,b)=>dist2(w,a)-dist2(w,b));let q=choices.find(q=>workers().every(a=>a===w||dist2(a,q)>.8))||choices[0];if(q){let from={x:w.x,z:w.z};w.x=q.x;w.z=q.z;w.lastSafeLand={x:q.x,z:q.z,realm:R()};w.patrol=(w.patrol||0)+1;delete w.guardProgress;w.guardStalls=0;clearWorkerRoute(w);debugLog('navigation','Patrol displacement watchdog recovered guard',{worker:w.id,from,to:q,stalledSeconds:S.elapsed-p.since},'guard-travel-'+w.id,5)}w.guardTravel={x:w.x,z:w.z,realm:R(),since:S.elapsed}}function workerTick(w,dt){if(w.transport&&!transportWorkerAllowed(w))releaseTransport(w);if(netherEvacuate(w,dt)||portalDuty(w))return;if(w.regionalDuty){let scout=regionalWorld().expeditions.find(e=>e.kind==='scout'&&e.units.includes(w.id));if(scout){scoutWorkerTick(w,scout,dt);return}if(regionalWorld().expeditions.some(e=>e.kind==='attack'&&e.units.includes(w.id))){w.waitReason='On regional military expedition';return}delete w.regionalDuty}guardTravelWatch(w);if(w.insideMayorHall&&(w.role!=='Mayor'||nightHours()||w.hp<=0||w.ferryOrder||w.boatTrip||w.carry||activeHostiles(w.realm)||!S.buildings.some(b=>b.id===w.insideMayorHall&&b.realm===w.realm&&complete(b)&&!b.fire)))leaveMayorOffice(w);if(w.herd&&(w.role!=='Herder'||nightHours()||w.hp<=0||w.clearOrder||w.ferryOrder||w.boatTrip||assignedWorkplace(w)?.id!==w.herd.pen))cancelHerd(w);if((w.insideMineId||w.mineEntry)&&(nightHours()||w.role!=='Miner'||w.manualOrder||w.clearOrder||w.ferryOrder||!assignedWorkplace(w)||assignedWorkplace(w).id!==(w.insideMineId||w.mineEntry?.id)))leaveMine(w);if(w.hp<=0){w.hp=100;Object.assign(w,townLocal(0,2.6));setRole(w,'Idle');log(`${w.name} recovered at camp after being injured.`);return}if(w.ferryOrder&&ferryTick(w,dt))return;if(w.boatTrip){boatStep(w,dt);return}if(!w.insideMineId&&!w.mineEntry&&!w.insideMayorHall&&!w.herd&&w.sleepState!=='indoors'&&!w.station&&!recoverWalker(w)){w.waitReason='Blocked terrain · awaiting safe access';return}let defenceAlert=w.role==='Guard'?activeHostiles(w.realm):archerAlert(w);const archeryDuty=archerDuty(w);if(archeryDuty==='rest'||archeryDuty==='off')archerStandDown(w);if(defenceAlert&&w.sleepState){let home=bedroom(w);if(w.sleepState==='indoors'&&home){let p=buildingEntrance(home,.8);if(walkable(p.x,p.z)){w.x=p.x;w.z=p.z}}delete w.sleepState;delete w.sleepHome;delete w.sleepSince;delete w.sleepFallback;delete w.sleepJourney;delete w.sleepRouteStatus;clearWorkerRoute(w);w.waitReason='Emergency defence · responding';uiDirty=true}if(!defenceAlert&&sleepTick(w,dt)){if(w.role==='Guard')guardStandDown(w);if(w.huntOrder?.stage==='swing'){w.huntOrder.stage='travel';delete w.attackAt;delete w.attackAngle}return}if(w.huntOrder&&huntTick(w,dt))return;if(archeryDuty==='off'&&!w.carry){idleWander(w,dt,'Off duty · night watch resumes at 21:00',bedroom(w));return}if(!defenceAlert&&guardDuty(w)==='off'&&!w.carry){guardStandDown(w);idleWander(w,dt,'Off duty · night watch resumes at 21:00',bedroom(w));return}if(!defenceAlert&&netherLootWorkerTick(w,dt))return;if(!defenceAlert&&mayorRestTick(w,dt))return;foodReliefTick(w);backupProfessionTick(w);if(!defenceAlert&&storageTradeWorker(w,dt))return;if(storagePause(w,dt))return;if(w.clearOrder&&!defenceAlert){villageClearTick(w,dt);return}if(isChild(w)){idleWander(w,dt*.85,'Playing near home',bedroom(w));return}if(w.role==='Mayor'&&w.phase!=='return'){let hall=globalCivic(),usable=hall&&complete(hall)&&!hall.fire&&!activeHostiles(w.realm);if(w.insideMayorHall&&usable){w.waitReason='Inside '+civicName(hall)+' · managing village';return}let p=usable?buildingEntrance(hall,.9):townLocal(0,2.6);w.waitReason=usable?'Walking to '+civicName(hall):'Managing village at camp';if(walk(w,p,dt)&&usable&&dist2(w,p)<.4){w.angle=Math.atan2(hall.x-w.x,hall.z-w.z);w.insideMayorHall=hall.id;w.waitReason='Inside '+civicName(hall)+' · managing village';clearWorkerRoute(w);uiDirty=true}return}if((w.role==='Idle'||w.role==='Scout')&&w.phase!=='return'){idleWander(w,dt,w.role==='Scout'?'Awaiting a scout expedition':'Available');return}
+function guardTravelWatch(w){if(!['Guard','Archer'].includes(w.role)||w.station||w.boatTrip||w.ferryOrder||w.sleepState||w.defenceTarget!=null||w.waitReason!=='Patrolling'){delete w.guardTravel;return}let p=w.guardTravel;if(!p||p.realm!==R()||dist2(w,p)>2){w.guardTravel={x:w.x,z:w.z,realm:R(),since:S.elapsed};return}if(S.elapsed-p.since<12)return;let choices=defaultDefencePatrol(w).filter(q=>dist2(w,q)>3).sort((a,b)=>dist2(w,a)-dist2(w,b));let q=choices.find(q=>workers().every(a=>a===w||dist2(a,q)>.8))||choices[0];if(q){let from={x:w.x,z:w.z};w.x=q.x;w.z=q.z;w.lastSafeLand={x:q.x,z:q.z,realm:R()};w.patrol=(w.patrol||0)+1;delete w.guardProgress;w.guardStalls=0;clearWorkerRoute(w);debugLog('navigation','Patrol displacement watchdog recovered guard',{worker:w.id,from,to:q,stalledSeconds:S.elapsed-p.since},'guard-travel-'+w.id,5)}w.guardTravel={x:w.x,z:w.z,realm:R(),since:S.elapsed}}function workerTick(w,dt){if(w.transport&&!transportWorkerAllowed(w))releaseTransport(w);if(netherEvacuate(w,dt)||portalDuty(w))return;if(w.regionalDuty){let scout=regionalWorld().expeditions.find(e=>e.kind==='scout'&&e.units.includes(w.id));if(scout){scoutWorkerTick(w,scout,dt);return}if(regionalWorld().expeditions.some(e=>e.kind==='attack'&&e.units.includes(w.id))){w.waitReason='On regional military expedition';return}delete w.regionalDuty}guardTravelWatch(w);if(w.insideMayorHall&&(w.role!=='Mayor'||nightHours()||w.hp<=0||w.ferryOrder||w.boatTrip||w.carry||activeHostiles(w.realm)||!S.buildings.some(b=>b.id===w.insideMayorHall&&b.realm===w.realm&&complete(b)&&!b.fire)))leaveMayorOffice(w);if(w.herd&&(w.role!=='Herder'||nightHours()||w.hp<=0||w.clearOrder||w.ferryOrder||w.boatTrip||assignedWorkplace(w)?.id!==w.herd.pen))cancelHerd(w);if((w.insideMineId||w.mineEntry)&&(nightHours()||w.role!=='Miner'||w.manualOrder||w.clearOrder||w.ferryOrder||!assignedWorkplace(w)||assignedWorkplace(w).id!==(w.insideMineId||w.mineEntry?.id)))leaveMine(w);if(w.hp<=0){w.hp=100;Object.assign(w,townLocal(0,2.6));setRole(w,'Idle');log(`${w.name} recovered at camp after being injured.`);return}if(w.boatTrip){if(w.ferryOrder)ferryTick(w,dt);else boatStep(w,dt);return}if(!w.insideMineId&&!w.mineEntry&&!w.insideMayorHall&&!w.herd&&w.sleepState!=='indoors'&&!w.station&&!recoverWalker(w)){w.waitReason='Blocked terrain · awaiting safe access';return}let defenceAlert=w.role==='Guard'?activeHostiles(w.realm):archerAlert(w);const archeryDuty=archerDuty(w);if(archeryDuty==='rest'||archeryDuty==='off')archerStandDown(w);if(defenceAlert&&w.sleepState){let home=bedroom(w);if(w.sleepState==='indoors'&&home){let p=buildingEntrance(home,.8);if(walkable(p.x,p.z)){w.x=p.x;w.z=p.z}}delete w.sleepState;delete w.sleepHome;delete w.sleepSince;delete w.sleepFallback;delete w.sleepJourney;delete w.sleepRouteStatus;clearWorkerRoute(w);w.waitReason='Emergency defence · responding';uiDirty=true}if(!defenceAlert&&sleepTick(w,dt)){if(w.role==='Guard')guardStandDown(w);if(w.huntOrder?.stage==='swing'){w.huntOrder.stage='travel';delete w.attackAt;delete w.attackAngle}return}if(w.ferryOrder&&ferryTick(w,dt))return;if(w.huntOrder&&huntTick(w,dt))return;if(archeryDuty==='off'&&!w.carry){idleWander(w,dt,'Off duty · night watch resumes at 21:00',bedroom(w));return}if(!defenceAlert&&guardDuty(w)==='off'&&!w.carry){guardStandDown(w);idleWander(w,dt,'Off duty · night watch resumes at 21:00',bedroom(w));return}if(!defenceAlert&&netherLootWorkerTick(w,dt))return;if(!defenceAlert&&mayorRestTick(w,dt))return;foodReliefTick(w);backupProfessionTick(w);if(!defenceAlert&&storageTradeWorker(w,dt))return;if(storagePause(w,dt))return;if(w.clearOrder&&!defenceAlert){villageClearTick(w,dt);return}if(isChild(w)){idleWander(w,dt*.85,'Playing near home',bedroom(w));return}if(w.role==='Mayor'&&w.phase!=='return'){let hall=globalCivic(),usable=hall&&complete(hall)&&!hall.fire&&!activeHostiles(w.realm);if(w.insideMayorHall&&usable){w.waitReason='Inside '+civicName(hall)+' · managing village';return}let p=usable?buildingEntrance(hall,.9):townLocal(0,2.6);w.waitReason=usable?'Walking to '+civicName(hall):'Managing village at camp';if(walk(w,p,dt)&&usable&&dist2(w,p)<.4){w.angle=Math.atan2(hall.x-w.x,hall.z-w.z);w.insideMayorHall=hall.id;w.waitReason='Inside '+civicName(hall)+' · managing village';clearWorkerRoute(w);uiDirty=true}return}if((w.role==='Idle'||w.role==='Scout')&&w.phase!=='return'){idleWander(w,dt,w.role==='Scout'?'Awaiting a scout expedition':'Available');return}
  if(transportWorkTick(w,dt))return;
 if(workingBuilder(w)&&w.phase!=='return'){if(!ruinBuilderTick(w,dt))builderTick(w,dt);return}
 if(w.role==='Miner'&&!w.manualOrder&&w.phase!=='return'&&(assignedWorkplace(w)||!surfaceMiningRealm(w.realm))){mineWorker(w,dt);return}if(w.role==='Hauler'&&w.phase!=='return'){haulWorker(w,dt);return}
@@ -2827,8 +2839,9 @@ function nightWatch(w){return nightHours()&&guardShift(w)?.name==='Night'}
 function sleepReadiness(){
  const people=workers().filter(w=>w.hp>0),present=people.filter(w=>!w.regionalDuty),guards=present.filter(w=>w.role==='Guard'),archers=present.filter(w=>nightHours()&&archerShift(w)==='Night'),sleepers=present.filter(w=>w.role!=='Guard'&&!archers.includes(w));
  const hostiles=activeHostiles(),fire=buildings().some(b=>b.hp>0&&b.fire>0),scheduled=townThreatType(),danger=hostiles||fire||!!scheduled;
- const asleep=sleepers.filter(w=>['indoors','camp'].includes(w.sleepState)).length,total=sleepers.length,onWatch=guards.filter(nightWatch).length+archers.length;
- return {total,asleep,onWatch,guards,archers,sleepers,awake:sleepers.filter(w=>!['indoors','camp'].includes(w.sleepState)),away:S.workers.filter(w=>w.hp>0&&w.regionalDuty),danger,hostiles,fire,scheduled,ready:nightHours()&&present.length>0&&asleep===total&&!danger}
+ const rested=w=>!w.boatTrip&&['indoors','camp'].includes(w.sleepState);
+ const asleep=sleepers.filter(rested).length,total=sleepers.length,onWatch=guards.filter(nightWatch).length+archers.length;
+ return {total,asleep,onWatch,guards,archers,sleepers,awake:sleepers.filter(w=>!rested(w)),away:S.workers.filter(w=>w.hp>0&&w.regionalDuty),danger,hostiles,fire,scheduled,ready:nightHours()&&present.length>0&&asleep===total&&!danger}
 }
 function skipNight(){let r=sleepReadiness();if(!r.ready)return false;let beforeMidnight=S.time>=BEDTIME,skipped=(beforeMidnight?24-S.time+SUNRISE:SUNRISE-S.time)/NIGHT_RATE;
  for(let id of Object.keys(S.depleted))if(S.depleted[id]>S.elapsed)S.depleted[id]=Math.max(S.elapsed+.001,S.depleted[id]-skipped);
@@ -2837,7 +2850,7 @@ function skipNight(){let r=sleepReadiness();if(!r.ready)return false;let beforeM
  if(S.trader?.phase==='trading'&&S.trader.leaveAt>S.elapsed)S.trader.leaveAt=Math.max(S.elapsed,S.trader.leaveAt-skipped);
  for(let b of S.buildings)if(cropField(b.type)&&wheatStage(b)<3){const crop=b.type==='melon'?b.gardenCrop:b.wheat;crop.seededAt-=skipped;crop.readyAt-=skipped}
  if(beforeMidnight)beginCalendarDay();S.time=SUNRISE;
- for(const w of S.workers)if(w.sleepState){delete w.sleepState;delete w.sleepHome;delete w.sleepSince;delete w.sleepFallback;delete w.sleepJourney;delete w.sleepRouteStatus;delete w.sleepRetryAt;delete w.sleepRetryRevision;delete w.sleepField;bedtimeAvoid.delete(w);clearWorkerRoute(w)}
+ for(const w of S.workers)if(w.sleepState){delete w.sleepState;delete w.sleepHome;delete w.sleepSince;delete w.sleepFallback;delete w.sleepJourney;delete w.sleepRouteStatus;delete w.sleepRetryAt;delete w.sleepRetryRevision;delete w.sleepField;bedtimeAvoid.delete(w);resumeBedtimeDelivery(w);clearWorkerRoute(w)}
  objectsDirty=true;log('The village rested until sunrise.');saveGame(true);return true
 }
 window.skipVillageNight=()=>{if(skipNight()){renderUI();toast('Good morning! Day '+S.day+' · 06:00')}else toast(activeHostiles()?'Cannot skip night · hostile threat active':townThreatType()?'Cannot skip night · an attack is expected':'Wait until local villagers are asleep and the village is safe.')};
@@ -2845,11 +2858,12 @@ window.toggleAutoNight=()=>{S.autoSkipNight=!S.autoSkipNight;saveGame(true);rend
 function formatWorldTime(hour){let min=Math.floor((hour%24+24)%24*60+1e-6)%1440;return String(Math.floor(min/60)).padStart(2,'0')+':'+String(min%60).padStart(2,'0')}
 function awakeSleepReason(w){
  if(!nightHours())return 'Bedtime begins at 21:00';
- if(w.boatTrip||w.ferryOrder)return 'Finishing ferry travel before going to bed';
+ if(w.boatTrip)return 'Finishing ferry travel before going to bed';
  if(w.role==='Firefighter'&&buildings().some(b=>b.hp>0&&b.fire>0))return 'Putting out a fire';
  if(w.role==='Archer'&&activeHostiles(w.realm))return 'Defending against a hostile threat';
  if(!walkable(w.x,w.z))return 'Stuck on blocked terrain · cannot reach shelter yet';
  if(w.sleepRouteStatus)return w.sleepRouteStatus;
+ if(w.ferryOrder)return 'Ferry trip resumes after bedtime';
  if(w.carry)return 'Carrying a load · the villager keeps it while resting';
  if(w.phase==='work'||w.manualOrder||w.clearOrder)return 'Leaving current work for bedtime';
  return bedroom(w)?'Still awake · looking for a route to bed':'No bed assigned · heading to the village camp'
