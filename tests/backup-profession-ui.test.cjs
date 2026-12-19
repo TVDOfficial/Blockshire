@@ -16,8 +16,8 @@ before(async()=>{
 });
 after(async()=>{await browser?.close();if(server)await new Promise(r=>server.close(r))});
 
-async function boot(t,touch,configure=()=>{}){
- const ctx=await browser.newContext({viewport:touch?{width:390,height:844}:{width:1280,height:800},isMobile:touch,hasTouch:touch,deviceScaleFactor:1});
+async function boot(t,touch,configure=()=>{},phoneWidth=390){
+ const ctx=await browser.newContext({viewport:touch?{width:phoneWidth,height:844}:{width:1280,height:800},isMobile:touch,hasTouch:touch,deviceScaleFactor:1});
  t.after(()=>ctx.close());
  const save=structuredClone(save0),base=save.workers[0];
  const person=(id,name,role,extra={})=>({...structuredClone(base),id,name,role,primaryRole:role,homeId:90,ageStage:'adult',phase:'seek',waitReason:null,clearOrder:null,manualOrder:null,autoBuild:false,backupActive:false,sleepState:null,...extra});
@@ -160,5 +160,44 @@ for(const touch of [false,true])test((touch?'Phone':'Desktop')+' paginates, sear
  await p.reload();await p.locator('#loading.hidden').waitFor({state:'attached'});
  A.deepEqual(await read(),['Smith','Smith','Market Seller']);
  await open();A.equal(await panel.getByRole('button',{name:'Favorite Smith'}).getAttribute('aria-pressed'),'true');
+ A.deepEqual(errors,[]);
+});
+
+for(const touch of [false,true])test((touch?'320px phone':'Desktop')+' shows live in-realm counts in main and backup profession pickers',{timeout:100000},async t=>{
+ const {p,errors}=await boot(t,touch,save=>{
+  save.buildings=save.buildings.filter(b=>b.type!=='farm');
+  save.buildings.push({id:190,type:'farm',x:9,z:5,realm:'Overworld',hp:100,level:1,progress:1});
+  const base=save.workers[0];
+  save.workers[3]={...base,id:84,name:'Active backup',role:'Woodcutter',primaryRole:'Woodcutter',backupRole:'Farmer'};
+  save.workers.push({...base,id:85,name:'No main job',role:'Idle',primaryRole:'Idle',backupRole:null});
+  save.workers.push({...base,id:86,name:'Faraway Forager',realm:'Nether'});
+ },320);
+ const act=l=>touch?l.tap():l.click(),panel=p.locator('#selection .job-picker'),query=panel.getByRole('textbox',{name:'Search professions'});
+ const count=r=>panel.locator('[data-role-count="'+r+'"]').innerText();
+ await act(p.locator('#mobileNav [data-mobile-tab=people]'));
+ await act(p.locator('[data-person="81"] .people-profession'));
+ const visible=panel.locator('[data-profession]');A.equal(await panel.locator('[data-role-count]').count(),await visible.count());
+ await query.fill('No role');A.equal(await count('Idle'),'1 unassigned');
+ await query.fill('Forager');A.equal(await count('Forager'),'1 assigned');
+ await query.fill('Farmer');A.equal(await count('Farmer'),'0/2 slots');
+ const button=panel.locator('button[data-profession=Farmer]'),bounds=await button.boundingBox();
+ A.ok(bounds&&bounds.width>=44&&bounds.height>=42);
+ await act(button);A.equal(await count('Farmer'),'1/2 slots');
+ await act(panel.getByRole('button',{name:'Backup',exact:true}));
+ await query.fill('Woodcutter');A.equal(await count('Woodcutter'),'1 assigned');
+ await act(panel.locator('button[data-profession=Woodcutter]'));
+ A.equal(await p.evaluate(()=>S.workers.find(w=>w.id===81).backupRole),'Woodcutter');
+ A.equal(await count('Woodcutter'),'1 assigned'); // Standby does not add another worker.
+ await act(panel.getByRole('button',{name:'Main',exact:true}));
+ await query.fill('Farmer');
+ await p.evaluate(()=>{
+  const w=S.workers.find(w=>w.id===84);
+  if(!switchBackup(w,'Farmer'))throw Error('Backup should cover an open farm slot');
+  renderSelection();
+ });
+ A.equal(await count('Farmer'),'2/2 slots · 1 backup covering');
+ A.equal(await query.evaluate(n=>n===document.activeElement),true);
+ await query.fill('Woodcutter');A.equal(await count('Woodcutter'),'1 assigned');
+ await query.fill('Smith');A.equal(await count('Smith'),'0/0 slots');
  A.deepEqual(errors,[]);
 });
