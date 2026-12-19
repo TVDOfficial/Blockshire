@@ -1,8 +1,13 @@
 # Blockshire account cloud saves
 
-Cloud saves are optional. Google sign-in from the game automatically copies a
-progressed browser village when the account has no cloud save. The original
-local world remains intact. Local saves work when the service is not configured. This backend protects account ownership of private save
+Blockshire requires a Google account on hosted deployments. Existing sessions
+are verified and continue without a sign-in prompt. New accounts start a new
+village with a confirmed cloud snapshot before play begins. Older browser-only
+saves stay untouched and are not uploaded. A transient authentication-service
+outage pauses startup with a retry instead of treating the account as signed out.
+Only explicit loopback previews can play locally without the cloud service.
+
+This backend protects account ownership of private save
 copies; it does not make a client-side game server-authoritative or cheat-proof.
 
 ## Preview, then production
@@ -12,7 +17,7 @@ copies; it does not make a client-side game server-authoritative or cheat-proof.
    separate. Use Google sign-in only; disable unused sign-in methods. Register
    the exact Vercel app origin with Neon Trusted Domains. For production use
    the project's own Google OAuth client, not the provider's shared test
-   credentials. GoogleÃ¢â‚¬â„¢s authorized OAuth redirect URI is Neon's callback URI
+   credentials. Google's authorized OAuth redirect URI is Neon's callback URI
    shown in the Neon setup UI, not Blockshire's session-exchange route.
    Neon Console: Auth → Configuration → Domains → add the full HTTPS origin
    with no trailing slash. In Google Auth Platform → Clients, create a **Web
@@ -26,7 +31,7 @@ copies; it does not make a client-side game server-authoritative or cheat-proof.
    `/api/cloud-callback`.
    See [Neon domains](https://neon.com/docs/auth/guides/configure-domains)
    and [Neon Google setup](https://neon.com/docs/auth/guides/setup-oauth).
-2. Apply db/001-cloud-saves.sql using the branchÃ¢â‚¬â„¢s direct migration connection.
+2. Apply db/001-cloud-saves.sql using the branch's direct migration connection.
    Create a dedicated, non-owner login role for the app and grant only the
    following privileges (replace blockshire_app with the actual role;
    generate credentials in Neon, not SQL committed to Git):

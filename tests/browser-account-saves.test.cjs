@@ -1,6 +1,7 @@
 
 const {test}=require('node:test'),A=require('node:assert/strict'),http=require('node:http'),fs=require('node:fs'),path=require('node:path');
 const {chromium}=require('playwright');
+const {validSave}=require('../server/cloud-core.cjs');
 const root=path.join(__dirname,'..'),seed=require('./fixtures/camp-road-pocket.json').snapshot;
 const user={id:'test-villager',name:'Account Tester',email:'harness@example.test'};
 const saved=(day,wood)=>({...structuredClone(seed),day,elapsed:600,offlineAt:Date.now(),offlineEligible:false,r:{...seed.r,wood},progression:{...seed.progression,guideWelcome:true,tutorialDismissed:true}});
@@ -10,12 +11,12 @@ async function fixture(t,initial){
  const json=(res,code,data,headers={})=>res.writeHead(code,{'Content-Type':'application/json','Cache-Control':'no-store',...headers}).end(JSON.stringify(data));
  const server=http.createServer(async(req,res)=>{
   const p=new URL(req.url,'http://localhost').pathname,method=req.method,account=req.headers.cookie?.includes('mockAccount=1');
-  if(p==='/oauth/fixture'){res.writeHead(302,{'Set-Cookie':'mockAccount=1; Path=/; HttpOnly; SameSite=Lax',Location:'/'}).end();return}
+  if(p==='/oauth/fixture'){res.writeHead(302,{'Set-Cookie':'mockAccount=1; Path=/; HttpOnly; SameSite=Lax',Location:'/?cpu=1'}).end();return}
   if(p.startsWith('/api/')){
    let b={};try{let raw='';for await(const chunk of req)raw+=chunk;if(raw)b=JSON.parse(raw)}catch(_){return json(res,400,{error:'invalid'})}
    const status=()=>({generation:store.gen,expiresAt:new Date(Date.now()+180000).toISOString(),revision:store.revision,updatedAt:new Date().toISOString()});
    if(p==='/api/cloud-session'){
-    if(method==='GET')return json(res,200,{user:account?user:null});
+    if(method==='GET')return store.sessionOutage?json(res,503,{error:'auth_unavailable'}):json(res,200,{user:account?user:null});
     if(b.action==='sign-in')return json(res,200,{url:'/oauth/fixture'});
     if(b.action==='sign-out')return json(res,200,{user:null},{'Set-Cookie':'mockAccount=; Path=/; Max-Age=0; HttpOnly'});
    }
@@ -32,6 +33,8 @@ async function fixture(t,initial){
     if(method==='GET')return store.save?json(res,200,{...status(),save:store.save}):json(res,404,{error:'no_save'});
     if(!b.clientId||b.clientId!==store.holder||b.generation!==store.gen)return json(res,409,{error:'lease_lost',...status()});
     if(b.baseRevision!==store.revision)return json(res,409,{error:'revision_conflict',...status()});
+    if(!validSave(b.save))return json(res,422,{error:'invalid_save'});
+    if(store.initialSaveOutage&&b.baseRevision===0)return json(res,503,{error:'cloud_unavailable'});
     if(store.rateLimitOnce){store.rateLimitOnce=false;return json(res,429,{error:'rate_limited'},{'Retry-After':'40'})}
     store.writes.push({base:b.baseRevision,who:b.clientId,wood:b.save.r.wood,body:b.save});store.save=b.save;store.revision++;
     return json(res,200,status())
@@ -43,20 +46,27 @@ async function fixture(t,initial){
   res.writeHead(200,{'Content-Type':type[file.split('.').at(-1)]});fs.createReadStream(local).pipe(res)
  });
  await new Promise(ok=>server.listen(0,'127.0.0.1',ok));const origin='http://127.0.0.1:'+server.address().port;
- const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH,headless:true,args:['--disable-gpu','--disable-background-networking']});
- t.after(async()=>{await browser.close();await new Promise(ok=>{server.close(ok);server.closeAllConnections()})});
- async function start({login=true,mobile=false,guest}={}){
+ let browser;
+ t.after(async()=>{if(browser)await browser.close();await new Promise(ok=>{server.close(ok);server.closeAllConnections()})});
+ browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH,headless:true,args:['--disable-gpu','--disable-background-networking']});
+ async function start({login=true,mobile=false,guest,hosted=false}={}){
   const ctx=await browser.newContext({viewport:mobile?{width:390,height:820}:{width:1120,height:720},hasTouch:mobile,isMobile:mobile,serviceWorkers:'block'});
-  await ctx.route('**/*',r=>new URL(r.request().url()).origin===origin?r.continue():r.abort());
+  const gameOrigin=hosted?'https://blockshire.invalid':origin;
+  await ctx.route('**/*',async r=>{
+   const dest=new URL(r.request().url());
+   if(dest.origin!==gameOrigin)return r.abort();
+   if(!hosted)return r.continue();
+   return r.fulfill({response:await r.fetch({url:origin+dest.pathname+dest.search,maxRedirects:0})});
+  });
   if(login)await ctx.addCookies([{name:'mockAccount',value:'1',url:origin,httpOnly:true,sameSite:'Lax'}]);
   await ctx.addInitScript(guest=>{
    localStorage.setItem('blockshire-audio-v1','{"music":false,"effects":false}');
    if(guest&&!localStorage.getItem('blockshire-save-v2'))localStorage.setItem('blockshire-save-v2',JSON.stringify(guest))
   },guest);
   const page=await ctx.newPage(),errors=[];page.on('pageerror',e=>errors.push(e.message));
-  await page.goto(origin+'/?cpu=1',{waitUntil:'domcontentloaded'});
+  await page.goto(gameOrigin+(hosted?'/?cpu=1&offline=1':'/?cpu=1'),{waitUntil:'domcontentloaded'});
   const ready=()=>page.locator('#loading.hidden').waitFor({state:'attached',timeout:35000});
-  await ready();
+  await page.waitForFunction(()=>typeof cloud!=='undefined'&&!['checking','connecting','signing-in'].includes(cloud.mode)&&!cloud.starting);
   return {page,ctx,errors,ready}
  }
  return {store,start}
@@ -64,13 +74,17 @@ async function fixture(t,initial){
 test('Existing account save wins, autosave coalesces meaningful changes, and explicit phone takeover stops PC', {timeout:120000},async t=>{
  const {store,start}=await fixture(t,saved(5,78));
  const pc=await start({login:false,guest:saved(27,777)}),p=pc.page;
- await p.evaluate(()=>{speed=0;closeModal();openCloudSaves()});
- await p.getByRole('button',{name:'Sign in with Google',exact:true}).click();
+ await p.getByRole('button',{name:'Continue with Google',exact:true}).click();
  await p.waitForFunction(()=>cloud.ready&&cloud.revision===1,{},{timeout:40000});
  await pc.ready();
+ await p.reload();
+ await pc.ready(); // Existing HttpOnly session skips the sign-in UI on refresh.
+ A.equal(await p.getByRole('button',{name:'Continue with Google',exact:true}).isVisible(),false);
+ A.equal(await p.locator('#accountGate').isVisible(),false);
  await p.evaluate(()=>{speed=0;closeModal();openCloudSaves()});
  A.equal(await p.evaluate(()=>S.r.wood),78);A.equal(await p.evaluate(()=>JSON.parse(localStorage.getItem(KEY)).r.wood),777);
- await p.getByText('Synced to your account.',{exact:true}).waitFor();
+ await p.locator('#cloudSaveStatus').waitFor();
+ A.equal(await p.locator('#cloudSaveStatus').textContent(),'Synced to your account.');
  await p.evaluate(async()=>{
   S.elapsed+=5;S.workers[0].x+=.1;saveGame(true);await cloudWrite();
  });
@@ -99,22 +113,31 @@ test('Existing account save wins, autosave coalesces meaningful changes, and exp
  A.equal(store.writes.length,1);A.equal(store.save.r.wood,83);A.ok(store.reads>0);A.equal(store.renewals,0);
  A.deepEqual(pc.errors,[]);A.deepEqual(phone.errors,[]);
 });
-test('First sign-in automatically imports the existing village and keeps the original; a rate limit waits', {timeout:120000},async t=>{
- const {store,start}=await fixture(t,null);const {page:p,ready,errors}=await start({login:false,guest:saved(9,155)});
- await p.evaluate(()=>{speed=0;closeModal();openCloudSaves()});
- await p.getByRole('button',{name:'Sign in with Google',exact:true}).click();
+test('First Google sign-in opens a fresh cloud world, leaves the old browser save unchanged, and respects rate limits', {timeout:120000},async t=>{
+ const {store,start}=await fixture(t,null);const {page:p,ready,errors}=await start({login:false,mobile:true,guest:saved(9,155)});
+ await p.getByRole('heading',{name:'Blockshire',exact:true}).waitFor();
+ const signIn=p.getByRole('button',{name:'Continue with Google',exact:true});
+ await signIn.waitFor();
+ A.equal(await p.evaluate(()=>{const before=S.elapsed;sim(.5);return S.elapsed-before}),0);
+ A.equal(await p.locator('#view').isVisible(),false);
+ A.equal(await p.evaluate(()=>document.activeElement.id),'accountGateGoogle');
+ const bounds=await signIn.boundingBox();A.ok(bounds.width>180&&bounds.height>=44&&bounds.x+bounds.width<=390);
+ const old=await p.evaluate(()=>localStorage.getItem(KEY));
+ const defaultWood=await p.evaluate(()=>initial().r.wood);
+ A.equal(store.writes.length,0);
+ await signIn.tap();
  await p.waitForFunction(()=>cloud.ready&&cloud.revision===1,{},{timeout:40000});
  await ready();
- A.equal(store.writes.length,1);A.equal(store.writes[0].base,0);A.equal(store.save.r.wood,155);
- const before=await p.evaluate(()=>JSON.parse(localStorage.getItem(KEY)).r.wood);A.equal(before,155);
+ A.equal(store.writes.length,1);A.equal(store.writes[0].base,0);A.equal(store.save.r.wood,defaultWood);A.equal(store.save.day,1);
+ A.equal(await p.evaluate(()=>localStorage.getItem(KEY)),old);
  store.rateLimitOnce=true;
  await p.evaluate(async()=>{speed=0;S.r.wood+=15;saveGame(true);cloud.lastWrite=-Infinity;await cloudWrite()});
  A.equal(store.writes.length,1);
  const retry=await p.evaluate(async()=>{const remaining=cloud.retryAt-Date.now();cloud.lastWrite=-Infinity;await cloudWrite();return remaining});
  A.ok(retry>30000&&retry<=40000);A.equal(store.writes.length,1);
  await p.evaluate(async()=>{cloud.retryAt=0;cloud.lastWrite=-Infinity;await cloudWrite()});
- A.equal(store.writes.length,2);A.equal(store.save.r.wood,170);
- A.equal(await p.evaluate(()=>JSON.parse(localStorage.getItem(KEY)).r.wood),155);
+ A.equal(store.writes.length,2);A.equal(store.save.r.wood,defaultWood+15);
+ A.equal(await p.evaluate(()=>localStorage.getItem(KEY)),old);
  A.deepEqual(errors,[]);
 });
 
@@ -122,6 +145,8 @@ test('First sign-in automatically imports the existing village and keeps the ori
 test('Small page-hide saves once; oversized keepalive defers; a conflicting account save is never overwritten',{timeout:110000},async t=>{
  const {store,start}=await fixture(t,saved(6,71));
  const {page:p,ready,errors}=await start();
+ await ready();
+ A.equal(await p.getByRole('button',{name:'Continue with Google',exact:true}).isVisible(),false);
  await p.evaluate(()=>{speed=0;S.r.wood=72;saveGame(true);window.dispatchEvent(new PageTransitionEvent('pagehide'))});
  await p.waitForFunction(()=>cloud.revision===2);
  A.equal(store.writes.length,1);A.equal(store.save.r.wood,72);
@@ -137,4 +162,39 @@ test('Small page-hide saves once; oversized keepalive defers; a conflicting acco
  A.equal(store.writes.length,1);A.equal(store.save.r.wood,97);
  const preserved=await p.evaluate(()=>JSON.parse(localStorage.getItem(cloudKey()+'-unsynced')).r.wood);
  A.equal(preserved,75);A.deepEqual(errors,[]);
+});
+
+test('Startup preserves a valid session through an outage and retries the first save before play',{timeout:100000},async t=>{
+ const {store,start}=await fixture(t,null);
+ store.sessionOutage=true;
+ const {page:p,ctx,ready,errors}=await start({guest:saved(20,339)});
+ const retry=p.getByRole('button',{name:'Try again',exact:true});
+ await retry.waitFor();
+ A.equal(await p.getByRole('button',{name:'Continue with Google',exact:true}).isVisible(),false);
+ A.equal(await p.locator('#view').isVisible(),false);
+ A.equal((await ctx.cookies()).find(c=>c.name==='mockAccount')?.value,'1');
+ const original=await p.evaluate(()=>localStorage.getItem(KEY));
+ store.sessionOutage=false;store.initialSaveOutage=true;
+ await retry.click();
+ await p.getByText('Your new village could not be saved yet. Try connecting again.').waitFor();
+ A.equal(await p.locator('#view').isVisible(),false);
+ A.equal(store.writes.length,0);
+ A.equal((await ctx.cookies()).find(c=>c.name==='mockAccount')?.value,'1');
+ store.initialSaveOutage=false;
+ await retry.click();
+ await ready();
+ A.equal(store.writes.length,1);A.equal(store.save.day,1);
+ A.equal(await p.evaluate(()=>localStorage.getItem(KEY)),original);
+ A.equal(await p.getByRole('button',{name:'Continue with Google',exact:true}).isVisible(),false);
+ A.deepEqual(errors,[]);
+});
+
+test('A hosted URL cannot use the local offline switch to bypass sign-in',{timeout:40000},async t=>{
+ const {store,start}=await fixture(t,null);
+ const {page:p,errors}=await start({login:false,hosted:true});
+ await p.getByRole('button',{name:'Continue with Google',exact:true}).waitFor();
+ A.equal(await p.locator('#view').isVisible(),false);
+ A.equal(await p.evaluate(()=>cloudCanPlay()),false);
+ A.equal(store.writes.length,0);
+ A.deepEqual(errors,[]);
 });
