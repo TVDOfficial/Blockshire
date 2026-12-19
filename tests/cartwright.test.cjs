@@ -268,3 +268,53 @@ for(const mobile of [false,true])test('Workshop stock limits protect supplies an
  assert.deepEqual(fresh.old,{wheelbarrow:{min:0,max:0},cart:{min:1,max:1}});
  f.check();
 });
+test('Horse cart renders a seated driver and separate wheel and horse support over a turn and steps',{timeout:120000},async t=>{
+ const {p,check}=await launch(t,{width:1150,height:750});
+ await p.evaluate(()=>{
+  speed=0;S.time=12;S.workers=S.workers.slice(0,1);S.events=[];S.buildings=[{id:93,type:'cartwright',realm:R(),x:14,z:-10,progress:1,hp:100,level:1,vehicles:{cart:1}},{id:94,type:'pen',realm:R(),x:-11,z:-6,progress:1,hp:100,level:1,horses:[{id:96}]}];S.roads=[];
+  const w=S.workers[0];Object.assign(w,{id:71,x:3,z:1,angle:0,role:'Woodcutter',primaryRole:'Woodcutter',phase:'return',carry:{wood:7},transport:{stage:'ready',kind:'cart',role:'Woodcutter',shop:93,horse:{pen:94,id:96},since:S.elapsed,deadline:S.elapsed+60}});
+  window.gameHUD?.hidePanels();closeModal();selected=null;target=[3,.7,1];distance=6.4;az=.94;el=.47;
+  terrainDirty=objectsDirty=sceneryDirty=true;navRevision++;
+ });
+ await p.waitForFunction(()=>cartDriverSeat(S.workers[0])!==null);
+ const capture=async name=>{
+  if(process.env.BLOCKSHIRE_EVIDENCE){
+   fs.mkdirSync(process.env.BLOCKSHIRE_EVIDENCE,{recursive:true});
+   await p.locator('canvas').first().screenshot({path:path.join(process.env.BLOCKSHIRE_EVIDENCE,name+'.png')});
+  }
+ };
+ const flat=await p.evaluate(()=>{
+  const w=S.workers[0],r=horseCartRig(w,10),parts=batches(()=>{const q=transportActorModel(w,10);actor(w,10,null,0,q)});
+  return {seat:r.seat,horse:r.horse,body:r.body,wheels:r.wheels,phase:w.phase,cargo:w.carry,valid:parts.every(Number.isFinite),length:parts.length};
+ });
+ assert.equal(flat.valid,true);assert.ok(flat.length>4000);
+ assert.ok(flat.horse.z-flat.seat.z>1);
+ assert.ok(flat.seat.z-flat.body.z>.50);
+ assert.equal(flat.wheels[0].y,flat.wheels[1].y);
+ assert.deepEqual(flat.cargo,{wood:7});assert.equal(flat.phase,'return');
+ await capture('cart-rig-flat');
+ const step=await p.evaluate(()=>{
+  const w=S.workers[0];S.roads=[];
+  for(let z=-3;z<=5;z++)for(let x=2;x<=4;x++){
+   S.terrainEdits['Overworld:'+x+','+z]=z>=1?.8:0;
+   S.roads.push({realm:'Overworld',type:'cobble',x,z});
+  }
+  terrainDirty=objectsDirty=sceneryDirty=true;navRevision++;
+  w.z=.34;w.angle=.27;const a=horseCartRig(w,11);
+  w.angle=.59;const q=horseCartRig(w,11.03);
+  target=[3,.64,.6];distance=6.9;az=1.05;el=.45;
+  const parts=batches(()=>{const rig=transportActorModel(w,11.03);actor(w,11.03,null,0,rig)});
+  return {a:a.a,yaw:q.a,target:w.angle,horse:q.horse,body:q.body,wheels:q.wheels,seat:q.seat,valid:parts.every(Number.isFinite),cargo:w.carry};
+ });
+ assert.equal(step.valid,true);
+ assert.ok(step.yaw>step.a&&step.yaw<step.target);
+ assert.ok(step.horse.y-step.body.y>.3,'horse should stand on the upper tread while the axle is still lower');
+ assert.ok(step.seat.y>step.body.y+.5);
+ assert.deepEqual(step.cargo,{wood:7});
+ await capture('cart-rig-stair-turn');
+ const head=await p.evaluate(()=>{const seat=cartDriverSeat(S.workers[0]),rect=canvas.getBoundingClientRect(),project=projectionOverlay(rect.width,rect.height);const p=project([seat.x,seat.y+1.02,seat.z]);return {x:p[0]+rect.left,y:p[1]+rect.top}});
+ await p.mouse.click(head.x,head.y);
+ assert.equal(await p.evaluate(()=>selected?.id),71);
+ assert.equal(await p.evaluate(()=>{releaseTransport(S.workers[0]);return cartDriverSeat(S.workers[0])}),null);
+ check();
+});
