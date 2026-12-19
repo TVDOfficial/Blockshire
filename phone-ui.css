@@ -24,7 +24,8 @@ html.unified-hud.phone-shell{
 .phone-shell.unified-hud .top>.brand .brand-logo{width:27px;height:27px}
 .phone-shell.unified-hud .top>.brand h1{font-size:17px!important;line-height:1}
 .phone-shell.unified-hud .top>.brand #tier{max-width:min(29vw,170px);margin:1px 0 0;font-size:10px;color:var(--shell-muted);line-height:1.1}
-.phone-shell.unified-hud .top>.time{grid-column:2;grid-row:1;min-height:46px;padding:0 3px 0 8px;gap:6px}
+.phone-shell.unified-hud .top>.clock-dock{grid-column:2;grid-row:1}
+.phone-shell.unified-hud .clock-dock>.time{min-height:46px;padding:0 3px 0 8px;gap:6px}
 .phone-shell.unified-hud .time .world-clock{min-width:0;width:76px;gap:1px}
 .phone-shell.unified-hud .time .world-clock #day{font-size:10px;overflow:hidden;text-overflow:ellipsis;max-width:100%}
 .phone-shell.unified-hud .time .world-clock #clock{font-size:19px;letter-spacing:.02em}
@@ -172,7 +173,7 @@ html.unified-hud.phone-shell{
  .phone-shell.unified-hud .top>.brand{grid-column:1;grid-row:1}
  .phone-shell.unified-hud .top>.brand #tier{max-width:100px}
  .phone-shell.unified-hud .top>.res{grid-column:2;grid-row:1;justify-self:stretch}
- .phone-shell.unified-hud .top>.time{grid-column:3;grid-row:1}
+ .phone-shell.unified-hud .top>.clock-dock{grid-column:3;grid-row:1}
  .phone-shell.unified-hud #mobileNav button{min-height:44px;flex-direction:row;gap:6px;font-size:12px}
  .phone-shell.unified-hud #questGuide.quest-collapsed{width:min(390px,55vw)}
  .phone-shell.unified-hud :is(.cam.mobile-open,#managementDock.mobile-open,#buildDock.mobile-open,#left.show:not(.folded),#right.show:not(.folded),#mapDock.phone-map-open){left:auto;right:var(--safe-right);width:min(430px,54vw);height:var(--sheet-h)}
@@ -192,7 +193,7 @@ html.unified-hud.phone-shell{
  .phone-shell.unified-hud .top>.brand{display:none}
  .phone-shell.unified-hud .top{grid-template-columns:minmax(0,1fr) auto}
  .phone-shell.unified-hud .top>.res{grid-column:1}
- .phone-shell.unified-hud .top>.time{grid-column:2}
+ .phone-shell.unified-hud .top>.clock-dock{grid-column:2}
 }
 
 .unified-hud #mobileClockTools #phoneMenuSettings,.map-toolbar,.build-drawer-intro{display:none}

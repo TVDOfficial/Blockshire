@@ -14300,7 +14300,7 @@ function drawWalkViewModel(now){
 function initPlayerControls(){
  canvas.tabIndex=-1;
  const b=document.createElement('button');b.type='button';b.id='playerEnter';b.textContent='Walk around';b.onclick=playerStart;b.classList.add('tool-row');b.dataset.symbol='↟';$('home').after(b);
- const quick=document.createElement('button');quick.type='button';quick.id='playerQuick';quick.textContent='Walk around';quick.onclick=playerStart;$('autoNight').parentElement.append(quick);
+ const quick=document.createElement('button');quick.type='button';quick.id='playerQuick';quick.textContent='Walk around';quick.onclick=playerStart;$('autoNight').closest('.clock-dock').append(quick);
  const panel=document.createElement('div');panel.id='playerControls';panel.hidden=true;
  panel.innerHTML='<div class="playerHelp">WASD / arrows · Space jump · Shift run · V camera · T tools · Drag to look</div><div id="playerActions" role="group" aria-label="Walk controls"><button type="button" id="playerView" aria-keyshortcuts="V">First person</button><button type="button" id="playerExit" aria-keyshortcuts="Escape">Back to village <span aria-hidden="true">✕</span></button></div><div id="playerCrosshair" hidden aria-hidden="true"></div><div id="playerJoystick" aria-label="Movement joystick"><div id="playerThumb"></div></div><button type="button" id="playerSprint" aria-pressed="false">Run</button><button type="button" id="playerJump"><span aria-hidden="true">↑</span> Jump</button>';
  document.body.append(panel);attachWalkKit(panel);

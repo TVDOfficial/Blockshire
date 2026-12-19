@@ -69,8 +69,15 @@ const saveDigest=p=>p.evaluate(()=>JSON.stringify({
 const press=(p,selector,asTouch)=>asTouch?p.locator(selector).tap():p.locator(selector).click();
 async function enter(p,touch){
  assert.equal(await p.locator('#playerQuick').innerText(),'Walk around');
- const order=await p.evaluate(()=>{const button=$('playerQuick').getBoundingClientRect(),night=$('autoNight').getBoundingClientRect();return button.top>=night.bottom&&button.height>30});
- assert.equal(order,true,'walk shortcut sits below Auto-skip');
+ const layout=await p.evaluate(()=>{
+  const walk=$('playerQuick'),night=$('autoNight'),clock=night.closest('.time'),dock=walk.parentElement;
+  const b=walk.getBoundingClientRect(),c=clock.getBoundingClientRect(),n=night.getBoundingClientRect();
+  return {standalone:dock===clock.parentElement&&!clock.contains(walk),gap:b.top-c.bottom,below:b.top>=n.bottom,
+   height:b.height,onScreen:b.left>=0&&b.right<=innerWidth&&b.bottom<=innerHeight,
+   exposed:walk.contains(document.elementFromPoint(b.x+b.width/2,b.y+b.height/2))};
+ });
+ assert.equal(layout.standalone,true,'walk shortcut is outside the clock panel');
+ assert.ok(layout.gap>=5&&layout.below&&layout.height>=(touch?44:36)&&layout.onScreen&&layout.exposed,JSON.stringify(layout));
  await press(p,'#playerQuick',touch);
  await playerOn(p);
  await p.waitForFunction(()=>document.body.dataset.hudPanel==='none');
@@ -103,6 +110,30 @@ async function worldPoint(p){
  return p.evaluate(()=>{
   for(const [a,b] of [[.62,.48],[.51,.56],[.71,.54],[.6,.6],[.83,.46],[.15,.53],[.86,.63],[.14,.65],[.50,.36]])if(document.elementFromPoint(innerWidth*a,innerHeight*b)===canvas)return {x:innerWidth*a,y:innerHeight*b};
   throw Error('No exposed world under intended input area');
+ });
+}
+
+for(const [name,width,height,touch] of [['desktop',1250,760,false],['phone',390,844,true],['compact-phone',320,568,true],['landscape-phone',568,320,true]]){
+ test('standalone walk button under the clock · '+name,{timeout:40000},async t=>{
+  const v=await start(t,{width,height,touch,deny:true}),p=v.page;
+  const skip=p.locator('#autoNight'),before=await skip.getAttribute('aria-pressed');
+  await press(p,'#autoNight',touch);
+  assert.notEqual(await skip.getAttribute('aria-pressed'),before,'Auto-skip still toggles independently');
+  if(process.env.BLOCKSHIRE_WALK_SHOTS){
+   const metrics=await p.evaluate(()=>{
+    const dock=document.querySelector('.clock-dock').getBoundingClientRect(),resources=document.querySelector('.res').getBoundingClientRect();
+    const pill=$('playerQuick').getBoundingClientRect();
+    const x=Math.max(0,Math.floor(Math.min(dock.left,resources.left)-8));
+    return {x,y:0,width:Math.min(innerWidth-x,Math.ceil(dock.right-x+6)),height:Math.min(innerHeight,Math.ceil(Math.max(pill.bottom,resources.bottom)+8))}
+   });
+   await p.screenshot({path:path.join(process.env.BLOCKSHIRE_WALK_SHOTS,name+'.png'),clip:metrics});
+  }
+  await enter(p,touch);
+  await p.locator('#playerQuick').waitFor({state:'hidden'});
+  await p.locator('#playerExit').waitFor({state:'visible'});
+  await press(p,'#playerExit',touch);
+  await p.locator('#playerQuick').waitFor({state:'visible'});
+  noErrors(v)
  });
 }
 
