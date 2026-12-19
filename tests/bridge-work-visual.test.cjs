@@ -328,3 +328,59 @@ test('taped bridge upgrades block incoming civilians and allow evacuation on the
  assert.ok(check.cachedUnchanged&&check.escaped&&check.moves>1,JSON.stringify(check));
  assert.deepEqual(errors,[]);
 });
+
+test('confirmed sole bridge closure keeps cargo waiting and automatically resumes on reopening',{timeout:80000},async t=>{
+ const {p,errors}=await launch(t,false);
+ const start=await p.evaluate(()=>{
+  speed=0;S.time=12;S.events=[];S.buildings=[];S.roads=[];S.owned.Overworld=['0,0','0,1'];worldBounds();S.r.wood=20;
+  const x=0,mid=Math.round(river(x)),wetTiles=[];
+  for(let z=mid-7;z<=mid+7;z++){
+   S.terrainEdits[R()+':'+x+','+z]=0;if(wet(x,z))wetTiles.push(z);
+  }
+  const near=wetTiles[0]-1,far=wetTiles.at(-1)+1;
+  for(let z=near;z<=far;z++)S.roads.push({x,z,type:'bridge',material:'bridge',realm:R()});
+  for(const n of makeNodes(R()))if(Math.abs(n.x)<3&&n.z>=near-8&&n.z<=far+6&&n.type!=='animals')permanentlyClear(n);
+  S.buildings.push({x,z:mid,id:701,type:'cobblebridge',realm:R(),hp:100,progress:0,rotation:0});
+  navRevision++;
+  const w=S.workers[0];
+  Object.assign(w,{x,z:far+.33,role:'Woodcutter',primaryRole:'Woodcutter',phase:'return',carry:{wood:7},target:null});
+  clearWorkerRoute(w);
+  return {near,far,mid}
+ });
+ const closed=await p.waitForFunction(()=>{
+  const w=S.workers[0];S.elapsed+=.1;workerTick(w,.1);
+  return /Waiting for bridge construction/.test(w.waitReason||'')?{pos:w.z,cargo:w.carry,status:workerStatus(w),wood:S.r.wood}:false
+ },null,{timeout:19000,polling:18});
+ const hold=await closed.jsonValue();
+ assert.ok(hold.pos>start.mid+2);assert.deepEqual(hold.cargo,{wood:7});assert.equal(hold.wood,20);
+ assert.equal(hold.status,'Waiting for bridge construction · will resume when it opens');
+ // Cross the normal civic-rescue horizon without physically relocating the worker.
+ const still=await p.evaluate(()=>{
+  const w=S.workers[0];for(let i=0;i<45;i++){S.elapsed+=1;workerTick(w,.01)}
+  return {pos:w.z,wood:S.r.wood,status:workerStatus(w),rescued:!!w.civicRescueAt};
+ });
+ assert.deepEqual(still,{pos:hold.pos,wood:20,status:hold.status,rescued:false});
+ await p.evaluate(()=>finishBuilding(S.buildings.find(b=>b.id===701)));
+ const opened=await p.waitForFunction(()=>{
+  const w=S.workers[0];
+  for(let i=0;i<3;i++){S.elapsed+=.10;workerTick(w,.10)}
+  return !w.carry&&S.r.wood>=27?{pos:w.z,wood:S.r.wood,status:workerStatus(w)}:false
+ },null,{timeout:22000,polling:18});
+ const arrived=await opened.jsonValue();
+ assert.ok(arrived.pos<start.near);assert.equal(arrived.wood,27);
+ // Nearby bridge work is not the sole reason if the finished deck also
+ // has a permanent gap. Don't tell a villager to wait for that crossing.
+ await p.evaluate(({mid,far})=>{
+  S.roads=S.roads.filter(r=>r.x!==0||r.z!==mid-1);
+  S.buildings.push({x:0,z:mid,id:702,type:'quartzbridge',realm:R(),hp:100,progress:0,rotation:0});
+  const w=S.workers[0];Object.assign(w,{x:0,z:far+.33,phase:'return',carry:{wood:3},target:null});
+  navRevision++;clearWorkerRoute(w);
+ },start);
+ const incomplete=await p.waitForFunction(()=>{
+  const w=S.workers[0];S.elapsed+=.1;workerTick(w,.1);
+  return bridgeDeliveryChecks.get(w)?.status===''&&/Storage route blocked/.test(w.waitReason||'')?workerStatus(w):false
+ },null,{timeout:22000,polling:18});
+ assert.equal(await incomplete.jsonValue(),'Storage route blocked · clear a path or bridge');
+ assert.deepEqual(errors,[]);
+ console.log(JSON.stringify({hold,arrived}));
+});

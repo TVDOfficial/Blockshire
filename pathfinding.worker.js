@@ -69,16 +69,16 @@ class RouteHeap{constructor(){this.a=[]}get length(){return this.a.length}push(q
 const LAND_DIRS=[[1,0],[-1,0],[0,1],[0,-1],[1,1],[-1,1],[1,-1],[-1,-1]];
 function landEdge(nav,x,z,dir,raid,cart=false){let cache=cart?(nav.cartEdges??=new Int8Array(WORLD_SIZE*WORLD_SIZE*8)):raid?(nav.raidEdges??=new Int8Array(WORLD_SIZE*WORLD_SIZE*8)):(nav.landEdges??=new Int8Array(WORLD_SIZE*WORLD_SIZE*8)),k=((x-MIN)*WORLD_SIZE+z-MIN)*8+dir;if(cache[k])return cache[k]===1;let [dx,dz]=LAND_DIRS[dir],X=x+dx,Z=z+dz,ok=inside(X,Z)&&segmentClear(x,z,X,Z,raid)&&(!cart||cartBridgeSegmentClear(nav,wet,walkable,x,z,X,Z))&&(Math.abs(ground(X,Z)-ground(x,z))<=1.05||nav.roads.get(X+','+Z)==='bridge'||nav.roads.get(x+','+z)==='bridge');cache[k]=ok?1:-1;return ok}
 function workPointAllowed(nav,w,x,z){
- const group=nav.workGroups?.get(Math.round(x)+','+Math.round(z));
- return !group||w.workAssigned===group||w.workExit===group
+ const key=Math.round(x)+','+Math.round(z),group=nav.workGroups?.get(key);
+ return !group||w.workAssigned===group||w.workExit===group||w.workBridgeProof===group&&nav.bridgeProofCells?.has(key)
 }
 function workConnector(nav,w,a,b){
  if(!nav.workGroups?.size)return true;
  let previous=nav.workGroups.get(Math.round(a.x)+','+Math.round(a.z));
  const n=Math.max(1,Math.ceil(dist2(a,b)*8));
  for(let i=1;i<=n;i++){
-  const x=Math.round(a.x+(b.x-a.x)*i/n),z=Math.round(a.z+(b.z-a.z)*i/n),group=nav.workGroups.get(x+','+z);
-  if(group&&group!==w.workAssigned&&(group!==w.workExit||previous!==group))return false;
+  const x=Math.round(a.x+(b.x-a.x)*i/n),z=Math.round(a.z+(b.z-a.z)*i/n),key=x+','+z,group=nav.workGroups.get(key);
+  if(group&&group!==w.workAssigned&&(group!==w.workExit||previous!==group)&&!(w.workBridgeProof===group&&nav.bridgeProofCells?.has(key)))return false;
   previous=group
  }
  return true
