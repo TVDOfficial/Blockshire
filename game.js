@@ -6770,10 +6770,10 @@ function transportCargo(w,cargo){
  return load;
 }
 function cartwrightInspector(b){
- return '<section class="upgrade-box transport-workshop"><b>Transport workshop</b><p class="muted">Workers collect available equipment automatically. Horse carts require a horse and bridges at least two tiles wide; workers continue on foot if a cart cannot get through.</p>'+Object.entries(TRANSPORT_ITEMS).map(([kind,item])=>{
+ return '<section class="upgrade-box panel-card transport-workshop"><b>Transport workshop</b><p class="muted">Workers collect available equipment automatically. Horse carts require a horse and bridges at least two tiles wide; workers continue on foot if a cart cannot get through.</p>'+Object.entries(TRANSPORT_ITEMS).map(([kind,item])=>{
   const total=transportCount(b,kind),used=transportInUse(b,kind),cap=transportCapacity(b,kind),available=Math.max(0,total-used),p=transportAutoPolicy(b,kind);
   return '<div class="transport-stock-item"><b>'+item.name+'</b><span class="muted">'+total+'/'+cap+' made · '+available+' available'+(used?' · '+used+' in use':'')+'</span><span class="muted">'+(p.min?'Auto-stock: below '+p.min+' → refill to '+p.max:'Auto-stock: Off')+'</span><button type="button" '+(total>=cap||!can(item.cost)?'disabled ':'')+'data-vehicle="'+kind+'" onclick="craftTransport('+b.id+',this.dataset.vehicle)">Make '+item.name.toLowerCase()+' · '+costText(item.cost)+'</button></div>';
- }).join('')+'<button type="button" onclick="openTransportStock('+b.id+')">Set stock limits</button><button type="button" onclick="toggleTransportDispatch('+b.id+')">Auto-dispatch: '+(b.transportDisabled?'Off':'On')+'</button></section>';
+ }).join('')+'<div class="panel-actions transport-workshop-actions"><button type="button" onclick="openTransportStock('+b.id+')">Set stock limits</button><button type="button" onclick="toggleTransportDispatch('+b.id+')">Auto-dispatch: '+(b.transportDisabled?'Off':'On')+'</button></div></section>';
 }
 function getTransportWorkshop(id){return buildings().find(b=>b.id===id&&b.type==='cartwright'&&complete(b))}
 window.openTransportStock=id=>{
@@ -8750,15 +8750,17 @@ function redstoneSignalInfo(b){
  let readout=powered?(signal>0?'Powered · signal '+signal+'/15':'Powered · end of the line'):'Unpowered';
  const sourceType=powered&&source!==b.id?buildings().find(x=>x.id===source)?.type:null;
  let locate=sourceType?'<button onclick="focusRedstoneSource('+b.id+')">'+(sourceType==='lever'?'Find powering lever':'Find '+(sourceType==='daylightsensor'?'daylight sensor':specs[sourceType].name))+'</button>':'';
- const sensor=b.type==='daylightsensor'?'<p>'+(daylightRoof(b)?'Mounted on a lamp. ':'')+'Set when the sensor sends power.</p><div class="goal-actions">'+['day','night'].map(mode=>'<button class="'+((b.sensorMode||'day')===mode?'gold':'')+'" aria-pressed="'+((b.sensorMode||'day')===mode)+'" onclick="setDaylightMode('+b.id+',\''+mode+'\')">'+(mode==='day'?'Daylight mode':'Night mode')+'</button>').join('')+'</div>':'';
+ const sensor=b.type==='daylightsensor'?'<p>'+(daylightRoof(b)?'Mounted on a lamp. ':'')+'Set when the sensor sends power.</p><div class="panel-actions">'+['day','night'].map(mode=>'<button class="'+((b.sensorMode||'day')===mode?'gold':'')+'" aria-pressed="'+((b.sensorMode||'day')===mode)+'" onclick="setDaylightMode('+b.id+',\''+mode+'\')">'+(mode==='day'?'Daylight mode':'Night mode')+'</button>').join('')+'</div>':'';
  const mounted=redstoneLamp(b)?buildings().find(x=>x.type==='daylightsensor'&&x.x===b.x&&x.z===b.z&&x.hp>0):null;
  const inspect=mounted?'<button onclick="selectBuilding('+mounted.id+')">Inspect mounted sensor</button>':'';
- const repeater=b.type==='repeater'?'<p>Connect the input behind the arrow, then connect the output at its point. Both activation and release use the chosen delay.</p><p>'+(repeaterState(b).wants!==powered?'Waiting to change output.':'')+'</p><div class="goal-actions">'+REPEATER_DELAYS.map(n=>'<button class="'+(repeaterDelay(b)===n?'gold':'')+'" aria-pressed="'+(repeaterDelay(b)===n)+'" onclick="setRepeaterDelay('+b.id+','+n+')">'+n+' s delay</button>').join('')+'</div>':'';
+ const repeater=b.type==='repeater'?'<p>Connect the input behind the arrow, then connect the output at its point. Both activation and release use the chosen delay.</p>'+(repeaterState(b).wants!==powered?'<p>Waiting to change output.</p>':'')+'<div class="panel-actions">'+REPEATER_DELAYS.map(n=>'<button class="'+(repeaterDelay(b)===n?'gold':'')+'" aria-pressed="'+(repeaterDelay(b)===n)+'" onclick="setRepeaterDelay('+b.id+','+n+')">'+n+' s delay</button>').join('')+'</div>':'';
  const mechanism=isPiston(b)?'<p>'+(pistonHead(b)?'Extended.':'Retracted.')+' '+(mechanicalStatus.get(b)||'The light tip shows where it pushes.')+'</p>':b.type==='spiketrap'?'<p>'+(powered?'Spikes raised · hostile mobs only.':'Spikes retracted.')+'</p>':'';
  const pulse=b.type==='redbutton'?'<button type="button" onclick="pressRedButton('+b.id+')">Press button</button>':'';
  const plate=b.type==='pressureplate'?'<p>'+(powered?'Pressed · sends power while occupied.':'Released · step onto its centre to send power.')+'</p>':'';
- const layout=b.type==='redwire'?'<div>Wire layout · use Rotate to line up the ends.</div><div class="goal-actions">'+WIRE_LAYOUTS.map(([name,mask])=>'<button class="'+(wireLocalPorts(b)===mask?'gold':'')+'" aria-pressed="'+(wireLocalPorts(b)===mask)+'" onclick="setRedstoneWireLayout('+b.id+','+mask+')">'+name+'</button>').join('')+'</div>':'';
- return '<div class="upgrade-box"><b>'+readout+'</b>' +locate+inspect+' <button onclick="openRedstoneWorkshop()">Redstone workshop</button>'+layout+sensor+pulse+plate+repeater+mechanism+'</div>'
+ const layout=b.type==='redwire'?'<p class="panel-help muted">Wire layout · use Rotate to line up the ends.</p><div class="panel-actions">'+WIRE_LAYOUTS.map(([name,mask])=>'<button class="'+(wireLocalPorts(b)===mask?'gold':'')+'" aria-pressed="'+(wireLocalPorts(b)===mask)+'" onclick="setRedstoneWireLayout('+b.id+','+mask+')">'+name+'</button>').join('')+'</div>':'';
+ const device=layout+sensor+(pulse?'<div class="panel-actions">'+pulse+'</div>':'')+plate+repeater+mechanism;
+ return '<section class="upgrade-box panel-card redstone-signal"><b>'+readout+'</b><div class="panel-actions redstone-links">'+locate+inspect+'<button type="button" onclick="openRedstoneWorkshop()">Redstone workshop</button></div>'+
+  (device?'<div class="panel-section redstone-device">'+device+'</div>':'')+'</section>'
 }
 window.focusRedstoneSource=id=>{
  circuitPower();
@@ -11801,17 +11803,23 @@ function refinerBuilding(id){return S.buildings.find(b=>b.id===id&&b.realm===R()
 window.openRefinerLimits=id=>{
  const b=refinerBuilding(id);if(!b)return;
  refinerDialog={state:S,id};
- const recipes=refinerRecipes(b),inputs=[...new Set(recipes.flatMap(r=>Object.keys(r.input)))];
+ const recipes=refinerRecipes(b),inputs=[...new Set(recipes.flatMap(r=>Object.keys(r.input)))],defaults={...b,refining:null};
+ const field=(id,label,control,help='')=>'<div class="panel-field"><label for="'+id+'">'+label+'</label>'+control+(help?'<small class="muted" id="'+id+'-help">'+help+'</small>':'')+'</div>';
  modal('<div class="eyebrow">Production</div><h1>'+escapeText(specs[b.type].name)+' limits</h1>'+
- '<p>Stop automatic work at your stock target. Percentages use the material’s storage limit. Stock includes batches already made or being delivered.</p>'+
- recipes.map(r=>{const k=r.key,p=b.refining?.target?.[k],mode=['amount','percent'].includes(p?.mode)?p.mode:'default';
- return '<div class="upgrade-box"><b>'+escapeText(storageName(k))+'</b><p class="muted">Stock '+refinerStock(k)+' · target '+refinerTarget(b,k)+' · capacity '+storageMaterialCap(k)+'. '+escapeText(refinerDecision(b,r).reason||'Ready to produce')+'</p>'+
- '<label for="refiner-mode-'+k+'">Target type</label><select id="refiner-mode-'+k+'" onchange="changeRefinerMode(&quot;'+k+'&quot;)"><option value="default">Default</option><option value="amount" '+(mode==='amount'?'selected':'')+'>Amount</option><option value="percent" '+(mode==='percent'?'selected':'')+'>Percent of storage</option></select>'+
- '<label for="refiner-target-'+k+'">Target value</label><input id="refiner-target-'+k+'" type="number" min="0" max="'+(mode==='percent'?100:999999)+'" step="1" value="'+(refinerCount(p?.value)??refinerTarget(b,k))+'" '+(mode==='default'?'disabled':'')+'>'+
- '<label for="refiner-order-'+k+'">Extra batches queued (0–20)</label><input id="refiner-order-'+k+'" type="number" min="0" max="20" step="1" value="'+refinerOrders(b,k)+'"></div>'
+ '<div class="refiner-form"><p class="refiner-intro">Set a maximum for finished stock and a minimum raw reserve. Stock includes batches being delivered; percentages use the finished material’s storage capacity.</p>'+
+ recipes.map(r=>{const k=r.key,p=b.refining?.target?.[k],mode=['amount','percent'].includes(p?.mode)?p.mode:'default',fallback=refinerTarget(defaults,k);
+ const m='refiner-mode-'+k,t='refiner-target-'+k,o='refiner-order-'+k;
+ return '<section class="upgrade-box panel-card refiner-card"><b>'+escapeText(storageName(k))+'</b><p class="muted">Stock '+refinerStock(k)+' · maximum '+refinerTarget(b,k)+' · capacity '+storageMaterialCap(k)+'. '+escapeText(refinerDecision(b,r).reason||'Ready to produce')+'</p>'+
+ '<div class="panel-field-grid">'+field(m,'Target type','<select id="'+m+'" onchange="changeRefinerMode(&quot;'+k+'&quot;)"><option value="default">Default ('+fallback+')</option><option value="amount" '+(mode==='amount'?'selected':'')+'>Amount</option><option value="percent" '+(mode==='percent'?'selected':'')+'>Percent of storage</option></select>')+
+ field(t,'Target value','<input id="'+t+'" type="number" inputmode="numeric" min="0" max="'+(mode==='percent'?100:999999)+'" step="1" value="'+(refinerCount(p?.value)??fallback)+'" '+(mode==='default'?'disabled':'')+'>')+
+ field(o,'Extra batches (0–20)','<input id="'+o+'" type="number" inputmode="numeric" min="0" max="20" step="1" value="'+refinerOrders(b,k)+'">')+
+ '</div></section>'
  }).join('')+
- '<p>Extra batches ignore the automatic target and reserves. They still need inputs and storage space; set 0 to cancel.</p><h2>Raw stock to keep</h2>'+
- inputs.map(k=>'<p><label for="refiner-reserve-'+k+'">'+escapeText(storageName(k))+' reserve (blank for default '+refinerReserve({...b,refining:null},k)+')</label><input id="refiner-reserve-'+k+'" type="number" min="0" max="999999" step="1" value="'+(refinerCount(b.refining?.reserve?.[k])??'')+'"></p>').join('')+
+ '<p class="refiner-help muted">Extra batches bypass the automatic maximum and reserves, but still need inputs and storage space. Set 0 to cancel.</p>'+
+ '<section class="upgrade-box panel-card refiner-card"><h2>Raw stock to keep</h2><div class="panel-field-grid">'+inputs.map(k=>{
+  const f='refiner-reserve-'+k,n=refinerReserve(defaults,k);
+  return field(f,escapeText(storageName(k))+' reserve','<input id="'+f+'" type="number" inputmode="numeric" min="0" max="999999" step="1" value="'+(refinerCount(b.refining?.reserve?.[k])??'')+'" placeholder="'+n+'" aria-describedby="'+f+'-help">','Leave blank to keep the default of '+n+'.')
+ }).join('')+'</div></section></div>'+
  '<div class="window-actions"><button type="button" class="gold" onclick="saveRefinerLimits()">Save limits</button><button type="button" onclick="saveRefinerLimits(true)">Reset defaults</button><button type="button" onclick="closeModal()">Cancel</button></div>',{kind:'refiner-limits'})
 };
 window.changeRefinerMode=k=>{

@@ -428,3 +428,214 @@ body[data-hud-panel]:not([data-hud-panel="none"]) #questGuide .quest-optional-no
  #dialog[data-window=regional-world] .scout-sidebar{display:contents}
  #dialog[data-window=regional-world] .scout-layout :is(.scout-map,.scout-orders,.scout-active,.scout-report){grid-column:1;grid-row:auto}
 }
+
+/* Shared space for compact game panels. Preserve the shell, world viewport and sticky chrome. */
+.unified-hud body {
+ --panel-inset:14px;
+ --panel-gap:10px;
+ --panel-control-gap:8px;
+}
+.unified-hud :is(#selection,#dialog) .panel-card {
+ display:grid;
+ min-width:0;
+ gap:var(--panel-gap);
+ padding:var(--panel-inset);
+}
+.unified-hud :is(#selection,#dialog) :is(.panel-card,.panel-section)>:is(p,h3,b) {
+ margin:0;
+ line-height:1.4;
+ overflow-wrap:anywhere;
+}
+.unified-hud :is(#selection,#dialog) .panel-section {
+ display:grid;
+ min-width:0;
+ gap:var(--panel-control-gap);
+ padding-top:var(--panel-gap);
+ border-top:1px solid var(--game-border,#516b5866);
+}
+.unified-hud :is(#selection,#dialog) .panel-actions {
+ display:flex;
+ flex-wrap:wrap;
+ align-items:stretch;
+ min-width:0;
+ gap:var(--panel-control-gap);
+}
+.unified-hud :is(#selection,#dialog) .panel-actions button {
+ flex:1 1 108px;
+ width:auto;
+ min-width:0;
+ min-height:38px;
+ padding:8px 9px;
+ margin:0;
+ white-space:normal;
+ line-height:1.25;
+ overflow-wrap:anywhere;
+}
+.unified-hud #selection .redstone-device .panel-actions button {
+ flex-basis:72px;
+}
+.unified-hud #selection .transport-stock-item {
+ gap:6px;
+ padding:var(--panel-gap) 0 2px;
+}
+.unified-hud #selection .transport-stock-item button {
+ margin:3px 0 0;
+ min-height:38px;
+}
+.unified-hud #selection .transport-workshop-actions {
+ padding-top:var(--panel-gap);
+ border-top:1px solid var(--game-border,#516b5866);
+}
+
+.unified-hud #right.worker-sheet:not(.inspector-compact)>.sideHead {
+ margin:0;
+ padding:6px var(--panel-inset);
+}
+.unified-hud #right.worker-sheet:not(.inspector-compact) #selection.worker-selection>.worker-inspector {
+ padding:10px var(--panel-inset) 14px;
+ scroll-padding-block:9px 14px;
+}
+.unified-hud #right.worker-sheet:not(.inspector-compact) #selection.worker-selection>.worker-footer {
+ padding:8px var(--panel-inset) 10px;
+ gap:var(--panel-control-gap);
+}
+.unified-hud #right #selection :is(.worker-overview-jobs,.worker-backup-row)>button {
+ margin:0;
+}
+.unified-hud #right #selection .worker-overview-jobs {margin-block:3px var(--panel-control-gap)}
+.unified-hud #right #selection .worker-backup-row>p {margin:6px 1px 0}
+.unified-hud #right #selection .worker-backup-row label {
+ display:flex;
+ align-items:flex-start;
+ gap:7px;
+ padding:3px 0;
+ line-height:1.4;
+}
+.unified-hud #right #selection .worker-backup-row label input {flex:none;margin:1px 0 0}
+.unified-hud #right #selection .job-picker {
+ display:grid;
+ gap:var(--panel-control-gap);
+ margin:0 0 var(--panel-gap);
+ min-width:0;
+}
+.unified-hud #right #selection .job-picker>:is(.profession-heading,p,input,.job-picker-list,.job-picker-tools) {
+ margin:0;
+ min-width:0;
+}
+.unified-hud #right #selection .job-picker .job-picker-tools {gap:var(--panel-control-gap);margin:0}
+.unified-hud #right #selection .job-picker .job-picker-tools button {min-height:44px;margin:0}
+.unified-hud #right #selection .job-picker .job-picker-list {gap:var(--panel-control-gap)}
+.unified-hud #right #selection .job-picker-list .profession-choice {padding:9px 8px}
+.unified-hud #right #selection .job-picker-pages span {text-align:center;line-height:1.3;overflow-wrap:anywhere}
+.unified-hud #right #selection .job-picker input {min-height:44px;padding:8px 10px}
+.unified-hud #right #selection :is(button,input,summary):focus-visible {scroll-margin-block:8px}
+
+.unified-hud #dialog .governance-window {min-width:0}
+.unified-hud #dialog .gov-group {padding-inline:var(--panel-inset)}
+.unified-hud #dialog .gov-group h3 {gap:8px;overflow-wrap:anywhere}
+.unified-hud #dialog .gov-group h3 span {flex:none}
+.unified-hud #dialog .gov-group .mayor-policy {
+ display:grid;
+ grid-template-columns:minmax(0,1fr) auto;
+ align-items:center;
+ gap:10px;
+ padding:10px 0;
+}
+.unified-hud #dialog .mayor-policy>:first-child {min-width:0}
+.unified-hud #dialog .mayor-policy small {line-height:1.4;overflow-wrap:anywhere}
+.unified-hud #dialog .gov-tabs {gap:6px;padding:5px}
+.unified-hud #dialog .gov-footer {
+ gap:var(--panel-control-gap);
+ margin-top:var(--panel-gap);
+ padding-top:var(--panel-gap);
+ border-top:1px solid var(--game-border,#516b5866);
+}
+.unified-hud #dialog .gov-footer button {margin:0;min-width:0}
+.unified-hud #questGuide:not(.quest-collapsed) .quest-buttons {gap:var(--panel-control-gap)}
+@media (pointer:coarse),(max-width:740px) {
+ .unified-hud body {
+  --panel-inset:12px;
+  --panel-gap:9px;
+ }
+ .unified-hud :is(#selection,#dialog) .panel-actions button,
+ .unified-hud #selection .transport-stock-item button,
+ .unified-hud #dialog .gov-tabs button,
+ .unified-hud #dialog .gov-footer button,
+ .unified-hud #right #selection .worker-advanced summary {
+  min-height:44px;
+ }
+ .unified-hud #right #selection .worker-backup-row label {align-items:center;min-height:44px}
+ .unified-hud #right.worker-sheet:not(.inspector-compact)>.sideHead {
+  padding-inline:var(--panel-inset);
+ }
+ .unified-hud #right.worker-sheet:not(.inspector-compact) #selection.worker-selection>.worker-footer {padding-block:7px 8px}
+}
+
+/* Stock settings keep controls readable and the commit buttons out of the scroll body. */
+.unified-hud #dialog[data-window="refiner-limits"] .refiner-form {
+ display:grid;
+ gap:12px;
+ min-width:0;
+}
+.unified-hud #dialog[data-window="refiner-limits"] .refiner-form :is(.refiner-intro,.refiner-help,.refiner-card) {margin:0}
+.unified-hud #dialog[data-window="refiner-limits"] .refiner-form p {line-height:1.45;overflow-wrap:anywhere}
+.unified-hud #dialog[data-window="refiner-limits"] .refiner-card h2 {font-size:15px;line-height:1.3;margin:0}
+.unified-hud #dialog[data-window="refiner-limits"] .panel-field-grid {
+ display:grid;
+ grid-template-columns:repeat(auto-fit,minmax(min(100%,120px),1fr));
+ gap:12px;
+ align-items:start;
+ min-width:0;
+}
+.unified-hud #dialog[data-window="refiner-limits"] .panel-field {
+ display:grid;
+ min-width:0;
+ gap:6px;
+}
+.unified-hud #dialog[data-window="refiner-limits"] .panel-field label {
+ display:block;
+ min-width:0;
+ margin:0;
+ color:var(--game-text,#e8eee4);
+ font-size:13px;
+ font-weight:700;
+ line-height:1.35;
+}
+.unified-hud #dialog[data-window="refiner-limits"] .panel-field :is(select,input) {
+ box-sizing:border-box;
+ width:100%;
+ min-width:0;
+ min-height:44px;
+ margin:0;
+ padding:7px 10px;
+ border:1px solid #78958088;
+ border-radius:8px;
+ color:var(--game-text,#e8eee4);
+ background:#14241d;
+ color-scheme:dark;
+ font-variant-numeric:tabular-nums;
+}
+.unified-hud #dialog[data-window="refiner-limits"] .panel-field input:disabled {opacity:.74;cursor:not-allowed}
+.unified-hud #dialog[data-window="refiner-limits"] .panel-field input::placeholder {color:#a9bdac;opacity:1}
+.unified-hud #dialog[data-window="refiner-limits"] .panel-field small {line-height:1.4}
+.unified-hud #dialog[data-window="refiner-limits"]>.window-actions {
+ display:flex;
+ flex:0 0 auto;
+ flex-wrap:wrap;
+ gap:var(--panel-control-gap);
+ padding:9px max(var(--panel-inset),env(safe-area-inset-right,0px)) max(9px,env(safe-area-inset-bottom,0px)) max(var(--panel-inset),env(safe-area-inset-left,0px));
+ border-top:1px solid var(--game-border);
+ background:var(--game-surface,#18261e);
+}
+.unified-hud #dialog[data-window="refiner-limits"]>.window-actions button {
+ flex:1 1 80px;
+ min-width:0;
+ min-height:44px;
+ margin:0;
+ padding-inline:6px;
+ white-space:normal;
+ line-height:1.25;
+}
+@media(max-width:520px),(pointer:coarse) {
+ .unified-hud #dialog[data-window="refiner-limits"] .panel-field-grid {grid-template-columns:minmax(0,1fr)}
+}
