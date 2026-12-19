@@ -2782,7 +2782,7 @@ function hostileTick(){
 }
 // Chapter III nights introduce mild, signposted threats before later full raids.
 function townThreatNight(){return S.time<SUNRISE?S.day-1:S.day}
-function townThreatIntroEligible(){const c=S.progression?.chapter;return c===2||c>2&&S.progression?.archerLesson?.completed&&!S.growingTownThreat?.firstRaidResolved}
+function townThreatIntroEligible(){const c=S.progression?.chapter;return c===2||c>2&&S.progression?.archerLesson?.completed&&!lockdownRaidReady()}
 function townThreatType(watch=S.growingTownThreat){
  if(R()!=='Overworld'||!townThreatIntroEligible()||!watch||townThreatNight()!==watch.nextDay||(S.time>=SUNRISE&&S.time<SUNSET))return '';
  return watch.cycle%2?'griefer':'mobs'
@@ -2806,8 +2806,11 @@ function growingTownThreatTick(){
  const kind=townThreatType(g);if(!kind)return;
  if(g.warnedDay!==day){g.warnedDay=day;const text=kind==='griefer'?'Lookouts spotted Griefers near the village. Ready the watch before bedtime.':'Lookouts spotted restless mobs. Put an Archer on duty and keep arrows ready.';log(text);toast(text);worldSound('alert');uiDirty=true}
  if((S.time>=BEDTIME+.35||S.time<SUNRISE)&&!activeHostiles()){
-  const started=startTownThreat(kind);
-  if(!started){log('The threat moved on without reaching the town.');toast('The watch reports all clear.');uiDirty=true}
+  const spawn=hostileSpawn(),started=spawn&&(startTownThreat(kind,spawn)||kind==='griefer'&&!lockdownRaidReady()&&startTownThreat('mobs',spawn));
+  if(!started){
+   if(!spawn&&!g.firstRaidResolved&&!g.firstRaidActive?.length)g.introAllClear=true;
+   log('The threat moved on without reaching the town.');toast('The watch reports all clear.');uiDirty=true
+  }
   g.nextDay=day+(g.cycle%2?4:3);g.cycle++;saveGame(true)
  }
 }
@@ -4223,7 +4226,7 @@ window.restoreSaveTransfer=()=>window.BlockshireSaveTransfer?.restore(saveTransf
 window.openSaveManagement=()=>modal('<div class="eyebrow">Game menu</div><h1>Saved worlds</h1><section class="menu-section">'+menuRow('↓','Export save','Download a backup','exportKingdom()')+menuRow('↑','Import save','Load a backup file','importKingdom()')+(window.BlockshireSaveTransfer?menuRow('⇄','Move to another device','Copy or paste a local save code','openSaveTransfer()')+(BlockshireSaveTransfer.hasBackup(saveTransferOptions())?menuRow('↶','Restore transfer backup','Switch back to the previous local village','restoreSaveTransfer()'):''):'')+menuRow('↶','Recover autosave','Restore the previous autosave','recoverKingdom()')+menuRow('↶','Restore previous village','Recover a world from before a reset','restoreVillage()')+preTestRecoveryRow()+'</section>'+'<section class="menu-section"><h3>Start over</h3><button class="danger" onclick="resetGame()">Reset kingdom</button><p class="muted">Start a new world. Your current kingdom is backed up before resetting.</p></section><button onclick="gameMenu()">‹ Settings</button>');
 window.openResourceLedger=()=>{modal('<div class="eyebrow">Kingdom inventory</div><h1>Resources</h1><div class="inventory-grid">'+Object.entries(S.r).filter(([k,v])=>v>0||['wood','stone','food','gold'].includes(k)||NETHER_RELICS.has(k)&&relicsDiscovered()).map(([k,v])=>'<div><span>'+(icons[k]||'')+' '+escapeText(storageName(k))+'</span><b>'+(storedResource(k)?storageQuantity(k):Math.floor(v).toLocaleString())+'</b></div>').join('')+'</div><button onclick="openTownStorage()">Manage storage</button> <button class="gold" onclick="closeModal()">Done</button>')};
 
-window.restoreVillage=()=>{try{let b=JSON.parse(localStorage.getItem(KEY+'-backup'));if(!b?.workers?.length)return toast('No backed-up village found.');if(!confirm('Restore your previous village?'))return;S=b;S.offlineAt=Date.now();S.offlineEligible=false;worldBounds();migrateIronGolems();migrateGrowth();migrateVisits();syncHousing();navRevision++;mode=null;selected=null;saveAt=S.elapsed;terrainDirty=objectsDirty=true;home();closeModal();renderUI();saveGame(true);toast('Previous village restored.')}catch(e){toast('Unable to restore village.')}};
+window.restoreVillage=()=>{try{let b=JSON.parse(localStorage.getItem(KEY+'-backup'));if(!b?.workers?.length)return toast('No backed-up village found.');if(!confirm('Restore your previous village?'))return;S=b;S.offlineAt=Date.now();S.offlineEligible=false;worldBounds();lockdownMainState();migrateIronGolems();migrateGrowth();migrateVisits();syncHousing();navRevision++;mode=null;selected=null;saveAt=S.elapsed;terrainDirty=objectsDirty=true;home();closeModal();renderUI();saveGame(true);toast('Previous village restored.')}catch(e){toast('Unable to restore village.')}};
 
 window.resetGame=()=>{modal('<div class="eyebrow">Start over</div><h1>Reset your kingdom?</h1><p>This will erase your current active village, including buildings, villagers, resources and progression, and start a new game from day one.</p><p>A backup of your current village will be retained in this browser for recovery.</p><label for="resetWorldConfirm">Type RESET to confirm</label><input id="resetWorldConfirm" type="text" autocomplete="off" spellcheck="false" oninput="document.getElementById(\'confirmWorldReset\').disabled=this.value.trim().toUpperCase()!==\'RESET\'" onkeydown="event.stopPropagation()"><button onclick="gameMenu()">Cancel</button> <button id="confirmWorldReset" class="danger" disabled onclick="confirmResetGame()">Reset world</button>',{pauseWorld:true})};window.confirmResetGame=()=>{if($('resetWorldConfirm')?.value.trim().toUpperCase()!=='RESET')return;try{localStorage.setItem(KEY+'-backup',JSON.stringify(S));localStorage.setItem(KEY+'-recovery',JSON.stringify(S))}catch(e){toast('Reset cancelled: unable to back up current village');return}loadingReplacementSave=true;try{localStorage.setItem(KEY,JSON.stringify(initial()))}catch(e){loadingReplacementSave=false;toast('Reset cancelled: browser storage unavailable');return}location.reload()};
 function compactHUD(){return true}function revealInspector(){if(!$('right').classList.contains('show')){inspectorSize(false);inspectorResetScroll()}if(window.gameHUD){window.gameHUD.open('inspector');return}$('right').classList.remove('folded');$('left').classList.remove('show');$('right').classList.add('show')}function selectBuilding(id){revealInspector();selected={kind:'building',id};mode=null;uiDirty=true;renderUI()}
@@ -4330,7 +4333,7 @@ const CHAPTERS=[
  {name:'V · The Kingdom',population:150,plots:100,homes:100,production:32,unlocks:['palace']},
  {name:'VI · The Empire',population:300,plots:225,homes:200,production:64,unlocks:['end']}
 ];
-function chapterIndex(){let g=S.progression??={chapter:0,goals:{}};g.goals??={};for(let goal of chapterGoals)if(goal.done()&&!g.goals[goal.id]){g.goals[goal.id]=true;debugLog('quest','Objective completed',{id:goal.id,title:goal.title})}let c=globalCivic(),rank=kingdomState().rank,earned=chapterGoals.every(q=>g.goals[q.id])?1:0;if(c&&levelOf(c)>=2&&rank>=1&&riverStoryComplete())earned=Math.max(earned,2);if(c&&levelOf(c)>=3&&rank>=2&&riverStoryComplete())earned=Math.max(earned,3);if(rank>=4)earned=4;if(rank>=5)earned=5;g.chapter=Math.max(clamp(g.chapter||0,0,5),earned);return g.chapter}
+function chapterIndex(){let g=S.progression??={chapter:0,goals:{}};g.goals??={};for(let goal of chapterGoals)if(goal.done()&&!g.goals[goal.id]){g.goals[goal.id]=true;debugLog('quest','Objective completed',{id:goal.id,title:goal.title})}let c=globalCivic(),rank=kingdomState().rank,earned=chapterGoals.every(q=>g.goals[q.id])?1:0;if(c&&levelOf(c)>=2&&rank>=1&&riverStoryComplete())earned=Math.max(earned,2);if(c&&levelOf(c)>=3&&rank>=2&&riverStoryComplete()&&lockdownStorySatisfied())earned=Math.max(earned,3);if(rank>=4)earned=4;if(rank>=5)earned=5;g.chapter=Math.max(clamp(g.chapter||0,0,5),earned);return g.chapter}
 function progressLimits(){return CHAPTERS[chapterIndex()]}
 function progressLock(type){if(type==='cobblebridge')return progressLock('cobble')||progressLock('bridge');if(type==='quartzbridge')return progressLock('quartz')||progressLock('bridge');let advanced=advancedLock(type);if(advanced)return advanced;if(!specs[type]||['townmove','civic','hall'].includes(type))return '';let c=chapterIndex(),unlock=CHAPTERS.findIndex(ch=>ch.unlocks.includes(type));const savedPortal=['nether','end'].includes(type)&&S.unlocks.includes(type==='nether'?'Nether':'End');if(unlock>c&&!savedPortal)return 'Unlocks in Chapter '+CHAPTERS[unlock].name;if(type==='grinder'&&!redstoneStory().plans)return 'Study the Redstone plans first';if(c===0){if(type==='storage'&&R()==='Overworld'&&storageQuestOffered())return '';let g=S.progression.goals,need=type==='house'?['resources']:['farm','fishdock','mine','storage','lumber','well'].includes(type)?['cottage']:['barracks','tower','wall','gate'].includes(type)?['settler','farm','territory']:['road','bridge','lamp','bench'].includes(type)?['cottage']:[];let missing=need.find(id=>!g[id]);if(missing)return 'Complete: '+chapterGoals.find(q=>q.id===missing).title}return ''}
 function storageInfrastructure(type){return type==='storage'||type==='warehouse'}
@@ -4672,6 +4675,7 @@ function storyQuests(){
  q('market',2,'Establish a market',!!worldBuildings('market').length,'Trade infrastructure','Open Build → Production → Market. Place the market on clear land so traders can reach it.','guideMarket','Show me where'),
  q('forge',2,'Establish a blacksmith',!!worldBuildings('forge').length,'Production infrastructure','Build a blacksmith to manufacture equipment.','forge','Build blacksmith'),
  q('townrank',2,'Become a Town',rank>=2,'Kingdom rank','Meet the population and infrastructure requirements. You become Mayor.','rank','View requirements'),
+ ...((c>=2||S.progression.journal?.lockdown)?[lockdownStoryRow(q)]:[]),
  q('palacecore',2,'Upgrade to Civic Palace',lv>=3,'Civic level '+lv+'/3','Upgrade your Grand Town Hall.','town','Town Hall'),
  q('city',3,'Become a City',rank>=3,'Kingdom rank','Grow your population and complete the city defences.','rank','View requirements'),
  ...redstoneStoryRows(q),
@@ -4685,6 +4689,7 @@ function storyQuests(){
  realmStoryRow(q,'End')
  ];
  p.journal??={};for(let item of later){
+  if(item.id==='lockdownStory'){item.done=lockdownStorySatisfied();continue}
   if(item.id==='riverRuin'){if(item.done)p.journal[item.id]=true;else delete p.journal[item.id];continue}
   if(item.done||item.chapter<c&&item.id!=='scout')p.journal[item.id]=true;
   item.done=!!p.journal[item.id]
@@ -4698,11 +4703,11 @@ function returnToTownForQuest(){
  if(!player)return;
  playerStop();toast('Back in town view for this quest')
 }
-function questNavigate(action){closeModal();if(action==='realmNether'||action==='realmEnd')return window.openRealmQuest(action==='realmNether'?'Nether':'End');if(action==='archerLesson')return window.openArcherLesson();if(action==='redstonePlansHelp')return window.openRedstoneStoryHelp(false);if(action==='grinderStoryHelp')return window.openRedstoneStoryHelp(true);if(action==='assistant')return window.openAssistantQuest();if(Object.hasOwn(questMenuRoutes,action))return startQuestMenuCoach(action);if(action==='town'){returnToTownForQuest();return window.selectTownCore()}if(action==='clearObstacle'){const n=starterObstacle();if(n)onboardingAction({kind:'clearObstacle',node:n});return}if(action==='villageMine')return window.villageMineQuestAction();if(action==='villageUpgrades')return window.openVillageUpgradeQuest();if(action==='riverRuin')return window.openRiverRuinQuest();if(action==='riverPlot'){returnToTownForQuest();const plot=riverQuestPlan(riverRuin()).claim;return plot?window.focusRiverPlot(plot):window.openRiverRuinQuest()}if(action==='riverBuild')return window.prepareRiverBridge();if(action==='riverBank')return window.focusRiverRuinBank();if(action==='riverFind')return window.focusDiscovery(riverRuin()?.id);if(action==='proclaimVillage')return window.proclaimVillageFromQuest();if(action==='rank')return window.openKingdom();if(action==='mayor')return window.openGovernance();if(action==='scout'||action==='scoutStatus')return window.openRegionalWorld(action==='scoutStatus');return window.goalAction(action)}
+function questNavigate(action){closeModal();if(action==='realmNether'||action==='realmEnd')return window.openRealmQuest(action==='realmNether'?'Nether':'End');if(action==='archerLesson')return window.openArcherLesson();if(action==='lockdownStory')return window.openLockdown();if(action==='redstonePlansHelp')return window.openRedstoneStoryHelp(false);if(action==='grinderStoryHelp')return window.openRedstoneStoryHelp(true);if(action==='assistant')return window.openAssistantQuest();if(Object.hasOwn(questMenuRoutes,action))return startQuestMenuCoach(action);if(action==='town'){returnToTownForQuest();return window.selectTownCore()}if(action==='clearObstacle'){const n=starterObstacle();if(n)onboardingAction({kind:'clearObstacle',node:n});return}if(action==='villageMine')return window.villageMineQuestAction();if(action==='villageUpgrades')return window.openVillageUpgradeQuest();if(action==='riverRuin')return window.openRiverRuinQuest();if(action==='riverPlot'){returnToTownForQuest();const plot=riverQuestPlan(riverRuin()).claim;return plot?window.focusRiverPlot(plot):window.openRiverRuinQuest()}if(action==='riverBuild')return window.prepareRiverBridge();if(action==='riverBank')return window.focusRiverRuinBank();if(action==='riverFind')return window.focusDiscovery(riverRuin()?.id);if(action==='proclaimVillage')return window.proclaimVillageFromQuest();if(action==='rank')return window.openKingdom();if(action==='mayor')return window.openGovernance();if(action==='scout'||action==='scoutStatus')return window.openRegionalWorld(action==='scoutStatus');return window.goalAction(action)}
 window.questNavigate=questNavigate;
 window.questGuideAction=()=>{let q=activeQuest();if(q)window.openStoryQuest(q.id);else window.openObjectives()};
 window.questQuickAction=()=>{let q=activeQuest();if(onboardingAction(onboardingPlan(q)))return;let w=firstGatherer();if(q?.id==='resources'&&w){closeModal();returnToTownForQuest();return window.focusWorker(w.id)}if(q)questNavigate(q.action);else window.openKingdom()};
-window.openStoryQuest=id=>{let q=storyQuests().find(q=>q.id===id);if(!q)return;if(q.original)return openGoal(id);if(q.id===VILLAGE_MINE_QUEST)return window.openVillageMineQuest();if(q.id==='villageUpgrades')return window.openVillageUpgradeQuest();if(q.id==='assistant')return window.openAssistantQuest();if(q.id==='archerLesson')return window.openArcherLesson();if(q.id==='redstonePlans')return window.openRedstoneStoryHelp(false);if(q.id==='mobGrinder')return window.openRedstoneStoryHelp(true);if(q.id==='netherExpedition'||q.id==='endExpedition')return window.openRealmQuest(q.id==='netherExpedition'?'Nether':'End');if(q.id==='riverRuin')return window.openRiverRuinQuest();let reward=q.id==='village'?villageBlueprintReward():'';let req=q.id==='village'&&!q.done?rankRequirements(1):q.action==='rank'&&kingdomState().rank<5?rankRequirements(kingdomState().rank+1):(q.action==='town'||q.action==='guideGrandHall')?civicRequirements(civicCore()):[];modal('<div class="eyebrow">Chapter '+(q.chapter+1)+' · Quest guide</div><h1>'+escapeText(q.title)+'</h1><div class="goal-progress '+(q.done?'good':'')+'">'+(q.done?'✓ Completed':escapeText(q.detail))+'</div><p>'+escapeText(q.hint)+'</p>'+reward+(!q.done&&req.length?'<h3>Requirements</h3>'+req.map(r=>'<div class="goal-req '+(r.ok?'good':'')+'">'+(r.ok?'✓ ':'○ ')+escapeText(r.text)+'</div>').join(''):'')+(!q.done?'<button class="'+(q.action==='proclaimVillage'?'rank-ready-action':'gold')+'" onclick="questNavigate(\''+q.action+'\')">'+escapeText(q.label)+'</button>':'')+' <button onclick="openObjectives()">Quest journal</button>')};
+window.openStoryQuest=id=>{let q=storyQuests().find(q=>q.id===id);if(!q)return;if(q.original)return openGoal(id);if(q.id===VILLAGE_MINE_QUEST)return window.openVillageMineQuest();if(q.id==='villageUpgrades')return window.openVillageUpgradeQuest();if(q.id==='assistant')return window.openAssistantQuest();if(q.id==='archerLesson')return window.openArcherLesson();if(q.id==='lockdownStory')return window.openLockdown();if(q.id==='redstonePlans')return window.openRedstoneStoryHelp(false);if(q.id==='mobGrinder')return window.openRedstoneStoryHelp(true);if(q.id==='netherExpedition'||q.id==='endExpedition')return window.openRealmQuest(q.id==='netherExpedition'?'Nether':'End');if(q.id==='riverRuin')return window.openRiverRuinQuest();let reward=q.id==='village'?villageBlueprintReward():'';let req=q.id==='village'&&!q.done?rankRequirements(1):q.action==='rank'&&kingdomState().rank<5?rankRequirements(kingdomState().rank+1):(q.action==='town'||q.action==='guideGrandHall')?civicRequirements(civicCore()):[];modal('<div class="eyebrow">Chapter '+(q.chapter+1)+' · Quest guide</div><h1>'+escapeText(q.title)+'</h1><div class="goal-progress '+(q.done?'good':'')+'">'+(q.done?'✓ Completed':escapeText(q.detail))+'</div><p>'+escapeText(q.hint)+'</p>'+reward+(!q.done&&req.length?'<h3>Requirements</h3>'+req.map(r=>'<div class="goal-req '+(r.ok?'good':'')+'">'+(r.ok?'✓ ':'○ ')+escapeText(r.text)+'</div>').join(''):'')+(!q.done?'<button class="'+(q.action==='proclaimVillage'?'rank-ready-action':'gold')+'" onclick="questNavigate(\''+q.action+'\')">'+escapeText(q.label)+'</button>':'')+' <button onclick="openObjectives()">Quest journal</button>')};
 
 
 
@@ -4905,6 +4910,10 @@ function tutorialModalGuide(q){let d=$('dialog'),h=d.querySelector('#gameWindowT
  tutorialMark(targetEl)
 }
 const questMenuRoutes={
+ guideLockdownWalls:{phone:'Build → Defence → Stone wall',desktop:'Build → Defence → Stone wall',blueprint:'wall',category:'Defence'},
+ guideLockdownWorkshop:{phone:'Build → Redstone → Redstone Workshop',desktop:'Build → Redstone → Redstone Workshop',blueprint:'redstoneworkshop',category:'Redstone'},
+ guideLockdownGate:{phone:'Build → Redstone → Sticky piston',desktop:'Build → Redstone → Sticky piston',blueprint:'stickypiston',category:'Redstone'},
+ guideLockdownLamp:{phone:'Build → Redstone → Redstone lamp',desktop:'Build → Redstone → Redstone lamp',blueprint:'redlamp',category:'Redstone'},
  guideScout:{phone:'Kingdom → Explore → World map',desktop:'Kingdom → Explore → World map'},
  guideGrandHall:{phone:'Build → Village → Town Hall',desktop:'Build → Village → Town Hall'},
  guideMarket:{phone:'Build → Production → Market',desktop:'Build → Production → Market'}
@@ -4938,6 +4947,12 @@ function renderQuestMenuCoach(){
    else if(candidate?.value){targetControl=dialog.querySelector('.scout-compass');tip='Choose a compass direction. Then select Dispatch scout when you have enough supplies.'}
    else{targetControl=candidate;tip='Choose an available adult in Scout, then choose a direction and select Dispatch scout.'}
   }else if(!modalOpen)targetControl=visible('#managementDock button[onclick="openRegionalWorld()"]')||visible('#mobileNav [data-mobile-tab="kingdom"]');
+ }else if(questMenuRoutes[action].blueprint){
+  const {blueprint,category}=questMenuRoutes[action];
+  if(mode===blueprint||action==='guideLockdownWorkshop'&&redstoneWorkshops().length){stopQuestMenuCoach();return false}
+  if(!modalOpen)targetControl=visible(`#tiles button[onclick="choose('${blueprint}')"]`)||
+   [...$('tabs').querySelectorAll('button')].find(b=>b.textContent.trim()===category&&tutorialVisible(b))||
+   visible('#mobileNav [data-mobile-tab="build"]')||visible('#foldBuild')
  }else{
   const market=action==='guideMarket',core=civicCore();
   if(market?buildings().some(b=>b.type==='market'&&b.hp>0):core?.upgrade||core&&levelOf(core)>=2){stopQuestMenuCoach();return false}
@@ -5040,7 +5055,6 @@ function optionalQuestOffers(forNotice=true){const project=id=>VILLAGE_PRACTICE.
 {id:'pen',title:'Raise farm animals',ready:chapterIndex()>=1&&ready('pen'),open:()=>window.openVillagePractice('pen')},
 {id:'mineExpansion',title:MINER_EXPANSION.title,ready:chapterIndex()>=2&&ready('mineExpansion'),open:()=>window.openVillagePractice('mineExpansion')},
 {id:'mining',title:'Deep Mining',ready:chapterIndex()>=1&&!j.deepMineReward&&buildings().some(b=>b.type==='mine'&&complete(b)),open:()=>window.openDeepMining()},
-{id:'lockdown',title:'Lockdown',ready:lockdownAvailable()&&!j.lockdown,open:()=>window.openLockdown()},
 {id:'redstone',title:'Redstone workshop',ready:redstoneWorkshopUnlocked()&&!j.wiredLamp,open:()=>window.openRedstoneWorkshop()},
 ]}
 function availableOptionalQuests(){return R()==='Overworld'?optionalQuestOffers(false).filter(q=>q.ready):[]}
@@ -7370,13 +7384,33 @@ function pistonAction(b,powered){
  if(mechanicalStatus.get(b)!==note){mechanicalStatus.set(b,note);uiDirty=true}
 }
 let redstoneHardwareRoster;
+// Snapshot old progression once, before ordinary quest predicates can promote these saves.
+function lockdownMainState(){
+ const p=S.progression??={chapter:0,goals:{}};
+ if(p.lockdownMain?.version!==1){
+  const rank=kingdomState().rank,core=globalCivic();
+  p.lockdownMain={version:1,grandfathered:(p.chapter||0)>=3||rank>=3||rank>=2&&!!core&&(levelOf(core)>=3||core.upgrade?.to>=3)};
+ }
+ return p.lockdownMain
+}
+function lockdownStorySatisfied(){return !!S.progression?.journal?.lockdown||!!lockdownMainState().grandfathered}
+function lockdownRaidReady(){return !!(S.growingTownThreat?.firstRaidResolved||S.growingTownThreat?.introAllClear)}
+function lockdownStoryRow(q){
+ const done=lockdownStorySatisfied(),ready=lockdownRaidReady(),local=R()==='Overworld';
+ let detail=done?(S.progression.journal?.lockdown?'Village entrance secured':'Already progressed on an older save'):!local?'Return to the Overworld':!ready?'Get through the first Chapter III attack':'Build and test a defended entrance';
+ if(!done&&ready&&local){
+  const {walls,gate,guard,lights}=lockdownGuide();
+  detail=walls<5?walls+' / 5 wall tiles connected':!gate?'Build and test a redstone sliding gate':!guard?'Post a Gatekeeper inside the entrance':!lights?'Power an outside lamp':'Entrance ready · keep the game running to record it'
+ }
+ return q('lockdownStory',2,'Lockdown: Secure the village entrance',done,detail,'After the first attack, connect five walls, work a redstone gate with an inside lever, post a Guard and power an outside lamp.','lockdownStory','Lockdown guide')
+}
 function lockdownState(){
  const p=S.progression;
  if(!p.lockdownState)p.lockdownState={version:1,veteran:chapterIndex()>=3};
  return p.lockdownState
 }
 function lockdownAvailable(){
- return R()==='Overworld'&&(lockdownState().veteran||!!S.growingTownThreat?.firstRaidResolved)&&!techLocked('stickypiston')
+ return R()==='Overworld'&&(lockdownState().veteran||lockdownMainState().grandfathered||lockdownRaidReady()||!!S.progression.journal?.lockdown)&&!techLocked('stickypiston')
 }
 function lockdownWalls(){
  const walls=new Set(buildings().filter(b=>b.type==='wall'&&complete(b)).map(b=>b.x+','+b.z));
@@ -7438,19 +7472,30 @@ function lockdownGuide(){
  return {state,walls,gate,post,guard,lights,done:walls>=5&&!!gate&&!!guard&&lights>=1}
 }
 function lockdownJournalLink(){
- return lockdownAvailable()?'<div class="upgrade-box"><b>Lockdown</b><p>Teach your town to defend a working gate without requiring a complete wall.</p><button onclick="openLockdown()">Lockdown'+(S.progression.journal?.lockdown?' · Complete':'')+'</button></div>':''
+ return (S.progression.chapter>=2||lockdownStorySatisfied())?'<div class="upgrade-box"><b>Lockdown</b><p>Chapter III main objective. Secure a working gate without requiring a complete wall.</p><button onclick="openLockdown()">Lockdown'+(S.progression.journal?.lockdown?' · Complete':'')+'</button></div>':''
 }
 window.openLockdown=()=>{
- if(!lockdownAvailable())return false;
+ const headline='<div class="eyebrow">Chapter III · Main quest</div><h1>Lockdown</h1>';
+ if(R()!=='Overworld'){
+  modal(headline+"<p>Return to the Overworld to complete your village entrance.</p><button onclick=\"travel('Overworld')\">Back home</button>",{kind:'lockdown'});return true
+ }
+ if(!lockdownAvailable()){
+  const before=(S.progression.chapter||0)<2;
+  const pending=S.events.some(e=>e.realm==='Overworld'&&e.hp>0&&e.introHazard);
+  modal(headline+'<p>'+(before?'This lesson opens after the first attack in Chapter III.':pending?'The first attack is underway. Respond with your watch or wait until the attackers retreat.':'Keep the game running. The watch will warn you before the first threat at dusk. Keep your Archer Tower staffed and have arrows ready.')+'</p><p>You can gather materials, build walls and prepare a Redstone Workshop now. The Town Hall upgrade waits until you have secured the entrance.</p><button onclick="openObjectives()">Quest journal</button>',{kind:'lockdown'});return true
+ }
  const {walls,gate,post,guard,lights}=lockdownGuide(),people=lockdownGuards();
  const row=(title,ready,tip)=>'<div class="upgrade-box"><b>'+(ready?'✓ ':'○ ')+title+'</b><p>'+tip+'</p></div>';
  const kit=specs.redstoneworkshop?' First build a Redstone Workshop (Build → Redstone) so builders can collect the mechanical parts.':'';
  const picker=gate&&post&&people.length&&!guard?'<label for="lockdownGuard">Gatekeeper</label> <select id="lockdownGuard">'+people.map(w=>'<option value="'+w.id+'">'+escapeText(w.name)+'</option>').join('')+'</select> <button class="gold" onclick="assignLockdownGuard()">Assign Gatekeeper</button>':guard?'<p>Gatekeeper: '+escapeText(guard.name)+' <button onclick="releaseLockdownGuard()">Return to ordinary patrol</button></p>':'';
- modal('<div class="eyebrow">Defence practice</div><h1>Lockdown</h1><p>The town has seen its first raid. Let’s give the watch a clear entrance to defend.</p>'+
- row('Connect five wall tiles',walls>=5,'Build → Defence → Stone wall. Place five edge-to-edge wall tiles. A complete circle is not required. Longest connected stretch: '+walls+'.')+
- row('Open and close a sliding gate',!!gate,'Build → Redstone → Sticky piston and Sliding gate. Put the gate beside the passage and aim the piston across the entrance. Power pushes the gate into the entrance to close it; cutting power pulls it aside to open it. Put a Lever on the Town Hall side and connect it with wire.'+kit)+
- row('Post a Gatekeeper',!!guard,'Assign an existing Guard to watch from the inside. They still sleep on their normal schedule and respond to hostiles.')+picker+
- row('Light the outside approach',lights>=1,'Place a street lantern or redstone lamp outside and near the gate. Power it with redstone or mount a daylight sensor and use Night mode.')+
+ const coach=(route,label)=>` <button class="tiny" onclick="questNavigate('${route}')">${label}</button>`;
+ const materials='<p class="muted">A Builder needs materials for each part. Gather stone, wood and Redstone. Mine Redstone or find a deposit; the Workshop puts the mechanical kits together.</p>';
+ const first=lockdownMainState().grandfathered&&!S.progression.journal?.lockdown?'<p class="muted">Your existing rank is not blocked. You can still practise this lesson.</p>':'';
+ modal(headline+'<p>The watch faced its first threat. Now give them an entrance they can defend before upgrading to Civic Palace.</p>'+first+materials+
+ row('Connect five wall tiles',walls>=5,'Build → Defence → Stone wall. Place five edge-to-edge wall tiles. A complete circle is not required. Longest connected stretch: '+walls+'.'+coach('guideLockdownWalls','Show me the wall menu'))+
+ row('Open and close a sliding gate',!!gate,'Build → Redstone → Sticky piston and Sliding gate. Put the gate beside the passage and aim the piston across the entrance. Power pushes the gate into the entrance to close it; cutting power pulls it aside to open it. Put a Lever on the Town Hall side and connect it with Redstone wire. Switch it on, then off to prove both positions.'+kit+coach(redstoneWorkshops().length?'guideLockdownGate':'guideLockdownWorkshop',redstoneWorkshops().length?'Show me the gate menu':'Show me the Workshop menu'))+
+ row('Post a Gatekeeper',!!guard,'Open Build → Defence → Barracks if you do not have a Guard. Then use People to assign a Guard and return here to post them inside. They still rest on their normal schedule and respond to hostiles.')+picker+
+ row('Light the outside approach',lights>=1,'Use Build → Redstone → Redstone lamp (or Build → Village → Street lantern). Place it outside, within eight blocks of the gate. Connect it to power, or place a Daylight sensor directly on the lamp, choose Night mode and let it light once after dark.'+coach('guideLockdownLamp','Show me the lamp menu'))+
  (S.progression.journal?.lockdown?'<p class="good">✓ Lockdown completed</p>':'')+' <button onclick="openObjectives()">Quest journal</button>',{kind:'lockdown'});
  return true
 };
@@ -7790,7 +7835,7 @@ function royalMonarch(){return kingdomState().rank>=4?{id:'player',name:'You',pl
 function rankRequirements(i){let t=RANKS[i],c=globalCivic(),check=(ok,text)=>({ok:!!ok,text}),count=t=>worldBuildings(t).length,guards=adults().filter(w=>w.realm==='Overworld'&&['Guard','Archer'].includes(w.role)).length,req=[check(S.workers.length>=t.pop,S.workers.length+' / '+t.pop+' population'),check(S.owned.Overworld.length>=t.plots,S.owned.Overworld.length+' / '+t.plots+' claimed plots')];
 if(i===1)req.push(check(chapterIndex()>=1,'Complete Chapter I objectives'),check(c,'Completed Town Hall'));
 if(i===2)req.push(check(riverStoryComplete(),'Complete Across the River'),check(c&&levelOf(c)>=2,'Grand Town Hall'),check(count('market'),'Market'),check(count('forge'),'Blacksmith'));
-if(i===3)req.push(check(c&&levelOf(c)>=3,'Civic Palace'),check(count('barracks'),'Barracks'),check(count('wall')+count('gate')>=8,'8 completed wall or gate sections'));
+if(i===3)req.push(check(lockdownStorySatisfied(),'Complete Lockdown'),check(c&&levelOf(c)>=3,'Civic Palace'),check(count('barracks'),'Barracks'),check(count('wall')+count('gate')>=8,'8 completed wall or gate sections'));
 if(i===4)req.push(check(realmStorySatisfied('Nether'),'Complete Into the Nether'),check(redstoneStory().plans,'Study the Redstone plans'),check(grinderStoryComplete(),'Complete the first Mob grinder haul'),check(count('castle'),'Royal Castle'),check(inhabitedSettlements().length>=2,'2 inhabited settlements'),check(guards>=5,guards+' / 5 defenders'));
 if(i===5)req.push(check(count('palace'),'Royal Palace'),check(inhabitedSettlements().length>=4,'4 inhabited settlements'),check(S.workers.some(w=>w.realm==='Nether'&&!!houseFor(w)),'Inhabited Nether outpost'),check(royalMonarch(),'Crowned monarch'));return req}
 window.proclaimRank=(automatic=false)=>{let g=kingdomState(),n=g.rank+1;if(n>=RANKS.length||!rankRequirements(n).every(r=>r.ok))return false;g.rank=n;g.monarchId=n>=4?'player':null;log('Blockshire is now a '+RANKS[n].name+'! You are '+playerTitle(n)+'.');saveGame(true);renderUI();if(n===1&&!automatic){closeModal();window.gameHUD?.hidePanels();toast(villageMineRequired()?'Village proclaimed · build your first mine':'Village proclaimed · Across the River is ready');return true}if(!automatic)window.openKingdom();return true};
@@ -8077,7 +8122,7 @@ const MAYOR_POLICIES=[['zoning','Plan town districts','Group homes, farms, marke
 function electedMayor(){return adults().find(w=>w.id===governance().mayorId&&w.realm==='Overworld'&&w.hp>0)||null}
 function syncMayorProfession(){let m=S.workers.find(w=>w.id===governance().mayorId&&w.realm==='Overworld'&&!isChild(w));if(m&&m.role!=='Mayor'){m.mayorPrevious=jobRole(m);setRole(m,'Mayor');}for(let w of S.workers)if(w.role==='Mayor'&&w!==m){let prev=w.mayorPrevious||'Idle';delete w.mayorPrevious;if(!setRole(w,prev))setRole(w,'Idle')}}
 function mayorLog(msg){debugLog('mayor',msg);let g=governance();g.status=msg;g.lastDecision=S.elapsed;let entry=(electedMayor()?.name||deputyTitle())+': '+msg;g.actions.unshift(entry);g.actions=g.actions.slice(0,6);log(entry)}
-function civicRequirements(b=civicCore()){let lv=b?levelOf(b):0;const watch=lv===1?archerLesson():null;return [{ok:chapterIndex()>=Math.max(1,lv),text:lv===0?'Complete Chapter I objectives':'Reach the required chapter'},{ok:localAdults().length>=[4,8,16][lv],text:[4,8,16][lv]+' adult villagers'},{ok:familyHouses().length>=[1,4,8][lv],text:[1,4,8][lv]+' completed cottages'},...(lv===1?[{ok:assistantQuestSatisfied(b),text:'Appoint an Adviser'}]:[]),...(watch&&!watch.grandfathered?[{ok:kingdomState().rank>=1,text:'Proclaim your Village'},{ok:watch.completed,text:'Prepare the village watch: staff an Archer Tower'}]:[])]}
+function civicRequirements(b=civicCore()){let lv=b?levelOf(b):0;const watch=lv===1?archerLesson():null;return [{ok:chapterIndex()>=Math.max(1,lv),text:lv===0?'Complete Chapter I objectives':'Reach the required chapter'},{ok:localAdults().length>=[4,8,16][lv],text:[4,8,16][lv]+' adult villagers'},{ok:familyHouses().length>=[1,4,8][lv],text:[1,4,8][lv]+' completed cottages'},...(lv===1?[{ok:assistantQuestSatisfied(b),text:'Appoint an Adviser'}]:[]),...(lv===2?[{ok:lockdownStorySatisfied(),text:'Complete Lockdown'}]:[]),...(watch&&!watch.grandfathered?[{ok:kingdomState().rank>=1,text:'Proclaim your Village'},{ok:watch.completed,text:'Prepare the village watch: staff an Archer Tower'}]:[])]}
 function civicCost(b=civicCore()){return !b?specs.civic.cost:b.hp<=0?{wood:20,stone:15}:levelOf(b)===1?{wood:45,stone:35,gold:30}:{wood:80,stone:65,gold:70}}
 window.selectTownCore=()=>{if(R()!=='Overworld')return toast('Return to the Overworld.');if(expandMode)toggleExpansion(false);resetTools();revealInspector();selected={kind:'town',id:'core'};renderUI()};
 window.upgradeTownCore=(automatic=false)=>{if(R()!=='Overworld')return false;let b=civicCore(),cost=civicCost(b);if(b&&b.hp>0&&(!complete(b)||b.upgrade||levelOf(b)>=3||b.fire>0||b.hp<70))return false;if((!b||b.hp>0)&&civicRequirements(b).some(r=>!r.ok))return toast('Meet the town upgrade requirements first.');if(!can(cost))return toast('Collect the required materials first.');pay(cost);if(!b){b={id:S.seq++,type:'civic',...townLocal(0,-.35),realm:'Overworld',progress:0,hp:100,fire:0,level:1,rotation:townPosition().rotation||0};S.buildings.push(b)}else if(b.hp<=0){b.hp=100;b.fire=0;b.progress=0;delete b.upgrade;delete b.destroyedBy;delete b.lastIncident;delete b.fireOrigin}else b.upgrade={progress:0,to:levelOf(b)+1};navRevision++;objectsDirty=terrainDirty=true;if(!automatic)selected={kind:'town',id:'core'};log('Town centre construction queued.');renderUI();return true};
@@ -11968,7 +12013,7 @@ function initPlayerControls(){
 }
 
 function loadingStage(text,percent){let status=$('loadingStatus'),bar=$('loadingProgress');if(status)status.textContent=text;if(bar)bar.style.width=percent+'%'}
-async function boot(){loadingStage('Reading your saved settlement…',18);await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));initPlayerControls();migrateRedstonePorts();syncNetherPortalLinks();constructionBook();migrateAutomaticBuilders();for(const w of S.workers)migrateGuardBackup(w);$('toast').hidden=true;$('toast').textContent='';S.diagnosticLog=Array.isArray(S.diagnosticLog)?S.diagnosticLog.slice(-300):[];migrateMayorSigns();worldBounds();migrateIronGolems();if(S.townPosition)home();for(let w of S.workers){cancelHerd(w);clearLeisure(w);delete w.idleUntil;delete w.buildLastMove;delete w.dropChoice;delete w.dropRetry}hd=qualityMode!=='Low';$('quality').textContent=graphicsLabel();syncHousing();syncJobs();governance();S.workers.forEach(w=>{ensureIdentity(w);clearWorkerRoute(w);delete w.jobFailures;delete w.jobRetryAt;delete w.waitReason;delete w.idleGoal;delete w.idleUntil;delete w.buildApproach;delete w.buildRouteRevision});if(S.trader)ensureIdentity(S.trader);migrateClearing();lifeInit();riverStoryState();villageMineStory();queueRiverSurvey();let returnReport=settleOffline();saveGame(true);loadingStage('Preparing villagers and interface…',48);renderTabs();renderUI();await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));loadingStage('Building terrain and starting graphics…',75);await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));try{const started=await tryGPU(true);if(!started){loadingStage('Starting compatibility graphics…',95);const next=makeSoftware();try{primeRenderer(next);switchRenderer(next)}catch(e){next.surface?.remove();throw e}if(!new URLSearchParams(location.search).has('cpu'))showRenderNotice('Compatibility graphics · click FPS for details')}loadingStage('Your settlement is ready',100)}catch(e){console.error(e);$('fatal').style.display='block';$('fatalText').textContent=e.message;return}last=performance.now();requestAnimationFrame(frame);if(document.hidden)visibilityChanged();S.tutorialIntroduced=true;if(shouldShowOfflineRecap(returnReport))window.openLifeReturn();else if(!S.progression.guideWelcome&&!S.progression.tutorialDismissed&&S.day===1&&S.elapsed<1&&!S.harvest)tutorialWelcome()};
+async function boot(){loadingStage('Reading your saved settlement…',18);await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));initPlayerControls();migrateRedstonePorts();syncNetherPortalLinks();constructionBook();migrateAutomaticBuilders();for(const w of S.workers)migrateGuardBackup(w);$('toast').hidden=true;$('toast').textContent='';S.diagnosticLog=Array.isArray(S.diagnosticLog)?S.diagnosticLog.slice(-300):[];migrateMayorSigns();worldBounds();lockdownMainState();migrateIronGolems();if(S.townPosition)home();for(let w of S.workers){cancelHerd(w);clearLeisure(w);delete w.idleUntil;delete w.buildLastMove;delete w.dropChoice;delete w.dropRetry}hd=qualityMode!=='Low';$('quality').textContent=graphicsLabel();syncHousing();syncJobs();governance();S.workers.forEach(w=>{ensureIdentity(w);clearWorkerRoute(w);delete w.jobFailures;delete w.jobRetryAt;delete w.waitReason;delete w.idleGoal;delete w.idleUntil;delete w.buildApproach;delete w.buildRouteRevision});if(S.trader)ensureIdentity(S.trader);migrateClearing();lifeInit();riverStoryState();villageMineStory();queueRiverSurvey();let returnReport=settleOffline();saveGame(true);loadingStage('Preparing villagers and interface…',48);renderTabs();renderUI();await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));loadingStage('Building terrain and starting graphics…',75);await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));try{const started=await tryGPU(true);if(!started){loadingStage('Starting compatibility graphics…',95);const next=makeSoftware();try{primeRenderer(next);switchRenderer(next)}catch(e){next.surface?.remove();throw e}if(!new URLSearchParams(location.search).has('cpu'))showRenderNotice('Compatibility graphics · click FPS for details')}loadingStage('Your settlement is ready',100)}catch(e){console.error(e);$('fatal').style.display='block';$('fatalText').textContent=e.message;return}last=performance.now();requestAnimationFrame(frame);if(document.hidden)visibilityChanged();S.tutorialIntroduced=true;if(shouldShowOfflineRecap(returnReport))window.openLifeReturn();else if(!S.progression.guideWelcome&&!S.progression.tutorialDismissed&&S.day===1&&S.elapsed<1&&!S.harvest)tutorialWelcome()};
 const CONSTRUCTION_RANK_PREMIUM=[0,.05,.10,.16,.22,.28];
 function constructionSubject(type){return specs[type]?.cat!=='Roads'&&!['wall','gate','redwire','redlamp','lever','daylightsensor','pressureplate','repeater','piston','stickypiston','pistonblock','pistonpanel','spiketrap','civic','hall','townmove'].includes(type)}
 let constructionCentersCache=null;

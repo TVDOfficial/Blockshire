@@ -362,7 +362,7 @@ test('Lockdown waits for a resolved raid and requires connected walls, an exerci
   guard.workplaceId=add('barracks',-5,7);for(let i=0;i<5;i++)add('wall',1+2*i,9);
   const lever=add('lever',4,6,{on:true}),piston=add('stickypiston',5,6),gate=add('pistonpanel',6,6),lamp=add('redlamp',8,8),sensor=add('daylightsensor',8,8);
   navRevision++;
-  const unavailable=!lockdownAvailable();
+  const unavailable=!lockdownAvailable(),mainListed=storyQuests().some(q=>q.id==='lockdownStory'&&q.chapter===2&&!q.done),notOptional=!optionalQuestOffers(false).some(q=>q.id==='lockdown'),upgradeBlocked=civicRequirements(hall).some(r=>r.text==='Complete Lockdown'&&!r.ok);
   S.time=BEDTIME+.8;
   if(!startTownThreat('mobs',{x:10,z:4}))throw Error('Expected fixture to start a real intro wave');
   if(lockdownAvailable())throw Error('Lockdown unlocked during the first wave');
@@ -373,11 +373,17 @@ test('Lockdown waits for a resolved raid and requires connected walls, an exerci
   const doors=lockdownDoors(),door=doors.length&&walkable(doors[0].door.x,doors[0].door.z)?doors.length:0;
   let i=0;for(const b of buildings().filter(b=>b.type==='wall'))b.x=1+i++;
   navRevision++;
-  window.openLockdown();
-  return {unavailable,available,before,after:lockdownWalls(),door,guard:guard.id,piston,lamp,sensor};
+  window.openStoryQuest('lockdownStory');
+  return {unavailable,available,before,mainListed,notOptional,upgradeBlocked,after:lockdownWalls(),door,guard:guard.id,piston,lamp,sensor};
  });
- A.deepEqual([setup.unavailable,setup.available,setup.before,setup.after,setup.door],[true,true,1,5,1]);
+ A.deepEqual([setup.unavailable,setup.available,setup.before,setup.after,setup.door,setup.mainListed,setup.notOptional,setup.upgradeBlocked],[true,true,1,5,1,true,true,true]);
  await page.getByRole('heading',{name:'Lockdown',exact:true}).waitFor();
+ A.match(await page.locator('#dialog').innerText(),/Chapter III · Main quest/i);
+ await page.getByRole('button',{name:'Show me the wall menu',exact:true}).click();
+ await page.getByRole('button',{name:'Build',exact:true}).click();
+ await page.getByRole('button',{name:'Defence',exact:true}).click();
+ await page.locator('#tiles button[onclick="choose(\'wall\')"].tutorial-target').waitFor();
+ await page.evaluate(()=>{stopQuestMenuCoach();openStoryQuest('lockdownStory')});
  await page.locator('#lockdownGuard').selectOption(String(setup.guard));
  await page.getByRole('button',{name:'Assign Gatekeeper',exact:true}).click();
  const state=await page.evaluate(()=>{
@@ -388,10 +394,37 @@ test('Lockdown waits for a resolved raid and requires connected walls, an exerci
   S.events.push({id:99099,kind:'mob',mobType:'zombie',realm:R(),hp:8,x:q.post.x+2,z:q.post.z});
   S.elapsed+=1;tickLockdown();const warnings=S.log.filter(x=>x.includes('raised the alarm at the village gate')).length;
   S.elapsed+=1;tickLockdown();
-  return {first,flags,warnings,again:S.log.filter(x=>x.includes('raised the alarm at the village gate')).length};
+  return {first,flags,warnings,upgrade:civicRequirements(globalCivic()).some(r=>r.text==='Complete Lockdown'&&r.ok),story:storyQuests().find(q=>q.id==='lockdownStory')?.done,again:S.log.filter(x=>x.includes('raised the alarm at the village gate')).length};
  });
- A.deepEqual(state,{first:true,flags:[5,1,'Guard',true],warnings:1,again:1});
+ A.deepEqual(state,{first:true,flags:[5,1,'Guard',true],warnings:1,upgrade:true,story:true,again:1});
  A.match(await page.locator('#dialog').innerText(),/Lockdown completed/);
+});
+
+test('Lockdown keeps genuinely advanced old saves and earned practice complete without reopening the City gate',async t=>{
+ const {page,errors}=await boot(t,false);
+ await page.evaluate(()=>{
+  S.progression.chapter=4;kingdomState().rank=4;
+  delete S.progression.lockdownMain;delete (S.progression.journal??={}).lockdown;
+  saveGame(true)
+ });
+ await page.reload();await page.locator('#loading.hidden').waitFor({state:'attached'});
+ const older=await page.evaluate(()=>{
+  speed=0;closeModal();const q=storyQuests();
+  return {chapter:chapterIndex(),lock:q.find(a=>a.id==='lockdownStory'),nether:q.find(a=>a.id==='netherExpedition')?.chapter,end:q.find(a=>a.id==='endExpedition')?.chapter,proof:!!S.progression.journal.lockdown,city:rankRequirements(3).find(r=>r.text==='Complete Lockdown')?.ok}
+ });
+ A.equal(older.chapter,4);A.equal(older.lock.done,true);A.match(older.lock.detail,/older save/);A.equal(older.proof,false);A.equal(older.city,true);A.deepEqual([older.nether,older.end],[3,5]);
+ const restored=await page.evaluate(()=>{
+  S.progression.chapter=2;kingdomState().rank=2;delete S.progression.lockdownMain;S.progression.journal.lockdown=true;
+  return {done:lockdownStorySatisfied(),detail:storyQuests().find(q=>q.id==='lockdownStory')?.detail}
+ });
+ A.deepEqual(restored,{done:true,detail:'Village entrance secured'});
+ const noSpawn=await page.evaluate(()=>{
+  delete S.progression.journal.lockdown;S.progression.lockdownMain={version:1,grandfathered:false};
+  S.growingTownThreat={version:1,nextDay:S.day,cycle:0};S.time=BEDTIME+.7;S.events=[];
+  const real=hostileSpawn;try{hostileSpawn=()=>null;growingTownThreatTick()}finally{hostileSpawn=real}
+  return {announced:S.growingTownThreat.warnedDay===S.day,allClear:lockdownRaidReady(),noEnemy:S.events.length===0,stillRequired:!lockdownStorySatisfied()}
+ });
+ A.deepEqual(noSpawn,{announced:true,allClear:true,noEnemy:true,stillRequired:true});A.deepEqual(errors,[]);
 });
 
 async function assemblySetup(page){
