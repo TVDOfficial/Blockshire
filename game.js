@@ -4993,9 +4993,10 @@ function refreshVisibleProfessionCounts(root,realm){
  }
 }
 function roleChoice(w,role,recommended=false,explain=false){let active=displayedRole(w)===role,err=jobError(w,role),locked=!!err&&!active;return '<button type="button" class="profession-choice '+(active?'role-current ':'')+(recommended?'role-recommended ':'')+(locked?'role-locked':'')+'" data-profession="'+role+'" '+(recommended?'data-recommended-role="'+role+'" ':'')+'aria-pressed="'+active+'" '+(locked?'disabled ':'')+'onclick="assign('+w.id+',\''+role+'\')"><span class="profession-icon" aria-hidden="true">'+(ROLE_ICONS[role]||'•')+'</span><span><b>'+professionLabel(role)+'</b>'+professionCountMarkup(role,w.realm)+(locked||explain?'<small>'+escapeText(locked?err:recommended?'Recommended · '+(ROLE_SUMMARY[role]||''):ROLE_SUMMARY[role]||'')+'</small>':'')+'</span>'+(active?'<span class="role-tick" aria-label="Current">✓</span>':'')+'</button>'}
-const JOB_PAGE_SIZE=9, JOB_FAVORITES_KEY='blockshire-job-favorites';
-let jobPickerState={id:null,kind:'main',query:'',page:0},jobFavorites=new Set();
-try{const saved=JSON.parse(localStorage.getItem(JOB_FAVORITES_KEY)||'[]');if(Array.isArray(saved))jobFavorites=new Set(saved.filter(r=>roles.includes(r)))}catch{}
+const JOB_PAGE_SIZE=8;
+// Preserve the original shortcuts, then the More Professions catalog order.
+const JOB_PICKER_ORDER=[...QUICK_ROLES.filter(r=>r!=='Idle'),...roles.filter(r=>!QUICK_ROLES.includes(r)),'Idle',''];
+let jobPickerState={id:null,kind:'main',query:'',page:0};
 function backupAllowed(w){return !isChild(w)&&!['Mayor','Guard'].includes(displayedRole(w))}
 function jobPickerFor(w){if(jobPickerState.id!==w.id)jobPickerState={id:w.id,kind:'main',query:'',page:0};if(!backupAllowed(w))jobPickerState.kind='main';return jobPickerState}
 function professionPicker(w,suggestion){
@@ -5005,13 +5006,11 @@ function professionPicker(w,suggestion){
  const reason=r=>!main&&!r?'':jobError(w,r);
  if(simple&&main&&displayedRole(w)!=='Mayor')return '<section class="profession-panel" data-inspector-part="profession"><div class="profession-heading"><b>Available jobs</b><small>Pick a gathering job</small></div><div id="inspectorJob" class="profession-grid" aria-label="Choose profession">'+QUICK_ROLES.filter(r=>r!=='Scout').map(r=>roleChoice(w,r,r===suggestion?.role,true)).join('')+'</div></section>';
  const q=st.query.trim().toLowerCase(),name=r=>r?professionLabel(r):'No backup';
- const ordered=[...QUICK_ROLES,...roles.filter(r=>!QUICK_ROLES.includes(r))];
- const score=r=>r===current?0:!reason(r)&&jobFavorites.has(r)?1:!reason(r)?2:jobFavorites.has(r)?3:4;
- const matching=pool.filter(r=>!q||(name(r)+' '+(ROLE_SUMMARY[r]||'')+' '+(JOB_RULES[r]?.need||'')).toLowerCase().includes(q)).sort((a,b)=>score(a)-score(b)||ordered.indexOf(a)-ordered.indexOf(b));
+ const matching=JOB_PICKER_ORDER.filter(r=>pool.includes(r)&&(!q||(name(r)+' '+(ROLE_SUMMARY[r]||'')+' '+(JOB_RULES[r]?.need||'')).toLowerCase().includes(q)));
  const pages=Math.max(1,Math.ceil(matching.length/JOB_PAGE_SIZE)),page=Math.max(0,Math.min(st.page,pages-1));
  const rows=matching.slice(page*JOB_PAGE_SIZE,(page+1)*JOB_PAGE_SIZE).map(r=>{
-  const active=r===current,locked=reason(r),fav=jobFavorites.has(r);
-  return `<div class="job-picker-row"><button class="profession-choice ${active?'role-current':''}" data-profession="${r}" data-job-control="pick-${r}" aria-pressed="${active}" type="button" ${locked&&(!active||w.regionalDuty)?'disabled':''} onclick="${main?'assign':'setBackupRole'}(${w.id},'${r}')"><span class="profession-icon" aria-hidden="true">${ROLE_ICONS[r]||'–'}</span><span><b>${escapeText(name(r))}</b>${professionCountMarkup(r,w.realm)}<small>${escapeText(locked||ROLE_SUMMARY[r]||'Only work the main profession')}</small></span>${active?'<span class="role-tick" aria-label="Current">✓</span>':''}</button>${r&&r!=='Idle'&&r!=='Mayor'?`<button type="button" class="job-favorite" data-job-control="favorite-${r}" aria-label="Favorite ${escapeText(name(r))}" aria-pressed="${fav}" onclick="editJobPicker('favorite','${r}')">${fav?'★':'☆'}</button>`:''}</div>`;
+  const active=r===current,locked=reason(r);
+  return `<button class="profession-choice ${active?'role-current':''}" data-profession="${r}" data-job-control="pick-${r}" aria-pressed="${active}" type="button" ${locked&&(!active||w.regionalDuty)?'disabled':''} onclick="${main?'assign':'setBackupRole'}(${w.id},'${r}')"><span class="profession-icon" aria-hidden="true">${ROLE_ICONS[r]||'–'}</span><span><b>${escapeText(name(r))}</b>${professionCountMarkup(r,w.realm)}<small>${escapeText(locked||ROLE_SUMMARY[r]||'Only work the main profession')}</small></span>${active?'<span class="role-tick" aria-label="Current">✓</span>':''}</button>`;
  }).join('');
  return `<section class="profession-panel job-picker" data-inspector-part="profession"><div class="profession-heading"><b>Professions</b><small>Counts in this realm</small></div>${backup?`<div class="job-picker-tools" role="group" aria-label="Profession type"><button type="button" data-job-control="main" aria-pressed="${main}" onclick="editJobPicker('kind','main')">Main</button><button type="button" data-job-control="backup" aria-pressed="${!main}" onclick="editJobPicker('kind','backup')">Backup</button></div>`:''}${!main?`<p class="muted">Main: ${escapeText(professionLabel(displayedRole(w)))}. Backup work fills gaps without changing the main job.</p>`:''}<input type="text" inputmode="search" autocomplete="off" aria-label="Search professions" placeholder="Search professions" value="${escapeText(st.query)}" maxlength="70" data-job-control="search" oninput="editJobPicker('query',this.value)"><div id="inspectorJob" class="job-picker-list" aria-label="${main?'Main':'Backup'} professions">${rows||'<p class="muted">No professions match that search.</p>'}</div><div class="job-picker-tools job-picker-pages"><button type="button" data-job-control="previous" aria-label="Previous page" ${page===0?'disabled':''} onclick="editJobPicker('page',${page-1})">‹</button><span role="status">Page ${page+1} of ${pages} · ${matching.length} jobs</span><button type="button" data-job-control="next" aria-label="Next page" ${page+1===pages?'disabled':''} onclick="editJobPicker('page',${page+1})">›</button></div></section>`;
 }
@@ -5021,7 +5020,6 @@ window.editJobPicker=(action,value)=>{
  if(action==='kind'&&['main','backup'].includes(value)&&(value==='main'||backupAllowed(w))){st.kind=value;st.page=0;st.query=''}
  if(action==='query'){st.query=value.slice(0,70);st.page=0}
  if(action==='page')st.page=value;
- if(action==='favorite'&&roles.includes(value)){jobFavorites.has(value)?jobFavorites.delete(value):jobFavorites.add(value);try{localStorage.setItem(JOB_FAVORITES_KEY,JSON.stringify([...jobFavorites]))}catch{}}
  renderSelection(true);
  const panel=document.querySelector('#selection .job-picker'),control=panel?.querySelector('[data-job-control="'+focus+'"]:not(:disabled)')||panel?.querySelector('[data-job-control="search"]');
  if(control&&control!==document.activeElement){control.focus({preventScroll:true});if(caret!=null)control.setSelectionRange?.(caret,caret)}
@@ -5030,7 +5028,7 @@ function workerInspectorMarkup(w,child,suggestion){
  const sex=w.gender==='male'?'Male':w.gender==='female'?'Female':'Unknown';
  let t=workerTask(w),site=assignedWorkplace(w),recommended=suggestion&&!jobError(w,suggestion.role),identity='<div class="resident-title" data-inspector-part="identity"><div><b>'+escapeText(w.name)+'</b><small>'+(child?'Child':escapeText(professionLabel(displayedRole(w)))+' · Adult')+'</small><small class="resident-sex">Sex: '+sex+'</small></div><span class="resident-health">'+Math.ceil(w.hp)+'% HP</span></div>';
  let advise=recommended?'<div class="onboard-role-tip profession-advice" data-inspector-part="recommendation"><div><small>RECOMMENDED NEXT</small><b>'+escapeText(suggestion.role)+'</b><p>'+escapeText(suggestion.tip.split(/ Select | Tap below,/)[0])+'</p></div><button class="gold" data-recommended-role="'+suggestion.role+'" onclick="assign('+w.id+',\''+suggestion.role+'\')">Assign '+suggestion.role+'</button></div>':'';
- if(touchGame()&&workerSheet==='profession'&&!child){
+ if(workerSheet==='profession'&&!child){
   const current=displayedRole(w),footer='<div class="building-actions worker-footer profession-footer"><button onclick="gameHUD.open(\'people\')">Villagers</button><button onclick="inspectWorker('+w.id+')">Details</button><button class="gold" onclick="gameHUD.dismiss()">Done</button></div>';
   const description='<p class="worker-identity-note" data-inspector-part="identity">Currently '+escapeText(professionLabel(current).toLowerCase())+(site?' · '+escapeText(specs[site.type].name):'')+'</p>';
   return '<div class="building-details worker-inspector">'+description+professionPicker(w,suggestion)+backupControls(w)+'</div>'+footer
@@ -5040,7 +5038,8 @@ function workerInspectorMarkup(w,child,suggestion){
  let extras='<div class="worker-advanced" data-inspector-part="advanced"><details class="inspector-extra" data-inspector-section="household"><summary>Household &amp; wellbeing</summary>'+familyInfo(w)+needsInspector(w)+'</details>'+'<details class="inspector-extra" data-inspector-section="orders"><summary>Work orders</summary>'+clearingControls(w)+clearingButtons(w)+'</details></div>';
  let footer='<div class="building-actions worker-footer"><button onclick="peekWorker('+w.id+')">Focus</button><button class="'+(followedWorkerId===w.id?'gold':'')+'" onclick="worldFollowWorker('+w.id+')" aria-pressed="'+(followedWorkerId===w.id)+'">'+(followedWorkerId===w.id?'Unfollow':'Follow')+'</button><button onclick="openWorkerHelp('+w.id+')">Help</button></div>';
  const roleAssigned=!unassignedAdult(w),scoutControl=child?'':scoutInspectorControls(w);
- const jobs=child?'<p class="muted" data-inspector-part="profession">Professions unlock in adulthood.</p>':touchGame()?'<div class="worker-overview-jobs" data-inspector-part="profession"><button onclick="openWorkerProfession('+w.id+')"><span>'+escapeText(professionLabel(displayedRole(w)))+'</span><b>'+(displayedRole(w)==='Mayor'?'View role ›':roleAssigned?'Change profession ›':'Assign role ›')+'</b></button></div>':(!roleAssigned?'<div class="worker-overview-jobs" data-inspector-part="assign-role"><button onclick="openWorkerProfession('+w.id+')"><span>No role</span><b>Assign role ›</b></button></div>':'')+professionPicker(w,suggestion);
+ const jobs=child?'<p class="muted" data-inspector-part="profession">Professions unlock in adulthood.</p>':'<div class="worker-overview-jobs" data-inspector-part="'+(roleAssigned?'profession':'assign-role')+'"><button type="button" onclick="openWorkerProfession('+w.id+')"><span>'+escapeText(professionLabel(displayedRole(w)))+'</span><b>'+(displayedRole(w)==='Mayor'?'View role ›':roleAssigned?'Change role ›':'Assign role ›')+'</b></button></div>';
+
  return '<div class="building-details worker-inspector">'+identity+advise+jobs+backupControls(w)+scoutControl+(site?'<p class="resident-workplace" data-inspector-part="workplace">Workplace: '+escapeText(specs[site.type].name)+' #'+site.id+'</p>':'')+activity+extras+'</div>'+footer
 }
 let inspectorPointerDown=false,inspectorCompact=false;
@@ -5073,7 +5072,7 @@ function renderSelectionContent(el){if(removePathMode){el.innerHTML='<b>Remove p
 let inspectorLastMarkup='',inspectorLastKey='',inspectorActionMarkup='';
 function renderSelection(force=false){
  let el=$('selection'),panel=$('right');bindInspectorInput();
- const worker=selected?.kind==='worker',roleCheck=worker&&touchGame()&&workerSheet==='profession',w=worker?S.workers.find(w=>w.id===selected.id):null;
+ const worker=selected?.kind==='worker',roleCheck=worker&&workerSheet==='profession',w=worker?S.workers.find(w=>w.id===selected.id):null;
  if(!worker)workerSheet='details';
  const title=panel.querySelector('h2'),text=roleCheck&&w?w.name+' · Profession':w?w.name:'Inspector';if(title.textContent!==text)title.textContent=text;
  panel.classList.toggle('role-sheet',roleCheck);
@@ -10398,7 +10397,6 @@ function backupControls(w){
  const primary=displayedRole(w),unavailable=w.backupRole&&jobError(w,w.backupRole);
  return '<section class="upgrade-box backup-profession" data-inspector-part="backup"><h3>Backup profession</h3><p class="muted">Primary: '+escapeText(professionLabel(primary))+(w.role!==primary?' · Working as '+escapeText(professionLabel(w.role)):'')+'</p>'+
  '<p class="muted">Selected: '+escapeText(w.backupRole?professionLabel(w.backupRole):'None')+'</p>'+
- (workerSheet!=='profession'&&touchGame()?'<button type="button" onclick="openWorkerBackup('+w.id+')">Change backup</button>':'')+
  (w.foodRelief?'<p class="muted">Temporary food duty · '+(w.foodRelief.returning?'returning to the primary job when free':'returns to the primary job once the reserve recovers')+'</p>':'')+(unavailable?'<p class="muted">Saved backup unavailable: '+escapeText(w.backupRole)+'</p>':'')+(w.backupSiteId!=null?'<p class="muted">'+(backupSite(w,w.backupRole)?'Backup workplace: '+escapeText(specs[backupSite(w,w.backupRole).type].name)+' #'+w.backupSiteId:'Backup workplace #'+w.backupSiteId+' is full or unavailable; waits for a free slot.')+'</p>':'')+
  '<p><label><input type="checkbox" '+(w.mayorBackup!==false?'checked':'')+' onchange="setBackupPermission('+w.id+',this.checked)"> Allow '+deputyTitle().toLowerCase()+' to manage backup</label></p></section>';
 }

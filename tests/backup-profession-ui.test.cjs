@@ -46,7 +46,7 @@ for(const touch of [false,true])test((touch?'Phone':'Desktop')+' exposes backup,
  A.equal(await control().getByRole('checkbox',{name}).isChecked(),false);
  await act(control().getByRole('checkbox',{name}));A.equal(await control().getByRole('checkbox',{name}).isChecked(),true);
  await act(control().getByRole('checkbox',{name}));A.equal(await control().getByRole('checkbox',{name}).isChecked(),false);
- if(touch)await act(p.locator('.worker-overview-jobs button'));
+ await act(p.locator('.worker-overview-jobs button'));
  await act(p.locator('#inspectorJob [data-profession=Builder]'));
  A.deepEqual(await state(),['Builder','Builder','Forager',false]);
  A.match(await control().innerText(),/Selected: Forager/);
@@ -89,7 +89,7 @@ for(const touch of [false,true])test((touch?'Phone':'Desktop')+' Guard stays a d
  await act(p.locator('#mobileNav [data-mobile-tab=people]'));
  await act(p.locator('[data-person="81"] .worker-name'));
  const sel=p.locator('#selection'),backup=sel.locator('[data-job-control=backup]');
- if(touch)await act(p.locator('.worker-overview-jobs button'));
+ await act(p.locator('.worker-overview-jobs button'));
  await act(backup);
  const filter=sel.getByRole('textbox',{name:'Search professions'});
  await filter.fill('Guard');
@@ -131,35 +131,49 @@ test('Legacy reciprocal Guard plans normalize at load without losing cargo, slee
  A.deepEqual(errors,[]);
 });
 
-for(const touch of [false,true])test((touch?'Phone':'Desktop')+' paginates, searches all jobs and persists favorites and both assignments',async t=>{
+for(const touch of [false,true])test((touch?'Phone':'Desktop')+' shows a two-column ordered job grid and persists both assignments',async t=>{
  const {p,errors}=await boot(t,touch,save=>{
   for(const [i,type] of ['farm','fishdock','pen','forge','market','windmill','bakery','sawmill','smelter','library'].entries())
    save.buildings.push({id:100+i,type,x:9+i,z:5,realm:'Overworld',hp:100,level:1,progress:1});
  });
  const act=l=>touch?l.tap():l.click(), panel=p.locator('#selection .job-picker'), roles=panel.locator('[data-profession]');
- const open=async()=>{await act(p.locator('#mobileNav [data-mobile-tab=people]'));await act(p.locator('[data-person="81"] .people-profession'));};
+ const open=async()=>{
+  await act(p.locator('#mobileNav [data-mobile-tab=people]'));
+  await act(p.locator('[data-person="81"] .worker-name'));
+  A.equal(await panel.count(),0);
+  A.match(await p.locator('#selection .compact-activity').innerText(),/CURRENT ACTIVITY/);
+  const padding=await p.locator('#selection .worker-inspector').evaluate(n=>getComputedStyle(n).paddingInlineStart);
+  A.ok(parseInt(padding,10)>=8);
+  await act(p.locator('#selection').getByRole('button',{name:/Change role/}));
+  A.equal(await panel.count(),1);
+ };
+
+ await p.evaluate(()=>localStorage.setItem('blockshire-job-favorites',JSON.stringify(['Smith','Guard'])));
  await open();
- A.equal(await roles.count(),9);
- await act(panel.getByRole('button',{name:'Next page'}));
- A.match(await panel.getByRole('status').innerText(),/Page 2 of 3/);
+ const first=['Woodcutter','Miner','Forager','Builder','Farmer','Guard','Scout','Hauler'];
+ const names=()=>roles.evaluateAll(nodes=>nodes.map(n=>n.dataset.profession));
+ A.deepEqual(await names(),first);
+ A.equal(await panel.locator('.job-favorite').count(),0);
+ const layout=await roles.evaluateAll(nodes=>nodes.map(n=>{const q=n.getBoundingClientRect();return {x:Math.round(q.x),y:Math.round(q.y),w:q.width,h:q.height}}));
+ A.equal(new Set(layout.map(r=>r.x)).size,2);A.equal(new Set(layout.map(r=>r.y)).size,4);
+ A.ok(layout.every(r=>r.w>=44&&r.h>=44));
+ const next=panel.getByRole('button',{name:'Next page'}),previous=panel.getByRole('button',{name:'Previous page'});
+ await act(next);A.match(await panel.getByRole('status').innerText(),/Page 2 of 4/);
+ while(await next.isEnabled())await act(next);
+ A.equal((await names()).at(-1),'Idle');A.ok(await previous.isEnabled());
  const query=panel.getByRole('textbox',{name:'Search professions'});
- await query.fill('Blacksmith');
- // Search names and descriptions; Smith is the profession name.
- await query.fill('Smith');
- A.equal(await roles.count(),1);
- await act(panel.getByRole('button',{name:'Favorite Smith'}));
- A.equal(await panel.getByRole('button',{name:'Favorite Smith'}).getAttribute('aria-pressed'),'true');
- await query.fill('');
- A.equal(await roles.nth(1).getAttribute('data-profession'),'Smith');
- await act(roles.nth(1));
+ await query.fill('nonexistent-job-xyz');A.match(await panel.locator('#inspectorJob').innerText(),/No professions match/);
+ await query.fill('Smith');A.deepEqual(await names(),['Smith']);await act(roles.first());
  await act(panel.getByRole('button',{name:'Backup',exact:true}));
- await query.fill('Seller');
- await act(roles.first());
+ while(await next.isEnabled())await act(next);
+ A.equal((await names()).at(-1),'');
+ await query.fill('Seller');await act(roles.first());
  const read=()=>p.evaluate(()=>{const w=S.workers.find(w=>w.id===81);return [w.role,w.primaryRole,w.backupRole]});
  A.deepEqual(await read(),['Smith','Smith','Market Seller']);
  await p.reload();await p.locator('#loading.hidden').waitFor({state:'attached'});
  A.deepEqual(await read(),['Smith','Smith','Market Seller']);
- await open();A.equal(await panel.getByRole('button',{name:'Favorite Smith'}).getAttribute('aria-pressed'),'true');
+ await open();A.deepEqual(await names(),first);A.equal(await panel.locator('.job-favorite').count(),0);
+ await act(p.locator('#selection').getByRole('button',{name:'Details',exact:true}));A.equal(await panel.count(),0);
  A.deepEqual(errors,[]);
 });
 

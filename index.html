@@ -428,11 +428,12 @@ body:has(#modal.show) #tutorialHint,body:has(#modal.show) #tutorialWorldMarker{d
 .worker-selection>.worker-inspector{flex:1 1 auto;min-height:0;overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;touch-action:pan-y;padding:0 2px 6px;scrollbar-width:thin;overflow-anchor:none}
 .worker-inspector .resident-title{padding:3px 0 9px}.worker-inspector .resident-title b{font-size:19px;line-height:1.15}.worker-inspector .resident-title small{font-size:12px}.worker-inspector .resident-health{color:#b8cfa9;font-size:12px}
 .profession-panel{margin:5px 0 10px}.profession-heading{display:flex;justify-content:space-between;align-items:center;gap:6px;margin:0 0 7px}.profession-heading b{font-size:14px}.profession-heading small{font-size:11px;color:var(--game-muted)}
-.job-picker-list{display:grid;gap:5px;margin:6px 0}
-.job-picker-row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:5px}
-#selection .job-picker-row .profession-choice{min-height:42px}
-.job-picker-row .job-favorite{min-width:44px;font-size:19px}
-.job-picker [aria-pressed=true].job-favorite,.job-picker-tools [aria-pressed=true]{color:#253421;background:#cbe2a4}
+.job-picker-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-auto-flow:row;gap:6px;margin:6px 0}
+.job-picker-list>p{grid-column:1/-1}
+.unified-hud #selection .job-picker-list .profession-choice{align-items:flex-start;min-height:48px;padding:7px 6px;gap:5px}
+.job-picker-list .profession-icon{font-size:14px;line-height:1.35}
+.job-picker-list .profession-count{display:table;margin:3px 0 0;box-sizing:border-box}
+.job-picker-tools [aria-pressed=true]{color:#253421;background:#cbe2a4}
 .job-picker input{box-sizing:border-box;width:100%;min-height:42px;margin:5px 0;padding:6px 8px}
 .job-picker-tools{display:flex;align-items:center;gap:6px}
 .job-picker-tools button{min-height:42px;min-width:44px}
@@ -654,6 +655,12 @@ body.touch-placing #toast{bottom:calc(154px + env(safe-area-inset-bottom,0px));t
 #mobileNav #newResidentBadge{position:absolute;top:5px;right:calc(50% - 19px);width:9px;height:9px;border-radius:50%;background:#e9b66b;box-shadow:0 0 0 2px #192820}
 #mobileNav #newResidentBadge[hidden]{display:none}
 .unified-hud #right #selection .worker-overview-jobs button{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:5px 14px;width:100%;min-height:44px;padding:8px 12px;margin:4px 0;text-align:left;line-height:1.25}
+.unified-hud #right.worker-sheet>.sideHead{padding:4px 9px 10px;margin-bottom:3px;gap:8px}
+.unified-hud #right.worker-sheet>.sideHead h2{min-width:0;overflow-wrap:anywhere}
+.unified-hud #right.worker-sheet #selection.worker-selection>.worker-inspector{padding:7px 10px 12px;scrollbar-gutter:stable}
+.unified-hud #right.worker-sheet #selection.worker-selection>.worker-footer{padding:10px 10px 4px;gap:8px}
+.unified-hud #right.role-sheet .worker-identity-note{margin:0 0 11px;padding-bottom:8px;border-bottom:1px solid var(--game-border)}
+
 .unified-hud #right #selection .worker-overview-jobs b{color:#e6ce90;margin-inline-start:auto}
 #selection button.ruin-restore,#dialog button.ruin-restore{background:#17643d;border-color:#85d8a4;color:white}
 #selection button.ruin-dismantle,#dialog button.ruin-dismantle{background:#932e2b;border-color:#ff9b91;color:white}
