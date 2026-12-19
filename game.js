@@ -472,11 +472,11 @@ function assignedWorkplace(w){return jobBuildings(jobRole(w),w.realm).find(b=>b.
 function workplaceStaff(b,role){return jobStaff(role,b.realm).filter(w=>(w.backupActive&&w.primaryRole===role?w.primaryWorkplaceId:w.workplaceId)===b.id)}
 function workplaceHasSlot(b,role,w){return workplaceStaff(b,role).filter(other=>other!==w).length<jobSlots(b,levelOf(b),role)}
 function chooseWorkplace(w,role){return nearest(w,jobBuildings(role,w.realm).filter(b=>workplaceHasSlot(b,role,w)))}
-const APPOINTABLE_WORKPLACES={market:'Market Seller',forge:'Smith'};
+function workplaceRoles(b){const lv=levelOf(b);return Object.entries(JOB_RULES).filter(([role,rule])=>rule.types.includes(b.type)&&lv>=(rule.minLevel||1)&&jobSlots(b,lv,role)>0&&(role!=='Market Seller'||b.realm==='Overworld')).map(([role])=>role)}
 let workplaceAssignment=null;
 function workplaceAssignmentSite(id){
  const b=S.buildings.find(b=>b.id===id&&b.realm===R()&&complete(b)&&!b.relocating);
- return b&&APPOINTABLE_WORKPLACES[b.type]?b:null
+ return b&&workplaceRoles(b).length?b:null
 }
 function workplaceWorkerBlock(w,b,role,kind){
  if(!w||w.realm!==b.realm||isChild(w)||w.hp<=0)return 'Choose a healthy local adult';
@@ -484,38 +484,42 @@ function workplaceWorkerBlock(w,b,role,kind){
  if(w.regionalDuty||w.boatTrip||w.ferryOrder)return 'Away on a trip';
  if(w.carry&&Object.keys(w.carry).length||w.phase==='return')return 'Carrying supplies';
  if(w.clearOrder||w.manualOrder||w.autoBuild||w.storageSale||w.huntOrder||w.herd||w.insideMineId||w.mineEntry||w.insideMayorHall||w.foodRelief||
-   w.defenceTarget!=null||w.sleepState||w.backupActive||w.station)return 'Busy with current duty or resting';
+   w.defenceTarget!=null||w.sleepState||w.backupActive||w.station||w.buildSite!=null||w.workingAt!=null||assignedRuin(w))return 'Busy with current duty or resting';
  if(kind==='backup'){
+  if(role==='Guard')return 'Guard is a main profession only';
   if(primaryGuard(w))return 'Guards do not have a backup profession';
   if(displayedRole(w)===role)return 'This is already their main profession';
   if(w.backupRole===role&&w.backupSiteId===b.id)return 'Already the backup here';
  }else{
   if(displayedRole(w)===role&&w.workplaceId===b.id)return 'Already assigned here';
   if(!workplaceHasSlot(b,role,w))return 'No open main workplace slot here';
+  const why=jobError(w,role);if(why)return why;
  }
  if(role==='Market Seller'&&b.realm!=='Overworld')return 'Trading is available in the Overworld';
  return ''
 }
-function workplaceAppointmentControls(b,role){
- if(APPOINTABLE_WORKPLACES[b.type]!==role)return '';
- const alternates=S.workers.filter(w=>w.realm===b.realm&&w.hp>0&&!isChild(w)&&w.backupRole===role&&w.backupSiteId===b.id);
- return (alternates.length?'<p class="muted">Backup: '+alternates.map(w=>escapeText(w.name)+(w.backupActive&&w.workplaceId===b.id?' (working)':' (standby)')).join(', ')+'</p>':'')+
- '<button type="button" class="gold" onclick="openWorkplaceAssignment('+b.id+')">Assign worker</button>'
+function workplaceAppointmentControls(b){
+ const rolesHere=workplaceRoles(b);if(!rolesHere.length||b.relocating)return '';
+ return rolesHere.map(role=>{
+  const alternates=S.workers.filter(w=>w.realm===b.realm&&w.hp>0&&!isChild(w)&&w.backupRole===role&&w.backupSiteId===b.id);
+  return alternates.length?'<p class="muted">Backup'+(rolesHere.length>1?' '+escapeText(professionLabel(role)):'')+': '+alternates.map(w=>escapeText(w.name)+(w.backupActive&&w.workplaceId===b.id?' (working)':' (standby)')).join(', ')+'</p>':''
+ }).join('')+'<button type="button" class="gold" onclick="openWorkplaceAssignment('+b.id+')">Assign worker</button>'
 }
-window.openWorkplaceAssignment=(id,kind='main')=>{
+window.openWorkplaceAssignment=(id,kind='main',selectedRole=null)=>{
  const b=workplaceAssignmentSite(id);if(!b)return toast('This workplace is not ready.');
- const role=APPOINTABLE_WORKPLACES[b.type],name=specs[b.type].name,full=!workplaceHasSlot(b,role);
- const mode=kind==='backup'?'backup':'main';
- workplaceAssignment={state:S,id,mode};
+ const rolesHere=workplaceRoles(b),role=rolesHere.includes(selectedRole)?selectedRole:rolesHere[0],name=specs[b.type].name,full=!workplaceHasSlot(b,role);
+ const backupPermitted=role!=='Guard',mode=kind==='backup'&&backupPermitted?'backup':'main';
+ workplaceAssignment={state:S,id,mode,role};
+ const rolePicker=rolesHere.length>1?'<label for="workplaceRole">Workplace profession</label><select id="workplaceRole" onchange="openWorkplaceAssignment('+id+',&quot;'+mode+'&quot;,this.value)">'+rolesHere.map(r=>'<option value="'+r+'" '+(r===role?'selected':'')+'>'+escapeText(professionLabel(r))+' · '+workplaceStaff(b,r).length+'/'+jobSlots(b,levelOf(b),r)+'</option>').join('')+'</select>':'';
  const workers=localAdults().filter(w=>w.hp>0),blocked=new Map(workers.map(w=>[w.id,workplaceWorkerBlock(w,b,role,mode)])),
   eligible=workers.filter(w=>!blocked.get(w.id));
  const options=workers.map(w=>'<option value="'+w.id+'" '+(blocked.get(w.id)?'disabled':'')+'>'+escapeText(w.name+' · '+professionLabel(displayedRole(w))+(blocked.get(w.id)?' · '+blocked.get(w.id):''))+'</option>').join('');
  modal('<div class="eyebrow">Workplace assignment</div><h1>Assign worker to '+escapeText(name)+'</h1>'+
- '<div class="settings-tabs" aria-label="Assignment type"><button type="button" aria-pressed="'+(mode==='main')+'" onclick="openWorkplaceAssignment('+id+')">Main profession</button><button type="button" aria-pressed="'+(mode==='backup')+'" onclick="openWorkplaceAssignment('+id+',&#39;backup&#39;)">Backup profession</button></div>'+
+ rolePicker+(backupPermitted?'<div class="settings-tabs" aria-label="Assignment type"><button type="button" aria-pressed="'+(mode==='main')+'" onclick="openWorkplaceAssignment('+id+',&quot;main&quot;,&quot;'+role+'&quot;)">Main profession</button><button type="button" aria-pressed="'+(mode==='backup')+'" onclick="openWorkplaceAssignment('+id+',&quot;backup&quot;,&quot;'+role+'&quot;)">Backup profession</button></div>':'<p class="muted">Guard is a main profession only.</p>')+
  '<p>'+ (mode==='backup'?'Keeps their main job. They work at this '+escapeText(name)+' only when their main job is idle and there is a free slot. Choosing a new backup replaces their previous backup.':'Changes their main profession to '+escapeText(professionLabel(role))+'. They will be assigned to this exact workplace.')+'</p>'+(role==='Market Seller'?'<p class="muted">The seller meets the visiting trader to sell village surplus.</p>':'')+
- (full?'<p class="muted">All main slots are occupied here. Backups wait for a free slot and never replace an assigned worker.</p>':'')+
+ (full?'<p class="muted">All '+escapeText(professionLabel(role))+' slots are occupied here.'+(backupPermitted?' Backups wait for a free slot and never replace an assigned worker.':'')+'</p>':'')+
  '<label for="workplaceWorker">Choose villager</label><select id="workplaceWorker"><option value="">Choose an adult</option>'+options+'</select>'+
- (!eligible.length?'<p class="muted">No eligible adults right now. See the reasons next to their names.</p>':'')+
+ (!workers.length?'<p class="muted">No living adults in this realm are available for assignment.</p>':!eligible.length?'<p class="muted">No eligible adults right now. The villager list explains why.</p>':'')+
  '<div class="window-actions"><button type="button" class="gold" onclick="confirmWorkplaceAssignment()" '+(!eligible.length?'disabled':'')+'>Assign '+mode+'</button><button type="button" onclick="closeModal()">Cancel</button></div>',{kind:'workplace-assignment',focus:'#workplaceWorker'})
 };
 window.confirmWorkplaceAssignment=()=>{
@@ -523,20 +527,21 @@ window.confirmWorkplaceAssignment=()=>{
  if(!request||request.state!==S||$('dialog').dataset.window!=='workplace-assignment'||!$('modal').classList.contains('show'))return false;
  const w=localAdults().find(w=>w.id===Number($('workplaceWorker')?.value)),b=workplaceAssignmentSite(request.id);
  if(!b){closeModal();toast('This workplace is not ready.');return false}
- const role=APPOINTABLE_WORKPLACES[b.type],why=workplaceWorkerBlock(w,b,role,request.mode);
- if(why){if(w)openWorkplaceAssignment(b.id,request.mode);toast(why);return false}
+ const role=request.role;if(!workplaceRoles(b).includes(role)){openWorkplaceAssignment(b.id);toast('That profession is no longer available here.');return false}
+ const why=workplaceWorkerBlock(w,b,role,request.mode);
+ if(why){if(w)openWorkplaceAssignment(b.id,request.mode,role);toast(why);return false}
  if(request.mode==='backup'){
   w.primaryRole??=displayedRole(w);w.backupRole=role;w.backupSiteId=b.id;w.backupManual=true;
   delete w.backupBlockedSince;delete w.backupReadySince;
  }else{
   if(!assignPrimaryRole(w,role)){toast(jobError(w,role)||'This villager is not available.');return false}
-  w.workplaceId=b.id;w.playerProfession=true;clearWorkerRoute(w)
+  w.workplaceId=b.id;w.playerProfession=true;clearWorkerRoute(w);if(role==='Farmer'&&S.progression)S.progression.onboardingFarmerTaught=true;chapterIndex()
  }
  log(w.name+' appointed '+(request.mode==='backup'?'backup ':'')+role+' at '+specs[b.type].name+'.');
  workplaceAssignment=null;saveGame(true);closeModal();selectBuilding(b.id);toast(w.name+' assigned as '+(request.mode==='backup'?'backup ':'')+role+'.');return true
 };
 function syncJobs(){syncMayorProfession();for(let realm of ['Overworld','Nether','End'])for(let role of Object.keys(JOB_RULES)){let sites=jobBuildings(role,realm),staff=jobStaff(role,realm).filter(w=>jobRole(w)===role).sort((a,b)=>Number(!!a.backupActive)-Number(!!b.backupActive)||a.id-b.id),used=new Map();for(let w of S.workers.filter(w=>w.realm===realm&&w.backupActive&&w.primaryRole===role)){let b=sites.find(b=>b.id===w.primaryWorkplaceId);if(b)used.set(b.id,(used.get(b.id)||0)+1)}for(let w of staff){let b=sites.find(b=>b.id===w.workplaceId);if(!b||(used.get(b.id)||0)>=jobSlots(b,levelOf(b),role)){leaveMine(w);w.workplaceId=null;continue}used.set(b.id,(used.get(b.id)||0)+1)}for(let w of staff){if(w.workplaceId!=null)continue;if(role==='Miner'&&surfaceMiningRealm(realm)&&!sites.length&&staff[0]===w)continue;const target=w.backupActive&&w.backupRole===role&&w.backupSiteId!=null?w.backupSiteId:null;let b=nearest(w,sites.filter(b=>(target===null||b.id===target)&&(used.get(b.id)||0)<jobSlots(b,levelOf(b),role)));if(b){w.workplaceId=b.id;used.set(b.id,(used.get(b.id)||0)+1);if(!w.clearOrder&&!w.manualOrder&&!w.autoBuild){w.target=null;w.timer=0;clearWorkerRoute(w)}continue}if(w.backupRole||w.backupActive){continue}if(w.clearOrder){w.clearOrder.previous='Idle';w.clearOrder.autoBuild=false}else if(w.manualOrder)w.manualOrder.previous='Idle';else if(w.autoBuild)w.previous='Idle';else{let carry=w.carry;setRole(w,'Idle',true);if(carry&&Object.keys(carry).length){w.carry=carry;w.phase='return'}log(w.name+' is available: no '+role.toLowerCase()+' position remains.')}}}}
-function workplaceInfo(b){if(b.type==='cartwright')return cartwrightInspector(b);if(b.type==='mine')return mineInspector(b);let role=Object.keys(JOB_RULES).find(r=>JOB_RULES[r].types.includes(b.type));if(!role)return '';let cap=jobSlots(b),staff=workplaceStaff(b,role),main=staff.filter(w=>APPOINTABLE_WORKPLACES[b.type]!==role||!(w.backupActive&&w.backupRole===role&&w.backupSiteId===b.id));return advancedInspector(b)+(b.type==='pen'?stablePenText(b):'')+(b.type==='fishdock'?'<div class="upgrade-box"><b>'+ (levelOf(b)>1?'Cold storage':'Fresh catch')+' · '+fishStored(b)+'/'+fishCapacity(levelOf(b))+' fish</b><div class="meter"><i style="width:'+Math.min(100,100*fishStored(b)/fishCapacity(levelOf(b)))+'%"></i></div><p class="muted">6 food per fish · delivered in batches of '+fishCapacity(levelOf(b))+'</p></div>':'')+'<div class="upgrade-box"><b>Workplace · '+staff.length+'/'+cap+' '+role.toLowerCase()+'s</b><p class="muted">'+(main.length?main.map(w=>escapeText(w.name)).join(', '):staff.length?'Slot covered by a backup':'No workers assigned')+'</p>'+(levelOf(b)<3?'<p class="muted">Next level: '+jobSlots(b,levelOf(b)+1)+' worker positions</p>':'')+workplaceAppointmentControls(b,role)+'</div>'}
+function workplaceInfo(b){if(b.type==='cartwright')return cartwrightInspector(b);if(b.type==='mine')return mineInspector(b);let role=Object.keys(JOB_RULES).find(r=>JOB_RULES[r].types.includes(b.type));if(!role)return '';let cap=jobSlots(b),staff=workplaceStaff(b,role),main=staff.filter(w=>!(w.backupActive&&w.backupRole===role&&w.backupSiteId===b.id));return advancedInspector(b)+(b.type==='pen'?stablePenText(b):'')+(b.type==='fishdock'?'<div class="upgrade-box"><b>'+ (levelOf(b)>1?'Cold storage':'Fresh catch')+' · '+fishStored(b)+'/'+fishCapacity(levelOf(b))+' fish</b><div class="meter"><i style="width:'+Math.min(100,100*fishStored(b)/fishCapacity(levelOf(b)))+'%"></i></div><p class="muted">6 food per fish · delivered in batches of '+fishCapacity(levelOf(b))+'</p></div>':'')+'<div class="upgrade-box"><b>Workplace · '+staff.length+'/'+cap+' '+role.toLowerCase()+'s</b><p class="muted">'+(main.length?main.map(w=>escapeText(w.name)).join(', '):staff.length?'Slot covered by a backup':'No workers assigned')+'</p>'+(levelOf(b)<3?'<p class="muted">Next level: '+jobSlots(b,levelOf(b)+1)+' worker positions</p>':'') +workplaceAppointmentControls(b)+'</div>'}
 function setRole(w,role,temporary=false,preservePlan=false){if(w.regionalDuty)return false;if(w.id===governance().mayorId&&role!=='Mayor'||role==='Mayor'&&w.id!==governance().mayorId)return false;if(isChild(w)&&role!=='Idle')return false;if(!temporary&&jobError(w,role))return false;if(w.transport&&w.role!==role)releaseTransport(w);releaseAssemblyKit(w);if(w.huntOrder)clearHuntOrder(w);leaveMayorOffice(w);cancelHerd(w);let workplace=!temporary&&JOB_RULES[role]?(jobRole(w)===role&&assignedWorkplace(w)?assignedWorkplace(w):chooseWorkplace(w,role)):null;leaveMine(w);delete w.mineApproach;delete w.mineApproachRevision;delete w.mineRetry;let existingCargo=w.carry;if(!temporary){w.workplaceId=workplace?.id??null;if(!preservePlan){delete w.foodRelief;delete w.backupActive;delete w.primaryWorkplaceId;w.primaryRole=role;if(role!=='Idle')delete w.newResidentNeedsRole;delete w.backupBlockedSince;delete w.backupReadySince;if(w.backupRole===role||role==='Mayor'||role==='Guard'){delete w.backupRole;delete w.backupSiteId}}}delete w.clearOrder;delete w.leisureSite;delete w.leisureUntil;delete w.resting;delete w.idleProgress;delete w.idleGoal;delete w.idleUntil;delete w.jobRetryAt;delete w.jobFailures;gatheringScans.delete(w);delete w.waitReason;delete w.buildSite;delete w.priorityBuildId;delete w.buildApproach;delete w.buildRouteRevision;delete w.workingAt;delete w.manualOrder;delete w.sleepState;delete w.sleepHome;delete w.sleepSince;delete w.sleepFallback;delete w.fishStage;delete w.fishDock;delete w.fishBiteAt;if(w.role==='Guard'||role==='Guard')guardRosterCache.delete(w.realm);w.role=role;if(role==='Miner')w.waitReason=workplace?'Walking to mine entrance':w.realm==='Nether'?'Collecting surface quartz':'Collecting surface stone';else if(role==='Hauler')w.waitReason='Walking to minecart';w.station=null;w.routeKey=null;w.route=null;w.phase='seek';w.target=null;w.timer=0;w.carry=existingCargo&&Object.keys(existingCargo).length?existingCargo:null;if(w.carry)w.phase='return';w.autoBuild=false;if((role==='Guard'||role==='Archer')&&!w.equip&&S.r.gear>0){S.r.gear--;w.equip=true}uiDirty=true;return true}
 function recruit(){window.openFamilies()}
 function loc(o){return {x:o.x,z:o.z}}
@@ -2226,7 +2231,7 @@ function mineWorker(w,dt){let b=assignedWorkplace(w);if(!b){leaveMine(w);idleWan
 }
 function haulWorker(w,dt){let b=assignedWorkplace(w);if(!b){idleWander(w,dt,'Needs a level 2 mine');return}let c=mineCart(b);if(c.state==='ready'&&!mineCartCanUnload(b)){w.waitReason='Minecart waiting for storage space';return}w.waitReason=c.state==='ready'?'Collecting minecart':'Waiting for minecart';if(!approachMine(w,b,dt))return;if(c.state==='ready')takeMineCart(w,b)}
 function mineWorkerActions(b){let staff=[...mineStaff(b,'Miner'),...mineStaff(b,'Hauler')];return staff.map(w=>'<button class="mine-assign" onclick="inspectWorker('+w.id+')">Manage '+escapeText(w.name)+'</button>').join('')}
-function mineInspector(b){let miners=mineStaff(b,'Miner'),haulers=mineStaff(b,'Hauler'),inside=miners.filter(w=>w.insideMineId===b.id),list=staff=>staff.length?staff.map(w=>'<button class="mine-worker" onclick="inspectWorker('+w.id+')"><b>'+escapeText(w.name)+'</b><small>'+escapeText(workerStatus(w))+' ›</small></button>').join(''):'<p class="muted">No workers assigned</p>';let lv=levelOf(b),c=lv>=2?mineCart(b):null,load=loadCount(mineLoad(b));let deep=b.realm==='Overworld'?'<div class="upgrade-box"><b>Deep Mining</b><p class="muted">'+(lv<2?'Level 2 opens iron seams.':lv<3?'Iron is loaded into the minecart. Level 3 opens the deep shaft.':'Rare diamond seams need iron pickaxes; diamonds are delivered by cart.')+'</p>'+(b.ironPickaxes?'<p class="good">Iron pickaxes equipped</p>':mineCanOutfit(b)?'<button '+(can(MINE_PICKAXE_COST)?'':'disabled ')+'onclick="fitMinePickaxes('+b.id+')">Fit iron pickaxes · '+costText(MINE_PICKAXE_COST)+'</button>':'')+' <button onclick="openDeepMining('+b.id+')">Prospecting quest</button></div>':'';return deep+'<div class="upgrade-box"><b>Miners · '+miners.length+'/'+jobSlots(b,lv,'Miner')+'</b><p class="muted">'+inside.length+' underground · '+(miners.length-inside.length)+' outside</p>'+list(miners)+(c?'<b>Haulers · '+haulers.length+'/'+jobSlots(b,lv,'Hauler')+'</b>'+list(haulers)+'<p>Minecart · '+({underground:'Filling',rising:'On its way up',ready:'Ready for collection',descending:'Returning underground'}[c.state]||c.state)+'</p><div class="meter"><i style="width:'+Math.min(100,load/mineCapacity(b)*100)+'%"></i></div><p class="muted">'+load+' / '+mineCapacity(b)+' items · '+(load?costText(mineLoad(b)):'Empty')+'</p><p class="muted">'+(haulers.length?'Haulers deliver cart loads to storage.':'No hauler assigned: a miner will collect the full cart.')+'</p>':'<p class="muted">Miners bring each load to storage. Upgrade to level 2 for a minecart and Hauler jobs.</p>')+'</div>'}
+function mineInspector(b){let miners=mineStaff(b,'Miner'),haulers=mineStaff(b,'Hauler'),inside=miners.filter(w=>w.insideMineId===b.id),list=staff=>staff.length?staff.map(w=>'<button class="mine-worker" onclick="inspectWorker('+w.id+')"><b>'+escapeText(w.name)+'</b><small>'+escapeText(workerStatus(w))+' ›</small></button>').join(''):'<p class="muted">No workers assigned</p>';let lv=levelOf(b),c=lv>=2?mineCart(b):null,load=loadCount(mineLoad(b));let deep=b.realm==='Overworld'?'<div class="upgrade-box"><b>Deep Mining</b><p class="muted">'+(lv<2?'Level 2 opens iron seams.':lv<3?'Iron is loaded into the minecart. Level 3 opens the deep shaft.':'Rare diamond seams need iron pickaxes; diamonds are delivered by cart.')+'</p>'+(b.ironPickaxes?'<p class="good">Iron pickaxes equipped</p>':mineCanOutfit(b)?'<button '+(can(MINE_PICKAXE_COST)?'':'disabled ')+'onclick="fitMinePickaxes('+b.id+')">Fit iron pickaxes · '+costText(MINE_PICKAXE_COST)+'</button>':'')+' <button onclick="openDeepMining('+b.id+')">Prospecting quest</button></div>':'';return deep+'<div class="upgrade-box"><b>Miners · '+workplaceStaff(b,'Miner').length+'/'+jobSlots(b,lv,'Miner')+'</b><p class="muted">'+inside.length+' underground · '+(miners.length-inside.length)+' outside</p>'+list(miners)+(c?'<b>Haulers · '+workplaceStaff(b,'Hauler').length+'/'+jobSlots(b,lv,'Hauler')+'</b>'+list(haulers)+'<p>Minecart · '+({underground:'Filling',rising:'On its way up',ready:'Ready for collection',descending:'Returning underground'}[c.state]||c.state)+'</p><div class="meter"><i style="width:'+Math.min(100,load/mineCapacity(b)*100)+'%"></i></div><p class="muted">'+load+' / '+mineCapacity(b)+' items · '+(load?costText(mineLoad(b)):'Empty')+'</p><p class="muted">'+(haulers.length?'Haulers deliver cart loads to storage.':'No hauler assigned: a miner will collect the full cart.')+'</p>':'<p class="muted">Miners bring each load to storage. Upgrade to level 2 for a minecart and Hauler jobs.</p>')+workplaceAppointmentControls(b)+'</div>'}
 // Herding is a reserved animal escort, not an inventory delivery.
 function penPoint(b,side,along=0){let a=(b.rotation||0)*Math.PI/2,dx=Math.round(Math.sin(a)),dz=Math.round(Math.cos(a));return{x:b.x+dx*side+dz*along,z:b.z+dz*side-dx*along}}
 function herdGate(b){return penPoint(b,(specs.pen.size-.4)/2)}

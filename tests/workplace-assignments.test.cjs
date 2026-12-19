@@ -115,3 +115,51 @@ for(const touch of [false,true])test((touch?'Touch':'Desktop')+' exact workplace
  assert.deepEqual(await p.evaluate(()=>{const w=S.workers.find(w=>w.id===601);return [w.primaryRole,w.backupRole,w.backupSiteId??null]}),['Woodcutter','Forager',null]);
  assert.deepEqual(errors,[]);
 });
+
+for(const touch of [false,true])test((touch?'Touch':'Desktop')+' assigns Archer, Farm and unlocked Mine roles while keeping Guard main-only',{timeout:120000},async t=>{
+ const {p,errors}=await launch(t,touch),act=l=>touch?l.tap():l.click();
+ await p.evaluate(()=>{
+  speed=0;closeModal();S.time=12;S.progression.tutorialDismissed=true;
+  const site=(id,type,x,z,level=1)=>({id,type,x,z,realm:R(),level,progress:1,hp:100,rotation:type==='mine'?1:0});
+  const towers=[site(920,'tower',5,-5),site(921,'tower',-5,-5)],farm=site(922,'farm',5,5),barracks=site(923,'barracks',-5,5);
+  const mines=[site(924,'mine',-8,-8),site(925,'mine',8,8,2)];
+  S.buildings.push(...towers,farm,barracks,...mines);navRevision++;
+  const worker=(id,role='Idle',extra={})=>Object.assign(newWorker(id),townLocal(0,2.6),{id,name:'Tester '+id,realm:R(),hp:100,role,primaryRole:role},extra);
+  S.workers=[worker(620),worker(621,'Woodcutter'),worker(622),worker(623),worker(624),worker(625),
+   worker(626,'Guard',{workplaceId:923}),worker(627,'Woodcutter',{carry:{wood:4},phase:'return'}),
+   worker(628,'Idle',{regionalDuty:'scout'}),worker(629,'Idle',{realm:'Nether'})];
+  selectBuilding(921);
+ });
+ const dialog=p.locator('#dialog'),selection=p.locator('#selection'),assign=()=>act(selection.getByRole('button',{name:'Assign worker',exact:true}));
+ const byId=(id)=>p.evaluate(id=>selectBuilding(id),id);
+ const choose=async(id,kind='main')=>{
+  await dialog.getByLabel('Choose villager').selectOption(String(id));await act(dialog.getByRole('button',{name:'Assign '+kind,exact:true}));
+ };
+ const backup=()=>act(dialog.getByRole('button',{name:'Backup profession',exact:true}));
+ await assign();await dialog.getByRole('heading',{name:'Assign worker to Archer Tower',exact:false}).waitFor();
+ await choose(620);
+ await assign();assert.equal(await dialog.getByRole('button',{name:'Assign main',exact:true}).isDisabled(),true);
+ await backup();await choose(621,'backup');
+ await selection.getByText(/Backup: Tester 621 \(standby\)/).waitFor();
+ await byId(922);await assign();await choose(622);
+ await byId(923);await assign();
+ assert.equal(await dialog.getByRole('button',{name:'Backup profession',exact:true}).count(),0);
+ await dialog.getByText('Guard is a main profession only.').waitFor();
+ await choose(623);
+ await byId(924);await assign();
+ assert.equal(await dialog.getByLabel('Workplace profession').count(),0);
+ await dialog.getByText(/Changes their main profession to Miner/).waitFor();await choose(624);
+ await byId(925);await assign();
+ const roles=dialog.getByLabel('Workplace profession');
+ assert.deepEqual(await roles.locator('option').evaluateAll(ns=>ns.map(n=>n.value)),['Miner','Hauler']);
+ await roles.selectOption('Hauler');
+ assert.equal(await roles.inputValue(),'Hauler');await choose(625);
+ const state=await p.evaluate(()=>{
+  const m=S.buildings.find(b=>b.id===925),farm=S.buildings.find(b=>b.id===922),tower=S.buildings.find(b=>b.id===921);
+  const workers=S.workers.filter(w=>w.id<=626).map(w=>[w.role,w.workplaceId??null,w.backupRole??null,w.backupSiteId??null]);
+  return {workers,farmer:assignedWorkplace(S.workers[2])===farm,hauler:assignedWorkplace(S.workers[5])===m,tower:assignedWorkplace(S.workers[0])===tower,rotation:m.rotation,cart:mineCart(m).state,cargo:S.workers[7].carry}
+ });
+ assert.deepEqual(state.workers,[['Archer',921,null,null],['Woodcutter',null,'Archer',921],['Farmer',922,null,null],['Guard',923,null,null],['Miner',924,null,null],['Hauler',925,null,null],['Guard',923,null,null]]);
+ assert.equal(state.farmer&&state.hauler&&state.tower,true);assert.equal(state.rotation,1);assert.equal(state.cart,'underground');assert.deepEqual(state.cargo,{wood:4});
+ assert.deepEqual(errors,[]);
+});
