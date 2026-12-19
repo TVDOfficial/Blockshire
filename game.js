@@ -3005,7 +3005,7 @@ function builderTick(w,dt){
   if(Math.floor(b.progress*12)!==old)objectsDirty=true;
   if(b.progress>=1){
    finishBuilding(b);clearBuildJob(w);
-   if(bridge)bridgeHandoffs.set(w,{tile:b,until:S.elapsed+3});
+   if(bridge)bridgeHandoffs.set(w,{tile:b,until:S.elapsed+(w.backupActive?2:3)});
   }
  }
  else if(b.upgrade){w.waitReason='Upgrading '+specs[b.type].name;let old=Math.floor(b.upgrade.progress*10);b.upgrade.progress=Math.min(1,b.upgrade.progress+dt/(constructionTime(b.type)*.8));if(Math.floor(b.upgrade.progress*10)!==old)objectsDirty=true;if(b.upgrade.progress>=1){finishUpgrade(b);clearBuildJob(w)}}
