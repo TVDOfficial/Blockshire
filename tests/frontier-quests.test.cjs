@@ -76,7 +76,20 @@ test('optional boat quest requires completed sailing, not huts or queued travel'
  assert.deepEqual(fixture,{from:800,to:801,listed:true,main:false,complete:false});
  await p.evaluate(()=>openAvailableOptionalQuests());
  await p.getByRole('button',{name:/Launch your first boat/}).click();
- await p.getByRole('button',{name:'Open Harbour transport',exact:true}).click();
+ await p.getByRole('button',{name:'Locate departure harbour',exact:true}).click();
+ assert.equal(await p.getByRole('heading',{name:'Harbour transport',exact:true}).isVisible(),false);
+ const spot=await p.evaluate(()=>{
+  const b=S.buildings.find(b=>b.id===800),rect=canvas.getBoundingClientRect(),x=Math.round(rect.left+rect.width/2),y=Math.round(rect.top+rect.height/2);
+  distance=10;el=.9;
+  for(const angle of [.4,1.3,2.8,-.5])for(const h of [.2,.45,.75,1.1]){
+   az=angle;target=[b.x,ground(b.x,b.z)+h,b.z];
+   const hit=pickWorld(x,y);if(hit?.kind==='building'&&hit.id===b.id&&document.elementFromPoint(x,y)===canvas)return {x,y};
+  }
+  return null;
+ });
+ assert.ok(spot,'origin harbour is selectable in the world');
+ await p.mouse.click(spot.x,spot.y);
+ await p.getByRole('button',{name:'Boat travel',exact:true}).click();
  await p.getByRole('button',{name:'Send villager',exact:true}).click();
  assert.deepEqual(await p.evaluate(()=>({queued:!!S.workers[0].ferryOrder,complete:practiceDone(VILLAGE_PRACTICE.find(q=>q.id==='boat'))})),{queued:true,complete:false});
  await p.evaluate(()=>{S.time=10;speed=1});
@@ -85,5 +98,25 @@ test('optional boat quest requires completed sailing, not huts or queued travel'
  assert.deepEqual(await p.evaluate(()=>{speed=0;return {complete:practiceDone(VILLAGE_PRACTICE.find(x=>x.id==='boat')),offer:availableOptionalQuests().some(x=>x.id==='boat')} }),{complete:true,offer:false});
  await p.evaluate(()=>openVillagePractice('boat'));
  await p.getByText('✓ Launch your first boat',{exact:true}).waitFor();
+ assert.deepEqual(errors,[]);
+});
+test('Optional Storage and a second settlement teach actual Build catalogue entries without equipping placement',async t=>{
+ const {p,errors}=await launch(t);
+ await p.evaluate(()=>{S.progression.chapter=3;kingdomState().rank=3;S.r.wood=150;S.r.stone=100;S.r.gold=200;openVillagePractice('storage')});
+ await p.getByRole('button',{name:'Show Storage in Build',exact:true}).click();
+ assert.equal(await p.evaluate(()=>mode),null);
+ const build=p.locator('#mobileNav [data-mobile-tab="build"]');
+ await build.click();
+ await p.locator('#tabs').getByRole('button',{name:'Village',exact:true}).click();
+ const storage=p.locator("#tiles button").filter({hasText:"Storage"}).first();
+ await storage.waitFor();
+ await p.evaluate(()=>{window.gameHUD.hidePanels();openStoryQuest('outpost')});
+ await p.getByRole('button',{name:'Show Settlement hall in Build',exact:true}).click();
+ assert.equal(await p.evaluate(()=>mode),null);
+ await build.click();
+ await p.locator('#tabs').getByRole('button',{name:'Kingdom',exact:true}).click();
+ const outpost=p.locator('#tiles').getByRole('button',{name:/Settlement hall/});
+ await outpost.click();
+ assert.equal(await p.evaluate(()=>mode),'outpost');
  assert.deepEqual(errors,[]);
 });

@@ -4880,35 +4880,44 @@ function realmStoryRow(row,realm){
 }
 function realmQuestAction(realm,q){
  const button=(text,code)=>'<button type="button" class="gold" onclick="'+code+'">'+text+'</button>';
- const local=R()===realm,home=R()==='Overworld',returnHome=button('Return to Overworld',"travel('Overworld')");
- const visit=button('Visit '+realm,"travel('"+realm+"')");
+ const guide=(text,step)=>button(text,"guideRealmQuest('"+realm+"','"+step+"')");
+ const local=R()===realm,home=R()==='Overworld',returnHome=guide('Show me how to return','return');
  if(!home&&!local)return returnHome;
- if(q.done)return local?returnHome:button('Open Realms','openRealms()');
+ if(q.done)return local?returnHome:'';
  if(!q.gate){
   if(!home)return returnHome;
   if(q.pendingPortal)return button('Locate portal construction','focusRealmQuestSite('+q.pendingPortal.id+')');
-  if(!techLocked(q.type))return button('Review '+specs[q.type].name+' blueprint',"questNavigate('"+q.type+"')")+' '+button('Show '+specs[q.type].name+' in Build',"questNavigate('guide"+(realm==='End'?'EndPortal':'NetherPortal')+"')")+(realm==='End'?' '+eyeCraftButton():'');
+  if(!techLocked(q.type))return button('Show '+specs[q.type].name+' in Build',"questNavigate('guide"+(realm==='End'?'EndPortal':'NetherPortal')+"')")+(realm==='End'?' '+guide('Show Eyes of Ender in Realms','craft'):'');
   return '';
  }
- if(!q.visited)return local?'':visit;
+ if(!q.visited)return local?'':guide('Show me how to visit '+realm,'visit');
  if(!q.surveyed||!q.founded){
   if(!home)return returnHome;
-  if(q.trip)return button('View expedition','openRealms()');
-  return !q.surveyed?button('Choose a scout','openRealms()'):button('Review outpost expedition','openRealms()');
+  return q.trip?guide('Show expedition controls','status'):!q.surveyed?guide('Show scouting controls','scout'):guide('Show outpost controls','found');
  }
  if(!q.local.length&&vacantRealmOutpost(realm)){
   if(!home)return returnHome;
   const needs=portalCandidates(realm,true,false,true).length?'':' <p class="muted">In People, assign a spare adult without a household as Builder. Keep one other adult in the Overworld. The vacant cottage is already paid for.</p>';
-  return button('Send replacement settler',"openRealmResettle('"+realm+"')")+needs
+  return guide('Show replacement settler controls','resettle')+needs
  }
- if(!local)return visit;
- if(!q.mine)return q.mineOrder?button('Locate mine construction','focusRealmQuestSite('+q.mineOrder.id+')'):button('Review Mine blueprint',"questNavigate('mine')")+' '+button('Show Mine in Build',"questNavigate('guideMine')")+' <button type="button" onclick="questNavigate(\'expand\')">Open expansion map</button>';
- const miner=q.local.find(w=>w.role==='Miner')||q.local.find(w=>w.role==='Idle')||q.local[0];
- return miner?button('Choose a local Miner','openRealmQuestMiner('+miner.id+')'):'';
+ if(!local)return guide('Show me how to visit '+realm,'visit');
+ if(!q.mine)return q.mineOrder?button('Locate mine construction','focusRealmQuestSite('+q.mineOrder.id+')'):button('Show Mine in Build',"questNavigate('guideMine')")+' '+button('Show claim controls',"questNavigate('guideClaim')");
+ return guide('Show local Miner controls','miner');
 }
-window.openRealmQuestMiner=id=>{
- const w=workers().find(w=>w.id===id&&w.hp>0&&!isChild(w)&&!w.regionalDuty);if(!w)return;
- closeModal();returnToTownForQuest();window.openWorkerProfession(id)
+window.guideRealmQuest=(realm,step)=>{
+ if(!Object.hasOwn(PORTAL_REALMS,realm)||!['visit','return','craft','status','scout','found','resettle','miner'].includes(step))return;
+ closeModal();const key='guideRealm:'+realm+':'+step,route=step==='miner'?'People → Change job → Miner':step==='return'?'Back home · or Menu → Travel realms':'Menu → Travel realms · or select the portal';
+ questMenuRoutes[key]??={phone:route,desktop:route,realm,step};startQuestMenuCoach(key);
+};
+function locateLessonBuilding(b,label){
+ if(!b||b.realm!==R())return false;
+ closeModal();resetTools();stopFollowing();selected=null;window.gameHUD?.hidePanels();target=[b.x,ground(b.x,b.z)+.6,b.z];distance=17;cameraMoving=true;renderUI();toast(label);
+ return true;
+}
+window.guideBoatObjective=id=>{
+ const b=harbors().find(b=>b.id===id);
+ if(!locateLessonBuilding(b,'Select the harbour in the world, then choose Boat travel.'))return;
+ const key='guideFerry:'+id;questMenuRoutes[key]??={phone:'Select harbour → Boat travel',desktop:'Select harbour → Boat travel',ferry:id};startQuestMenuCoach(key);
 };
 window.focusRealmQuestSite=id=>{
  const b=buildings().find(b=>b.id===id&&b.hp>0);
@@ -4957,7 +4966,7 @@ function realmUI(){
   const title=escapeText(realm),worker=trip&&S.workers.find(w=>w.id===trip.worker),blocked=realm==='Nether'&&portal&&!portalLand(realm,portal);
   const survey=report?'<p>Survey · day '+report.day+' · '+(Object.entries(report.supplies).filter(([,n])=>n>0).map(([k,n])=>n+' '+REALM_SURVEY_RESOURCES[k].toLowerCase()).join(' · ')||'No reachable useful resources near the landing')+'</p>':'';
   const actions=inCapital&&portal&&!trip&&!blocked?'<div class="goal-actions"><button onclick="openRealmDispatch(\''+realm+'\',false)" '+(scoutBlock?'disabled':'')+'>Send scout</button>'+(outpost?'<button onclick="openRealmDispatch(\''+realm+'\',false,true)" '+(!visitors.length?'disabled':'')+'>Send visitor</button>':'')+(found?'<button onclick="openRealmDispatch(\''+realm+'\',true)" '+(!settlers.length||!can(realmCottageQuote(realm))?'disabled':'')+'>Found outpost · '+costText(realmCottageQuote(realm))+'</button>':'')+'</div>'+(scoutBlock?'<p class="muted">'+escapeText(scoutBlock)+'</p>':'')+(found&&!settlers.length?'<p class="muted">Founding requires an available Builder with no household to leave behind.</p>':''):'';
-  return '<section class="life-card"><h3>'+title+'</h3><p>'+details[realm]+'</p><p>'+(!portal?'Complete and maintain an Overworld '+realm+' portal.':outpost?'Outpost cottage ready · '+residents(outpost).length+' resident(s)':pending&&!trip?'Outpost cottage is queued. Visit this realm and assign a Builder to finish it.':'Portal ready')+'</p>'+
+  return '<section class="life-card" data-realm-card="'+title+'"><h3>'+title+'</h3><p>'+details[realm]+'</p><p>'+(!portal?'Complete and maintain an Overworld '+realm+' portal.':outpost?'Outpost cottage ready · '+residents(outpost).length+' resident(s)':pending&&!trip?'Outpost cottage is queued. Visit this realm and assign a Builder to finish it.':'Portal ready')+'</p>'+
    (realm==='Nether'&&portal?netherLinkMarkup(portal):'')+(trip?'<p>'+escapeText(worker?.name||'Scout')+' · '+escapeText(worker?.waitReason||'Preparing to depart')+'</p><button onclick="recallRealmTrip(\''+realm+'\')">Recall villager</button>':'')+survey+actions+
    '<button onclick="travel(\''+realm+'\')" '+(!portal||R()===realm?'disabled':'')+'>'+(R()===realm?'Current realm':outpost?'Visit '+realm+' outpost':'Visit '+realm)+'</button>'+(realmQuestState(realm).opened?'<button type="button" onclick="openRealmQuest(\''+realm+'\')">View realm quest</button>':'')+
    (inCapital&&portal&&!blocked&&!trip&&vacantRealmOutpost(realm)?'<button onclick="openRealmResettle(\''+realm+'\')">Send replacement settler</button>':'')+
@@ -5279,7 +5288,7 @@ const VILLAGE_PRACTICE=[STORAGE_PRACTICE,TREE_FARM_PRACTICE,MINER_EXPANSION,
   return false
  }},
  {id:'fishing',title:'From river to table',type:'fishdock',steps:'Use Build → Production → Fishing dock. Place it on a valid bank with water beside it and clear walking access, then select the completed dock → Assign worker. Fish are counted when the Fisher delivers food to storage.',done:()=>false},
- {id:'boat',title:'Launch your first boat',type:'harbor',steps:'Build two Boat harbours on dry banks of the same waterway (Build → Roads). Make sure both entrances can be reached and there is an open water route between them. Select a completed harbour → Harbour transport, then send a villager. The quest completes when the boat actually reaches the other harbour.',done:()=>S.log.some(line=>typeof line==='string'&&line.endsWith(' arrived at the harbour.'))},
+ {id:'boat',title:'Launch your first boat',type:'harbor',steps:'Build two Boat harbours on dry banks of the same waterway (Build → Roads). Make sure both entrances can be reached and there is an open water route between them. Select a completed harbour → Boat travel, then send a villager. The quest completes when the boat actually reaches the other harbour.',done:()=>S.log.some(line=>typeof line==='string'&&line.endsWith(' arrived at the harbour.'))},
  {id:'pen',title:'Raise farm animals',type:'pen',steps:'Use Build → Production → Animal pen. Place it on clear, dry, claimed land with room to walk through the gate. No pond is required. Once a Builder finishes it, select the pen → Assign worker and choose an adult as the Herder.',done:()=>worldBuildings('pen').some(b=>(b.animals||0)>=2)},
  {id:'transport',title:'Equip your workers',type:'cartwright',steps:'Use Build → Production → Cartwright. When construction is finished, select it and choose Make wheelbarrow or Make horse cart. With Auto-dispatch on, eligible working villagers collect a free vehicle automatically.',done:()=>worldBuildings('cartwright').some(b=>transportCount(b,'wheelbarrow')+transportCount(b,'cart')>0)},
 ];
@@ -5375,7 +5384,7 @@ function localFamilyAdults(){return adults().filter(w=>w.realm==='Overworld'&&w.
 function startFamilyReady(){return startFamilyDone()||chapterIndex()>=2&&localFamilyAdults().length>=2&&familyHouses('Overworld').length>0}
 function startFamilyLink(){return startFamilyReady()?'<button onclick="openStartFamilyQuest()">'+START_FAMILY_TITLE+(startFamilyDone()?' · Complete':' · Optional')+'</button>':''}
 function familyQuestCottage(){const homes=familyHouses('Overworld');return homes.find(b=>levelOf(b)>=2&&residents(b).some(w=>!isChild(w)&&!w.partnerId))||homes.find(b=>levelOf(b)<2&&b.upgrade)||homes.find(b=>levelOf(b)<2&&b.hp>=70&&!b.fire&&residents(b).length)||homes.find(b=>levelOf(b)<2)||homes[0]}
-window.focusFamilyQuestCottage=()=>{if(R()!=='Overworld')return toast('Return to the Overworld first.');const b=familyQuestCottage();if(!b)return window.goalAction('house');return onboardingAction({kind:'construction',building:b})};
+window.focusFamilyQuestCottage=()=>{if(R()!=='Overworld')return toast('Return to the Overworld first.');const b=familyQuestCottage();if(!b){closeModal();return startQuestBlueprintCoach('house')}return onboardingAction({kind:'construction',building:b})};
 window.openStartFamilyQuest=()=>{const done=startFamilyDone(),homes=familyHouses('Overworld'),people=localFamilyAdults(),housed=people.filter(w=>houseFor(w)).length;const room=homes.some(b=>levelOf(b)>=2),pending=homes.some(b=>levelOf(b)<2&&b.upgrade?.to>=2);const checks=[{ok:housed>=2,text:housed>=2?'Two adults have homes':'House two adult villagers ('+housed+' / 2)'},{ok:room,text:room?'Level 2 cottage ready':pending?'Finish the cottage upgrade already under way':'Upgrade an occupied cottage to level 2'},{ok:done,text:'A family shares a cottage'}];modal('<div class="eyebrow">Optional quest · Households</div><h1>'+START_FAMILY_TITLE+'</h1>'+(done?'<div class="goal-progress good">✓ Completed</div><p>A family has shared a home in your settlement.</p>':'<p>Chapter III village project. Learn how to make room for a household without building a separate cottage for every adult.</p>'+checks.map(({ok,text})=>'<div class="goal-req '+(ok?'good':'')+'">'+(ok?'✓ ':'○ ')+escapeText(text)+'</div>').join('')+'<ol><li>Click an occupied cottage in your village and choose <b>Upgrade to Level 2</b> in its Inspector. A Builder must finish the upgrade.</li><li>Keep two eligible adults housed, then let the game run. Compatible, unrelated single adults can pair on their own after at least one in-game day as residents. If nobody can pair yet, leave a cottage vacant for a newcomer.</li><li>Use <b>View households</b> below or select the cottage to see who shares it.</li></ol><p>Level 1 houses one adult. Level 2 makes room for a couple. Level 3 adds room for up to two children if food and village capacity allow. Children are not needed to finish this quest.</p>'+(R()!=='Overworld'?'<button class="gold" onclick="travel(\'Overworld\')">Return to Overworld</button>':'<button class="gold" onclick="focusFamilyQuestCottage()">'+(homes.length?'Locate cottage':'Open cottage blueprint')+'</button>'))+' <button onclick="openFamilies()">View households</button> <button onclick="openVillagePractice()">Village projects</button>')};
 function villagePracticeVisible(q){if(q.id==='pen'||q.id==='transport')return practiceDone(q)||(R()==='Overworld'&&chapterIndex()>=(q.id==='pen'?1:2));if(q.id==='mineExpansion')return chapterIndex()>=2||!!S.progression?.journal?.villagePractice_mineExpansion;if(q.id==='treefarm')return practiceDone(q)||treeFarmPracticePending();return practiceDone(q)||(R()==='Overworld'&&(!techLocked(q.type)||q.id==='storage'&&storageQuestOffered()))}
 function villagePracticeLink(){return (startFamilyReady()||VILLAGE_PRACTICE.some(villagePracticeVisible)?'<button onclick="openVillagePractice()">Optional village quests</button> ':'')}
@@ -5416,10 +5425,10 @@ function villagePracticeCard(q){
    detail='<p class="muted">'+(full?'Storage is full. ':'')+'Build cost: '+costText(specs.storage.cost)+'.'+
     (Object.keys(missing).length?' Still needed: '+costText(missing)+'.':'')+'</p>';
    if(!lock){
-    if(!Object.keys(missing).length)buttons='<button class="gold" onclick="questNavigate(\'storage\')">Open Storage blueprint</button>';
+    if(!Object.keys(missing).length)buttons='<button class="gold" onclick="questNavigate(\'storage\')">Show Storage in Build</button>';
     else{
      detail+='<p class="muted">'+(full?'Spend available supplies, or sell some to a trader to make room. Then gather the missing materials.':'Gather the missing materials, then return here.')+'</p>';
-     if(full)buttons='<button onclick="questNavigate(\'trade\')">Open Trading post</button>'
+     if(full)buttons='<button onclick="questNavigate(\'trade\')">Show Trade controls</button>'
     }
    }
   }
@@ -5442,15 +5451,15 @@ function villagePracticeCard(q){
     detail+='<p>Collect taxes or sell surplus goods to a visiting trader.</p>';
     buttons+='<button onclick="questNavigate(\'trade\')">Check trade</button>';
    }
-  }else buttons='<button class="gold" onclick="questNavigate(\'treefarm\')">Open Tree Farm blueprint</button> <button onclick="questNavigate(\'guideTreeFarm\')">Show Tree Farm in Build</button>';
+  }else buttons='<button class="gold" onclick="questNavigate(\'treefarm\')">Show Tree Farm in Build</button>';
  }else if(q.id==='mineExpansion'){
   const mines=worldBuildings('mine'),mine=mines.find(b=>levelOf(b)===1),pending=buildings().find(b=>b.type==='mine'&&b.hp>0&&!complete(b)),cost=localConstructionQuote('mine',buildCataloguePoint()),positions=mines.reduce((n,b)=>n+jobSlots(b,levelOf(b),'Miner'),0);
   detail='<p class="muted">'+mines.length+' completed Mines · '+positions+' Miner positions. A Level 1 Mine adds two positions. In Chapter III, a Level 2 Mine has four positions and unlocks a minecart and Hauler.</p>'+(!done?'<p class="muted">New Mine: '+costText(cost)+'. '+(mine?'Level 2 upgrade: '+costText(upgradeCost(mine))+'.':'')+'</p><p>Once the work is complete, open People and assign a Miner. Miners will use a reachable Mine if there is a slot.</p>':'');
-  if(!done)buttons=(pending?'<button onclick="focusRealmQuestSite('+pending.id+')">Locate mine construction</button>':'<button class="gold" onclick="showTownMineBuildMenu()">Open Production menu</button> <button onclick="questNavigate(&quot;guideMine&quot;)">Show Mine in Build</button>')+(mine?'<button onclick="focusRealmQuestSite('+mine.id+')">Locate existing Mine</button>':'');
+  if(!done)buttons=(pending?'<button onclick="focusRealmQuestSite('+pending.id+')">Locate mine construction</button>':'<button class="gold" onclick="questNavigate(&quot;guideMine&quot;)">Show Mine in Build</button>')+(mine?'<button onclick="focusRealmQuestSite('+mine.id+')">Locate existing Mine</button>':'');
  }else if(q.id==='boat'&&!done&&!lock&&R()==='Overworld'){
   const docks=harbors(),origin=docks.find(a=>docks.some(b=>a!==b&&harborWaterRoute(a,b)));
   detail='<p class="muted">'+Math.min(2,docks.length)+' / 2 completed Boat harbours. '+(origin?'Water route found. Send a villager to finish.':docks.length>=2?'These harbours need a clear water connection. Bridge decks block the boat route.':'Choose shore tiles with clear land access behind them.')+'</p>';
-  buttons=origin?'<button class="gold" onclick="openHarbor('+origin.id+')">Open Harbour transport</button>':'<button onclick="questNavigate(\'harbor\')">Open Boat harbour blueprint</button>';
+  buttons=origin?'<button class="gold" onclick="guideBoatObjective('+origin.id+')">Locate departure harbour</button>':'<button onclick="questNavigate(\'harbor\')">Show Boat harbour in Build</button>';
  }else if(q.id==='pen'||q.id==='transport'||q.id==='fishing'){
   ({detail,buttons}=guidedProductionPractice(q,done,lock));
  }else if(q.id==='grinder'&&!done&&!lock){
@@ -5468,7 +5477,6 @@ function villagePracticeCard(q){
   (!done&&lock?'<p class="muted">'+escapeText(lock)+'</p>':'')+buttons+
   (q.id==='grinder'&&!done&&!lock?'<button onclick="openRedstoneWorkshop()">Wiring help</button>':'')+'</section>'
 }
-window.showTownMineBuildMenu=()=>{closeModal();returnToTownForQuest();if(expandMode)toggleExpansion(false);resetTools();window.changeTab('Production');window.gameHUD?.open('build');renderUI()};
 window.focusTreeFarmPractice=()=>{
  const b=buildings().find(b=>b.type==='treefarm'&&b.hp>0&&!complete(b));
  if(b)onboardingAction({kind:'construction',building:b});
@@ -5498,7 +5506,7 @@ window.focusVillageUpgrade=type=>{const entry=villageUpgradeTasks().find(item=>i
 window.openVillageUpgradeQuest=()=>{const tasks=villageUpgradeTasks(),count=tasks.filter(v=>v.done).length;
  const rows=tasks.map(({type,label,done,target:b})=>{let detail='';if(!done){if(!b)detail='<p class="muted">Build a '+label.toLowerCase()+' first.</p>';else if(!complete(b))detail='<p class="muted">Finish construction before upgrading.</p>';else if(b.upgrade)detail='<p class="muted">Upgrade queued · '+Math.floor(b.upgrade.progress*100)+'%. Only a finished upgrade counts.</p>';else {const cost=upgradeCost(b),req=[...upgradeRequirements(b),{ok:b.hp>=70&&!b.fire,text:'At least 70% condition and no fire'}];detail=req.map(r=>'<p class="'+(r.ok?'good':'muted')+'">'+(r.ok?'✓ ':'○ ')+escapeText(r.text)+'</p>').join('')+'<p class="'+(can(cost)?'good':'muted')+'">Materials: '+costText(cost)+'</p>'}}
  return '<section class="upgrade-box"><b>'+(done?'✓ ':'○ ')+label+' · Level 2</b>'+detail+(!done?'<button onclick="focusVillageUpgrade(&quot;'+type+'&quot;)" '+(R()!=='Overworld'?'disabled':'')+'>'+(b?'Locate '+label.toLowerCase():'Open '+label.toLowerCase()+' blueprint')+'</button>':'')+'</section>'}).join('');
- modal('<div class="eyebrow">Chapter 2 · Quest guide</div><h1>Upgrade a cottage and wheat farm</h1><div class="goal-progress '+(count===2?'good':'')+'">'+count+' / 2 upgrades completed</div><p>Select each building and choose Upgrade. Any cottage style counts.</p>'+(R()!=='Overworld'?'<button class="gold" onclick="travel(&quot;Overworld&quot;)">Return to Overworld</button>':'')+rows+'<button onclick="openObjectives()">Quest journal</button>')
+ modal('<div class="eyebrow">Chapter 2 · Quest guide</div><h1>Upgrade a cottage and wheat farm</h1><div class="goal-progress '+(count===2?'good':'')+'">'+count+' / 2 upgrades completed</div><p>Select each building and choose Upgrade. Any cottage style counts.</p>'+(R()!=='Overworld'?'<button class="gold" onclick="guideRealmQuest(&quot;Nether&quot;,&quot;return&quot;)">Show me how to return</button>':'')+rows+'<button onclick="openObjectives()">Quest journal</button>')
 };
 const VILLAGE_MINE_QUEST='villageMine';
 const VILLAGE_MINE_TITLE='Build a village mine';
@@ -5565,7 +5573,7 @@ window.openVillageMineQuest=(noSite=false)=>{
   buildStaffHint()+'<button class="gold" onclick="focusVillageMine()">Locate mine construction</button>':p.lock?'':p.missing?.length?
   (storageFree()===0?'<p>Storage is full. Free capacity so villagers can deliver the missing materials.</p><button onclick="openTownStorage()">Review storage</button>':'')+
   '<button class="gold" onclick="questNavigate(&quot;people&quot;)">Manage gatherers</button>':
-  (noSite?'<p class="muted">No clear build area was found nearby. Clear a 4 × 4 spot and leave a block at the entrance, or claim more land.</p><button onclick="questNavigate(&quot;expand&quot;)">Open expansion map</button> <button onclick="questNavigate(&quot;guideMine&quot;)">Show Mine in Build</button>':
+  (noSite?'<p class="muted">No clear build area was found nearby. Clear a 4 × 4 spot and leave a block at the entrance, or claim more land.</p><button onclick="questNavigate(&quot;expand&quot;)">Show claim controls</button> <button onclick="questNavigate(&quot;guideMine&quot;)">Show Mine in Build</button>':
    '<button class="gold" onclick="focusVillageMine()">Find mine build area</button> <button onclick="questNavigate(&quot;guideMine&quot;)">Show Mine in Build</button>');
  modal('<div class="eyebrow">Chapter 2 · Quest guide</div><h1>'+VILLAGE_MINE_TITLE+'</h1>'+status+
   (!p.done?'<p>Finish a Mine before investigating the ruined watchtower.</p>'+resources+tasks:'<p>Your completed mine counts. Continue to Across the River.</p>')+
@@ -5609,8 +5617,8 @@ window.openArcherLesson=()=>{
  const ready=archerLesson(),{tower,pending}=archerLessonCopy(),cost=costText(localConstructionQuote('tower',buildCataloguePoint(),'Overworld'));
  modal('<div class="eyebrow">Chapter II · The Village</div><h1>Prepare the village watch</h1><p>As the village grows, hostile creatures and Griefers will take notice. A staffed tower gives your villagers an early warning and a way to defend their homes.</p><ol><li>Open <b>Build → Defence → Archer tower</b>. '+(!tower&&!pending?'The first tower costs '+escapeText(cost)+'. ':'')+'Place it near your cottages or bridge with a clear entrance and a Builder to finish it.</li><li>Select the finished tower → <b>Assign worker</b>, and choose an adult as its main Archer. You can also choose Archer from People.</li><li>Keep arrows in storage. You get a starter bundle the first time you staff the tower. Later a Blacksmith can make more.</li></ol>'+(ready.completed?'<p class="good">Village watch ready.</p>':'')+(ready.completed?'':tower?'<button type="button" class="gold" onclick="focusRealmQuestSite('+tower.id+')">Locate Archer tower</button> <button type="button" onclick="openWorkplaceAssignment('+tower.id+')">Assign Archer</button>':pending?'<button class="gold" onclick="focusRealmQuestSite('+pending.id+')">Show tower construction</button>':'<button type="button" class="gold" onclick="showArcherLessonDefence()">Open Defence blueprints</button> <button onclick="questNavigate(&quot;guideArcherTower&quot;)">Show Archer tower in Build</button>')+' <button type="button" onclick="openObjectives()">Quest journal</button>');
 };
-window.showArcherLessonDefence=()=>{closeModal();returnToTownForQuest();if(expandMode)toggleExpansion(false);resetTools();window.changeTab('Defence');window.gameHUD?.open('build');renderUI()};
-window.showArcherLessonPeople=()=>{closeModal();returnToTownForQuest();window.goalAction('people')};
+window.showArcherLessonDefence=()=>{closeModal();startQuestBlueprintCoach('tower')};
+window.showArcherLessonPeople=()=>{closeModal();startQuestMenuCoach('guideArcher')};
 // A permanent quest journal. Completed milestones are never reintroduced by later losses.
 function storyQuests(){
  let c=chapterIndex(),p=S.progression,rank=kingdomState().rank,core=globalCivic(),lv=core?levelOf(core):0;
@@ -5640,7 +5648,7 @@ function storyQuests(){
  q('city',3,'Become a City',rank>=3,'Kingdom rank','Grow your population and complete the city defences.','rank','View requirements'),
  ...redstoneStoryRows(q),
  realmStoryRow(q,'Nether'),
- q('outpost',3,'Establish a second settlement',rank>=4||rank>=3&&inhabitedSettlements().length>=2,'Regional expansion','Build an outpost and provide housing, or incorporate an inhabited regional settlement.','rank','Manage settlements'),
+ q('outpost',3,'Establish a second settlement',rank>=4||rank>=3&&inhabitedSettlements().length>=2,'Regional expansion','Open Build → Kingdom → Settlement hall. Build it on claimed land outside the capital and provide housing, or incorporate an inhabited regional settlement through Explore.','outpost','Show Settlement hall in Build'),
  q('castle',3,'Build a royal castle',!!worldBuildings('castle').length,'Royal infrastructure','Choose a suitable site for the castle.','castle','Build castle'),
  q('kingdom',3,'Become a Kingdom',rank>=4,'Kingdom rank','Meet the requirements and proclaim Kingdom rank.','rank','View requirements'),
  q('monarch',4,'Become King of Blockshire',rank>=4,'Royal government','Your Kingdom rank makes you King. Appoint local mayors to administer settlements.','rank','Royal government'),
@@ -5665,7 +5673,7 @@ function returnToTownForQuest(){
  if(!player)return;
  playerStop();toast('Back in town view for this quest')
 }
-function questNavigate(action){closeModal();if(action==='realmNether'||action==='realmEnd')return window.openRealmQuest(action==='realmNether'?'Nether':'End');if(action==='archerLesson')return window.openArcherLesson();if(action==='lockdownStory')return window.openLockdown();if(action==='redstonePlansHelp')return window.openRedstoneStoryHelp(false);if(action==='grinderStoryHelp')return window.openRedstoneStoryHelp(true);if(action==='assistant')return window.openAssistantQuest();if(action==='assistantBackups')return window.openAssistantBackupQuest();if(Object.hasOwn(questMenuRoutes,action))return startQuestMenuCoach(action);if(action==='town'){returnToTownForQuest();return window.selectTownCore()}if(action==='clearObstacle'){const n=starterObstacle();if(n)onboardingAction({kind:'clearObstacle',node:n});return}if(action==='villageMine')return window.villageMineQuestAction();if(action==='villageUpgrades')return window.openVillageUpgradeQuest();if(action==='riverRuin')return window.openRiverRuinQuest();if(action==='riverPlot'){returnToTownForQuest();const plot=riverQuestPlan(riverRuin()).claim;return plot?window.focusRiverPlot(plot):window.openRiverRuinQuest()}if(action==='riverBuild')return window.prepareRiverBridge();if(action==='riverBank')return window.focusRiverRuinBank();if(action==='riverFind')return window.focusDiscovery(riverRuin()?.id);if(action==='proclaimVillage')return startQuestMenuCoach('guideProclaimVillage');if(action==='rank')return window.openKingdom();if(action==='mayor')return window.openGovernance();if(action==='scout'||action==='scoutStatus')return window.openRegionalWorld(action==='scoutStatus');return Object.hasOwn(specs,action)?startQuestBlueprintCoach(action):window.goalAction(action)}
+function questNavigate(action){closeModal();if(action==='realmNether'||action==='realmEnd')return window.openRealmQuest(action==='realmNether'?'Nether':'End');if(action==='archerLesson')return window.openArcherLesson();if(action==='lockdownStory')return window.openLockdown();if(action==='redstonePlansHelp')return window.openRedstoneStoryHelp(false);if(action==='grinderStoryHelp')return window.openRedstoneStoryHelp(true);if(action==='assistant')return window.openAssistantQuest();if(action==='assistantBackups')return window.openAssistantBackupQuest();if(Object.hasOwn(questMenuRoutes,action))return startQuestMenuCoach(action);if(action==='town')return startQuestMenuCoach('guideTownControls');if(action==='clearObstacle'){const n=starterObstacle();if(n)onboardingAction({kind:'clearObstacle',node:n});return}if(action==='villageMine')return window.villageMineQuestAction();if(action==='villageUpgrades')return window.openVillageUpgradeQuest();if(action==='riverRuin')return window.openRiverRuinQuest();if(action==='riverPlot'){returnToTownForQuest();const plot=riverQuestPlan(riverRuin()).claim;return plot?window.focusRiverPlot(plot):window.openRiverRuinQuest()}if(action==='riverBuild')return window.prepareRiverBridge();if(action==='riverBank')return window.focusRiverRuinBank();if(action==='riverFind')return window.focusDiscovery(riverRuin()?.id);if(action==='proclaimVillage')return startQuestMenuCoach('guideProclaimVillage');if(action==='rank')return startQuestMenuCoach('guideRankControls');if(action==='mayor')return window.openGovernance();if(action==='scout'||action==='scoutStatus')return startQuestMenuCoach('guideScout');if(action==='trade')return startQuestMenuCoach('guideTrade');if(action==='expand')return startQuestMenuCoach('guideClaim');if(action==='people')return startQuestMenuCoach('guidePeople');return Object.hasOwn(specs,action)?startQuestBlueprintCoach(action):window.goalAction(action)}
 window.questNavigate=questNavigate;
 window.questGuideAction=()=>{let q=activeQuest();if(q)window.openStoryQuest(q.id);else window.openObjectives()};
 window.questQuickAction=()=>{const q=activeQuest();if(q?.original)return showEarlyQuestControls(q.id);if(q)questNavigate(q.action);else window.openKingdom()};
@@ -5900,6 +5908,12 @@ const questMenuRoutes={
  guideLockdownWorkshop:{phone:'Build → Redstone → Redstone Workshop',desktop:'Build → Redstone → Redstone Workshop',blueprint:'redstoneworkshop',category:'Redstone'},
  guideLockdownGate:{phone:'Build → Redstone → Sticky piston',desktop:'Build → Redstone → Sticky piston',blueprint:'stickypiston',category:'Redstone'},
  guideLockdownLamp:{phone:'Build → Redstone → Redstone lamp',desktop:'Build → Redstone → Redstone lamp',blueprint:'redlamp',category:'Redstone'},
+ guideTownControls:{phone:'Build → Village → Town Hall',desktop:'Build → Village → Town Hall',shortcut:'selectTownCore()',category:'Village'},
+ guideRankControls:{phone:'Kingdom → Kingdom ranks',desktop:'Kingdom → Kingdom ranks',dashboard:'rank'},
+ guideArcher:{phone:'People → Change job → Archer',desktop:'People → Change job → Archer',profession:'Archer'},
+ guidePeople:{phone:'People → Change job',desktop:'People → Change job',profession:''},
+ guideClaim:{phone:'Map → Claim land',desktop:'Menu → Claim territory',dashboard:'claim'},
+ guideTrade:{phone:'Kingdom → Trade',desktop:'Kingdom → Trade',dashboard:'trade'},
  guideScout:{phone:'Kingdom → Explore → World map',desktop:'Kingdom → Explore → World map'},
  guideGrandHall:{phone:'Build → Village → Town Hall',desktop:'Build → Village → Town Hall'},
  guideProclaimVillage:{phone:'Build → Village → Town Hall',desktop:'Build → Village → Town Hall'},
@@ -5933,7 +5947,34 @@ function renderQuestMenuCoach(){
  const {action}=coach,dialog=$('dialog'),modalOpen=$('modal').classList.contains('show');
  const visible=selector=>[...document.querySelectorAll(selector)].find(tutorialVisible);
  let targetControl=null,tip='';
- if(action==='guideAssistantAppointment'||action==='guideAssistantPolicies'||action==='guideProclaimVillage'){
+ const route=questMenuRoutes[action];
+ if(route.realm){
+  const {realm,step}=route,q=realmQuestState(realm);
+  if(step==='visit'&&R()===realm||step==='return'&&R()==='Overworld'||step==='scout'&&q.surveyed||step==='found'&&q.founded||step==='resettle'&&q.local.length||step==='miner'&&q.delivered){stopQuestMenuCoach();return false}
+  if(step==='miner'){
+   if(!modalOpen){targetControl=visible('#selection [data-profession="Miner"]')||visible('#selection [data-job-control="search"]')||visible('#left .people-profession')||visible('#mobileNav [data-mobile-tab="people"]');tip='Select a resident, choose Change job, and pick Miner.'}
+  }else if(modalOpen){
+   const pane=dialog.querySelector('[data-realm-card="'+realm+'"]');
+   if(step==='return')targetControl=[...dialog.querySelectorAll('button')].find(b=>b.textContent.trim()==='Return to Overworld');
+   else if(pane){
+    const labels={visit:/^Visit /,scout:/^Send scout$/,found:/^Found outpost/,resettle:/^Send replacement settler$/,status:/^Recall villager$/};
+    targetControl=step==='craft'?[...dialog.querySelectorAll('button')].find(b=>/^Craft.*Eyes/i.test(b.textContent.trim())):step==='status'?pane.querySelector('h3'):[...pane.querySelectorAll('button')].find(b=>labels[step]?.test(b.textContent.trim()));
+    if(step==='status')tip='Your scout or Builder’s current status is shown below the realm name.';
+   }else if($('realmTraveller')){targetControl=$('realmTraveller').value?[...dialog.querySelectorAll('button')].find(b=>/^Dispatch /.test(b.textContent.trim())):$('realmTraveller');tip='Choose an eligible villager, then confirm the expedition with Dispatch.'}
+  }else{
+   targetControl=step==='return'&&visible('#backHomeRealm')||[...document.querySelectorAll('#selection button')].find(b=>b.textContent.trim()==='Realm travel'&&tutorialVisible(b))||visible('#realmTravelTool')||visible('#mobileNav [data-mobile-tab="tools"]');
+  }
+ }else if(route.ferry){
+  if(!!S.progression?.journal?.villagePractice_boat){stopQuestMenuCoach();return false}
+  if(modalOpen&&$('ferryDestination')){
+   targetControl=$('ferryDestination');tip='Choose the destination and villager before you send the boat.';
+  }else if(!modalOpen)targetControl=visible('#selection button[onclick="openHarbor('+route.ferry+')"]');
+ }else if(Object.hasOwn(route,'profession')){
+  if(!modalOpen)targetControl=(route.profession&&visible('#selection [data-profession="'+route.profession+'"]'))||visible('#selection [data-job-control="search"]')||visible('#left .people-profession')||visible('#mobileNav [data-mobile-tab="people"]');
+ }else if(route.dashboard){
+  if(!modalOpen)targetControl=route.dashboard==='claim'?visible('#mapClaims')||visible('#expandTool')||visible(touchGame()?'#mobileNav [data-mobile-tab="map"]':'#mobileNav [data-mobile-tab="tools"]'):visible('#managementDock [onclick="'+(route.dashboard==='rank'?'openKingdom()':'openTrader()')+'"]')||visible('#mobileNav [data-mobile-tab="kingdom"]');
+  else if(route.dashboard==='rank')targetControl=visible('#dialog button[onclick="proclaimRank()"]');
+ }else if(action==='guideAssistantAppointment'||action==='guideAssistantPolicies'||action==='guideProclaimVillage'){
   const appoint=action==='guideAssistantAppointment',proclaim=action==='guideProclaimVillage';
   if(proclaim?kingdomState().rank>=1:appoint?assistantQuestDone():assistantBackupDone()){stopQuestMenuCoach();return false}
   if(modalOpen&&dialog.querySelector('.governance-window')&&!proclaim){
@@ -9012,7 +9053,7 @@ function lockdownJournalLink(){
 window.openLockdown=()=>{
  const headline='<div class="eyebrow">Chapter III · Main quest</div><h1>Lockdown</h1>';
  if(R()!=='Overworld'){
-  modal(headline+"<p>Return to the Overworld to complete your village entrance.</p><button onclick=\"travel('Overworld')\">Back home</button>",{kind:'lockdown'});return true
+  modal(headline+"<p>Return to the Overworld to complete your village entrance.</p><button onclick=\"guideRealmQuest('Nether','return')\">Show me how to return</button>",{kind:'lockdown'});return true
  }
  if(!lockdownAvailable()){
   const before=(S.progression.chapter||0)<2;

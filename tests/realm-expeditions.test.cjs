@@ -81,13 +81,19 @@ for(const [realm,mobile] of [['Nether',false],['End',true]])test(realm+' dispatc
  await click(card(realm).getByRole('button',{name:'View realm quest',exact:true}));
  const questTitle=realm==='Nether'?'Into the Nether':'Beyond the End portal';
  await p.getByRole('heading',{name:questTitle}).waitFor();
- await click(button('Visit '+realm));
+ await click(button('Show me how to visit '+realm));
+ assert.equal(await p.evaluate(()=>R()),'Overworld');
+ assert.equal(await p.getByRole('heading',{name:'Realms',exact:true}).isVisible(),false);
+ await menu();await click(card(realm).getByRole('button',{name:'Visit '+realm,exact:true}));
  assert.equal(await p.evaluate(r=>realmQuestState(r).visited,realm),true);
  let v=await status(p,realm); assert.equal(v.realm,realm);assert.deepEqual(v.people,initial.people);
  await menu();await click(button('Return to Overworld'));
  await portal(realm);
  await click(card(realm).getByRole('button',{name:'View realm quest',exact:true}));
- await click(button('Choose a scout'));
+ await click(button('Show scouting controls'));
+ assert.equal(await p.getByRole('heading',{name:'Realms',exact:true}).isVisible(),false);
+ assert.equal((await status(p,realm)).trip,null);
+ await menu();
  await click(card(realm).getByRole('button',{name:'Send scout',exact:true}));
  await p.locator('#realmTraveller').selectOption('1');
  await click(button('Dispatch scout'));
@@ -108,7 +114,10 @@ for(const [realm,mobile] of [['Nether',false],['End',true]])test(realm+' dispatc
  await portal(realm);
  assert.match(await card(realm).innerText(),/Survey · day/);
  await click(card(realm).getByRole('button',{name:'View realm quest',exact:true}));
- await click(button('Review outpost expedition'));
+ await click(button('Show outpost controls'));
+ assert.equal((await status(p,realm)).trip,null);
+ assert.equal(await p.getByRole('heading',{name:'Realms',exact:true}).isVisible(),false);
+ await menu();
  const found=card(realm).getByRole('button',{name:/Found outpost/});
  assert.ok(await found.isDisabled(),'idle resident must not be permitted to found an outpost');
  await p.evaluate(()=>{const w=S.workers.find(w=>w.id===2);if(!assignPrimaryRole(w,'Builder'))throw Error('assign Builder failed');realmUI()});
@@ -478,4 +487,40 @@ test('A vacant End outpost cannot finish the campaign; a real replacement walks 
  const migrated=await p.evaluate(()=>({rank:kingdomState().rank,record:completedBlockshireCampaign(),done:realmStorySatisfied('End'),messages:S.log.filter(s=>s.startsWith('Campaign complete:')).length}));
  assert.deepEqual(migrated,{rank:5,record:{version:1,day:null,realm:'End'},done:true,messages:0});
  check()
+});
+
+test('Quest routes pause before real Nether visit, scout dispatch and outpost confirmation', {timeout:45000},async t=>{
+ const {p,button,card,menu,check}=await launch(t,false);
+ await p.evaluate(()=>{speed=0;openRealmQuest('Nether')});
+ await button('Show me how to visit Nether').click();
+ assert.equal((await status(p,'Nether')).realm,'Overworld');
+ assert.equal(await p.getByRole('heading',{name:'Realms',exact:true}).isVisible(),false);
+ await menu();
+ await card('Nether').getByRole('button',{name:'Visit Nether',exact:true}).click();
+ assert.equal((await status(p,'Nether')).realm,'Nether');
+ await p.evaluate(()=>openRealmQuest('Nether'));
+ await button('Show me how to return').click();
+ assert.equal((await status(p,'Nether')).realm,'Nether');
+ await button('Back home').click();
+ await p.evaluate(()=>openRealmQuest('Nether'));
+ await button('Show scouting controls').click();
+ assert.equal((await status(p,'Nether')).trip,null);
+ await menu();await card('Nether').getByRole('button',{name:'Send scout',exact:true}).click();
+ await p.locator('#realmTraveller').selectOption('1');
+ assert.equal((await status(p,'Nether')).trip,null);
+ await button('Dispatch scout').click();
+ assert.equal((await status(p,'Nether')).trip.kind,'scout');
+ // Restore an already surveyed village fixture, e.g. a save between these two independent lessons.
+ await p.evaluate(()=>{
+  const j=realmJournal();delete j.trips.Nether;j.reports.Nether={day:S.day,supplies:{quartz:2}};
+  delete S.workers[0].regionalDuty;setRole(S.workers[1],'Builder');
+  openRealmQuest('Nether');
+ });
+ await button('Show outpost controls').click();
+ const before=await status(p,'Nether');
+ assert.equal(before.trip,null);assert.equal(await p.getByRole('heading',{name:'Realms',exact:true}).isVisible(),false);
+ await menu();await card('Nether').getByRole('button',{name:/Found outpost/}).click();
+ await p.locator('#realmTraveller').selectOption('2');assert.deepEqual(await status(p,'Nether'),before);
+ await button('Dispatch settler').click();assert.equal((await status(p,'Nether')).trip.kind,'found');
+ check();
 });

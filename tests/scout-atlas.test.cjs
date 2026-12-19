@@ -90,6 +90,9 @@ for(const mobile of [false,true])test('actual atlas selects without charging, di
   renderUI();
  });
  assert.equal(await p.evaluate(()=>activeQuest()?.id),'scout');
+ await p.evaluate(()=>openStoryQuest('scout'));
+ await click(p.locator('#dialog').getByRole('button',{name:'Show me where',exact:true}));
+ assert.equal(await p.getByRole('heading',{name:'World map',exact:true}).isVisible(),false);
  await openAtlas(f);
  const initial=await snapshot();
  const send=p.locator('#scoutSend');
