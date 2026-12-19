@@ -83,5 +83,22 @@ Updated 2026-12-19. Baseline: main 392615119d1b58e09771ac3f64cb93ec8bcb8307 (v0.
 - [ ] Match upgrade visuals with actual benefits (existing range/damage, plus meaningful durability or damage resistance where balanced); show exact current-to-next stats in the inspector.
 - [ ] Test all levels and rotations, multiple archers, ladder traversal, bow animation, day/night shifts, raids and old-save compatibility. Do not mark complete until deployed and verified.
 
+## First-person equipment and walk mode — requested 2026-12-19
+- [ ] Hand, arm, pickaxe, axe, sword and torch redrawn at Minecraft-like proportions, held at the lower right, clear of the crosshair, on desktop and phones. Implemented and tested, releasing in 0.42.0.
+- [ ] Per-tool swing, idle and walking bob, reduced-motion support, real torch light. Implemented and tested, releasing in 0.42.0.
+- [ ] Phone walk mode in a block-game style: slot hotbar, square thumb pad, jump/run, three corner buttons, one-line goal chip. Implemented and tested, releasing in 0.42.0.
+
+## Phone interface — requested 2026-12-19
+- [ ] Slim header (two rows, about 90px) and one-line quest strip. Implemented and tested, releasing in 0.42.0.
+- [ ] Tapping a tree, rock, ground or animal opens a short card; buildings and villagers open a small sheet with an expand button. The camera glides so the tapped object stays visible. Implemented and tested, releasing in 0.42.0.
+- [ ] Building inspectors still repeat long help text inside the small sheet. Shorten per building type.
+
+## Account and settings — requested 2026-12-19
+- [ ] "Welcome back, name. Signed in." confirmation on every signed-in start. Implemented and tested, releasing in 0.42.0.
+- [ ] Settings → Guided quests: stop, start or resume without losing progress. Implemented and tested, releasing in 0.42.0.
+- [ ] Village export, import and save codes removed; cloud saving replaces them. Implemented and tested, releasing in 0.42.0.
+
 ## Work log
 - 2026-12-19: GitHub access verified, main baseline inspected. Confirmed shared fishing target in game.js. No gameplay code changed or deployed yet. This document records the remaining work.
+- 2026-12-19: Full suite on the release branch: 562 of 697 passed. Remaining failures compared with the pre-work baseline by name; every new one was a test of the old layout and has been updated, or was fixed. About 90 older failures remain to triage (for example tests waiting for a "Rotate 90°" button that was renamed). Merged branches: gameplay/fp, gameplay/tower, gameplay/dock, gameplay/models.
+- 2026-12-19: Findings. Test fixtures need all three realms in `owned` or local preview ignores them (real saves always have them). Simulated-time tests must wait for the route worker. Grinder levers work only when touching the machine, which placement snaps to.

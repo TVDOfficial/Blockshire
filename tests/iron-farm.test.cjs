@@ -46,6 +46,8 @@ test('Iron Farm is gated, can be built through the normal game build path, and s
    const needsSmelter=techLocked('ironfarm');
    S.buildings.push({id:S.seq++,type:'smelter',x:-6,z:1,realm:R(),progress:1,hp:100,level:1,rotation:0});
    const unlocked=techLocked('ironfarm');
+   // Its parts come from a Workshop, so one must stand before it can be placed.
+   S.buildings.push({id:S.seq++,type:'redstoneworkshop',x:-6,z:9,realm:R(),progress:1,hp:100,level:1,rotation:0});navRevision++;
    const farmCard=specs.ironfarm;
    Object.assign(S.r,{wood:55,stone:60,iron:7,redstone:26,gold:132,ore:12});
    let site;
@@ -55,7 +57,7 @@ test('Iron Farm is gated, can be built through the normal game build path, and s
    const farm=buildings().find(b=>b.type==='ironfarm');
    const limit=buildLimit("ironfarm");
    farm.progress=1;
-   const lever={id:S.seq++,type:'lever',x:farm.x+specs.ironfarm.size/2+specs.lever.size/2+.2,z:farm.z,realm:R(),progress:1,hp:100,level:1,on:false};
+   const lever={id:S.seq++,type:'lever',x:farm.x+specs.ironfarm.size/2+specs.lever.size/2,z:farm.z,realm:R(),progress:1,hp:100,level:1,on:false};
    S.buildings.push(lever);
    const quantities=()=>({ore:S.r.ore,wood:S.r.wood,iron:S.r.iron,t:farm.ironFarmTime});
    const before=quantities();tickGrinders(40);const off=quantities();
@@ -82,7 +84,7 @@ test('existing Mob grinder continues producing a small amount of gold, arrows an
  const actual=await page.evaluate(()=>{
   for(const k of Object.keys(S.r))S.r[k]=0;
   const grind={id:S.seq++,type:'grinder',x:4,z:4,realm:R(),progress:1,hp:100};
-  const lever={id:S.seq++,type:'lever',x:6.8,z:4,realm:R(),progress:1,hp:100,on:true};
+  const lever={id:S.seq++,type:'lever',x:6.5,z:4,realm:R(),progress:1,hp:100,on:true};
   S.buildings.push(grind,lever);tickGrinders(25);
   return {power:isPowered(grind),gold:S.r.gold,arrows:S.r.arrows,ore:S.r.ore,iron:S.r.iron||0};
  });
