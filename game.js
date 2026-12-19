@@ -507,33 +507,91 @@ function workplaceAssignmentSite(id){
  const b=S.buildings.find(b=>b.id===id&&b.realm===R()&&complete(b)&&!b.relocating);
  return b&&workplaceRoles(b).length?b:null
 }
+function workplaceMainRole(w){return roles.includes(w.primaryRole)?w.primaryRole:jobRole(w)||'Idle'}
 function workplaceWorkerBlock(w,b,role,kind){
  if(!w||w.realm!==b.realm||w.hp<=0)return 'Choose a healthy local adult';
  if(isChild(w))return 'Child · not old enough to work';
- if(w.role==='Mayor'||w.primaryRole==='Mayor'||w.id===governance().mayorId)return 'Running Town governance';
- if(w.regionalDuty||w.boatTrip||w.ferryOrder)return 'Away on a trip';
- if(w.carry&&Object.keys(w.carry).length||w.phase==='return')return 'Carrying supplies';
- if(w.clearOrder||w.manualOrder||w.autoBuild||w.storageSale||w.huntOrder||w.herd||w.insideMineId||w.mineEntry||w.insideMayorHall||w.foodRelief||
-   w.defenceTarget!=null||w.sleepState||w.backupActive||w.station||w.buildSite!=null||w.workingAt!=null||assignedRuin(w))return 'Busy with current duty or resting';
+ const main=workplaceMainRole(w);
+ if(main==='Mayor'||w.role==='Mayor'||w.id===governance().mayorId)return 'Running Town governance';
  if(kind==='backup'){
   if(role==='Guard')return 'Guard is a main profession only';
-  if(primaryGuard(w))return 'Guards do not have a backup profession';
-  if(displayedRole(w)===role)return 'This is already their main profession';
+  if(main==='Guard')return 'Guards do not have a backup profession';
+  if(main===role)return 'This is already their main profession';
   if(w.backupRole===role&&w.backupSiteId===b.id)return 'Already the backup here';
- }else{
-  if(displayedRole(w)===role&&w.workplaceId===b.id)return 'Already assigned here';
-  if(!workplaceHasSlot(b,role,w))return 'No open main workplace slot here';
-  const why=jobError(w,role);if(why)return why;
- }
- if(role==='Market Seller'&&b.realm!=='Overworld')return 'Trading is available in the Overworld';
+ }else if(main===role&&(w.backupActive?w.primaryWorkplaceId:w.workplaceId)===b.id)return 'Already assigned here';
+ if(!workplaceRoles(b).includes(role))return 'That profession is no longer available here';
  return ''
+}
+function workplaceOrderWait(w,b,role,kind){
+ if(w.regionalDuty||portalDuty(w)||w.boatTrip||w.ferryOrder)return 'away on a trip';
+ if(w.sleepState||w.resting)return 'resting';
+ if(w.carry&&Object.keys(w.carry).length||w.fishCargo>0||w.phase==='return')return 'finishing a delivery';
+ if(w.clearOrder||w.manualOrder||w.autoBuild||w.storageSale||w.huntOrder||w.herd||w.insideMineId&&(w.mineWork||0)>0||w.mineEntry||w.insideMayorHall||w.foodRelief||
+   w.role==='Firefighter'&&buildings().some(site=>site.fire>0&&site.hp>0)||w.defenceTarget!=null||((w.role==='Guard'||w.role==='Archer')&&activeHostiles(w.realm))||w.buildSite!=null||assignedRuin(w)||w.phase==='work'&&w.target||
+   w.workingAt!=null&&S.elapsed-w.workingAt<.3)return 'finishing current duty';
+ if(kind==='main'&&(!workplaceHasSlot(b,role,w)||jobError(w,role)))return 'waiting for a position';
+ return ''
+}
+function workplaceOrderTargets(w){
+ return ['main','backup'].flatMap(kind=>{
+  const order=w.workplaceOrders?.[kind];
+  return order&&Number.isSafeInteger(order.site)&&JOB_RULES[order.role]?[{...order,kind}]:[]
+ })
+}
+function workplaceOrderText(w,order,b){
+ const hint=b&&complete(b)&&!b.relocating?workplaceOrderWait(w,b,order.role,order.kind):'waiting for the workplace';
+ return 'Queued '+order.kind+': '+professionLabel(order.role)+' → '+(b?specs[b.type].name+' #'+b.id:'workplace #'+order.site)+' · '+(hint||'ready to apply')
+}
+function queuedWorkplaceMarkup(w){
+ const orders=workplaceOrderTargets(w);if(!orders.length)return '';
+ return '<div class="upgrade-box" data-inspector-part="pending-workplace"><b>Pending workplace assignments</b>'+orders.map(q=>{
+  const b=S.buildings.find(b=>b.id===q.site&&b.realm===w.realm);
+  return '<p class="muted">'+escapeText(workplaceOrderText(w,q,b))+'</p><button type="button" onclick="cancelWorkplaceOrder('+w.id+',&quot;'+q.kind+'&quot;)">Cancel queued '+q.kind+'</button>'
+ }).join('')+'</div>'
+}
+function clearWorkplaceOrder(w,kind){
+ if(!w.workplaceOrders)return;
+ delete w.workplaceOrders[kind];
+ if(!w.workplaceOrders.main&&!w.workplaceOrders.backup)delete w.workplaceOrders
+}
+window.cancelWorkplaceOrder=(id,kind)=>{
+ const w=workers().find(w=>w.id===id);if(!w||!['main','backup'].includes(kind)||!w.workplaceOrders?.[kind])return false;
+ clearWorkplaceOrder(w,kind);saveGame(true);renderUI();renderSelection(true);toast('Queued '+kind+' assignment cancelled.');return true
+};
+function applyWorkplaceOrder(w,b,role,kind){
+ if(kind==='backup'){
+  if(w.backupActive&&!switchBackup(w,workplaceMainRole(w),true))return false;
+  w.primaryRole??=workplaceMainRole(w);w.backupRole=role;w.backupSiteId=b.id;w.backupManual=true;
+  delete w.backupBlockedSince;delete w.backupReadySince;
+ }else{
+  if(!assignPrimaryRole(w,role))return false;
+  w.workplaceId=b.id;w.playerProfession=true;clearWorkerRoute(w);if(role==='Farmer'&&S.progression)S.progression.onboardingFarmerTaught=true;chapterIndex()
+ }
+ clearWorkplaceOrder(w,kind);
+ log(w.name+' appointed '+(kind==='backup'?'backup ':'')+role+' at '+specs[b.type].name+'.');
+ return true
+}
+function workplaceOrdersTick(w){
+ if(!w.workplaceOrders)return false;
+ for(const order of workplaceOrderTargets(w)){
+  const b=S.buildings.find(b=>b.id===order.site&&b.realm===w.realm&&b.hp>0);
+  if(!b||isChild(w)||workplaceMainRole(w)==='Mayor'||w.id===governance().mayorId||order.kind==='backup'&&primaryGuard(w)){
+   clearWorkplaceOrder(w,order.kind);log(w.name+' could not take the queued '+order.kind+' assignment.');saveGame(true);continue
+  }
+  if(!complete(b)||b.relocating)continue;
+  const block=workplaceWorkerBlock(w,b,order.role,order.kind);
+  if(block){clearWorkplaceOrder(w,order.kind);log(w.name+' queued '+order.kind+' assignment cleared: '+block+'.');saveGame(true);continue}
+  if(workplaceOrderWait(w,b,order.role,order.kind))continue;
+  if(applyWorkplaceOrder(w,b,order.role,order.kind)){saveGame(true);return true}
+ }
+ return false
 }
 function workplaceAppointmentControls(b){
  const rolesHere=workplaceRoles(b);if(!rolesHere.length||b.relocating)return '';
  return rolesHere.map(role=>{
   const alternates=S.workers.filter(w=>w.realm===b.realm&&w.hp>0&&!isChild(w)&&w.backupRole===role&&w.backupSiteId===b.id);
   return alternates.length?'<p class="muted">Backup'+(rolesHere.length>1?' '+escapeText(professionLabel(role)):'')+': '+alternates.map(w=>escapeText(w.name)+(w.backupActive&&w.workplaceId===b.id?' (working)':' (standby)')).join(', ')+'</p>':''
- }).join('')+'<button type="button" class="gold" onclick="openWorkplaceAssignment('+b.id+')">Assign worker</button>'
+ }).join('')+S.workers.filter(w=>w.realm===b.realm&&w.hp>0).flatMap(w=>workplaceOrderTargets(w).filter(q=>q.site===b.id).map(q=>'<p class="muted">'+escapeText(w.name+' · '+workplaceOrderText(w,q,b))+' <button type="button" onclick="cancelWorkplaceOrder('+w.id+',&quot;'+q.kind+'&quot;)">Cancel</button></p>')).join('')+'<button type="button" class="gold" onclick="openWorkplaceAssignment('+b.id+')">Assign worker</button>'
 }
 window.openWorkplaceAssignment=(id,kind='main',selectedRole=null)=>{
  const b=workplaceAssignmentSite(id);if(!b)return toast('This workplace is not ready.');
@@ -542,12 +600,18 @@ window.openWorkplaceAssignment=(id,kind='main',selectedRole=null)=>{
  workplaceAssignment={state:S,id,mode,role};
  const rolePicker=rolesHere.length>1?'<label for="workplaceRole">Workplace profession</label><select id="workplaceRole" onchange="openWorkplaceAssignment('+id+',&quot;'+mode+'&quot;,this.value)">'+rolesHere.map(r=>'<option value="'+r+'" '+(r===role?'selected':'')+'>'+escapeText(professionLabel(r))+' · '+workplaceStaff(b,r).length+'/'+jobSlots(b,levelOf(b),r)+'</option>').join('')+'</select>':'';
  const workers=S.workers.filter(w=>w.realm===b.realm&&w.hp>0),blocked=new Map(workers.map(w=>[w.id,workplaceWorkerBlock(w,b,role,mode)])),
-  eligible=workers.filter(w=>!blocked.get(w.id)),order=w=>blocked.get(w.id)?2:displayedRole(w)==='Idle'?0:1;
+  eligible=workers.filter(w=>!blocked.get(w.id)),current=w=>mode==='backup'?w.backupRole||'':workplaceMainRole(w),
+  order=w=>blocked.get(w.id)?2:(!current(w)||current(w)==='Idle')?0:1;
  workers.sort((a,b)=>order(a)-order(b));
- const options=workers.map(w=>'<option value="'+w.id+'" '+(blocked.get(w.id)?'disabled':'')+'>'+escapeText(w.name+' · '+professionLabel(displayedRole(w))+(blocked.get(w.id)?' · '+blocked.get(w.id):''))+'</option>').join('');
+ const options=workers.map(w=>{
+  const roleNow=current(w),pending=workplaceOrderTargets(w).find(q=>q.kind===mode),why=blocked.get(w.id),wait=why?'':workplaceOrderWait(w,b,role,mode);
+  const pendingName=pending?professionLabel(pending.role)+' at #'+pending.site:'';
+  const label=w.name+' · '+(roleNow?professionLabel(roleNow):'No backup')+(pending?' · Queued: '+pendingName:'')+(why?' · '+why:wait?' · Can queue: '+wait:'');
+  return '<option value="'+w.id+'" '+(why?'disabled':'')+'>'+escapeText(label)+'</option>'
+ }).join('');
  modal('<div class="eyebrow">Workplace assignment</div><h1>Assign worker to '+escapeText(name)+'</h1>'+
  rolePicker+(backupPermitted?'<div class="settings-tabs" aria-label="Assignment type"><button type="button" aria-pressed="'+(mode==='main')+'" onclick="openWorkplaceAssignment('+id+',&quot;main&quot;,&quot;'+role+'&quot;)">Main profession</button><button type="button" aria-pressed="'+(mode==='backup')+'" onclick="openWorkplaceAssignment('+id+',&quot;backup&quot;,&quot;'+role+'&quot;)">Backup profession</button></div>':'<p class="muted">Guard is a main profession only.</p>')+
- '<p>'+ (mode==='backup'?'Keeps their main job. They work at this '+escapeText(name)+' only when their main job is idle and there is a free slot. Choosing a new backup replaces their previous backup.':'Changes their main profession to '+escapeText(professionLabel(role))+'. They will be assigned to this exact workplace.')+'</p>'+(role==='Market Seller'?'<p class="muted">The seller meets the visiting trader to sell village surplus.</p>':'')+
+ '<p>'+ (mode==='backup'?'Keeps their main job. They work at this '+escapeText(name)+' only when their main job is idle and there is a free slot. Choosing a new backup replaces their previous backup.':'Changes their main profession to '+escapeText(professionLabel(role))+'. They will be assigned to this exact workplace.')+'</p><p class="muted">Busy, resting, or travelling villagers start when free. A new order replaces the same queued assignment type.</p>'+(role==='Market Seller'?'<p class="muted">The seller meets the visiting trader to sell village surplus.</p>':'')+
  (full?'<p class="muted">All '+escapeText(professionLabel(role))+' slots are occupied here.'+(backupPermitted?' Backups wait for a free slot and never replace an assigned worker.':'')+'</p>':'')+
  '<label for="workplaceWorker">Choose villager</label><select id="workplaceWorker"><option value="">Choose an adult</option>'+options+'</select>'+
  (!workers.some(w=>!isChild(w))?'<p class="muted">No living adults in this realm are available for assignment.</p>':!eligible.length?'<p class="muted">No eligible adults right now. The villager list explains why.</p>':'')+
@@ -561,15 +625,13 @@ window.confirmWorkplaceAssignment=()=>{
  const role=request.role;if(!workplaceRoles(b).includes(role)){openWorkplaceAssignment(b.id);toast('That profession is no longer available here.');return false}
  const why=workplaceWorkerBlock(w,b,role,request.mode);
  if(why){if(w)openWorkplaceAssignment(b.id,request.mode,role);toast(why);return false}
- if(request.mode==='backup'){
-  w.primaryRole??=displayedRole(w);w.backupRole=role;w.backupSiteId=b.id;w.backupManual=true;
-  delete w.backupBlockedSince;delete w.backupReadySince;
- }else{
-  if(!assignPrimaryRole(w,role)){toast(jobError(w,role)||'This villager is not available.');return false}
-  w.workplaceId=b.id;w.playerProfession=true;clearWorkerRoute(w);if(role==='Farmer'&&S.progression)S.progression.onboardingFarmerTaught=true;chapterIndex()
- }
- log(w.name+' appointed '+(request.mode==='backup'?'backup ':'')+role+' at '+specs[b.type].name+'.');
- workplaceAssignment=null;saveGame(true);closeModal();selectBuilding(b.id);toast(w.name+' assigned as '+(request.mode==='backup'?'backup ':'')+role+'.');return true
+ const wait=workplaceOrderWait(w,b,role,request.mode);
+ if(wait){
+  w.workplaceOrders??={};w.workplaceOrders[request.mode]={site:b.id,role};
+  log(w.name+' queued for '+(request.mode==='backup'?'backup ':'')+role+' at '+specs[b.type].name+'.');
+ }else if(!applyWorkplaceOrder(w,b,role,request.mode)){toast(jobError(w,role)||'This villager is not available.');return false}
+ workplaceAssignment=null;saveGame(true);closeModal();selectBuilding(b.id);
+ toast(wait?w.name+' queued · '+wait+'.':w.name+' assigned as '+(request.mode==='backup'?'backup ':'')+role+'.');return true
 };
 function syncJobs(){syncMayorProfession();for(let realm of ['Overworld','Nether','End'])for(let role of Object.keys(JOB_RULES)){let sites=jobBuildings(role,realm),staff=jobStaff(role,realm).filter(w=>jobRole(w)===role).sort((a,b)=>Number(!!a.backupActive)-Number(!!b.backupActive)||a.id-b.id),used=new Map();for(let w of S.workers.filter(w=>w.realm===realm&&w.backupActive&&w.primaryRole===role)){let b=sites.find(b=>b.id===w.primaryWorkplaceId);if(b)used.set(b.id,(used.get(b.id)||0)+1)}for(let w of staff){let b=sites.find(b=>b.id===w.workplaceId);if(!b||(used.get(b.id)||0)>=jobSlots(b,levelOf(b),role)){leaveMine(w);w.workplaceId=null;continue}used.set(b.id,(used.get(b.id)||0)+1)}for(let w of staff){if(w.workplaceId!=null)continue;if(role==='Miner'&&surfaceMiningRealm(realm)&&!sites.length&&staff[0]===w)continue;const target=w.backupActive&&w.backupRole===role&&w.backupSiteId!=null?w.backupSiteId:null;let b=nearest(w,sites.filter(b=>(target===null||b.id===target)&&(used.get(b.id)||0)<jobSlots(b,levelOf(b),role)));if(b){w.workplaceId=b.id;used.set(b.id,(used.get(b.id)||0)+1);if(!w.clearOrder&&!w.manualOrder&&!w.autoBuild){w.target=null;w.timer=0;clearWorkerRoute(w)}continue}if(w.backupRole||w.backupActive){continue}if(w.clearOrder){w.clearOrder.previous='Idle';w.clearOrder.autoBuild=false}else if(w.manualOrder)w.manualOrder.previous='Idle';else if(w.autoBuild)w.previous='Idle';else{let carry=w.carry;setRole(w,'Idle',true);if(carry&&Object.keys(carry).length){w.carry=carry;w.phase='return'}log(w.name+' is available: no '+role.toLowerCase()+' position remains.')}}}}
 function workplaceInfo(b){if(b.type==='cartwright')return cartwrightInspector(b);if(b.type==='mine')return mineInspector(b);let role=Object.keys(JOB_RULES).find(r=>JOB_RULES[r].types.includes(b.type));if(!role)return '';let cap=jobSlots(b),staff=workplaceStaff(b,role),main=staff.filter(w=>!(w.backupActive&&w.backupRole===role&&w.backupSiteId===b.id));return advancedInspector(b)+(b.type==='pen'?stablePenText(b):'')+(b.type==='fishdock'?'<div class="upgrade-box"><b>'+ (levelOf(b)>1?'Cold storage':'Fresh catch')+' · '+fishStored(b)+'/'+fishCapacity(levelOf(b))+' fish</b><div class="meter"><i style="width:'+Math.min(100,100*fishStored(b)/fishCapacity(levelOf(b)))+'%"></i></div><p class="muted">6 food per fish · delivered in batches of '+fishCapacity(levelOf(b))+'</p></div>':'')+'<div class="upgrade-box"><b>Workplace · '+staff.length+'/'+cap+' '+role.toLowerCase()+'s</b><p class="muted">'+(main.length?main.map(w=>escapeText(w.name)).join(', '):staff.length?'Slot covered by a backup':'No workers assigned')+'</p>'+(levelOf(b)<3?'<p class="muted">Next level: '+jobSlots(b,levelOf(b)+1)+' worker positions</p>':'') +workplaceAppointmentControls(b)+'</div>'}
@@ -2639,7 +2701,7 @@ function villageClearTick(w,dt){
 function clearingControls(w){if(isChild(w))return '';let o=w.clearOrder,count=villageClearNodes(!o?.byMayor).length;return o?'<p class="muted">'+(o.cleared||0)+' cleared · '+count+' remaining</p>'+(o.accessNeed?'<p class="info">Access report · '+(o.accessNeed.water?'River crossing':'Blocked route')+' · '+escapeText(o.accessNeed.status||'Awaiting mayor review')+'</p>':''):'<p class="muted">'+count+' wild resources on or overlapping claimed land. Clearing preserves buildings and farms.</p>'}
 function clearingButtons(w){if(w.role==='Mayor'||isChild(w)||!w.clearOrder&&primaryGuard(w))return '';return w.clearOrder?'<button class="gold" onclick="cancelVillageClear('+w.id+')">Cancel clearing</button>':'<button class="gold" '+(!villageClearNodes(true).length||w.boatTrip||w.ferryOrder||w.hp<=0?'disabled':'')+' onclick="startVillageClear('+w.id+')">Clear village</button>'}
 function leaveMayorOffice(w){if(!w.insideMayorHall)return;let b=S.buildings.find(b=>b.id===w.insideMayorHall&&b.realm===w.realm),p=b?buildingEntrance(b,.9):townLocal(0,2.6);w.x=p.x;w.z=p.z;delete w.insideMayorHall;clearWorkerRoute(w);w.waitReason=null;uiDirty=true}
-function guardTravelWatch(w){if(!['Guard','Archer'].includes(w.role)||w.station||w.boatTrip||w.ferryOrder||w.sleepState||w.defenceTarget!=null||w.waitReason!=='Patrolling'){delete w.guardTravel;return}let p=w.guardTravel;if(!p||p.realm!==R()||dist2(w,p)>2){w.guardTravel={x:w.x,z:w.z,realm:R(),since:S.elapsed};return}if(S.elapsed-p.since<12)return;let choices=defaultDefencePatrol(w).filter(q=>dist2(w,q)>3).sort((a,b)=>dist2(w,a)-dist2(w,b));let q=choices.find(q=>workers().every(a=>a===w||dist2(a,q)>.8))||choices[0];if(q){let from={x:w.x,z:w.z};w.x=q.x;w.z=q.z;w.lastSafeLand={x:q.x,z:q.z,realm:R()};w.patrol=(w.patrol||0)+1;delete w.guardProgress;w.guardStalls=0;clearWorkerRoute(w);debugLog('navigation','Patrol displacement watchdog recovered guard',{worker:w.id,from,to:q,stalledSeconds:S.elapsed-p.since},'guard-travel-'+w.id,5)}w.guardTravel={x:w.x,z:w.z,realm:R(),since:S.elapsed}}function workerTick(w,dt){if(w.transport&&!transportWorkerAllowed(w))releaseTransport(w);if(netherEvacuate(w,dt)||portalDuty(w)||constructionEgressTick(w,dt))return;if(w.regionalDuty){let scout=regionalWorld().expeditions.find(e=>e.kind==='scout'&&e.units.includes(w.id));if(scout){scoutWorkerTick(w,scout,dt);return}if(regionalWorld().expeditions.some(e=>e.kind==='attack'&&e.units.includes(w.id))){w.waitReason='On regional military expedition';return}delete w.regionalDuty}guardTravelWatch(w);if(w.insideMayorHall&&(w.role!=='Mayor'||nightHours()||w.hp<=0||w.ferryOrder||w.boatTrip||w.carry||activeHostiles(w.realm)||!S.buildings.some(b=>b.id===w.insideMayorHall&&b.realm===w.realm&&complete(b)&&!b.fire)))leaveMayorOffice(w);if(w.herd&&(w.role!=='Herder'||nightHours()||w.hp<=0||w.clearOrder||w.ferryOrder||w.boatTrip||assignedWorkplace(w)?.id!==w.herd.pen))cancelHerd(w);if((w.insideMineId||w.mineEntry)&&(nightHours()||w.role!=='Miner'||w.manualOrder||w.clearOrder||w.ferryOrder||!assignedWorkplace(w)||assignedWorkplace(w).id!==(w.insideMineId||w.mineEntry?.id)))leaveMine(w);if(w.hp<=0){w.hp=100;Object.assign(w,townLocal(0,2.6));setRole(w,'Idle');log(`${w.name} recovered at camp after being injured.`);return}if(w.boatTrip){if(w.ferryOrder)ferryTick(w,dt);else boatStep(w,dt);return}if(!w.insideMineId&&!w.mineEntry&&!w.insideMayorHall&&!w.herd&&w.sleepState!=='indoors'&&!w.station&&!recoverWalker(w)){w.waitReason='Blocked terrain · awaiting safe access';return}let defenceAlert=w.role==='Guard'?activeHostiles(w.realm):archerAlert(w);const archeryDuty=archerDuty(w);if(archeryDuty==='rest'||archeryDuty==='off')archerStandDown(w);if(defenceAlert&&w.sleepState){let home=bedroom(w);if(w.sleepState==='indoors'&&home){let p=buildingEntrance(home,.8);if(walkable(p.x,p.z)){w.x=p.x;w.z=p.z}}delete w.sleepState;delete w.sleepHome;delete w.sleepSince;delete w.sleepFallback;delete w.sleepJourney;delete w.sleepRouteStatus;clearWorkerRoute(w);w.waitReason='Emergency defence · responding';uiDirty=true}if(!defenceAlert&&sleepTick(w,dt)){if(w.role==='Guard')guardStandDown(w);if(w.huntOrder?.stage==='swing'){w.huntOrder.stage='travel';delete w.attackAt;delete w.attackAngle}return}if(w.ferryOrder&&ferryTick(w,dt))return;if(w.huntOrder&&huntTick(w,dt))return;if(archeryDuty==='off'&&!w.carry){idleWander(w,dt,'Off duty · night watch resumes at 21:00',bedroom(w));return}if(!defenceAlert&&guardDuty(w)==='off'&&!w.carry){guardStandDown(w);idleWander(w,dt,'Off duty · night watch resumes at 21:00',bedroom(w));return}if(!defenceAlert&&netherLootWorkerTick(w,dt))return;if(!defenceAlert&&mayorRestTick(w,dt))return;foodReliefTick(w);backupProfessionTick(w);if(!defenceAlert&&storageTradeWorker(w,dt))return;if(storagePause(w,dt))return;if(w.clearOrder&&!defenceAlert){villageClearTick(w,dt);return}if(isChild(w)){idleWander(w,dt*.85,'Playing near home',bedroom(w));return}if(w.role==='Mayor'&&w.phase!=='return'){let hall=globalCivic(),usable=hall&&complete(hall)&&!hall.fire&&!activeHostiles(w.realm);if(w.insideMayorHall&&usable){w.waitReason='Inside '+civicName(hall)+' · managing village';return}let p=usable?buildingEntrance(hall,.9):townLocal(0,2.6);w.waitReason=usable?'Walking to '+civicName(hall):'Managing village at camp';if(walk(w,p,dt)&&usable&&dist2(w,p)<.4){w.angle=Math.atan2(hall.x-w.x,hall.z-w.z);w.insideMayorHall=hall.id;w.waitReason='Inside '+civicName(hall)+' · managing village';clearWorkerRoute(w);uiDirty=true}return}if((w.role==='Idle'||w.role==='Scout')&&w.phase!=='return'){idleWander(w,dt,w.role==='Scout'?'Awaiting a scout expedition':'Available');return}
+function guardTravelWatch(w){if(!['Guard','Archer'].includes(w.role)||w.station||w.boatTrip||w.ferryOrder||w.sleepState||w.defenceTarget!=null||w.waitReason!=='Patrolling'){delete w.guardTravel;return}let p=w.guardTravel;if(!p||p.realm!==R()||dist2(w,p)>2){w.guardTravel={x:w.x,z:w.z,realm:R(),since:S.elapsed};return}if(S.elapsed-p.since<12)return;let choices=defaultDefencePatrol(w).filter(q=>dist2(w,q)>3).sort((a,b)=>dist2(w,a)-dist2(w,b));let q=choices.find(q=>workers().every(a=>a===w||dist2(a,q)>.8))||choices[0];if(q){let from={x:w.x,z:w.z};w.x=q.x;w.z=q.z;w.lastSafeLand={x:q.x,z:q.z,realm:R()};w.patrol=(w.patrol||0)+1;delete w.guardProgress;w.guardStalls=0;clearWorkerRoute(w);debugLog('navigation','Patrol displacement watchdog recovered guard',{worker:w.id,from,to:q,stalledSeconds:S.elapsed-p.since},'guard-travel-'+w.id,5)}w.guardTravel={x:w.x,z:w.z,realm:R(),since:S.elapsed}}function workerTick(w,dt){if(w.transport&&!transportWorkerAllowed(w))releaseTransport(w);if(netherEvacuate(w,dt)||portalDuty(w)||constructionEgressTick(w,dt)||workplaceOrdersTick(w))return;if(w.regionalDuty){let scout=regionalWorld().expeditions.find(e=>e.kind==='scout'&&e.units.includes(w.id));if(scout){scoutWorkerTick(w,scout,dt);return}if(regionalWorld().expeditions.some(e=>e.kind==='attack'&&e.units.includes(w.id))){w.waitReason='On regional military expedition';return}delete w.regionalDuty}guardTravelWatch(w);if(w.insideMayorHall&&(w.role!=='Mayor'||nightHours()||w.hp<=0||w.ferryOrder||w.boatTrip||w.carry||activeHostiles(w.realm)||!S.buildings.some(b=>b.id===w.insideMayorHall&&b.realm===w.realm&&complete(b)&&!b.fire)))leaveMayorOffice(w);if(w.herd&&(w.role!=='Herder'||nightHours()||w.hp<=0||w.clearOrder||w.ferryOrder||w.boatTrip||assignedWorkplace(w)?.id!==w.herd.pen))cancelHerd(w);if((w.insideMineId||w.mineEntry)&&(nightHours()||w.role!=='Miner'||w.manualOrder||w.clearOrder||w.ferryOrder||!assignedWorkplace(w)||assignedWorkplace(w).id!==(w.insideMineId||w.mineEntry?.id)))leaveMine(w);if(w.hp<=0){w.hp=100;Object.assign(w,townLocal(0,2.6));setRole(w,'Idle');log(`${w.name} recovered at camp after being injured.`);return}if(w.boatTrip){if(w.ferryOrder)ferryTick(w,dt);else boatStep(w,dt);return}if(!w.insideMineId&&!w.mineEntry&&!w.insideMayorHall&&!w.herd&&w.sleepState!=='indoors'&&!w.station&&!recoverWalker(w)){w.waitReason='Blocked terrain · awaiting safe access';return}let defenceAlert=w.role==='Guard'?activeHostiles(w.realm):archerAlert(w);const archeryDuty=archerDuty(w);if(archeryDuty==='rest'||archeryDuty==='off')archerStandDown(w);if(defenceAlert&&w.sleepState){let home=bedroom(w);if(w.sleepState==='indoors'&&home){let p=buildingEntrance(home,.8);if(walkable(p.x,p.z)){w.x=p.x;w.z=p.z}}delete w.sleepState;delete w.sleepHome;delete w.sleepSince;delete w.sleepFallback;delete w.sleepJourney;delete w.sleepRouteStatus;clearWorkerRoute(w);w.waitReason='Emergency defence · responding';uiDirty=true}if(!defenceAlert&&sleepTick(w,dt)){if(w.role==='Guard')guardStandDown(w);if(w.huntOrder?.stage==='swing'){w.huntOrder.stage='travel';delete w.attackAt;delete w.attackAngle}return}if(w.ferryOrder&&ferryTick(w,dt))return;if(w.huntOrder&&huntTick(w,dt))return;if(archeryDuty==='off'&&!w.carry){idleWander(w,dt,'Off duty · night watch resumes at 21:00',bedroom(w));return}if(!defenceAlert&&guardDuty(w)==='off'&&!w.carry){guardStandDown(w);idleWander(w,dt,'Off duty · night watch resumes at 21:00',bedroom(w));return}if(!defenceAlert&&netherLootWorkerTick(w,dt))return;if(!defenceAlert&&mayorRestTick(w,dt))return;foodReliefTick(w);backupProfessionTick(w);if(!defenceAlert&&storageTradeWorker(w,dt))return;if(storagePause(w,dt))return;if(w.clearOrder&&!defenceAlert){villageClearTick(w,dt);return}if(isChild(w)){idleWander(w,dt*.85,'Playing near home',bedroom(w));return}if(w.role==='Mayor'&&w.phase!=='return'){let hall=globalCivic(),usable=hall&&complete(hall)&&!hall.fire&&!activeHostiles(w.realm);if(w.insideMayorHall&&usable){w.waitReason='Inside '+civicName(hall)+' · managing village';return}let p=usable?buildingEntrance(hall,.9):townLocal(0,2.6);w.waitReason=usable?'Walking to '+civicName(hall):'Managing village at camp';if(walk(w,p,dt)&&usable&&dist2(w,p)<.4){w.angle=Math.atan2(hall.x-w.x,hall.z-w.z);w.insideMayorHall=hall.id;w.waitReason='Inside '+civicName(hall)+' · managing village';clearWorkerRoute(w);uiDirty=true}return}if((w.role==='Idle'||w.role==='Scout')&&w.phase!=='return'){idleWander(w,dt,w.role==='Scout'?'Awaiting a scout expedition':'Available');return}
  if(transportWorkTick(w,dt))return;
 if(workingBuilder(w)&&w.phase!=='return'){if(!ruinBuilderTick(w,dt))builderTick(w,dt);return}
 if(w.role==='Miner'&&!w.manualOrder&&!w.carry&&w.phase!=='return'){
@@ -5111,6 +5173,7 @@ window.assign=(id,role)=>{
  const handoff=inInspector&&first&&guidingFirstJob(id);
  const builderHandoff=inInspector&&role==='Builder'&&touchGame()&&selected?.kind==='worker'&&selected.id===id&&selected.guidedBuilder===true&&onboardingActive();
  if(!assignPrimaryRole(w,role))return;
+ clearWorkplaceOrder(w,'main');
  w.playerProfession=role!=='Idle';if(role==='Farmer'&&S.progression)S.progression.onboardingFarmerTaught=true;
  chapterIndex();
  const next=(builderHandoff||handoff&&S.progression.goals.profession)&&window.gameHUD;
@@ -5414,7 +5477,7 @@ function workerInspectorMarkup(w,child,suggestion){
  if(workerSheet==='profession'&&!child){
   const current=displayedRole(w),footer='<div class="building-actions worker-footer profession-footer"><button onclick="gameHUD.open(\'people\')">Villagers</button><button onclick="inspectWorker('+w.id+')">Details</button><button class="gold" onclick="gameHUD.dismiss()">Done</button></div>';
   const description='<p class="worker-identity-note" data-inspector-part="identity">Currently '+escapeText(professionLabel(current).toLowerCase())+(site?' · '+escapeText(specs[site.type].name):'')+'</p>';
-  return '<div class="building-details worker-inspector">'+description+professionPicker(w,suggestion)+backupControls(w)+'</div>'+footer
+  return '<div class="building-details worker-inspector">'+description+queuedWorkplaceMarkup(w)+professionPicker(w,suggestion)+backupControls(w)+'</div>'+footer
  }
  let why=t.blocked?(/no available/i.test(t.status)?'No eligible supplies in range. Try another profession, or wait for resources to regrow.':/storage route/i.test(t.status)?'Connect a path or bridge to a storage entrance. The villager keeps the load.':/no reachable storage/i.test(t.status)?'Build a reachable depot or connect the work area to existing storage.':/storage/i.test(t.status)?'Check storage space and access.':'The villager is retrying access. Check nearby terrain.'):'';
  const watchLabel=defenderShiftLabel(w);let activity='<section class="compact-activity '+(t.blocked?'activity-warning':'')+'" data-inspector-part="activity"><small>CURRENT ACTIVITY</small><b>'+escapeText(t.status)+'</b>'+(watchLabel?'<p>'+escapeText(watchLabel)+'</p>':'')+(why?'<p>'+escapeText(why)+'</p>':'')+timberWaitMarkup(w)+'<details data-inspector-section="task-details"><summary>Task details</summary><div class="task-grid"><span>Target</span><span>'+escapeText(t.name)+'</span><span>Carrying</span><span>'+escapeText(t.cargo)+'</span><span>Drop-off</span><span>'+escapeText(t.drop)+'</span></div></details></section>';
@@ -5423,7 +5486,7 @@ function workerInspectorMarkup(w,child,suggestion){
  const roleAssigned=!unassignedAdult(w),scoutControl=child?'':scoutInspectorControls(w);
  const jobs=child?'<p class="muted" data-inspector-part="profession">Professions unlock in adulthood.</p>':'<div class="worker-overview-jobs" data-inspector-part="'+(roleAssigned?'profession':'assign-role')+'"><button type="button" onclick="openWorkerProfession('+w.id+')"><span>'+escapeText(professionLabel(displayedRole(w)))+'</span><b>'+(displayedRole(w)==='Mayor'?'View role ›':roleAssigned?'Change role ›':'Assign role ›')+'</b></button></div>';
 
- return '<div class="building-details worker-inspector">'+identity+advise+jobs+backupControls(w)+scoutControl+(site?'<p class="resident-workplace" data-inspector-part="workplace">Workplace: '+escapeText(specs[site.type].name)+' #'+site.id+'</p>':'')+activity+extras+'</div>'+footer
+ return '<div class="building-details worker-inspector">'+identity+advise+jobs+queuedWorkplaceMarkup(w)+backupControls(w)+scoutControl+(site?'<p class="resident-workplace" data-inspector-part="workplace">Workplace: '+escapeText(specs[site.type].name)+' #'+site.id+'</p>':'')+activity+extras+'</div>'+footer
 }
 let inspectorPointerDown=false,inspectorCompact=false;
 function inspectorResetScroll(){let panel=$('right'),el=$('selection');if(panel)panel.scrollTop=0;if(el){el.scrollTop=0;let body=el.querySelector('.worker-inspector');if(body)body.scrollTop=0}}
@@ -11061,6 +11124,7 @@ function backupControls(w){
 window.setBackupRole=(id,role)=>{
  const w=workers().find(w=>w.id===id);
  if(!w||w.regionalDuty||!backupAllowed(w)||role&&!backupOptions(w).includes(role)){renderSelection(true);return}
+ clearWorkplaceOrder(w,'backup');
  w.primaryRole??=displayedRole(w);if(w.backupRole!==(role||null))delete w.backupSiteId;w.backupRole=role||null;w.backupManual=true;releaseFoodRelief(w);delete w.backupBlockedSince;delete w.backupReadySince;saveGame(true);renderUI();renderSelection(true);
 };
 window.setBackupPermission=(id,allowed)=>{let w=S.workers.find(w=>w.id===id);if(w&&!primaryGuard(w)){w.mayorBackup=!!allowed;if(!allowed)releaseFoodRelief(w);if(allowed)delete w.backupManual;saveGame(true);renderUI()}};

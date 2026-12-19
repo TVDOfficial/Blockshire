@@ -65,11 +65,11 @@ for(const touch of [false,true])test((touch?'Touch':'Desktop')+' exact workplace
  const submit=mode=>act(current.getByRole('button',{name:'Assign '+mode,exact:true}));
  await open();
  await current.getByRole('heading',{name:'Assign worker to Market',exact:true}).waitFor();
- await select.locator('option[value="'+data.delivery+'"]:disabled').waitFor({state:'attached'});
- await select.locator('option[value="'+data.away+'"]:disabled').waitFor({state:'attached'});
+ assert.match(await select.locator('option[value="'+data.delivery+'"]:enabled').textContent(),/Can queue: finishing a delivery/);
+ assert.match(await select.locator('option[value="'+data.away+'"]:enabled').textContent(),/Can queue: away on a trip/);
  await choose(data.mainMarket);await submit('main');
  await p.locator('#selection').getByText('Mateo',{exact:true}).waitFor();
- await open();assert.equal(await current.getByRole('button',{name:'Assign main',exact:true}).isDisabled(),true);
+ await open();assert.equal(await current.getByRole('button',{name:'Assign main',exact:true}).isEnabled(),true);assert.match(await current.innerText(),/slots are occupied here/);
  await act(current.getByRole('button',{name:'Backup profession',exact:true}));
  await choose(data.backupMarket);await submit('backup');
  await p.locator('#selection').getByText(/Backup: Bea \(standby\)/).waitFor();
@@ -138,7 +138,7 @@ for(const touch of [false,true])test((touch?'Touch':'Desktop')+' assigns Archer,
  const backup=()=>act(dialog.getByRole('button',{name:'Backup profession',exact:true}));
  await assign();await dialog.getByRole('heading',{name:'Assign worker to Archer Tower',exact:false}).waitFor();
  await choose(620);
- await assign();assert.equal(await dialog.getByRole('button',{name:'Assign main',exact:true}).isDisabled(),true);
+ await assign();assert.equal(await dialog.getByRole('button',{name:'Assign main',exact:true}).isEnabled(),true);assert.match(await dialog.innerText(),/slots are occupied here/);
  await backup();await choose(621,'backup');
  await selection.getByText(/Backup: Tester 621 \(standby\)/).waitFor();
  await byId(922);await assign();await choose(622);
@@ -186,22 +186,81 @@ for(const touch of [false,true])test((touch?'Touch':'Desktop')+' lists idle adul
  const submit=async(id,kind)=>{await worker.selectOption(String(id));await act(dialog.getByRole('button',{name:'Assign '+kind,exact:true}));};
  await open();
  await dialog.getByRole('heading',{name:'Assign worker to Sawmill',exact:true}).waitFor();
- assert.deepEqual(await ids(),[604,605,601,606]);
- assert.equal(await worker.locator('option[value="602"]').isDisabled(),true);
- assert.match(await worker.locator('option[value="602"]').textContent(),/Away on a trip/);
+ assert.deepEqual(await ids(),[602,604,605,601,606]);
+ assert.equal(await worker.locator('option[value="602"]').isEnabled(),true);
+ assert.match(await worker.locator('option[value="602"]').textContent(),/away on a trip/);
  assert.equal(await worker.locator('option[value="603"]').isDisabled(),true);
  assert.match(await worker.locator('option[value="603"]').textContent(),/Child.*not old enough/);
  await submit(604,'main');
  await open();await act(dialog.getByRole('button',{name:'Backup profession',exact:true}));
- assert.equal((await ids())[0],605);
+ assert.equal((await ids())[0],601);
  await submit(601,'backup');
  await p.evaluate(()=>selectBuilding(972));await open();
  await dialog.getByRole('heading',{name:/^Assign worker to Fishing dock$/i}).waitFor();
- assert.equal((await ids())[0],605);
+ assert.equal((await ids())[0],602);
  await submit(605,'main');
  await open();await act(dialog.getByRole('button',{name:'Backup profession',exact:true}));
  await submit(606,'backup');
  const result=await p.evaluate(()=>S.workers.map(w=>[w.id,w.primaryRole||w.role,w.workplaceId??null,w.backupRole??null,w.backupSiteId??null]));
  assert.deepEqual(result,[[601,'Woodcutter',null,'Sawyer',971],[602,'Idle',null,null,null],[603,'Idle',null,null,null],[604,'Sawyer',971,null,null],[605,'Fisher',972,null,null],[606,'Forager',null,'Fisher',972]]);
+ assert.deepEqual(errors,[]);
+});
+
+
+for(const touch of [false,true])test((touch?'Touch':'Desktop')+' queues an exact workplace choice without interrupting cargo, sleep or travel',{timeout:100000},async t=>{
+ const {p,errors}=await launch(t,touch),act=l=>touch?l.tap():l.click();
+ await p.evaluate(()=>{
+  speed=0;closeModal();S.time=12;S.events=[];S.progression.tutorialDismissed=true;
+  const site=(id,x)=>({id,type:'market',x,z:-4,realm:R(),level:1,progress:1,hp:100,rotation:0});
+  S.buildings.push(site(980,6),site(981,-6));navRevision++;
+  const worker=(id,name,role,extra={})=>Object.assign(newWorker(id),{id,name,...townLocal(0,2.6),realm:R(),hp:100,role,primaryRole:role,phase:'seek'},extra);
+  S.workers=[
+   worker(720,'Delivery worker','Forager',{primaryRole:'Woodcutter',phase:'return',carry:{wood:7},backupRole:'Forager',backupActive:true}),
+   worker(721,'Resting worker','Forager',{sleepState:'indoors'}),
+   worker(722,'No main role','Idle',{backupRole:'Woodcutter'}),
+   worker(723,'Regional traveller','Woodcutter',{regionalDuty:'scout'}),
+   worker(724,'Young helper','Idle',{ageStage:'child'}),
+  ];
+  selectBuilding(981);
+ });
+ const dialog=p.locator('#dialog'),workers=dialog.getByLabel('Choose villager'),inspector=p.locator('#selection');
+ const open=()=>act(inspector.getByRole('button',{name:'Assign worker',exact:true}));
+ const options=()=>workers.locator('option:enabled').evaluateAll(list=>list.filter(o=>o.value).map(o=>[Number(o.value),o.text]));
+ const choose=async(id,kind)=>{await workers.selectOption(String(id));await act(dialog.getByRole('button',{name:'Assign '+kind,exact:true}));};
+ await open();
+ assert.equal((await options())[0][0],722);
+ assert.match(await workers.locator('option[value="720"]').textContent(),/Delivery worker · Woodcutter · Can queue: finishing a delivery/);
+ await choose(720,'main');
+ await inspector.getByText(/Delivery worker · Queued main/).waitFor();
+ await open();
+ assert.match(await workers.locator('option[value="720"]').textContent(),/Queued: Market Seller at #981/);
+ await act(dialog.getByRole('button',{name:'Backup profession',exact:true}));
+ assert.deepEqual((await options()).map(x=>x[0]),[721,723,720,722]);
+ assert.match((await options())[0][1],/Resting worker · No backup · Can queue: resting/);
+ assert.match(await workers.locator('option[value="722"]').textContent(),/No main role · Woodcutter/);
+ assert.equal(await workers.locator('option[value="724"]').isDisabled(),true);
+ await choose(721,'backup');
+ await open();await act(dialog.getByRole('button',{name:'Backup profession',exact:true}));
+ await choose(723,'backup');
+ const queue=await p.evaluate(()=>{
+  const [a,b,,d]=S.workers;S.elapsed+=.1;
+  const pending=[a,b,d].map(w=>w.workplaceOrders);
+  for(const w of [a,b,d])if(workplaceOrdersTick(w))throw Error('Unsafe early assignment');
+  const saved=JSON.parse(localStorage.getItem('blockshire-save-v2')).workers.filter(w=>[720,721,723].includes(w.id)).map(w=>w.workplaceOrders);
+  return {pending,saved,cargo:a.carry,sleep:b.sleepState,travel:d.regionalDuty}
+ });
+ assert.deepEqual(queue.saved,queue.pending);assert.deepEqual(queue.cargo,{wood:7});assert.equal(queue.sleep,'indoors');assert.equal(queue.travel,'scout');
+ await p.evaluate(()=>inspectWorker(723));
+ await act(inspector.getByRole('button',{name:'Cancel queued backup'}));
+ const applied=await p.evaluate(()=>{
+  const [a,b,,d]=S.workers;
+  const wood=S.r.wood;depositCargo(a,null);a.phase='seek';sleepTick(b,.05);
+  const hold=Object.assign(newWorker(729),{id:729,realm:R(),role:'Market Seller',primaryRole:'Market Seller',workplaceId:981});
+  S.workers.push(hold);S.elapsed+=.1;workerTick(a,.05);workerTick(b,.05);
+  const waited=a.workplaceOrders?.main?.site===981&&a.primaryRole==='Woodcutter';
+  S.workers.pop();S.elapsed+=.1;workerTick(a,.05);
+  return {waited,delivered:S.r.wood-wood,roles:[a.primaryRole,a.workplaceId,b.primaryRole,b.backupRole,b.backupSiteId],pending:[a,b,d].map(w=>w.workplaceOrders??null),travel:d.regionalDuty}
+ });
+ assert.deepEqual(applied,{waited:true,delivered:7,roles:['Market Seller',981,'Forager','Market Seller',981],pending:[null,null,null],travel:'scout'});
  assert.deepEqual(errors,[]);
 });
