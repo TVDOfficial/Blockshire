@@ -1,0 +1,48 @@
+body[data-account-pending]> :not(#accountGate){visibility:hidden!important}
+#accountGate[hidden],#accountGate [hidden]{display:none!important}
+#accountGate{position:fixed;z-index:10010;inset:0;display:grid;place-items:center;overflow:auto;isolation:isolate;padding:max(22px,env(safe-area-inset-top)) max(18px,env(safe-area-inset-right)) max(22px,env(safe-area-inset-bottom)) max(18px,env(safe-area-inset-left));background:radial-gradient(ellipse at 50% 13%,#536747,#243f34 48%,#121e1d 86%);color:#f5f1e2}
+#accountGate::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;opacity:.32;background:repeating-linear-gradient(45deg,transparent 0 35px,#acbf9c33 36px,transparent 37px),repeating-linear-gradient(-45deg,transparent 0 35px,#acbf9c33 36px,transparent 37px);mask-image:linear-gradient(transparent 16%,#000 100%)}
+.account-gate-card{width:min(100%,28rem);padding:clamp(20px,6vw,40px);text-align:center;background:linear-gradient(146deg,#1b2e28f5,#182822f9);border:1px solid #a9bc9363;border-radius:20px;box-shadow:0 26px 74px #071512ad,inset 0 1px #d9e2b92c}
+.account-gate-card img{display:block;width:clamp(64px,18vw,96px);height:auto;aspect-ratio:1;margin:0 auto 13px;filter:drop-shadow(0 8px 12px #0006)}
+.account-gate-eyebrow{margin:0 0 7px;color:#e7d293;font-size:11px;letter-spacing:.19em;text-transform:uppercase;font-weight:750}
+#accountGateTitle{margin:0;color:#fff7e4;font-size:clamp(27px,7vw,52px);line-height:1.07;letter-spacing:-.04em;overflow-wrap:anywhere}
+#accountGateLead{margin:10px auto 0;font-size:clamp(15px,3.7vw,19px);color:#e7ebdf;max-width:29ch;line-height:1.42}
+#accountGateStatus{margin:23px auto 14px;color:#d2ddd0;font-size:14px;line-height:1.44;max-width:33ch}
+.account-gate-actions{display:grid;gap:8px;max-width:18rem;margin:auto}
+#accountGate button{display:flex;align-items:center;justify-content:center;gap:10px;min-height:46px;padding:9px 13px;color:#f7f3e5;border:1px solid #9db5976a;background:#2e4439;font-size:14px;font-weight:700}
+#accountGate button:hover{background:#3c5648}
+#accountGate button:focus-visible{outline:3px solid #f5ca72;outline-offset:4px}
+#accountGate #accountGateGoogle{background:#fff;color:#1f1f1f;border-color:#e7e7e7}
+#accountGate #accountGateGoogle:hover{background:#f0f3ff}
+#accountGateGoogle svg{width:20px;height:20px;flex:none}
+.account-gate-note{margin:21px 0 0;font-size:12px;color:#c7d2c6;line-height:1.4}
+
+/* A compact Settings screen; shares the game's modal, safe area and focus handling. */
+.account-settings{display:grid;gap:10px;min-width:0}
+.account-card{min-width:0;padding:13px 15px;background:#152a228f;border:1px solid #a9bc9345;border-radius:11px}
+.account-card h2{margin:0 0 6px;font-size:.94rem;color:#e8ecd9}
+#dialog .account-card p{margin:5px 0 0;line-height:1.43;overflow-wrap:anywhere}
+.account-profile-name,.account-profile-email{display:block;overflow-wrap:anywhere}
+.account-profile-name{font-size:1.08rem;color:#f3f2e2}
+.account-profile-email{font-size:.85rem}
+#dialog .account-card .account-sync-state{display:flex;align-items:flex-start;gap:7px;margin:0;font-weight:700;color:#dbe2d2}
+.account-sync-state::before{content:"";flex:none;width:8px;height:8px;margin-top:.48em;border-radius:50%;background:currentColor}
+.account-sync-state[data-sync-state=ready]{color:#c7e5a5}
+.account-sync-state[data-sync-state=attention]{color:#f4cc98}
+.account-status-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px 12px;margin:9px 0}
+.account-status-grid:has(>[hidden]){grid-template-columns:1fr}
+.account-status-grid dt{color:#b2c5b4;font-size:.78rem}
+.account-status-grid dd{margin:2px 0 0;color:#e7ecd9;overflow-wrap:anywhere}
+.account-actions{display:flex;flex-wrap:wrap;gap:8px}
+.account-actions:not(:empty){margin-top:10px}
+#dialog .account-card button{min-height:42px;padding:7px 12px;white-space:normal;margin:0}
+#dialog .account-session button{margin-top:10px}
+.phone-shell .account-card{padding:11px 12px}
+.phone-shell #dialog .account-card button{min-height:44px}
+@media(max-width:420px){
+ .account-actions{display:grid;grid-template-columns:1fr}
+ .account-session button{width:100%}
+}
+
+.account-privacy-link{display:inline-block;margin-top:8px;padding:5px 7px;color:#f2d795;font-size:13px;text-underline-offset:3px}
+.account-privacy-link:focus-visible{outline:2px solid #f2d795;outline-offset:2px}

@@ -1,37 +1,31 @@
 # Blockshire account and cloud-save handoff
 
-Updated: 2026-12-19. Status: **private preview verified; not enabled on production.**
+Updated: 2026-12-19. **Blockshire 0.41.5 account features are live** at [blockshire.vercel.app](https://blockshire.vercel.app/).
 
-## Scope and coordination
+## Scope and releases
 
-- This lane owns Google sign-in, startup session restoration, Settings → Account, automatic Neon saves, fresh accounts, and single-device takeover. Gameplay is tracked separately in [GAMEPLAY-BACKLOG.md](./GAMEPLAY-BACKLOG.md); do not include gameplay, tutorial, art, or balance changes in the account release.
-- Public main was `8389e4ff5379c78bc5d3e3d9a93e2fe2334ea21d` when this handoff was written. The account preview was composed against gameplay baseline `392615119d1b58e09771ac3f64cb93ec8bcb8307` (0.40.35). Recheck main just before integrating; do not overwrite changes made by the gameplay owner.
-- Private preview branch: `blockshire-cloud-preview`. Current tested deployment: **0.41.4**, commit `94abd235169c9ef33f3e995353925373219a10ae`. This is not the production branch.
-- Account implementation commits, in order: `e3a0a11`, `051c608`, `61cd630`, `bf5a75e`. Use an isolated release branch from the newest main and carry forward these account-related changes, not the preview merge commit. Resolve overlapping `game.js` and `index.html` hunks without replacing either file wholesale. Re-test after every integration. Do not force push.
+- Account lane: Google sign-in, startup session restoration, Settings → Account, automatic Neon saves, new accounts, device switching, and the [public privacy policy](https://blockshire.vercel.app/privacy). Gameplay is owned separately; see [GAMEPLAY-BACKLOG.md](./GAMEPLAY-BACKLOG.md).
+- Account runtime release: `ae251ab35024fc1effe39fe11f8013a5dc97b882`. Vercel production deployment: `dpl_9eE8LcQ1HzLNwXuJsn25FCPMLAN9`. Deployment was Ready and the canonical site served version 0.41.5. It contains the exact runtime tree shipped to protected preview at `561cd38c63931448b64071792f6b21e8077f6058`.
+- Prior known-good public build, with the privacy page but without the account gate: `de2bae38719cfccad2ad8a433b3c2f2c8ae0b95c` / `dpl_6MChgGYMbvMvuthv7oT9owzJsrQ8`. If the release must be rolled back, retain the production Neon data and credentials. Do not roll back shared Git history or overwrite gameplay.
+- Preview remains on the `blockshire-cloud-preview` branch with its own database, credentials, and protected deployment. Do not share secrets or copy live accounts/worlds into staging.
 
-## Implemented
+## Account behavior
 
-- Google-only splash for signed-out visitors; a valid session resumes at startup without asking again. A temporary sync issue is not treated as a sign-out. Account settings show Google profile, last confirmed sync, current device status, and sign-out.
-- New account worlds start fresh. Legacy browser saves are neither imported into an account nor deleted. Routine saving has no manual upload step.
-- Saves capture meaningful progress, coalesce rapid updates, and are server-scoped to the signed-in user. The active device holds a lease; a competing tab/device must choose **Switch to this device** or **Cancel**. On takeover the old session pauses, and stale saves cannot overwrite the confirmed revision.
-- Changes are confined to account startup/save integration, Account UI, the auth/save APIs and schema, the public build boundary, and account test files. The schema and credentials are not bundled into public assets.
+- Valid Google sessions resume automatically. Settings → Account shows the signed-in profile, last confirmed sync, device status and sign-out.
+- New accounts start fresh. Existing local browser saves are not imported, deleted or overwritten. Automatically saved worlds are scoped to the signed-in account.
+- A second device must explicitly choose **Switch to this device**. The previous device stops saving, and stale changes cannot overwrite the confirmed revision. Switching resumes the last synced world, not work the other device has not uploaded.
+- Designed for desktop and mobile web. A future native mobile client needs its own supported Google OAuth setup and native device QA; it can use the same account/save backend.
 
-## Verification performed
+## Verified
 
-- Exact preview: 9 Chromium account tests and 7 disposable Postgres/Neon SDK/backend tests passed; public build passed. Coverage includes account isolation, changed-only saves, lease fencing, stale writes, sign-out, and the provider callback allowlist.
-- Real hosted test (isolated preview, not production): completed Google sign-in, started a fresh Day 1 village, assigned the first villager a profession, and confirmed cloud sync in Settings. A second session showed the device-lock warning. Cancel left the first session active. Explicit takeover restored the changed world and paused the old session. Reload at 390×844 retained the session and the saved world, and sign-out returned to the Google splash.
-- The hosted takeover test used a separate browser tab and mobile-sized viewport. It was not a physical phone or independent browser-profile test. Automated desktop/mobile coverage uses separate browser contexts.
-- Production remains on the existing local-save game; the private preview and this documentation-only commit do not activate accounts.
+- The exact release candidate passed 17 automated account checks (10 Chromium tests and seven database/backend tests), plus the public build. Desktop and phone-size automated tests use separate browser contexts.
+- Protected hosted preview exercised real Google sign-in, fresh village creation, changed-world autosaving, restoration, the cancel/switch choice, stopping the previous device, startup session resume at phone size, and sign-out. The exact 0.41.5 protected tree was retested with real Google sign-in, the saved village restored, Account showed Synced, and sign-out returned to Google entry.
+- Production Google audience is In production. The canonical public app started OAuth with Blockshire’s production client and the exact managed Neon callback. Only `openid`, `email` and `profile` were requested.
+- The production database role was verified non-admin, with no raw table access. A disposable, rolled-back production database test covered a first save, saved revision readback, rejecting a competing claim, accepting an explicit device switch, and fencing out the old device. Production data was not seeded from preview.
+- The public app served 0.41.5, a reachable privacy policy and a signed-out, non-cacheable session response. Anonymous save requests and cross-origin writes were refused. Database scripts and private server sources were not publicly served.
 
-## Production release gates
+## Remaining verification
 
-- [x] Create the dedicated Blockshire Google Cloud project and production web OAuth client; configure the exact production origin and managed Neon callback. Do not reuse Brikk credentials.
-- [x] Verify real Google sign-in, a fresh world, a confirmed live Neon save, startup restoration, cancel/takeover, old-device pause, and sign-out in the isolated hosted preview.
-- [ ] Complete administrator access to the isolated Neon production service, configure the dedicated Google client, and verify the required public consent/privacy links and publishing status. The Neon administration browser currently requires the account owner’s passkey.
-- [ ] Verify the production save branch contains no preview or player data; apply the reviewed additive schema and least-privilege app role only after release checks. Set production-only Vercel values using its secret store. Never copy credentials, auth cookies, callback tokens, or player records into this file or Git.
-- [ ] Rebase the account-only release on the latest main without the gameplay owner's pending changes being lost. Re-run the account/DB suites and verify the public output. Confirm the production candidate and rollback target before switching the canonical alias.
-- [ ] Smoke-test Google’s production callback, fresh-account creation, save/readback, two-session takeover and recovery. Confirm version and deployment at the canonical site before reporting it live; roll back if auth or save checks fail.
-
-## Account change log
-
-- 2026-12-19: Fixed the hosted sign-in redirect so only the configured Neon OAuth initialization path (or the allowed Google OAuth path) can be followed. Deployed the change to protected preview only and verified real sign-in and sync. Dedicated production OAuth client created; production data and app behavior are unchanged.
+- Real Google consent through to a fresh authenticated save on the public site is not yet independently exercised with a designated production QA Google account. The owner’s test authorization was for private preview only.
+- Phone-size browser coverage is not a substitute for a real handset-to-PC test. Use an authorized disposable QA account rather than a real player’s existing local village.
+- Google brand verification is separate from enabling the sign-in client; no verification claim is made. Never log or commit OAuth secrets, connection strings, browser cookies or callback tokens.
