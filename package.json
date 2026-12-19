@@ -1,0 +1,18 @@
+{
+  "name": "blockshire",
+  "private": true,
+  "engines": {
+    "node": "22.x"
+  },
+  "scripts": {
+    "test:cloud": "node --test tests/cloud-*.test.cjs"
+  },
+  "dependencies": {
+    "@neon/auth": "0.9.0",
+    "@neondatabase/serverless": "1.2.2"
+  },
+  "devDependencies": {
+    "@electric-sql/pglite": "0.4.3",
+    "pg": "8.23.1"
+  }
+}
