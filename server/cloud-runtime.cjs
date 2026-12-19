@@ -54,7 +54,7 @@ async function initialize(){
   }
   return new Response(upstream.body,{status:upstream.status,headers:responseHeaders});
  }
- return {origin,auth,store};
+ return {origin,auth,store,authBase:base};
 }
 function cloudEndpoint(route){
  return async(req,res)=>{

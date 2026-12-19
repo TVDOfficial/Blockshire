@@ -92,7 +92,21 @@ function sendChange(res,r,cookies) {
  if(r.error)return response(res,409,r,cookies);
  return response(res,r.released?204:200,r,cookies);
 }
-function createCloudHandler(route,{origin,auth,store,enabled=true}) {
+// Neon may hand the browser a branch-scoped social init URL before Google.
+function configuredSocialRedirect(raw,authBase){
+ let url,base;
+ try{url=new URL(raw)}catch{return null}
+ if(url.protocol!=='https:'||url.username||url.password||url.hash)return null;
+ if(url.origin==='https://accounts.google.com'&&['/o/oauth2/v2/auth','/o/oauth2/auth','/oauth/v2/auth'].includes(url.pathname))
+  return {url:url.href};
+ try{base=new URL(authBase)}catch{return null}
+ const initPath=base.pathname.replace(/\/+$/,'')+'/sign-in/social/init';
+ if(base.protocol!=='https:'||base.username||base.password||base.search||base.hash||url.origin!==base.origin||url.pathname!==initPath)return null;
+ const query=[...url.searchParams],token=query[0]?.[1];
+ if(query.length!==1||query[0][0]!=='token'||!text(token,1,8192)||/[\x00-\x20\x7f]/.test(token))return null;
+ return {url:url.href,providerOrigin:base.origin,providerPath:initPath};
+}
+function createCloudHandler(route,{origin,auth,store,authBase,enabled=true}) {
  return async (req,res)=>{
   let cookies={};
   try {
@@ -117,9 +131,9 @@ function createCloudHandler(route,{origin,auth,store,enabled=true}) {
     if(!g.ok)return response(res,g.status===429?429:503,{error:'auth_unavailable'},cookies);
     if(body.action==='sign-out')return response(res,200,{user:null},cookies);
     let next;
-    try{next=new URL((await g.json()).url)}catch{return response(res,503,{error:'auth_unavailable'},cookies)}
-    if(next.origin!=='https://accounts.google.com')return response(res,503,{error:'auth_unavailable'},cookies);
-    return response(res,200,{url:next.href},cookies);
+    try{next=configuredSocialRedirect((await g.json()).url,authBase)}catch(_){}
+    if(!next)return response(res,503,{error:'auth_unavailable'},cookies);
+    return response(res,200,next,cookies);
    }
    // Do not ask upstream at all if there is no session cookie. Authentication
    // (including state ownership) is derived exclusively from Neon.

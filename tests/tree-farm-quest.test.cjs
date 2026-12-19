@@ -65,13 +65,17 @@ for(const mobile of [false,true])test('Zero wood recovery and genuine Tree Farm 
  const dialog=p.locator('#dialog');
  await dialog.getByText('No wood required.',{exact:false}).waitFor();
  await dialog.getByText(/Still needed: 2 stone/).waitFor();
- assert.equal(await dialog.getByRole('button',{name:'Open Tree Farm blueprint'}).count(),0);
+ assert.equal(await dialog.getByRole('button',{name:'Show Tree Farm in Build'}).count(),0);
  assert(await dialog.getByRole('button',{name:'Choose a Miner'}).isVisible());
  await p.evaluate(()=>{S.r.stone=12;S.r.gold=5;window.openVillagePractice('treefarm')});
  await dialog.getByText(/Still needed: 1 gold/).waitFor();
  assert(await dialog.getByRole('button',{name:'Check trade'}).isVisible());
  await p.evaluate(()=>{S.r.gold=8;renderUI();window.openVillagePractice('treefarm')});
- await act(dialog.getByRole('button',{name:'Open Tree Farm blueprint',exact:true}));
+ await act(dialog.getByRole('button',{name:'Show Tree Farm in Build',exact:true}));
+ assert.equal(await p.evaluate(()=>mode),null);
+ await act(p.locator('#mobileNav [data-mobile-tab="build"]'));
+ await act(p.locator('#tabs').getByRole('button',{name:'Production',exact:true}));
+ await act(p.locator("#tiles [onclick=\"choose('treefarm')\"]"));
  assert.equal(await p.evaluate(()=>mode),'treefarm');
  const site=await p.evaluate(()=>{
   const w=S.workers[0];const by=[];for(let z=-5;z<=5;z++)for(let x=-5;x<=5;x++)if(!canBuild('treefarm',x,z)&&offlinePath(w,{x,z:z-3}))by.push({x,z});

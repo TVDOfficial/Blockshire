@@ -48,9 +48,15 @@ async function villageFixture(p,existing=0){
  },existing)
 }
 async function proclaim(p,mobile){
+ const act=l=>mobile?l.tap():l.click();
  await p.evaluate(()=>window.openStoryQuest('village'));
- const b=p.locator('#dialog').getByRole('button',{name:'Proclaim Village',exact:true});
- if(mobile)await b.tap();else await b.click()
+ await act(p.locator('#dialog').getByRole('button',{name:'Show me where',exact:true}));
+ assert.equal(await p.evaluate(()=>kingdomState().rank),0);
+ await act(p.getByRole('button',{name:'Build',exact:true}));
+ await act(p.locator('button.build-shortcut').filter({hasText:'Town Hall'}));
+ const proclaim=p.locator('#selection [onclick="proclaimRank()"]:visible').first();
+ await proclaim.and(p.locator('.tutorial-target')).waitFor();
+ await act(proclaim)
 }
 const action=(p)=>p.locator('#questGuide .quest-go');
 for(const mobile of [false,true])test('Normal Mine order, Builder and River handoff on '+(mobile?'touch':'desktop'),async t=>{
@@ -72,18 +78,25 @@ for(const mobile of [false,true])test('Normal Mine order, Builder and River hand
  const before=await p.evaluate(()=>({count:S.buildings.length,w:S.r.wood,s:S.r.stone,g:S.r.gold,plots:[...S.owned.Overworld]}));
  await act(p.locator('#dialog').getByRole('button',{name:'Find mine build area',exact:true}));
  assert.deepEqual(await p.evaluate(()=>({count:S.buildings.length,w:S.r.wood,s:S.r.stone,g:S.r.gold,plots:[...S.owned.Overworld]})),before);
+ assert.equal(await p.evaluate(()=>mode),null);
+ await act(p.getByRole('button',{name:'Build',exact:true}));
+ await act(p.locator('#tabs').getByRole('button',{name:'Production',exact:true}));
+ const mine=p.locator('#tiles button[onclick="choose(\'mine\')"]');
+ await mine.and(p.locator('.tutorial-target')).waitFor();
+ await act(mine);
  assert.equal(await p.evaluate(()=>mode),'mine');
- if(mobile)await p.locator('#touchBuildConfirm').tap();
- else {
-  const at=await p.evaluate(()=>{
-   const a=placementPoint('mine',hover),r=canvas.getBoundingClientRect(),xy=projectionOverlay(r.width,r.height)([a.x,ground(a.x,a.z),a.z]);
+ const recommended=await p.evaluate(()=>findVillageMineSite());
+ for(let n=0;n<recommended.rotation;n++)if(mobile)await p.locator('#placementControls [onclick="rotateBlueprint()"]:visible').first().tap();else await p.keyboard.press('r');
+ {
+  const at=await p.evaluate(a=>{
+   const r=canvas.getBoundingClientRect(),xy=projectionOverlay(r.width,r.height)([a.x,ground(a.x,a.z),a.z]);
    for(let j=-10;j<=10;j++)for(let i=-10;i<=10;i++){
     const x=Math.round(xy[0]+r.left)+i,y=Math.round(xy[1]+r.top)+j,g=rayGround(x,y),q=g&&placementPoint('mine',g);
     if(q?.x===a.x&&q.z===a.z&&document.elementFromPoint(x,y)===canvas)return {x,y}
    }
    throw Error('No screen point for the suggested mine')
-  });
-  await p.mouse.click(at.x,at.y)
+  },recommended);
+  if(mobile){await p.touchscreen.tap(at.x,at.y);await p.locator('#touchBuildConfirm').tap()}else await p.mouse.click(at.x,at.y)
  }
  const placed=await p.evaluate(()=>[S.buildings.find(b=>b.type==='mine')?.progress,S.r.wood,S.r.stone,activeQuest()?.id,storyQuests().some(q=>q.id==='riverRuin')]);
  assert.deepEqual(placed,[0,before.w-20,before.s-12,'villageMine',false]);

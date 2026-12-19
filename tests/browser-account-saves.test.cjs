@@ -17,7 +17,7 @@ async function fixture(t,initial){
    const status=()=>({generation:store.gen,expiresAt:new Date(Date.now()+180000).toISOString(),revision:store.revision,updatedAt:new Date().toISOString()});
    if(p==='/api/cloud-session'){
     if(method==='GET')return store.sessionOutage?json(res,503,{error:'auth_unavailable'}):json(res,200,{user:account?user:null});
-    if(b.action==='sign-in')return json(res,200,{url:'/oauth/fixture'});
+    if(b.action==='sign-in')return json(res,200,store.loginTarget||{url:'/oauth/fixture'});
     if(b.action==='sign-out')return json(res,200,{user:null},{'Set-Cookie':'mockAccount=; Path=/; Max-Age=0; HttpOnly'});
    }
    if(!account)return json(res,401,{error:'unauthorized'});
@@ -49,8 +49,8 @@ async function fixture(t,initial){
  let browser;
  t.after(async()=>{if(browser)await browser.close();await new Promise(ok=>{server.close(ok);server.closeAllConnections()})});
  browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH,headless:true,args:['--disable-gpu','--disable-background-networking']});
- async function start({login=true,mobile=false,guest,hosted=false}={}){
-  const ctx=await browser.newContext({viewport:mobile?{width:390,height:820}:{width:1120,height:720},hasTouch:mobile,isMobile:mobile,serviceWorkers:'block'});
+ async function start({login=true,mobile=false,guest,hosted=false,width=390}={}){
+  const ctx=await browser.newContext({viewport:mobile?{width,height:width===320?568:820}:{width:1120,height:720},hasTouch:mobile,isMobile:mobile,serviceWorkers:'block'});
   const gameOrigin=hosted?'https://blockshire.invalid':origin;
   await ctx.route('**/*',async r=>{
    const dest=new URL(r.request().url());
@@ -60,6 +60,14 @@ async function fixture(t,initial){
   });
   if(login)await ctx.addCookies([{name:'mockAccount',value:'1',url:origin,httpOnly:true,sameSite:'Lax'}]);
   await ctx.addInitScript(guest=>{
+   // These tests advance the simulation explicitly. A saved fixture can have
+   // a merchant/encounter already due, which is genuine progress, not idle churn.
+   const raf=requestAnimationFrame;
+   let pausedAtFirstFrame=false;
+   window.requestAnimationFrame=fn=>raf.call(window,t=>{
+    if(!pausedAtFirstFrame&&fn.name==='frame'){pausedAtFirstFrame=true;speed=0}
+    fn(t)
+   });
    localStorage.setItem('blockshire-audio-v1','{"music":false,"effects":false}');
    if(guest&&!localStorage.getItem('blockshire-save-v2'))localStorage.setItem('blockshire-save-v2',JSON.stringify(guest))
   },guest);
@@ -75,7 +83,7 @@ test('Existing account save wins, autosave coalesces meaningful changes, and exp
  const {store,start}=await fixture(t,saved(5,78));
  const pc=await start({login:false,guest:saved(27,777)}),p=pc.page;
  await p.getByRole('button',{name:'Continue with Google',exact:true}).click();
- await p.waitForFunction(()=>cloud.ready&&cloud.revision===1,{},{timeout:40000});
+ await p.waitForFunction(()=>typeof cloud!=='undefined'&&cloud.ready&&cloud.revision===1,{},{timeout:40000});
  await pc.ready();
  await p.reload();
  await pc.ready(); // Existing HttpOnly session skips the sign-in UI on refresh.
@@ -120,13 +128,13 @@ test('First Google sign-in opens a fresh cloud world, leaves the old browser sav
  await signIn.waitFor();
  A.equal(await p.evaluate(()=>{const before=S.elapsed;sim(.5);return S.elapsed-before}),0);
  A.equal(await p.locator('#view').isVisible(),false);
- A.equal(await p.evaluate(()=>document.activeElement.id),'accountGateGoogle');
+ await p.waitForFunction(()=>document.activeElement.id==='accountGateGoogle');
  const bounds=await signIn.boundingBox();A.ok(bounds.width>180&&bounds.height>=44&&bounds.x+bounds.width<=390);
  const old=await p.evaluate(()=>localStorage.getItem(KEY));
  const defaultWood=await p.evaluate(()=>initial().r.wood);
  A.equal(store.writes.length,0);
  await signIn.tap();
- await p.waitForFunction(()=>cloud.ready&&cloud.revision===1,{},{timeout:40000});
+ await p.waitForFunction(()=>typeof cloud!=='undefined'&&cloud.ready&&cloud.revision===1,{},{timeout:40000});
  await ready();
  A.equal(store.writes.length,1);A.equal(store.writes[0].base,0);A.equal(store.save.r.wood,defaultWood);A.equal(store.save.day,1);
  A.equal(await p.evaluate(()=>localStorage.getItem(KEY)),old);
@@ -197,4 +205,88 @@ test('A hosted URL cannot use the local offline switch to bypass sign-in',{timeo
  A.equal(await p.evaluate(()=>cloudCanPlay()),false);
  A.equal(store.writes.length,0);
  A.deepEqual(errors,[]);
+});
+
+for(const mobile of [false,true])test('Settings opens a real Account screen and sign-out preserves the synced village · '+(mobile?'320px phone':'desktop'),{timeout:65000},async t=>{
+ const {store,start}=await fixture(t,saved(9,129)),v=await start({mobile,width:320,guest:saved(40,800)}),p=v.page;
+ await v.ready();
+ await p.evaluate(()=>{speed=0;closeModal()});
+ const act=locator=>mobile?locator.tap():locator.click();
+ if(mobile){await act(p.locator('#mobileNav [data-mobile-tab=tools]'));await act(p.locator('#phoneMenuSettings'))}
+ else await act(p.locator('#quickSettings'));
+ const menu=p.getByRole('dialog',{name:'Settings',exact:true});
+ await menu.getByRole('heading',{name:'Account',exact:true}).waitFor();
+ await act(menu.getByRole('button',{name:/Manage account/}));
+ const screen=p.getByRole('dialog',{name:'Account',exact:true});
+ await screen.getByRole('heading',{name:'Google account',exact:true}).waitFor();
+ A.equal(await screen.getByText(user.name,{exact:true}).count(),1);
+ A.equal(await screen.getByText(user.email,{exact:true}).count(),1);
+ A.equal(await screen.locator('#accountDeviceStatus').textContent(),'Playing on this device');
+ A.equal(await screen.locator('#cloudSaveStatus').getAttribute('data-sync-state'),'ready');
+ A.ok(Number.isFinite(Date.parse(await screen.locator('#accountLastSync').getAttribute('datetime'))));
+ A.equal(await screen.getByRole('button',{name:/import|reset|switch to this device/i}).count(),0);
+ const geometry=await screen.evaluate(el=>{
+  const card=el.querySelector('.account-card'),r=card.getBoundingClientRect(),sign=el.querySelector('button[onclick="cloudSignOut()"]');
+  return [r.left>=0&&r.right<=innerWidth,card.scrollWidth<=card.clientWidth+1,sign.getBoundingClientRect().height]
+ });
+ A.ok(geometry[0]&&geometry[1]&&geometry[2]>=(mobile?44:42),JSON.stringify(geometry));
+ await p.evaluate(()=>{S.r.wood+=5;saveGame(true)});
+ await screen.getByText('Changes saved in this browser. Cloud sync is pending.',{exact:true}).waitFor();
+ await p.evaluate(async()=>{cloud.lastWrite=-Infinity;await cloudWrite()});
+ await screen.getByText('Synced to your account.',{exact:true}).waitFor();
+ await act(screen.getByRole('button',{name:'Back to settings',exact:true}));
+ await act(menu.getByRole('button',{name:/Manage account/}));
+ await act(screen.getByRole('button',{name:'Sign out',exact:true}));
+ await p.getByRole('button',{name:'Continue with Google',exact:true}).waitFor();
+ A.equal(store.holder,null);
+ A.equal(store.save.r.wood,134);
+ A.equal((await v.ctx.cookies()).some(c=>c.name==='mockAccount'),false);
+ A.equal(await p.evaluate(()=>JSON.parse(localStorage.getItem(KEY)).r.wood),800);
+ A.deepEqual(v.errors,[]);
+});
+
+test('Walk pack, workshop limits, actual realm journal and Golem changes cross devices without navigation churn',{timeout:90000},async t=>{
+ const {store,start}=await fixture(t,saved(6,85));
+ const pc=await start(),p=pc.page;await pc.ready();
+ const stable=await p.evaluate(async()=>{
+  speed=0;closeModal();
+  const baseline=cloudDigest(S),w=S.workers[0];
+  S.elapsed+=1.2;S.time+=.01;w.x+=.11;w.route=[{x:w.x,z:w.z+.1}];w.routeKey='only-navigation';w.waitReason='Finding a safe route';
+  const motion=cloudDigest(S)===baseline;
+  const changed=[];
+  const record=fn=>{const before=cloudDigest(S);fn();changed.push(cloudDigest(S)!==before)};
+  record(()=>S.walkBag={wood:3});
+  record(()=>{const site=S.buildings[0];site.refining={target:{planks:{mode:'amount',value:15}},orders:{},reserve:{wood:4}}});
+  record(()=>{S.progression.journal.testDurableProgress=true});
+  record(()=>{S.realmGovernment.regional||=regionalWorld();S.realmGovernment.regional.factions[0].relation=31});
+  record(()=>S.golems=[{id:906,x:5,z:6,settlementId:0,realm:'Overworld',hp:72,careAllowed:false}]);
+  record(()=>{w.reserveDefenceApproved=true});
+  saveGame(true);await cloudWrite();
+  return {motion,changed};
+ });
+ A.deepEqual(stable,{motion:true,changed:[true,true,true,true,true,true]});
+ A.equal(store.writes.length,1);A.equal(store.writes[0].body.walkBag.wood,3);
+ const phone=await start({mobile:true}),q=phone.page;
+ await q.getByRole('button',{name:'Switch to this device',exact:true}).tap();
+ await phone.ready();
+ const restored=await q.evaluate(()=>[S.walkBag.wood,S.buildings[0].refining.target.planks.value,S.progression.journal.testDurableProgress,
+  S.realmGovernment.regional.factions[0].relation,S.golems.find(g=>g.id===906)?.hp,S.workers[0].reserveDefenceApproved]);
+ A.deepEqual(restored,[3,15,true,31,72,true]);
+ A.deepEqual(pc.errors,[]);A.deepEqual(phone.errors,[]);
+});
+
+test('Hosted splash follows the configured Neon continuation into Google without leaking the init token to a new destination',{timeout:50000},async t=>{
+ const {store,start}=await fixture(t,null);
+ const providerOrigin='https://account-check.neonauth.ap-southeast-2.aws.neon.tech';
+ const providerPath='/game/auth/sign-in/social/init';
+ const google='https://accounts.google.com/o/oauth2/v2/auth?client_id=synthetic-app';
+ store.loginTarget={url:providerOrigin+providerPath+'?token=local-test-init',providerOrigin,providerPath};
+ const {page:p,ctx,errors}=await start({login:false,hosted:true});
+ const hops=[];
+ await ctx.route('https://accounts.google.com/**',r=>{hops.push(r.request().url());return r.fulfill({status:200,body:'Google authorization fixture',contentType:'text/plain'})});
+ await ctx.route(providerOrigin+'/**',r=>{hops.push(r.request().url());return r.fulfill({status:200,contentType:'text/html',body:'<meta http-equiv="refresh" content="0;url='+google+'">'})});
+ await p.getByRole('button',{name:'Continue with Google',exact:true}).click();
+ await p.waitForURL(google);
+ A.deepEqual(hops,[store.loginTarget.url,google]);
+ A.equal(store.writes.length,0);A.deepEqual(errors,[]);
 });

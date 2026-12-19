@@ -66,6 +66,41 @@ async function fixture(t){
 const leaseArgs=(action,device=A,generation)=>({method:'POST',body:{action,clientId:device,...generation&&{generation}}});
 const saveArgs=(baseRevision,save,clientId=A,generation=1,id='alice')=>({method:'PUT',id,body:{baseRevision,save,clientId,generation}});
 function checkLease(device,generation){return {headers:{'X-Blockshire-Client':device,'X-Blockshire-Generation':String(generation)}}}
+test('Neon OAuth continuation allows only the configured provider, exact init path and one token',async t=>{
+ const base='https://example-branch.neonauth.ap-southeast-2.aws.neon.tech/db/auth';
+ const init='/db/auth/sign-in/social/init';
+ let destination=base+'/sign-in/social/init?token=synthetic-token';
+ const auth=async()=>Response.json({url:destination}),store={};
+ const server=createServer((req,res)=>handler(req,res));
+ await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
+ t.after(()=>new Promise(resolve=>server.close(resolve)));
+ const origin='http://127.0.0.1:'+server.address().port,handler=createCloudHandler('session',{origin,auth,store,authBase:base});
+ const signIn=()=>fetch(origin+'/api/cloud-session',{method:'POST',headers:{Origin:origin,'Content-Type':'application/json'},body:'{"action":"sign-in"}'});
+ const legit=await signIn();
+ assert.equal(legit.status,200);
+ assert.deepEqual(await legit.json(),{url:destination,providerOrigin:new URL(base).origin,providerPath:init});
+ for(const next of [
+  'https://example-branch.neonauth.ap-southeast-2.aws.neon.tech.evil.test'+init+'?token=t',
+  'http://example-branch.neonauth.ap-southeast-2.aws.neon.tech'+init+'?token=t',
+  'https://user@example-branch.neonauth.ap-southeast-2.aws.neon.tech'+init+'?token=t',
+  base+'/other/sign-in/social/init?token=t',
+  base+'/sign-in/social/init/',
+  base+'/sign-in/social/init',
+  base+'/sign-in/social/init?token=',
+  base+'/sign-in/social/init?token=%20',
+  base+'/sign-in/social/init?token=t&token=second',
+  base+'/sign-in/social/init?token=t&redirect=https://evil.test',
+  base+'/sign-in/social/init?token=t#fragment',
+  'https://accounts.google.com/not-an-oauth-path?token=t'
+ ]){
+  destination=next;
+  const result=await signIn();assert.equal(result.status,503,next);
+  assert.deepEqual(await result.json(),{error:'auth_unavailable'});
+ }
+ destination='https://accounts.google.com/o/oauth2/v2/auth?client_id=synthetic';
+ assert.deepEqual(await (await signIn()).json(),{url:destination});
+});
+
 test('auth derives the owner from a non-expired session, strips token and disallows cross-origin writes',async t=>{
  const {call,db}=await fixture(t);
  assert.equal((await call('session',{id:null})).body.user,null);

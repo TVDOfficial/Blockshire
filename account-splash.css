@@ -16,3 +16,30 @@ body[data-account-pending]> :not(#accountGate){visibility:hidden!important}
 #accountGate #accountGateGoogle:hover{background:#f0f3ff}
 #accountGateGoogle svg{width:20px;height:20px;flex:none}
 .account-gate-note{margin:21px 0 0;font-size:12px;color:#c7d2c6;line-height:1.4}
+
+/* A compact Settings screen; shares the game's modal, safe area and focus handling. */
+.account-settings{display:grid;gap:10px;min-width:0}
+.account-card{min-width:0;padding:13px 15px;background:#152a228f;border:1px solid #a9bc9345;border-radius:11px}
+.account-card h2{margin:0 0 6px;font-size:.94rem;color:#e8ecd9}
+#dialog .account-card p{margin:5px 0 0;line-height:1.43;overflow-wrap:anywhere}
+.account-profile-name,.account-profile-email{display:block;overflow-wrap:anywhere}
+.account-profile-name{font-size:1.08rem;color:#f3f2e2}
+.account-profile-email{font-size:.85rem}
+#dialog .account-card .account-sync-state{display:flex;align-items:flex-start;gap:7px;margin:0;font-weight:700;color:#dbe2d2}
+.account-sync-state::before{content:"";flex:none;width:8px;height:8px;margin-top:.48em;border-radius:50%;background:currentColor}
+.account-sync-state[data-sync-state=ready]{color:#c7e5a5}
+.account-sync-state[data-sync-state=attention]{color:#f4cc98}
+.account-status-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px 12px;margin:9px 0}
+.account-status-grid:has(>[hidden]){grid-template-columns:1fr}
+.account-status-grid dt{color:#b2c5b4;font-size:.78rem}
+.account-status-grid dd{margin:2px 0 0;color:#e7ecd9;overflow-wrap:anywhere}
+.account-actions{display:flex;flex-wrap:wrap;gap:8px}
+.account-actions:not(:empty){margin-top:10px}
+#dialog .account-card button{min-height:42px;padding:7px 12px;white-space:normal;margin:0}
+#dialog .account-session button{margin-top:10px}
+.phone-shell .account-card{padding:11px 12px}
+.phone-shell #dialog .account-card button{min-height:44px}
+@media(max-width:420px){
+ .account-actions{display:grid;grid-template-columns:1fr}
+ .account-session button{width:100%}
+}

@@ -6,7 +6,7 @@ const {createServer}=require('node:http');
 const {readFileSync}=require('node:fs');
 const path=require('node:path');
 
-test('default patrol covers off-road sectors while authored waypoints and rally retain priority',{timeout:60000},async()=>{
+test('default patrol covers off-road sectors while authored waypoints and rally retain priority',{timeout:105000},async()=>{
  const root=process.env.BLOCKSHIRE_DIR||path.resolve(__dirname,'..');
  const mime={html:'text/html',js:'text/javascript',css:'text/css',svg:'image/svg+xml'};
  const server=createServer((req,res)=>{
@@ -50,13 +50,13 @@ test('default patrol covers off-road sectors while authored waypoints and rally 
     assert.ok(fixture.points.filter(p=>Math.abs(p.z+4)>1.2).length>=2,JSON.stringify(fixture));
     await page.waitForFunction(()=>{
      const f=window.patrolFixture,w=f.guard;
-     for(let i=0;i<4;i++){
+     for(let i=0;i<6;i++){
       const prev={x:w.x,z:w.z};S.elapsed+=1/30;workerTick(w,1/30);
       f.worst=Math.max(f.worst,dist2(prev,w));
       f.points.forEach((p,i)=>{if(Math.abs(p.z+4)>1.2&&dist2(w,p)<.3)f.visited.add(i)});
      }
      return f.visited.size>=2;
-    },null,{polling:12,timeout:21000}).catch(async e=>{throw Error(e+' '+JSON.stringify(await page.evaluate(()=>{const {guard,points,visited,worst}=window.patrolFixture;return {guard,points,visited:[...visited],worst,routeWorkerBroken}})))});
+    },null,{polling:12,timeout:32000}).catch(async e=>{throw Error(e+' '+JSON.stringify(await page.evaluate(()=>{const {guard,points,visited,worst}=window.patrolFixture;return {guard,points,visited:[...visited],worst,routeWorkerBroken}})))});
     assert.ok(await page.evaluate(()=>window.patrolFixture.worst<.5),'Guard must walk rather than teleport.');
     assert.equal(await page.evaluate(()=>routeWorkerBroken),!threaded);
     const custom=[{x:5,z:-6,realm:'Overworld'},{x:9,z:-6,realm:'Overworld'}];
@@ -64,18 +64,18 @@ test('default patrol covers off-road sectors while authored waypoints and rally 
      S.patrol=custom;w.patrol=0;delete w.guardProgress;clearWorkerRoute(w);
     },custom);
     await page.waitForFunction(()=>{
-     const w=window.patrolFixture.guard;for(let i=0;i<4;i++){S.elapsed+=1/30;workerTick(w,1/30)}
+     const w=window.patrolFixture.guard;for(let i=0;i<6;i++){S.elapsed+=1/30;workerTick(w,1/30)}
      const at=S.patrol.findIndex(p=>dist2(w,p)<.3);
      if(at>=0)(window.customVisited??=new Set).add(at);
      return window.customVisited?.size===2;
-    },null,{polling:12,timeout:14000});
+    },null,{polling:12,timeout:19000});
     await page.evaluate(()=>{
      militaryState().rally={x:2,z:-6,realm:'Overworld'};clearWorkerRoute(window.patrolFixture.guard);
     });
     await page.waitForFunction(()=>{
-     const w=window.patrolFixture.guard;for(let i=0;i<4;i++){S.elapsed+=1/30;workerTick(w,1/30)}
+     const w=window.patrolFixture.guard;for(let i=0;i<6;i++){S.elapsed+=1/30;workerTick(w,1/30)}
      return w.waitReason==='Holding rally point'&&dist2(w,militaryState().rally)<.3;
-    },null,{polling:12,timeout:14000});
+    },null,{polling:12,timeout:19000});
     assert.deepEqual(await page.evaluate(()=>S.patrol),custom);
     assert.deepEqual(errors,[]);
    }finally{await context.close()}

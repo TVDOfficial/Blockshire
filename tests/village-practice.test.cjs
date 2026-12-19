@@ -57,13 +57,17 @@ for(const mobile of [false,true])test('optional village projects follow the stor
  await d.waitFor();
  assert.equal(await p.getByText('Room to spare',{exact:false}).count(),1);
  assert.equal(await p.getByText('Storage is full.',{exact:false}).count(),1);
- assert.equal(await p.getByRole('button',{name:'Open Storage blueprint'}).count(),0);
+ assert.equal(await p.getByRole('button',{name:'Show Storage in Build'}).count(),0);
  assert.equal(await p.getByText('From river to table',{exact:false}).count(),0);
  await p.evaluate(()=>{
   S.progression.goals.cottage=true;S.r.wood=20;S.r.stone=10;openObjectives();
  });
  await p.getByRole('button',{name:'Optional village quests',exact:true}).click();
- await p.getByRole('button',{name:'Open Storage blueprint',exact:true}).click();
+ await p.getByRole('button',{name:'Show Storage in Build',exact:true}).click();
+ assert.equal(await p.evaluate(()=>mode),null);
+ await p.locator('#mobileNav [data-mobile-tab="build"]').click();
+ const village=p.locator('#tabs').getByRole('button',{name:'Village',exact:true});if(await village.isVisible())await village.click();
+ await p.locator("#tiles [onclick=\"choose('storage')\"]").click();
  assert.ok(await p.evaluate(()=>mode==='storage'));
  const stages=await p.evaluate(()=>{
   const b=(id,type,x,z,extra={})=>({id,type,x,z,realm:'Overworld',hp:100,progress:1,level:1,...extra});
@@ -141,7 +145,11 @@ for(const touch of [false,true])test('one genuine full delivery offers an attain
  await p.evaluate(()=>{openObjectives()});
  await act(p.locator('[data-storage-quest="journal"]'));
  await p.getByRole('heading',{name:'Build Storage',exact:true}).waitFor();
- await act(p.getByRole('button',{name:'Open Storage blueprint',exact:true}));
+ await act(p.getByRole('button',{name:'Show Storage in Build',exact:true}));
+ assert.equal(await p.evaluate(()=>mode),null);
+ await act(p.locator('#mobileNav [data-mobile-tab="build"]'));
+ const village=p.locator('#tabs').getByRole('button',{name:'Village',exact:true});if(await village.isVisible())await act(village);
+ await act(p.locator("#tiles [onclick=\"choose('storage')\"]"));
  await p.waitForFunction(()=>mode==='storage');
  const site=await p.evaluate(touch=>{
   const rect=canvas.getBoundingClientRect();
@@ -170,7 +178,7 @@ for(const touch of [false,true])test('one genuine full delivery offers an attain
  assert.equal(site.wood-queued.wood,18);assert.equal(site.stone-queued.stone,5);
  await p.evaluate(()=>{openObjectives()});
  await act(p.locator('[data-storage-quest="journal"]'));
- assert.equal(await p.getByRole('button',{name:'Open Storage blueprint',exact:true}).count(),0);
+ assert.equal(await p.getByRole('button',{name:'Show Storage in Build',exact:true}).count(),0);
  await act(p.getByRole('button',{name:'Show construction',exact:true}));
  assert.equal(await p.evaluate(()=>selected?.id),queued.id);
  await p.evaluate(id=>{
@@ -211,7 +219,7 @@ for(const alreadyDone of [false,true])test('pre-feature full save '+(alreadyDone
   await card.tap();await p.getByRole('heading',{name:'Build Storage',exact:true}).waitFor();
   const saved=await p.evaluate(()=>JSON.parse(localStorage.getItem(KEY)).progression.journal);
   assert.equal(saved.villagePractice_storageOffered,true);assert.equal(saved.villagePractice_storageSeen,true);
-  assert.equal(await p.getByRole('button',{name:'Open Storage blueprint',exact:true}).isVisible(),true);
+  assert.equal(await p.getByRole('button',{name:'Show Storage in Build',exact:true}).isVisible(),true);
  }
  assert.deepEqual(errors,[]);
 });

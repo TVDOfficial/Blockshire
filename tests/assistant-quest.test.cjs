@@ -46,8 +46,10 @@ const title='Appoint an Assistant Mayor';
 const questButton=p=>p.locator('#dialog .goal-link').filter({hasText:title});
 const journal=async p=>{
  const direct=p.getByRole('button',{name:'Open quest journal',exact:true});
- if(!await direct.isVisible())await p.getByRole('button',{name:'Expand current quest',exact:true}).click();
- await direct.click();
+ const expand=p.getByRole('button',{name:'Expand current quest',exact:true});
+ if(!await direct.isVisible()&&await expand.isVisible())await expand.click();
+ if(await direct.isVisible())await direct.click();
+ else await p.evaluate(()=>openObjectives()); // Fixture setup when the quest tracker is hidden by responsive HUD overlays.
 };
 async function chapterOneComplete(p){
  await p.evaluate(()=>{
@@ -76,6 +78,10 @@ for(const mobile of [false,true])test('Town Hall to real Adviser appointment and
  assert.match(await p.locator('#modal').innerText(),/Complete Town Hall Level 1.*Proclaim Village rank/s);
  assert.equal(await p.getByRole('button',{name:/& policies/}).count(),0);
  await act(p.getByRole('button',{name:'View Town Square'}));
+ assert.equal(await p.evaluate(()=>selected?.kind==='town'),false);
+ await act(p.getByRole('button',{name:'Build',exact:true}));
+ const village=p.locator('#tabs').getByRole('button',{name:'Village',exact:true});if(await village.isVisible())await act(village);
+ await act(p.locator('#tiles button.build-shortcut[onclick="selectTownCore()"]'));
  await act(p.locator('[onclick="upgradeTownCore()"]').first());
  assert(await p.evaluate(()=>!!civicCore()&&!complete(civicCore())));
  assert.equal(await p.locator('[data-assistant-quest]').count(),0);
@@ -91,11 +97,38 @@ for(const mobile of [false,true])test('Town Hall to real Adviser appointment and
  await p.getByRole('heading',{name:title,exact:true}).waitFor();
  assert.match(await p.locator('#modal').innerText(),/Main quest.*Grand Town Hall/is);
  assert.equal(await p.evaluate(()=>assistantQuestDone()),false);
- await act(p.getByRole('button',{name:'Open Adviser & policies'}));
+ await act(p.getByRole('button',{name:'Show me where',exact:true}));
+ assert.equal(await p.locator('.governance-window').count(),0);
+ await act(p.getByRole('button',{name:'Build',exact:true}));
+ await act(p.locator('button.build-shortcut').filter({hasText:'Town Hall'}));
+ await act(p.locator('#selection [onclick="openMayorAppointment()"]:visible').first());
  await p.getByRole('heading',{name:'Adviser & policies',exact:true}).waitFor();
  await p.locator('#mayorCandidate').selectOption('3');
  await act(p.getByRole('button',{name:'Appoint',exact:true}));
  assert.deepEqual(await p.evaluate(()=>[electedMayor()?.id,assistantQuestDone(),storyQuests().find(q=>q.id==='assistant')?.done,civicRequirements(civicCore()).find(r=>r.text==='Appoint an Adviser')?.ok]),[3,true,true,true]);
+ assert.deepEqual(await p.evaluate(()=>({defaults:MAYOR_POLICIES.filter(([k])=>mayorPolicyAllowed(k)&&!['backups','streetProposals'].includes(k)).every(([k])=>governance().policies[k]),street:governance().policies.streetProposals,backups:governance().policies.backups,lighting:governance().policies.lighting,met:assistantBackupSatisfied(),optional:availableOptionalQuests().some(q=>q.id==='assistantBackups')})),{defaults:true,street:false,backups:false,lighting:false,met:false,optional:false});
+ await p.getByRole('button',{name:'Close window'}).click();
+ await journal(p);
+ await act(p.locator('#dialog .goal-link').filter({hasText:'Manage backup professions'}));
+ await p.getByRole('heading',{name:'Manage backup professions',exact:true}).waitFor();
+ await act(p.getByRole('button',{name:'Show me where',exact:true}));
+ assert.equal(await p.locator('.governance-window').count(),0);
+ await p.evaluate(()=>window.gameHUD.dismiss());
+ await act(p.getByRole('button',{name:'Build',exact:true}));
+ await act(p.locator('button.build-shortcut').filter({hasText:'Town Hall'}));
+ await act(p.locator('#selection [onclick="openGovernance()"]:visible').first());
+ const tab=p.locator('.gov-tabs').getByRole('button',{name:'Policies',exact:true});
+ await tab.and(p.locator('.tutorial-target')).waitFor();
+ await act(tab);
+ const backups=p.getByRole('switch',{name:'Manage backup professions',exact:true});
+ await backups.and(p.locator('.tutorial-target')).waitFor();
+ assert.equal(await backups.getAttribute('aria-checked'),'false');
+ await act(backups);
+ assert.equal(await backups.getAttribute('aria-checked'),'true');
+ assert.deepEqual(await p.evaluate(()=>[assistantBackupDone(),storyQuests().find(q=>q.id==='assistantBackups')?.done]),[true,true]);
+ await act(backups);
+ assert.equal(await backups.getAttribute('aria-checked'),'false');
+ assert.equal(await p.evaluate(()=>assistantBackupDone()),true);
  await p.getByRole('button',{name:'Close window'}).click();
  for(const [rank,role] of [[1,'Adviser'],[2,'Deputy Mayor'],[4,'Capital Mayor']]){
   await p.evaluate(r=>{kingdomState().rank=r;renderUI()},rank);
@@ -116,7 +149,7 @@ for(const mobile of [false,true])test('Town Hall to real Adviser appointment and
  await p.reload();
  await p.waitForFunction(()=>renderer?.name);
  await p.evaluate(()=>{speed=0;closeModal()});
- assert.deepEqual(await p.evaluate(()=>[!!electedMayor(),assistantQuestDone()]),[false,true]);
+ assert.deepEqual(await p.evaluate(()=>[!!electedMayor(),assistantQuestDone(),assistantBackupDone(),governance().policies.backups]),[false,true,true,false]);
  assert.equal(await p.locator('[data-assistant-quest]').count(),0);
  await journal(p);
  await act(p.locator('#dialog .quest-history summary'));
@@ -189,6 +222,10 @@ for(const mobile of [false,true])test('Town Square shows exact resource shortfal
  await journal(p);
  await act(p.locator('#dialog').getByRole('button',{name:/Establish your Town Hall/}));
  await act(p.locator('#dialog').getByRole('button',{name:'Town Square',exact:true}));
+ assert.equal(await p.evaluate(()=>selected?.kind==='town'),false,'Teaching link locates the Square but does not open it');
+ await act(p.getByRole('button',{name:'Build',exact:true}));
+ const village=p.locator('#tabs').getByRole('button',{name:'Village',exact:true});if(await village.isVisible())await act(village);
+ await act(p.locator('#tiles button.build-shortcut[onclick="selectTownCore()"]'));
  const upgrade=p.locator('[onclick="upgradeTownCore()"]').filter({visible:true}).first(),shortfall=p.locator('#civicUpgradeShortage').filter({visible:true});
  await shortfall.waitFor({state:'visible'});
  assert.equal(await shortfall.innerText(),'Need 6 more stone · Need 2 more gold');
@@ -287,12 +324,12 @@ test('Delegation copy follows the appointed role on desktop and touch',async t=>
   await hall();
   await act(p.getByRole('button',{name:'Appoint an Adviser',exact:true}));
   await p.getByText('Appoint a villager to help with everyday work.',{exact:false}).waitFor();
-  assert.match(await p.locator('.gov-metrics').innerText(),/Available policies enabled\s+0 of 7/);
+  assert.match(await p.locator('.gov-metrics').innerText(),/Available policies enabled\s+0 of 8/);
   await act(p.getByRole('button',{name:'Appoint',exact:true}));
   const id=await p.evaluate(()=>electedMayor()?.id);
   assert(Number.isFinite(id));
   await act(p.getByRole('button',{name:'Close window',exact:true}));
-  for(const [rank,role,available,second] of [[1,'Adviser',7,false],[2,'Deputy Mayor',7,false],[3,'Deputy Mayor',7,false],[3,'Deputy Mayor',16,true],[4,'Capital Mayor',16,false]]){
+  for(const [rank,role,available,second] of [[1,'Adviser',8,false],[2,'Deputy Mayor',8,false],[3,'Deputy Mayor',8,false],[3,'Deputy Mayor',17,true],[4,'Capital Mayor',17,false]]){
    await p.evaluate(([rank,second])=>{
     kingdomState().rank=rank;
     const remote=regionalWorld().factions[0];remote.status=second?'annexed':'neutral';remote.loyalty=100;
@@ -309,11 +346,14 @@ test('Delegation copy follows the appointed role on desktop and touch',async t=>
    assert(text.includes('You lead the settlement.'));
    assert(text.includes('your '+role.toLowerCase()+' handles'));
    assert.doesNotMatch(text,/Mayor authority|Village mayor|Your mayor manages|of 23/i);
-   assert.match(text,new RegExp('Available policies enabled\\s+6 of '+available));
-   assert.equal(await p.getByRole('button',{name:'Local steward',exact:true}).count(),available===16?1:0);
+   // Both backup management and unsolicited street proposals start off.
+   assert.match(text,new RegExp('Available policies enabled\\s+'+(available-2)+' of '+available));
+   assert.equal(await p.getByRole('button',{name:'Local steward',exact:true}).count(),available===17?1:0);
    await act(p.getByRole('button',{name:'Policies',exact:true}));
    await p.getByText('Choose which tasks your '+role.toLowerCase()+' may handle.',{exact:false}).waitFor();
    assert.equal(await p.getByRole('switch').count(),available);
+   assert.equal(await p.getByRole('switch',{name:'Manage backup professions'}).getAttribute('aria-checked'),'false');
+   assert.equal(await p.getByRole('switch',{name:'Suggest new streets'}).getAttribute('aria-checked'),'false');
    assert.equal(await p.locator('.gov-group h3 span').evaluateAll(nodes=>nodes.reduce((n,e)=>n+Number(e.textContent.split('/')[1]),0)),available);
    assert.equal(await p.getByRole('switch',{name:'Reorganise existing buildings'}).count(),0);
    await act(p.getByRole('button',{name:'Planning',exact:true}));
@@ -331,4 +371,21 @@ test('Delegation copy follows the appointed role on desktop and touch',async t=>
   }
   assert.deepEqual(errors,[]);
  }
+});
+
+test('configured advisers keep their existing switches while an already-enabled lesson is credited',async t=>{
+ const {p,errors}=await launch(t);
+ const result=await p.evaluate(()=>{
+  S.progression.chapter=1;kingdomState().rank=1;
+  S.buildings.push({id:S.seq++,type:'civic',realm:'Overworld',hp:100,level:1,progress:1,x:0,z:0,rotation:0});
+  S.workers.push(newWorker(1));
+  S.governance={mayorId:1,preset:'custom',policies:{roles:false,backups:true,paths:false,paving:false},actions:[]};
+  renderUI();window.openGovernance();$('mayorCandidate').value='2';window.electMayor();
+  const policy={...governance().policies},learned=assistantBackupDone(),adviser=electedMayor()?.id;
+  kingdomState().rank=4;S.elapsed+=11;renderUI();
+  return {adviser,policy,learned,expanded:{...governance().policies},preset:governance().preset,streetEligible:mayorPolicyKeys().includes('streetProposals'),streetEnabled:!!governance().policies.streetProposals};
+ });
+ const custom={roles:false,backups:true,paths:false,paving:false};
+ assert.deepEqual(result,{adviser:2,policy:custom,learned:true,expanded:custom,preset:'custom',streetEligible:true,streetEnabled:false});
+ assert.deepEqual(errors,[]);
 });

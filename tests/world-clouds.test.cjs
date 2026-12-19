@@ -26,23 +26,38 @@ test('cloud pixels track world panning and disappear in close views',async()=>{
      return weatherCtx.getImageData(0,0,weatherCanvas.width,weatherCanvas.height).data;
     };
     const alpha=px=>px.filter((v,i)=>i%4===3&&v>0).length;
-    const a=draw(4000);target=[2,0,1];const b=draw(4000+210);
+    weatherAt=-Infinity;const a=draw(4000);target=[2,0,1];weatherAt=-Infinity;const b=draw(4000);
     let changed=0;for(let i=3;i<a.length;i+=4)if(a[i]!==b[i])changed++;
-    const stable=typeof worldClouds==='function'&&(()=>{
+    // Freeze wind; compare the same procedural cloud ID, then measure the
+    // centroid of its projected faces, not the immutable world-space anchor.
+    const panProof=(()=>{
+     const center=({polygons})=>{
+      const points=polygons.flatMap(f=>f.points);
+      return [0,1].map(i=>points.reduce((n,p)=>n+p[i],0)/points.length)
+     };
      target=[0,0,0];const f=worldClouds(w,h,4,4);
+     const expected=f.map(p=>projectionOverlay(w,h)([p.x,p.y,p.z]));
      target=[2,0,1];const g=worldClouds(w,h,4,4);
-     return f.some(p=>g.some(q=>q.i===p.i&&q.j===p.j&&Math.hypot(p.x-q.x,p.y-q.y)>5));
+     return f.map((p,i)=>{
+      const q=g.find(q=>q.i===p.i&&q.j===p.j);
+      if(!q)return null;
+      const before=center(p),after=center(q),next=projectionOverlay(w,h)([q.x,q.y,q.z]);
+      const actual=[after[0]-before[0],after[1]-before[1]];
+      const reference=[next[0]-expected[i][0],next[1]-expected[i][1]];
+      return {id:[p.i,p.j],fixed:p.x===q.x&&p.y===q.y&&p.z===q.z,
+       movement:Math.hypot(...actual),alignment:actual[0]*reference[0]+actual[1]*reference[1]};
+     }).filter(Boolean);
     })();
     distance=12;const close=alpha(draw(4500));
     distance=55;target=[0,0,0];const visible=alpha(draw(4750));
     graphicsEffects.clouds='off';const disabled=alpha(draw(5000));delete graphicsEffects.clouds;
     const clickThrough=!document.elementsFromPoint(w/2,h/2).includes(weatherCanvas);
-    return {visible,changed,stable,close,disabled,clickThrough};
+    return {visible,changed,panProof,close,disabled,clickThrough};
    });
    console.log(phone?"phone":"desktop",result);
    assert.ok(result.visible>10,JSON.stringify(result));
    assert.equal(result.close,0,'no cloud pixels in the close camera');
-   assert.ok(result.changed>10&&result.stable,'same world cloud reprojects on pan');
+   assert.ok(result.changed>10&&result.panProof.some(p=>p.fixed&&p.movement>5&&p.alignment>0),'same world cloud reprojects on pan: '+JSON.stringify(result.panProof));
    assert.equal(result.clickThrough,true);assert.equal(result.disabled,0);
    if(shots){fs.mkdirSync(shots,{recursive:true});await page.screenshot({path:path.join(shots,(phone?'cloud-phone':'cloud-desktop')+'.png')})}
    assert.deepEqual(errors,[]);await c.close();

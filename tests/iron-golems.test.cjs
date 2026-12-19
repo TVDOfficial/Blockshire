@@ -213,3 +213,227 @@ test('Defence and diagnostics explain the exact settlement cap, cooldown, failed
  await p.locator('.golem-settlement').getByText('Oakford',{exact:true}).waitFor();
  assert.deepEqual(errors,[]);
 });
+
+test('The Day 35 dawn arrival announces once; the rendered golem is clickable with live health',{timeout:80000},async t=>{
+ const {p,errors}=await launch(t);
+ const points=await p.evaluate(()=>{
+  S.day=35;S.time=5.95;S.golemNextDay=35;S.events=[];S.golems=[];
+  const t=townPosition();S.workers=Array.from({length:15},(_,i)=>({...newWorker(i+400),...t,id:i+400,role:'Idle',primaryRole:'Idle'}));S.seq=460;
+  const before=localIronGolems().length;advanceClock(1);
+  const g=localIronGolems()[0];if(!g)throw Error('Dawn failed to spawn');
+  $('toast').hidden=true;closeModal();window.gameHUD?.hidePanels();renderGolemArrivalNotice();
+  const text=$('toast').textContent,after=localIronGolems().length;golemCalendarTick();renderGolemArrivalNotice();
+  const announced=JSON.parse(localStorage.getItem('blockshire-save-v2')).golemArrivalNotices;
+  g.hp=73.2;g.waitReason='Resting on watch';g.patrolRestUntil=S.elapsed+10;
+  target=[g.x,guardGround(g.x,g.z)+1.40,g.z];az=-.7;el=.60;distance=11;
+  objectsDirty=true;dynamicGeometry(performance.now());
+  const r=canvas.getBoundingClientRect(),q=projectionOverlay(r.width,r.height)([g.x,guardGround(g.x,g.z)+1.60,g.z]);
+  const x=r.left+q[0],y=r.top+q[1],pick=pickWorld(x,y);
+  const saved=buildingPickGeometry,ray=screenRay(x,y),d=pick?.d-2;
+  const cross=ray.eye.map((o,i)=>o+ray.dir[i]*d);
+  if(pick?.kind==='golem'){
+   const mesh=batches(()=>cube(cross[0],cross[1]-1,cross[2],1,2,1,'#626a65'));
+   buildingPickGeometry={world:S,realm:R(),mesh,ranges:[{start:0,end:mesh.length,id:199,kind:'building'}]};
+  }
+  const obscured=pickWorld(x,y)?.kind;
+  buildingPickGeometry=saved;
+  return {before,after,text,announced,hit:pick?.kind,obscured,x,y};
+ });
+ assert.deepEqual([points.before,points.after,points.hit,points.obscured],[0,1,'golem','building']);
+ assert.match(points.text,/Iron Golem arrived · Now protecting/);assert.deepEqual(points.announced,[]);
+ await p.mouse.click(points.x,points.y);
+ const inspector=p.locator('#selection');
+ await inspector.getByText('Iron golem',{exact:true}).waitFor();
+ await inspector.getByText(/Resting on watch · 74 \/ 180 HP/).waitFor();
+ assert.equal(await inspector.getByRole('meter',{name:'Iron golem health'}).getAttribute('aria-valuenow'),'74');
+ await inspector.getByRole('switch',{name:'Automatic maintenance'}).click();
+ await inspector.getByText('Automatic maintenance is off.').waitFor();
+ const same=await p.evaluate(()=>{const g=localIronGolems()[0];$('toast').hidden=true;$('toast').textContent='';renderGolemArrivalNotice();return [g.careAllowed,S.golemArrivalNotices.length,$('toast').hidden]});
+ assert.deepEqual(same,[false,0,true]);assert.deepEqual(errors,[]);
+});
+
+test('A single Forager completes phased maintenance for proportional food, without breach of the reserve or payment on abort',{timeout:90000},async t=>{
+ const {p,errors}=await launch(t);
+ const result=await p.evaluate(async()=>{
+  const t=townPosition();S.day=35;S.time=12;S.events=[];S.roads=[];S.buildings=[];navRevision++;
+  const here=golemGroundPoint({...t,id:0},0,[]),other=golemGroundPoint({...t,id:0},7,[here]);
+  if(!here||!other)throw Error('Cannot arrange dry fixture golems');
+  const g={...here,id:930,settlementId:0,realm:R(),hp:1.8,patrolRestUntil:S.elapsed+12},z={...other,id:931,settlementId:0,realm:R(),hp:120,patrolRestUntil:S.elapsed+12};
+  const w={...newWorker(930),...t,role:'Forager',primaryRole:'Forager'},busy={...newWorker(931),...t,role:'Forager',primaryRole:'Forager',phase:'return',carry:{food:5}},spare={...newWorker(932),...t,role:'Forager',primaryRole:'Forager'},disabled={...newWorker(933),...t,role:'Forager',primaryRole:'Forager',mayorBackup:false};
+  S.workers=[w,busy,spare,disabled];S.golems=[g,z];
+  const reserve=golemCareReserve();S.r.food=reserve;
+  golemCareReview();const reserveBlocked=!golemCareState().probe&&!golemCareState().job;S.r.food=reserve+120;let initial=S.r.food;
+  const cycle=async(who,until)=>{for(let i=0;i<1500&&!until();i++){
+   S.elapsed+=.14;golemCareReview();
+   if(who)golemCareWorkerTick(who,.14);
+   if(i%5===0)await new Promise(r=>setTimeout(r,10))
+  }};
+  await cycle(null,()=>golemCareState().job);
+  const one=golemCareState().job,winner=one?.w;
+  const accepted=Boolean(one?.g===g&&[w,spare].includes(winner));if(!accepted)throw Error('No reachable approved Forager');
+  const noDouble=golemCareWorkerTick(winner===w?spare:w,.1)===false&&!golemCareWorkerTick(busy,.1)&&busy.carry.food===5;
+  await cycle(winner,()=>golemCareState().job?.stage==='deliver');
+  const freePickup=S.r.food===initial&&g.hp===1.8;
+  S.events=[{realm:'Overworld',hp:5}];golemCareReview();
+  const abort=!golemCareState().job&&S.r.food===initial&&g.hp===1.8;
+  S.events=[];z.careAllowed=false;
+  const receipts=[];for(let k=0;k<13&&g.hp<180;k++){
+   // Advance to the next permitted stop without simulating the unrelated daily food bill.
+   S.elapsed=Math.max(S.elapsed,g.careNextAt||0);g.patrolRestUntil=S.elapsed+90;
+   await cycle(null,()=>golemCareState().job);
+   const job=golemCareState().job;
+   if(!job)break;
+   const before=S.r.food;
+   await cycle(job.w,()=>!golemCareState().job);
+   receipts.push(before-S.r.food);
+  }
+  return {one:accepted,noDouble,reserveBlocked,freePickup,abort,receipts,cost:initial-S.r.food,hp:g.hp,untreated:z.hp,remaining:S.r.food,reserve,loaded:busy.carry.food};
+ });
+ assert.ok(result.one&&result.noDouble&&result.reserveBlocked&&result.freePickup&&result.abort,JSON.stringify(result));
+ assert.deepEqual(result.receipts,[8,8,8,8,8,8,8,8,8,8,8,8,3]);
+ assert.equal(result.cost,99);assert.equal(result.hp,180);assert.equal(result.untreated,120);assert.ok(result.remaining>=result.reserve);assert.equal(result.loaded,5);
+ assert.deepEqual(errors,[]);
+});
+
+test('A golem and a patrol guard stay still between checkpoints but respond to nearby danger',{timeout:60000},async t=>{
+ const {p,errors}=await launch(t);
+ const r=await p.evaluate(()=>{
+  S.time=12;S.events=[];const t=townPosition(),spot=golemGroundPoint({...t,id:0},0,[]);
+  const g={...spot,id:950,realm:R(),settlementId:0,hp:180,timer:0,patrolIndex:1,patrolRestUntil:S.elapsed+5};
+  const w={...newWorker(950),...spot,role:'Guard',primaryRole:'Guard',patrol:2,patrolRestUntil:S.elapsed+4};
+  S.workers=[w];S.golems=[g];S.patrol=[];
+  golemTick(.1);workerTick(w,.1);
+  const rest=[g.waitReason,w.waitReason],still=dist2(g,spot)===0&&dist2(w,spot)===0;
+  const hit=[{x:g.x+.9,z:g.z},{x:g.x-.9,z:g.z},{x:g.x,z:g.z+.9},{x:g.x,z:g.z-.9}].find(p=>walkable(p.x,p.z)&&segmentClear(g.x,g.z,p.x,p.z));
+  if(!hit)throw Error('No combat spot');
+  const e={...hit,id:951,realm:R(),kind:'raid',hp:100,timer:10};
+  S.events=[e];golemTick(.1);workerTick(w,.1);
+  return {rest,still,idG:g.defenceTarget,idW:w.defenceTarget,health:e.hp,gRest:g.patrolRestUntil||0,wRest:w.patrolRestUntil||0}
+ });
+ assert.match(r.rest[0],/Resting/);assert.match(r.rest[1],/Resting/);assert.ok(r.still&&r.health<90);assert.deepEqual([r.idG,r.idW,r.gRest,r.wRest],[951,951,0,0]);assert.deepEqual(errors,[]);
+});
+
+test('A storage-blocked reserve Forager never doubles as a Golem caregiver, and only an actual threat interrupts care',{timeout:55000},async t=>{
+ const {p,errors}=await launch(t);
+ const result=await p.evaluate(()=>{
+  S.time=13;S.events=[];S.roads=[];S.buildings=[];S.elapsed+=40;navRevision++;
+  let post=null,door=null;
+  for(let x=-7;x<=7&&!post;x++)for(let z=-7;z<=7&&!post;z++){
+   if(dist2({x,z},townPosition())<4)continue;
+   const b={id:971,type:'barracks',x,z,realm:R(),hp:100,progress:1,level:1,rotation:0},pt=buildingEntrance(b,.8);
+   if(!walkable(pt.x,pt.z)||wet(x,z))continue;
+   S.buildings.push(b);navRevision++;
+   if(walkable(pt.x,pt.z)){post=b;door=pt}else{S.buildings.pop();navRevision++}
+  }
+  if(!door)throw Error('Cannot arrange a reachable Barracks door');
+  const w={...newWorker(970),...door,id:970,role:'Forager',primaryRole:'Forager',backupManual:true,backupRole:'Guard',backupSiteId:post.id,
+   reserveDefenceApproved:true,backupBlockedSince:S.elapsed-12,carry:null,phase:'seek',target:null};
+  S.workers=[w];
+  const near={x:door.x+.4,z:door.z},g={...near,id:930,settlementId:0,realm:R(),hp:60,patrolRestUntil:S.elapsed+12};
+  S.golems=[g];S.r.food=golemCareReserve()+30;S.storageMaterialLimits={food:S.r.food};
+  golemCareState().job={g,w,stage:'collect',since:S.elapsed,from:door,at:near};
+  const before=S.r.food;
+  workerTick(w,.08);
+  const kept=[w.role,golemCareState().job?.w===w,w.reserveDefenceDuty??false,S.r.food===before,w.waitReason];
+  S.events=[{id:299,realm:R(),x:near.x,z:near.z+.7,kind:'raider',hp:8}];S.elapsed+=1;
+  workerTick(w,.08);
+  const alert=[w.role,w.primaryRole,w.reserveDefenceDuty,w.workplaceId,golemCareState().job==null,S.r.food===before,g.hp];
+  return {kept,alert}
+ });
+ assert.deepEqual(result.kept.slice(0,4),['Forager',true,false,true],JSON.stringify(result));
+ assert.match(result.kept[4],/food for Iron golem/);
+ assert.deepEqual(result.alert,['Guard','Forager',true,971,true,true,60]);
+ assert.deepEqual(errors,[])
+});
+
+test('Weathered Iron Golem stays readable and selectable from either side in day and night',{timeout:90000},async t=>{
+ const {p,errors}=await launch(t);
+ await p.evaluate(()=>{
+  const home=townPosition(),spot=golemGroundPoint({...home,id:0},5,[]);
+  if(!spot)throw Error('No safe art fixture');
+  const g={...spot,id:999,realm:R(),settlementId:0,hp:147.5,angle:0,timer:0,patrolIndex:0,waitReason:'Resting on watch'};
+  S.owned.Overworld=['0,0','0,-1','0,1','-1,0','1,0','-1,-1','1,-1','1,1','-1,1'];worldBounds();
+  S.golems=[g];S.events=[];S.day=35;S.time=12;S.elapsed=60;S.incoming=null;window.gameHUD?.hidePanels();closeModal();resetTools();selected=null;
+  S.workers=[];S.progression.tutorialDismissed=true;questTrackerHidden=true;tutorialClear();
+  for(const n of makeNodes(R()))if(n.type!=='animals'&&dist2(n,g)<9)permanentlyClear(n);
+  navRevision++;
+  target=[g.x,guardGround(g.x,g.z)+1.13,g.z];distance=7.0;el=.22;
+  terrainDirty=objectsDirty=uiDirty=true;lastDynamic=0
+ });
+ const poses=[];
+ for(const [name,angle,hour] of [['front-day',.32,12],['back-day',Math.PI+.39,12],['front-night',.32,22.55],['back-night',Math.PI+.39,22.55]]){
+  const pos=await p.evaluate(([a,h])=>{
+   az=a;S.time=h;terrainDirty=objectsDirty=true;lastDynamic=0;
+   const g=localIronGolems()[0],mesh=batches(()=>ironGolemModel(g)),box=ironGolemBounds(g,mesh);
+   const r=canvas.getBoundingClientRect(),q=projectionOverlay(r.width,r.height)([g.x,guardGround(g.x,g.z)+1.49,g.z]);
+   const x=r.left+q[0],y=r.top+q[1],rays=[pickWorld(x,y)?.kind,pickWorld(x+15,y)?.kind];
+   const low=guardGround(g.x,g.z),height=box.hi[1]-low;
+   return {x,y,rays,height,span:box.hi[0]-box.lo[0],faces:mesh.length/27};
+  },[angle,hour]);
+  poses.push(pos);
+  if(process.env.GOLEM_ART_EVIDENCE){
+   await p.waitForTimeout(400);
+   const canvas=p.locator('#game');
+   if(await canvas.count())await canvas.screenshot({path:path.join(process.env.GOLEM_ART_EVIDENCE,name+'.png')});
+   else await p.screenshot({path:path.join(process.env.GOLEM_ART_EVIDENCE,name+'.png')});
+  }
+ }
+ assert.ok(poses.every(x=>x.rays.includes('golem')&&x.height>=2.2&&x.height<2.45&&x.span>=1.65&&x.span<=2.25&&x.faces<1040),JSON.stringify(poses));
+ await p.mouse.click(poses.at(-1).x,poses.at(-1).y);
+ const panel=p.locator('#selection');
+ await panel.getByText('Iron golem',{exact:true}).waitFor();
+ await panel.getByText(/Resting on watch · 148 \/ 180 HP/).waitFor();
+ assert.equal(await panel.getByRole('meter',{name:'Iron golem health'}).getAttribute('aria-valuenow'),'148');
+ if(process.env.GOLEM_ART_EVIDENCE)await p.screenshot({path:path.join(process.env.GOLEM_ART_EVIDENCE,'inspector-night.png')});
+ assert.deepEqual(errors,[]);
+});
+
+test('Forged Golem castings have outward normals, closed seams, and crowns from above',{timeout:90000},async t=>{
+ const {p,errors}=await launch(t);
+ const checked=await p.evaluate(()=>{
+  const built=batches(()=>golemCasting(1,2,3,1.22,.813,.704,'#b6b2a1','#c7c0ac',.092));
+  const center=[1,2+.813*.50,3],edge=new Map();
+  const xyz=i=>Array.from(built.slice(i,i+3)),key=v=>v.map(n=>n.toFixed(6)).join(',');
+  let top=0,bottom=0,side=0,winding=true,outward=true,area=0;
+  for(let i=0;i<built.length;i+=27){
+   const verts=[xyz(i),xyz(i+9),xyz(i+18)],normals=[xyz(i+3),xyz(i+12),xyz(i+21)];
+   const [a,b,c]=verts,normal=normals[0],raw=cross(sub(b,a),sub(c,a));
+   winding&&=dot(raw,normal)>1e-5&&normals.every(n=>dot(n,normal)>.99999);
+   outward&&=dot(normal,sub(a,center))>.01;
+   if(verts.every(v=>Math.abs(v[1]-(2+.813))<.00001)){top++;winding&&=normal[1]>.9999;area+=Math.abs(raw[1])*.5}
+   else if(verts.every(v=>Math.abs(v[1]-2)<.00001)){bottom++;winding&&=normal[1]<-.9999}
+   else side++;
+   for(let j=0;j<3;j++){
+    const from=key(verts[j]),to=key(verts[(j+1)%3]),id=from<to?from+'|'+to:to+'|'+from;
+    const e=edge.get(id)||{count:0,balance:0};e.count++;e.balance+=from<to?1:-1;edge.set(id,e)
+   }
+  }
+  const home=townPosition(),spot=golemGroundPoint({...home,id:0},5,[]);
+  if(!spot)throw Error('No safe art fixture');
+  const g={...spot,id:999,realm:R(),settlementId:0,hp:147.5,angle:0,timer:0,patrolIndex:0,waitReason:'Resting on watch'};
+  S.owned.Overworld=['0,0','0,-1','0,1','-1,0','1,0','-1,-1','1,-1','1,1','-1,1'];worldBounds();
+  S.golems=[g];S.events=[];S.day=35;S.time=12;S.elapsed=60;S.incoming=null;S.workers=[];
+  window.gameHUD?.hidePanels();closeModal();resetTools();selected=null;S.progression.tutorialDismissed=true;questTrackerHidden=true;tutorialClear();
+  for(const n of makeNodes(R()))if(n.type!=='animals'&&dist2(n,g)<11)permanentlyClear(n);
+  navRevision++;terrainDirty=objectsDirty=uiDirty=true;lastDynamic=0;
+  const groundY=guardGround(g.x,g.z),mesh=batches(()=>ironGolemModel(g));
+  const crownX=g.x-.013,crownZ=g.z+.166,eye=[crownX,groundY+6,crownZ];
+  const d=rayMeshDepth({eye,dir:[0,-1,0]},mesh,0,mesh.length,8);
+  return {winding,outward,top,bottom,side,area,closed:[...edge.values()].every(e=>e.count===2&&e.balance===0),headSurface:Number.isFinite(d)?eye[1]-d-groundY:-1}
+ });
+ assert.deepEqual([checked.top,checked.bottom,checked.side],[6,6,32]);
+ assert.ok(checked.winding&&checked.outward&&checked.closed&&checked.area>.55,JSON.stringify(checked));
+ assert.ok(Math.abs(checked.headSurface-2.304)<.005,JSON.stringify(checked));
+ for(const [name,a,e] of [['crown-front-oblique',.50,.69],['crown-back-oblique',Math.PI+.46,.78],['crown-side-elevated',Math.PI*.58,1.05]]){
+  const pose=await p.evaluate(([a,e])=>{
+   const g=localIronGolems()[0],y=guardGround(g.x,g.z);
+   target=[g.x,y+1.14,g.z];distance=5.5;az=a;el=e;terrainDirty=objectsDirty=true;lastDynamic=0;
+   const r=canvas.getBoundingClientRect(),q=projectionOverlay(r.width,r.height)([g.x-.013,y+2.304,g.z+.166]);
+   const x=q[0]+r.left,yClick=q[1]+r.top,hit=pickWorld(x,yClick);
+   return {x,y:yClick,hit:hit?.kind}
+  },[a,e]);
+  assert.equal(pose.hit,'golem',name);
+  if(process.env.GOLEM_ART_EVIDENCE){await p.waitForTimeout(400);await p.screenshot({path:path.join(process.env.GOLEM_ART_EVIDENCE,name+'.png')})}
+ }
+ assert.deepEqual(errors,[]);
+});

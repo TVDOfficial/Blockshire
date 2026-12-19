@@ -9,7 +9,7 @@ function withFixtureUnlocks(file,data){
  for(const [from,to] of [
   ['function techLocked(type){','function techLocked(type){if(devOptions.unlocks)return "";'],
   ['function buildLimit(type,count=1){','function buildLimit(type,count=1){if(devOptions.unlocks)return "";'],
-  ['if(upgradeRequirements(b).some(r=>!r.ok))','if(!devOptions.unlocks&&upgradeRequirements(b).some(r=>!r.ok))']
+  ['const requirements=upgradeRequirements(b).filter(r=>!r.ok);if(requirements.length)','const requirements=upgradeRequirements(b).filter(r=>!r.ok);if(!devOptions.unlocks&&requirements.length)']
  ]){
   assert.equal(code.split(from).length,2,'Fixture hook drifted: '+from);
   code=code.replace(from,to);

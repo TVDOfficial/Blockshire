@@ -384,3 +384,69 @@ test('confirmed sole bridge closure keeps cargo waiting and automatically resume
  assert.deepEqual(errors,[]);
  console.log(JSON.stringify({hold,arrived}));
 });
+
+test('Three Cobblestone Bridge Builders retain real adjacent work anchors and disperse after completion',{timeout:100000},async t=>{
+ const {p,errors}=await launch(t),fixture=await fitCrossing(p,true);
+ const outcome=await p.evaluate(async({cells,lo,hi})=>{
+  S.r.stone=700;
+  const original=S.workers[0];
+  S.workers=[original,...[800,801].map((id,i)=>({...newWorker(id-1),role:'Builder',primaryRole:'Builder',x:-3+i,z:lo-1}))];
+  Object.assign(original,{x:-4,z:lo-1,id:799,name:'Willow',role:'Builder',primaryRole:'Builder',backupRole:'Woodcutter'});
+  navRevision++;
+  mode='cobblebridge';lineDraw={type:mode,realm:R(),start:cells[0],last:cells.at(-1),cells:new Map(cells.map(c=>[c.x+','+c.z,c]))};
+  const check=lineCheck();if(check.err)throw Error(check.err);
+  const startStone=S.r.stone;window.buildDrawnLine();resetTools();const paid=S.r.stone;
+  const tiles=buildings().filter(b=>b.type==='cobblebridge');
+  const center=tiles.find(b=>b.x===-3&&b.z===Math.round((lo+hi)/2));
+  const unsupported=!!center&&wet(center.x,center.z)&&!buildJob(center);
+  const loose=center&&PATH_WORK_STEPS.map(([dx,dz])=>({x:center.x+dx,z:center.z+dz})).find(p=>wet(p.x,p.z)&&PATH_WORK_STEPS.every(([dx,dz])=>wet(p.x+dx,p.z+dz)));
+  const oldDeck=S.roads;
+  if(loose){S.roads=[{...loose,type:'bridge',material:'cobblebridge',realm:R()}];navRevision++}
+  const isolatedRejected=!!loose&&!buildJob(center);
+  S.roads=oldDeck;navRevision++;
+  const observations={unsupported,isolatedRejected,built:0,egressWhileBuilding:0,movedWhileHammering:0,unsupportedProgress:0,maxStep:0,threeCrews:false};
+  let rounds=0;
+  for(;rounds<2500&&S.roads.filter(r=>r.type==='bridge').length<tiles.length;rounds++){
+   S.elapsed+=.10;
+   // Real neighboring completions constantly revise navigation on their own.
+   for(const w of S.workers){
+    const before={x:w.x,z:w.z,site:w.buildSite,anchor:w.buildApproach},old=tiles.map(b=>b.progress);
+    const support=new Set(tiles.filter(buildJob).map(b=>b.id));workerTick(w,.10);
+    if(w.waitReason==='Leaving construction area'&&[...support].includes(before.site))observations.egressWhileBuilding++;
+    for(let j=0;j<tiles.length;j++)if(tiles[j].progress>old[j]){
+     if(!support.has(tiles[j].id))observations.unsupportedProgress++;
+     if(before.anchor&&before.site===tiles[j].id&&dist2(w,before.anchor)>.26)observations.movedWhileHammering++;
+    }
+    observations.maxStep=Math.max(observations.maxStep,dist2(before,w))
+   }
+   if(S.workers.filter(w=>w.buildSite!=null&&w.buildApproach).length===3)observations.threeCrews=true;
+   if(rounds%6===0)await new Promise(r=>setTimeout(r,10))
+  }
+  observations.built=S.roads.filter(r=>r.type==='bridge').length;
+  observations.paid=[startStone-paid,S.r.stone===paid];
+  const lane=[-4,-3,-2],row=Array.from({length:hi-lo+1},(_,i)=>lo+i).find(z=>lane.every(x=>wet(x,z)&&bridgeAt(x,z)));
+  if(row==null)return {...observations,reason:S.workers.map(w=>w.waitReason)};
+  // Fix the real after-crossing parking case, not unrelated wandering.
+  for(let i=0;i<S.workers.length;i++){const w=S.workers[i];Object.assign(w,{x:lane[i],z:row,role:'Builder'});delete w.buildSite;clearWorkerRoute(w)}
+  let stationed=false;
+  for(let i=0;i<1050&&!stationed;i++){
+   S.elapsed+=.10;
+   for(const w of S.workers){const position={x:w.x,z:w.z};workerTick(w,.10);observations.maxStep=Math.max(observations.maxStep,dist2(w,position))}
+   stationed=S.workers.every(w=>/waiting near town/.test(w.waitReason||''));
+   if(i%5===0)await new Promise(r=>setTimeout(r,10))
+  }
+  const distances=S.workers.flatMap((a,i)=>S.workers.slice(i+1).map(b=>dist2(a,b)));
+  const parked=S.workers.map(w=>!wet(Math.round(w.x),Math.round(w.z))&&!bridgeAt(w.x,w.z)&&walkable(w.x,w.z)&&own(Math.round(w.x),Math.round(w.z)));
+  const w=S.workers[0],next=PATH_WORK_STEPS.map(([dx,dz])=>({x:Math.round(w.x)+dx*2,z:Math.round(w.z)+dz*2})).find(p=>!canBuild('road',p.x,p.z));
+  const b={type:'road',...next,id:S.seq++,realm:R(),hp:100,progress:0,fire:0,priority:2};
+  if(!next)throw Error('No dry tile to verify that new jobs interrupt standby.');
+  S.buildings.push(b);navRevision++;S.elapsed+=.11;workerTick(w,.11);
+  return {...observations,stationed,distances,parked,available:w.buildSite===b.id,tileCount:tiles.length,rounds,nextReason:w.waitReason};
+ },fixture);
+ assert.ok(outcome.unsupported&&outcome.isolatedRejected&&outcome.threeCrews,JSON.stringify(outcome));
+ assert.equal(outcome.built,outcome.tileCount,JSON.stringify(outcome));
+ assert.equal(outcome.egressWhileBuilding,0,JSON.stringify(outcome));assert.equal(outcome.unsupportedProgress,0);
+ assert.equal(outcome.movedWhileHammering,0);assert.ok(outcome.maxStep<.6,JSON.stringify(outcome));
+ assert.ok(outcome.paid[0]>0&&outcome.paid[1]);assert.ok(outcome.stationed&&outcome.available&&outcome.parked.every(Boolean)&&outcome.distances.every(d=>d>=.85),JSON.stringify(outcome));
+ assert.deepEqual(errors,[]);
+});

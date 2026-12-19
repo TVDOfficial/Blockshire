@@ -1,7 +1,7 @@
 (()=>{
 'use strict';
 const KEY='blockshire-hud-layout-v1', root=document.documentElement, body=document.body;
-const widgets=Object.entries({brand:'.brand',resources:'.res',clock:'.time',villagers:'#left',inspector:'#right',construction:'#buildDock',minimap:'#mapDock',camera:'.cam',controls:'.statusDock'}).map(([id,selector])=>({id,el:document.querySelector(selector),dx:0,dy:0})).filter(w=>w.el);
+const widgets=Object.entries({brand:'.brand',resources:'.res',clock:'.clock-dock',villagers:'#left',inspector:'#right',construction:'#buildDock',minimap:'#mapDock',camera:'.cam',controls:'.statusDock'}).map(([id,selector])=>({id,el:document.querySelector(selector),dx:0,dy:0})).filter(w=>w.el);
 let positions={desktop:{},mobile:{}},editing=false,drag=null,scheduled=false,suppressClick=false;
 try{let data=JSON.parse(localStorage.getItem(KEY)||'null');if(data&&typeof data==='object')for(let k of ['desktop','mobile'])if(data[k]&&typeof data[k]==='object')for(let w of widgets){let p=data[k][w.id];if(p&&Number.isFinite(p.x)&&Number.isFinite(p.y))positions[k][w.id]={x:Math.max(0,Math.min(1,p.x)),y:Math.max(0,Math.min(1,p.y))}}}catch(e){}
 const viewport=()=>({w:root.clientWidth||innerWidth,h:root.clientHeight||innerHeight,m:innerWidth<=740||(innerWidth<=950&&innerHeight<=560)?8:14});
@@ -28,7 +28,7 @@ set('--hud-side-top',y);set('--hud-side-height',Math.max(90,zones.sideEnd-y));se
 for(let w of widgets){if(drag?.w===w)continue;place(w,positions[profile()][w.id])}
 }
 function schedule(){if(profile()==='mobile')return;if(!scheduled){scheduled=true;requestAnimationFrame(layout)}}
-for(let w of widgets){w.el.dataset.hudWidget=w.id;w.el.dataset.hudName=w.id;let handle=document.createElement('button');handle.type='button';handle.className='hud-handle';handle.dataset.dragHandle=w.id;handle.title='Drag to move '+w.id;handle.setAttribute('aria-label','Move '+w.id+' widget');handle.textContent='⠿';w.handle=handle;let head=w.el.querySelector('.sideHead,.buildHead')||(w.id==='minimap'?w.el.querySelector('.row'):null);if(head){head.classList.add('hud-heading');head.prepend(handle)}else w.el.prepend(handle)}
+for(let w of widgets){w.el.dataset.hudWidget=w.id;w.el.dataset.hudName=w.id;let handle=document.createElement('button');handle.type='button';handle.className='hud-handle';handle.dataset.dragHandle=w.id;handle.title='Drag to move '+w.id;handle.setAttribute('aria-label','Move '+w.id+' widget');handle.textContent='⠿';w.handle=handle;let head=w.el.querySelector('.sideHead,.buildHead')||(w.id==='minimap'?w.el.querySelector('.row'):null);if(head){head.classList.add('hud-heading');head.prepend(handle)}else (w.id==='clock'?w.el.querySelector('.time'):w.el).prepend(handle)}
 const button=document.getElementById('layoutToggle'),editor=document.getElementById('hudEditor');
 function edit(next){editing=next;editor.classList.toggle('open',next);button.setAttribute('aria-pressed',String(next))}
 button.addEventListener('click',()=>edit(!editing));

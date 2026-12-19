@@ -38,6 +38,7 @@ pistonblock:{name:'Piston block',icon:'■',cat:'Redstone',cost:{stone:2},size:1
 pistonpanel:{name:'Sliding gate',icon:'▥',cat:'Redstone',cost:{wood:4,stone:2},size:1,time:3,desc:'Blocks a passage until moved out of the way by a piston. Use a sticky piston to bring it back.',tech:'redstone'},
 spiketrap:{name:'Retracting spike trap',icon:'▲',cat:'Redstone',cost:{wood:2,stone:3,ore:1,redstone:2},size:1,time:4,desc:'When powered, rising spikes damage one hostile ground mob at a time. Villagers and players are safe.',tech:'redstone'},
 repeater:{name:'Redstone repeater',icon:'⇥',cat:'Redstone',cost:{stone:2,redstone:3},size:1,time:3,desc:'Takes power in at the back and sends a full-strength signal out the arrow end after a delay.',tech:'redstone'},
+redbutton:{name:'Redstone button',icon:'◆',cat:'Redstone',cost:{stone:1,redstone:1},size:1,time:2,desc:'Press to send a one-second pulse. Use from the inspector or while walking.',tech:'redstone'},
 pressureplate:{name:'Pressure plate',icon:'▰',cat:'Redstone',cost:{stone:2,redstone:1},size:1,time:2,desc:'Sends power while a villager, player or ground enemy stands on it. Can sit on top of a path.',tech:'redstone'},
 daylightsensor:{name:'Daylight sensor',icon:'☀',cat:'Redstone',cost:{wood:2,stone:2,redstone:2},size:1,time:3,desc:'Makes power in daylight or after dark. Place on the ground or directly on top of a finished lamp.',tech:'redstone'},
 autofarm:{name:'Automatic crop farm',icon:'▦',cat:'Redstone',cost:{wood:24,stone:35,iron:3,redstone:15,gold:38},size:5,time:12,desc:'Grows a mix of irrigated crops. Deliver three kits from a Redstone Workshop, then supply power for automatic harvests.'},
@@ -46,7 +47,7 @@ grinder:{name:'Mob grinder',icon:'⚙️',cat:'Production',cost:{stone:35,wood:1
 sign:{name:'Road sign',icon:'🪧',cat:'Roads',cost:{wood:2},size:1,time:1,desc:'Editable destination sign.'},
 fishdock:{name:'Fishing dock',icon:'🎣',cat:'Production',cost:{wood:10,stone:2},size:1,time:3,desc:'Build on a dry riverbank; assign a Fisher to catch food.'},
 harbor:{name:'Boat harbour',icon:'⚓',cat:'Roads',cost:{wood:24,stone:10,gold:20},size:1,time:6,desc:'Build on a riverbank. Connect two harbours for boat transport.'},
-treefarm:{name:'Tree farm',icon:'🌱',cat:'Production',cost:{stone:10,gold:6},baseCost:{wood:12,stone:3},size:5,time:7,desc:'Renewable timber. Wild trees do not regrow; a woodcutter can harvest these trees after three game days.'},lamp:{name:'Street lantern',icon:'🏮',cat:'Village',cost:{wood:3,stone:2},size:1,time:2,desc:'Lights nearby streets when connected to a powered redstone source.'},house:{name:'Cottage',icon:'🏠',cat:'Village',cost:{wood:15,stone:4},size:4,time:6,desc:'Level 1: one adult. Upgrade for partners and children.'},hall:{name:'Town hall',icon:'🏛️',cat:'Village',cost:{wood:45,stone:25},size:6,time:14,desc:'Advances your civilisation and enables realm travel.'},well:{name:'Well',icon:'🪣',cat:'Village',cost:{wood:8,stone:12},size:3,time:6,desc:'Extinguishes fires within 10 blocks.'},storage:{name:'Storage',icon:'📦',cat:'Village',cost:{wood:18,stone:5},size:4,time:8,desc:'Local drop-off point. Adds 150 slots each for wood, stone and food, then 250 and 400 when upgraded. Also stores advanced materials.'},farm:{name:'Wheat farm',icon:'🌾',cat:'Production',cost:{wood:12,stone:2},size:5,time:5,desc:'A farmer reaps ripe wheat, resows the field and carries the harvest to storage while the next crop grows.'},melon:{name:'Market garden',icon:'🍉',cat:'Production',cost:{wood:16,stone:3},size:5,time:6,desc:'An irrigated garden for carrots, melons and pumpkins. Farmers reap crops for food, then sow the beds again.'},pen:{name:'Animal pen',icon:'🐑',cat:'Production',cost:{wood:20},size:5,time:7,desc:'Herders capture animals and bring them here.'},mine:{name:'Mine',icon:'⛏️',cat:'Production',cost:{wood:20,stone:12},size:4,time:9,desc:'Miners work underground. Upgrade for minecarts and haulers.'},lumber:{name:'Lumber camp',icon:'🪓',cat:'Production',cost:{wood:15,stone:4},size:4,time:6,desc:'Local timber drop-off point.'},forge:{name:'Blacksmith',icon:'⚒️',cat:'Production',cost:{wood:25,stone:22,ore:4},size:4,time:10,desc:'Smiths forge armour and equipment.'},market:{name:'Market',icon:'🏪',cat:'Production',cost:{wood:28,stone:8},size:4,time:8,desc:'Merchants offer better gold prices.'},tower:{name:'Archer tower',icon:'🏹',cat:'Defence',cost:{wood:25,stone:12},size:3,time:8,range:12,desc:'Requires an assigned archer and arrows.'},wall:{name:'Stone wall',icon:'🧱',cat:'Defence',cost:{stone:4},size:1,time:1,desc:'Blocks raiders until breached.'},gate:{name:'Gate',icon:'🚪',cat:'Defence',cost:{wood:12,stone:8},size:2,time:3,desc:'Fortified entrance; permits friendly traffic.'},barracks:{name:'Barracks',icon:'🛡️',cat:'Defence',cost:{wood:28,stone:20},size:5,time:10,desc:'Trains guards and improves their damage.'},ballista:{name:'Ballista',icon:'🎯',cat:'Defence',cost:{wood:35,stone:18,ore:6},size:3,time:9,range:18,desc:'Heavy anti-dragon tower; requires archer.'},road:{name:'Dirt path',icon:'🟫',cat:'Roads',cost:{wood:1},size:1,time:0,desc:'Compacted earth. Automatically forms matching steps between connected road tiles.'},cobble:{name:'Cobblestone',icon:'◼️',cat:'Roads',cost:{stone:2},size:1,time:0,desc:'Textured stone paving with matching stairs; replaces dirt paths.'},quartz:{name:'Quartz road',icon:'⬜',cat:'Roads',cost:{quartz:1},size:1,time:0,desc:'Pale quartz paving with matching stairs from Nether resources.'},bridge:{name:'Wood bridge',icon:'🌉',cat:'Roads',cost:{wood:3},size:1,time:0,desc:'Bank-aligned timber crossing.'},cobblebridge:{name:'Cobblestone bridge',icon:'🌉',cat:'Roads',cost:{stone:4,wood:1},size:1,time:0,desc:'Stone crossing with bank-aligned steps.'},quartzbridge:{name:'Quartz bridge',icon:'🌉',cat:'Roads',cost:{quartz:3,stone:1},size:1,time:0,desc:'Pale masonry crossing with bank-aligned steps.'},nether:{name:'Nether portal',icon:'🟪',cat:'Realms',cost:{wood:25,stone:45,ore:12,gold:100},size:4,time:12,desc:'Unlocks the Nether for mining quartz.'},end:{name:'End portal',icon:'🌌',cat:'Realms',cost:{stone:50,ore:20,quartz:10,eyeOfEnder:END_PORTAL_EYES,gold:250},size:4,time:16,desc:'Opens the End for rare gems. Craft the required Eyes of Ender from Blaze rods and Ender pearls.'}};
+treefarm:{name:'Tree farm',icon:'🌱',cat:'Production',cost:{stone:10,gold:6},baseCost:{wood:12,stone:3},size:5,time:7,desc:'Renewable timber. Wild trees do not regrow; a woodcutter can harvest these trees after three game days.'},lamp:{name:'Street lantern',icon:'🏮',cat:'Village',cost:{wood:3,stone:2},size:1,time:2,desc:'Lights nearby streets when connected to a powered redstone source.'},house:{name:'Cottage',icon:'🏠',cat:'Village',cost:{wood:15,stone:4},size:4,time:6,desc:'Level 1: one adult. Upgrade for partners and children.'},hall:{name:'Town hall',icon:'🏛️',cat:'Village',cost:{wood:45,stone:25},size:6,time:14,desc:'Advances your civilisation and enables realm travel.'},well:{name:'Well',icon:'🪣',cat:'Village',cost:{wood:8,stone:12},size:3,time:6,desc:'Extinguishes fires within 10 blocks.'},storage:{name:'Storage',icon:'📦',cat:'Village',cost:{wood:18,stone:5},size:4,time:8,desc:'Local drop-off point. Adds 150 slots each for wood, stone and food, then 250 and 1,000 when upgraded. Also stores advanced materials.'},farm:{name:'Wheat farm',icon:'🌾',cat:'Production',cost:{wood:12,stone:2},size:5,time:5,desc:'A farmer reaps ripe wheat, resows the field and carries the harvest to storage while the next crop grows.'},melon:{name:'Market garden',icon:'🍉',cat:'Production',cost:{wood:16,stone:3},size:5,time:6,desc:'An irrigated garden for carrots, melons and pumpkins. Farmers reap crops for food, then sow the beds again.'},pen:{name:'Animal pen',icon:'🐑',cat:'Production',cost:{wood:20},size:5,time:7,desc:'Herders capture animals and bring them here.'},mine:{name:'Mine',icon:'⛏️',cat:'Production',cost:{wood:20,stone:12},size:4,time:9,desc:'Miners work underground. Upgrade for minecarts and haulers.'},lumber:{name:'Lumber camp',icon:'🪓',cat:'Production',cost:{wood:15,stone:4},size:4,time:6,desc:'Local timber drop-off point.'},forge:{name:'Blacksmith',icon:'⚒️',cat:'Production',cost:{wood:25,stone:22,ore:4},size:4,time:10,desc:'Smiths forge armour and equipment.'},market:{name:'Market',icon:'🏪',cat:'Production',cost:{wood:28,stone:8},size:4,time:8,desc:'Merchants offer better gold prices.'},tower:{name:'Archer tower',icon:'🏹',cat:'Defence',cost:{wood:25,stone:12},size:3,time:8,range:12,desc:'Requires an assigned archer and arrows.'},wall:{name:'Stone wall',icon:'🧱',cat:'Defence',cost:{stone:4},size:1,time:1,desc:'Blocks raiders until breached.'},gate:{name:'Gate',icon:'🚪',cat:'Defence',cost:{wood:12,stone:8},size:2,time:3,desc:'Fortified entrance; permits friendly traffic.'},barracks:{name:'Barracks',icon:'🛡️',cat:'Defence',cost:{wood:28,stone:20},size:5,time:10,desc:'Trains guards and improves their damage.'},ballista:{name:'Ballista',icon:'🎯',cat:'Defence',cost:{wood:35,stone:18,ore:6},size:3,time:9,range:18,desc:'Heavy anti-dragon tower; requires archer.'},road:{name:'Dirt path',icon:'🟫',cat:'Roads',cost:{wood:1},size:1,time:0,desc:'Compacted earth. Automatically forms matching steps between connected road tiles.'},cobble:{name:'Cobblestone',icon:'◼️',cat:'Roads',cost:{stone:2},size:1,time:0,desc:'Textured stone paving with matching stairs; replaces dirt paths.'},quartz:{name:'Quartz road',icon:'⬜',cat:'Roads',cost:{quartz:1},size:1,time:0,desc:'Pale quartz paving with matching stairs from Nether resources.'},bridge:{name:'Wood bridge',icon:'🌉',cat:'Roads',cost:{wood:3},size:1,time:0,desc:'Bank-aligned timber crossing.'},cobblebridge:{name:'Cobblestone bridge',icon:'🌉',cat:'Roads',cost:{stone:4,wood:1},size:1,time:0,desc:'Stone crossing with bank-aligned steps.'},quartzbridge:{name:'Quartz bridge',icon:'🌉',cat:'Roads',cost:{quartz:3,stone:1},size:1,time:0,desc:'Pale masonry crossing with bank-aligned steps.'},nether:{name:'Nether portal',icon:'🟪',cat:'Realms',cost:{wood:25,stone:45,ore:12,gold:100},size:4,time:12,desc:'Unlocks the Nether for mining quartz.'},end:{name:'End portal',icon:'🌌',cat:'Realms',cost:{stone:50,ore:20,quartz:10,eyeOfEnder:END_PORTAL_EYES,gold:250},size:4,time:16,desc:'Opens the End for rare gems. Craft the required Eyes of Ender from Blaze rods and Ender pearls.'}};
 const roles=['Idle','Woodcutter','Miner','Hauler','Forager','Fisher','Farmer','Herder','Builder','Guard','Archer','Smith','Firefighter','Mayor','Miller','Baker','Sawyer','Smelter','Weaver','Tailor','Scholar','Medic','Teacher','Carrier','Market Seller','Scout']; const icons={blazeRod:'🔥',enderPearl:'🟢',eyeOfEnder:'👁️',grain:'🌾',flour:'◻',bread:'🍞',planks:'🪵',iron:'🔩',diamonds:'💎',wool:'🧶',cloth:'🧵',clothing:'👕',research:'📚',redstone:'🔴',wood:'🪵',stone:'🪨',food:'🍎',ore:'⛏',gold:'🪙',emerald:'💚',quartz:'◻',gems:'💎',gear:'🛡',arrows:'➶',animals:'🐑'};
 const names=['Oliver','Mira','Rowan','Finn','Willow','Hazel','Theo','Ada','Jasper','Luna','Oak','Iris','Felix','Sage','Robin','Clover'];
 const femaleNames=['Mira','Willow','Hazel','Ada','Luna','Iris','Sage','Clover','Elara','Freya','Ivy','Rose'],maleNames=['Oliver','Rowan','Finn','Theo','Jasper','Oak','Felix','Robin','Arthur','Hugo','Milo','Oscar'];
@@ -98,22 +99,48 @@ function cloudOpenLocalPreview(){
 function cloudReplacementAllowed(){if(!cloud.user)return true;toast('Account worlds cannot be replaced by a local backup. You can still export this world.');return false}
 function cloudSaveShape(s){return s?.version===2&&Array.isArray(s.workers)&&s.workers.length&&Array.isArray(s.buildings)&&s.r&&['Overworld','Nether','End'].every(r=>Array.isArray(s.owned?.[r]))}
 function cloudProjection(s){
- // Ignore clocks within the day, path probes, actors' sub-tile positions,
- // render/diagnostic feedback and audio/graphics. Resource/cargo mutations,
- // real progress stages, durable player decisions and new days are meaningful.
- const building=b=>[b.id,b.type,b.realm,b.x,b.z,b.rotation,b.level,Math.floor((b.progress??0)*20),Math.ceil(b.hp??0),b.fire>0,b.style,
-  b.upgrade&&[b.upgrade.to,Math.floor((b.upgrade.progress??0)*20)],b.paidCost,b.rebuildRequest,b.priority,b.inventory,b.mineLoad,b.ironPickaxes,
-  b.animals,b.animalKinds,b.horses,b.vehicles,b.transportDisabled,b.sensorMode,b.wirePorts,b.repeaterDelay,b.on,b.customSign,b.label,
-  b.wheat?.readyAt,b.gardenCrop?.readyAt,b.timberReady,b.assemblyKits&&[b.assemblyKits.required,b.assemblyKits.delivered]];
- const worker=w=>[w.id,w.name,w.ageStage,w.role,w.primaryRole,w.backupRole,w.workplaceId,w.primaryWorkplaceId,w.backupSiteId,w.homeId,
-  w.partnerId,w.children,w.carry,Math.ceil(w.hp??0),w.realm,w.regionalDuty,w.equip,w.workplaceOrder,w.workplaceOrders];
- const g=s.governance||{},p=s.progression||{},world=s.regionalWorld||s.regional||{},kingdom=s.realmGovernment||{};
- return JSON.stringify([s.day,s.realm,s.r,s.owned,s.roads.map(q=>[q.x,q.z,q.realm,q.type,q.material,!!q.burning]),s.buildings.map(building),s.workers.map(worker),s.terrainEdits,s.cleared,s.depleted,
-  s.storageMaterialLimits,s.storageOverflow,s.unlocks,s.kills,s.harvest,s.townPosition,s.patrol,s.milestones,s.difficulty,s.autoSkipNight,
-  [p.chapter,p.goals,p.journal,p.guideWelcome,p.tutorialDismissed,p.redstoneStory],s.mineStory,s.riverStory,
-  [g.mayorId,g.policies,g.preset,g.pathMaterial,g.layoutStyle],kingdom.rank,kingdom.royalPolicy,
-  world.factions?.map(f=>[f.id,f.discovered,f.relation,f.alliance]),world.explored,world.expeditions?.map(e=>[e.id,e.kind,e.phase,e.sector,e.units]),
-  s.research?.done,[s.realmJournal?.trips||{},s.realmJournal?.reports||{}],s.manualOrders?.map(o=>[o.id,o.realm,o.role]),s.adv?.research?.done]);
+ // Snapshots contain the whole village. This projection decides *when* to write:
+ // intentional actions, earned progress and durable events, not animation,
+ // path probes, diagnostic feedback, worker positions or intra-day clocks.
+ const fields=(o,names)=>names.map(k=>o?.[k]);
+ const band=(value,scale=20)=>Number.isFinite(value)?Math.floor(value*scale+1e-8):null;
+ const crewOrder=o=>o&&fields(o,['id','kind','role','site','targetId','previous','requestedProfession','cleared','total','cancelled','byMayor','phase','stage','realm','course','destination','port','origin','harbor','portal','building','item','qty']);
+ const building=b=>[
+  ...fields(b,['id','type','realm','x','z','rotation','level','style','paidCost','adviserRepair','rebuildRequest','playerRebuildOrder','priority','incident',
+    'previousIncident','homeRebuildOrder','inventory','mineLoad','ironPickaxes','animals','animalKinds','horses','vehicles','transportStock','transportDisabled',
+    'refining','sensorMode','wirePorts','repeaterDelay','on','customSign','label','linkedNetherOrigin','linkedNetherPortal','reservedKits','relocating',
+    'fishStored','farmAuto','constructionPriceZone']),
+  band(b.progress),Math.ceil(b.hp??0),b.fire>0,
+  b.upgrade&&[b.upgrade.to,band(b.upgrade.progress),b.upgrade.paidCost],b.wheat?.readyAt,b.gardenCrop?.readyAt,b.timberReady,
+  b.assemblyKits&&[b.assemblyKits.required,b.assemblyKits.delivered,b.assemblyKits.carrying]];
+ const worker=w=>[
+  ...fields(w,['id','name','gender','hairStyle','hairColor','skinTone','ageStage','role','primaryRole','backupRole','workplaceId','primaryWorkplaceId','backupSiteId','homeId',
+    'partnerId','children','parents','carry','realm','regionalDuty','equip','workplaceOrder','workplaceOrders','newResidentNeedsRole','playerProfession','backupManual','mayorBackup',
+    'reserveDefenceApproved','reserveDefenceDuty','backupActive','priorityBuildId','lastMarketSale','fishCargo']),
+  Math.ceil(w.hp??0),...['manualOrder','clearOrder','huntOrder','netherLootOrder','ferryOrder','boatTrip','transport','foodRelief'].map(k=>crewOrder(w[k]))];
+ const g=s.governance||{},p=s.progression||{},kingdom=s.realmGovernment||{},world=kingdom.regional||s.regionalWorld||s.regional||{},living=s.living||{};
+ const incident=e=>[...fields(e,['id','kind','mobType','realm','stage','phase','attackingBuilding','targetBuilding','raidWave','encounter','introHazard','netherNative']),Math.ceil(e.hp??0)];
+ return JSON.stringify([
+  ...fields(s,['day','realm','r','owned','terrainEdits','cleared','depleted','walkBag','storageMaterialLimits','storageOverflow','unlocks','kills','harvest','townPosition',
+    'patrol','milestones','difficulty','autoSkipNight','mineStory','riverStory','netherLoot','golemArrivalNotices','golemNextDay','council']),
+  (s.roads||[]).map(q=>fields(q,['x','z','realm','type','material','burning','bridgeId','bridgeOrder','width','rotation'])),
+  s.buildings.map(building),s.workers.map(worker),(s.events||[]).map(incident),
+  s.golems?.map(q=>[...fields(q,['id','realm','settlementId','careAllowed']),Math.ceil(q.hp??0)]),
+  // The generated river hint is reproducible and can arrive asynchronously
+  // during startup. It becomes persistent progress when a player works on it.
+  (s.discoveries||[]).filter(d=>!d.riverRuin||d.work||d.restored||d.dismantled).map(d=>[...fields(d,['id','realm','discovered','landmark','x','z','restored','dismantled','claimed','opened','collected']),
+    d.work&&[d.work.kind,band(d.work.progress),d.work.crew,d.work.paid]]),
+  fields(p,['chapter','goals','journal','guideWelcome','tutorialDismissed','guideSeen','redstoneStory','campaignComplete','claimTrader','optionalOfferState','onboardingFarmerTaught']),
+  fields(g,['mayorId','policies','preset','pathMaterial','layoutStyle','rolePreferences','roadProposals','roadProposal','pendingStreetPlan']),
+  fields(kingdom,['rank','monarchId','royalPolicy','settlements']),
+  world.factions?.map(f=>fields(f,['id','name','discovered','population','relation','status','alliance','trade','loyalty','tribute'])),world.explored,
+  world.expeditions?.map(e=>fields(e,['id','kind','phase','sector','county','units','target','horse','destination','arrivalDay'])),
+  s.researchState?.done||s.research?.done,s.adv?.research?.done,[s.realmJournal?.trips||{},s.realmJournal?.reports||{}],
+  fields(living,['styles','style','visitors','visits','projects','reputation','journal','achievements','chests']),
+  fields(s.military,['rally','patrols','gatekeeper']),fields(s.trader,['id','phase','realm','stock','purse','budget','specialist']),
+  fields(s.incoming,['id','name','type','realm','phase']),s.manualOrders?.map(crewOrder)
+ ],(key,value)=>value&&typeof value==='object'&&!Array.isArray(value)?
+   Object.fromEntries(Object.keys(value).sort().map(k=>[k,value[k]])):value)
 }
 function cloudDigest(s){
  const raw=cloudProjection(s);let a=2166136261,b=0x9e3779b9;
@@ -162,12 +189,32 @@ function cloudRenderGate(focus=false){
 }
 function cloudRefreshPanel(){
  cloudRenderGate();
- const el=$('cloudSaveStatus');if(el)el.textContent=cloudStatus();
- const settings=$('dialog')?.querySelector('button[onclick="openCloudSaves()"] small');if(settings)settings.textContent=cloudStatus()
+ const el=$('cloudSaveStatus'),label=cloudStatus(),kind=cloudAccountTone();
+ if(el){if(el.textContent!==label)el.textContent=label;el.dataset.syncState=kind}
+ const sync=$('accountLastSync');
+ if(sync){const stamp=cloudAccountTime();sync.textContent=stamp.label;sync.dateTime=stamp.iso;sync.parentElement.hidden=!cloud.user||!stamp.iso}
+ const device=$('accountDeviceStatus');if(device)device.textContent=cloudDeviceStatus();
+ const settings=$('settingsAccountStatus');if(settings&&settings.textContent!==label)settings.textContent=label
+}
+function cloudAccountTone(){
+ if(cloudCanPlay()&&cloud.mode==='ready'&&!cloud.error&&!cloud.pending&&!cloud.writing)return 'ready';
+ if(['blocked','cancelled','revoked','offline'].includes(cloud.mode)||cloud.error)return 'attention';
+ return 'idle'
+}
+function cloudAccountTime(){
+ const ms=Date.parse(cloud.updatedAt),d=Number.isFinite(ms)?new Date(ms):null;
+ return d?{label:d.toLocaleString(undefined,{dateStyle:'medium',timeStyle:'short'}),iso:d.toISOString()}:{label:'Not synced yet',iso:''}
+}
+function cloudDeviceStatus(){
+ if(!cloud.user)return cloud.localOnly?'Local preview':'Not signed in';
+ if(cloud.mode==='ready'&&cloudCanPlay())return 'Playing on this device';
+ if(['blocked','cancelled','revoked'].includes(cloud.mode))return 'Another device is playing';
+ if(cloud.mode==='offline')return 'Paused while offline';
+ return 'Checking this device'
 }
 function cloudStatus(){
  if(cloud.mode==='checking')return 'Checking your account…';
- if(cloud.mode==='guest')return cloud.error||'This village is saved in this browser.';
+ if(cloud.mode==='guest')return cloud.error||(cloud.localOnly?'Local preview · cloud sync is off.':'Sign in with Google to play and sync.');
  if(cloud.mode==='blocked'||cloud.mode==='cancelled')return 'Already playing on another device.';
  if(cloud.mode==='revoked')return 'Play stopped. Your account is active on another device.';
  if(cloud.mode==='offline')return cloud.error||'Cloud connection unavailable. Play is paused until your session is verified.';
@@ -356,13 +403,13 @@ async function cloudPoll({focus=false}={}){
 }
 function cloudOnExit(){
  if(!cloudCanPlay()||!cloud.user)return;
- cloudObserve(S);void cloudWrite({leaving:true})
+ saveGame(true);void cloudWrite({leaving:true})
 }
 function installCloudWatch(){
  if(!cloud.user)return;
  setInterval(()=>{
   if(!cloudCanVerifyExpiry()&&cloud.mode==='ready'){cloud.preserveFailed=!cloudPreserve();cloud.mode='offline';cloud.error='The device lease expired. Play is paused until it can be verified.';cloudLockedUI();return}
-  if(!document.hidden){void cloudPoll();void cloudWrite()}
+  if(!document.hidden){cloudObserve(S);void cloudPoll();void cloudWrite()}
  },5000);
  document.addEventListener('visibilitychange',()=>{if(document.hidden)cloudOnExit();else void cloudPoll({focus:true})});
  window.addEventListener('focus',()=>{if(Date.now()-cloud.pollAt>1000)void cloudPoll({focus:true})});
@@ -370,23 +417,32 @@ function installCloudWatch(){
  window.addEventListener('pagehide',cloudOnExit);
 }
 window.openCloudSaves=()=>{
- const conflict=['blocked','cancelled','revoked'].includes(cloud.mode),offline=cloud.mode==='offline';
+ const conflict=['blocked','cancelled','revoked'].includes(cloud.mode),offline=cloud.mode==='offline',ready=cloudCanPlay();
  const account=cloud.user?.name||cloud.user?.email||'Google account';
+ const email=cloud.user?.email&&cloud.user.email!==account?cloud.user.email:'';
  const note=cloud.user&&cloudRead(cloudKey()+'-notice'),exportable=cloud.user&&cloudRead(cloudKey()+'-unsynced');
- const title=cloud.mode==='blocked'?'Already playing on another device':cloud.mode==='revoked'?'Play paused on this device':'Account saves';
- const button=(caption,action,primary=false)=>'<button type="button" class="'+(primary?'gold':'')+'" onclick="'+action+'">'+caption+'</button>';
- const actions=!cloud.user?button('Sign in with Google','cloudSignIn()',true):
-  conflict?button('Switch to this device','cloudSwitchDevice()',true)+(cloud.mode==='blocked'?button('Cancel','cloudCancelDevice()'):''):
-  offline?button('Retry connection','cloudRetryDevice()',true):'';
- modal('<div class="eyebrow">Save &amp; recovery</div><h1>'+title+'</h1>'+
-  (cloud.user?'<p>Signed in as <b>'+escapeText(account)+'</b>.</p>':'<p>Use your Google account to play and keep your village synced.</p>')+
-  '<p id="cloudSaveStatus" role="status" aria-live="polite">'+escapeText(cloudStatus())+'</p>'+
-  (conflict?'<p>Switching stops play on the other device and opens the latest confirmed cloud save. Changes that haven’t synced there won’t transfer.</p>':'')+
+ const title=cloud.mode==='blocked'?'Already playing on another device':cloud.mode==='revoked'?'Play paused on this device':'Account';
+ const button=(caption,action,style='')=>'<button type="button" class="'+style+'" onclick="'+action+'">'+caption+'</button>';
+ const actions=cloud.localOnly?'':!cloud.user?button('Sign in with Google','cloudSignIn()','gold'):
+  conflict?(!cloud.preserveFailed?button('Switch to this device','cloudSwitchDevice()','gold'):'')+(cloud.mode==='blocked'?button('Cancel','cloudCancelDevice()'):''):
+  offline&&!cloud.preserveFailed?button('Retry connection','cloudRetryDevice()','gold'):'';
+ const timestamp=cloudAccountTime();
+ modal('<div class="eyebrow">'+(ready?'Settings':'Blockshire account')+'</div><h1>'+title+'</h1><div class="account-settings">'+
+  '<section class="account-card" aria-labelledby="accountProfileHeading"><h2 id="accountProfileHeading">Google account</h2>'+
+  (cloud.user?'<b class="account-profile-name">'+escapeText(account)+'</b>'+(email?'<p class="muted account-profile-email">'+escapeText(email)+'</p>':''):
+  '<p class="muted">'+(cloud.localOnly?'This local preview isn’t connected to an account.':'Sign in with Google to play and keep your village synced.')+'</p>')+'</section>'+
+  '<section class="account-card" aria-labelledby="accountSyncHeading"><h2 id="accountSyncHeading">Cloud sync</h2>'+
+  '<p id="cloudSaveStatus" class="account-sync-state" data-sync-state="'+cloudAccountTone()+'" role="status" aria-live="polite">'+escapeText(cloudStatus())+'</p>'+
+  '<dl class="account-status-grid"><div><dt>Device session</dt><dd id="accountDeviceStatus">'+cloudDeviceStatus()+'</dd></div>'+
+  '<div'+(cloud.user&&timestamp.iso?'':' hidden')+'><dt>Last synced</dt><dd><time id="accountLastSync" datetime="'+timestamp.iso+'">'+escapeText(timestamp.label)+'</time></dd></div></dl>'+
+  (conflict?'<p>Switching pauses the other device and opens the latest confirmed cloud save. Changes that haven’t synced there won’t transfer.</p>':
+   cloud.user?'<p>Progress saves automatically. Only one device can play at a time.</p>':'')+
   (note?'<p class="muted">'+escapeText(note)+'</p>':'')+
   (cloud.preserveFailed?'<p class="bad">Browser storage is full. Export this device’s village before switching.</p>':'')+
-  '<div class="goal-actions">'+actions+(exportable||cloud.preserveFailed?button('Export unsynced village','cloudExportUnsynced()'):'')+
-  (cloud.user?button('Sign out','cloudSignOut()'):'')+(cloudCanPlay()?button('Back to game','closeModal()'):'')+'</div>',
-  {kind:cloudCanPlay()?'cloud-saves':'cloud-device-lock',pauseWorld:!cloudCanPlay()})
+  '<div class="account-actions">'+actions+(exportable||cloud.preserveFailed?button('Export unsynced village','cloudExportUnsynced()'):'')+'</div></section>'+
+  (cloud.user?'<section class="account-card account-session" aria-labelledby="accountSignOutHeading"><h2 id="accountSignOutHeading">Sign out</h2><p class="muted">This device returns to sign-in. Your latest synced village stays in your account.</p>'+button('Sign out','cloudSignOut()')+'</section>':'')+
+  '</div>'+(ready?'<footer class="window-actions">'+button('Back to settings','gameMenu()')+button('Back to game','closeModal()','gold')+'</footer>':''),
+  {kind:ready?'cloud-saves':'cloud-device-lock',pauseWorld:!ready,focus:ready?'button[onclick="gameMenu()"]':undefined})
 };
 window.cloudSignIn=async()=>{
  if(cloud.mode!=='guest')return;
@@ -395,7 +451,12 @@ window.cloudSignIn=async()=>{
   const reply=await cloudHTTP('cloud-session',{method:'POST',body:{action:'sign-in'}});
   if(reply.code!==200||!reply.data?.url)throw Error('Google sign-in is unavailable. Your local village is unchanged.');
   const url=new URL(reply.data.url,location.origin);
-  if(url.username||url.password||url.origin!==location.origin&&!(url.protocol==='https:'&&url.hostname==='accounts.google.com'))throw Error('Unrecognized Google sign-in destination.');
+  const query=[...url.searchParams];
+  const google=url.origin==='https://accounts.google.com'&&['/o/oauth2/v2/auth','/o/oauth2/auth','/oauth/v2/auth'].includes(url.pathname);
+  const neon=url.protocol==='https:'&&url.origin===reply.data.providerOrigin&&url.pathname===reply.data.providerPath&&
+   reply.data.providerPath.endsWith('/sign-in/social/init')&&query.length===1&&query[0][0]==='token'&&query[0][1].length>0;
+  if(url.username||url.password||url.hash||!(google||neon||loopbackCloudPreview&&url.origin===location.origin))
+   throw Error('Unrecognized Google sign-in destination.');
   loadingReplacementSave=true;location.assign(url.href)
  }catch(e){loadingReplacementSave=false;cloud.mode='guest';cloud.error=e.message;cloudRenderGate(true);cloudRefreshPanel()}
 };
@@ -480,7 +541,12 @@ const BIOME_SIDE={2:'#b79a66',3:'#5e625a',4:'#707e81'};
 const BIOME_MAP={2:'#d5be84',3:'#858a78',4:'#d8e6e9'};
 const BIOME_NAME={2:'Sand',3:'Highland rock',4:'Mountain snow'};
 const SUNRISE=6,SUNSET=19,BEDTIME=21,DAY_RATE=15/480,NIGHT_RATE=9/120,DAY_SECONDS=(BEDTIME-SUNRISE)/DAY_RATE+(24-BEDTIME+SUNRISE)/NIGHT_RATE;
-const nodes={};function worldBounds(){let extent=0;for(let plots of Object.values(S.owned))for(let k of plots){let [x,z]=k.split(',').map(Number);extent=Math.max(extent,Math.abs(x),Math.abs(z))}let radius=Math.min(12,Math.max(4,extent+2));if(radius===PLOT_RADIUS)return;PLOT_RADIUS=radius;PLOT_COUNT=(radius*2+1)**2;MIN=-radius*16-8;MAX=radius*16+8;WORLD_SIZE=MAX-MIN;for(let k of Object.keys(nodes))delete nodes[k];navRevision++;terrainDirty=objectsDirty=true;mapBaseKey='';fishWaterCache=null}function baseNodes(r){const key=r==='Overworld'?r+':'+(S.overworldBiomesVersion===1?1:0):r;if(nodes[key])return nodes[key];let a=[];for(let x=MIN+1;x<MAX-1;x+=2)for(let z=MIN+1;z<MAX-1;z+=2){if(wet(x,z,r)||Math.abs(x)<2&&Math.abs(z)<2)continue;let h=hash(x,z,r==='Overworld'?1:r==='Nether'?9:19),type=h<.21?'wood':h<.34?'stone':h<.40?'food':h<.425?'animals':null;if(r==='Overworld'){const biome=overworldBiomeTile(x,z)?.[0];if((biome===2||biome===4)&&type!=='stone'||biome===2&&hash(x,z,759)>.30||biome===3&&type==='wood'&&hash(x,z,758)>.28)continue}if(r==='Overworld'&&type==='stone'&&hash(x,z,177)<.14)type='redstone';if(r==='Nether'&&['wood','food'].includes(type))continue;if(r==='End'&&type==='wood')type='ore';if(r==='Nether'&&type==='stone')type='quartz';if(r==='End'&&type==='stone')type='gems';if(type)a.push({x,z,type,id:r+':'+x+','+z})}return nodes[key]=a}
+// The first four plots touch the starter plot on an edge. All ordinary
+// expansion requires a connected plot, so one of these remains owned in
+// every legitimately expanded save, even before the quest was renamed.
+const STARTER_FRONTIER_PLOTS=['-1,0','1,0','0,-1','0,1'];
+function goingBeyondDone(){return STARTER_FRONTIER_PLOTS.some(k=>S.owned.Overworld.includes(k))}
+const nodes={};function worldBounds(){let extent=0;for(let plots of Object.values(S.owned))for(let k of plots){let [x,z]=k.split(',').map(Number);extent=Math.max(extent,Math.abs(x),Math.abs(z))}let radius=Math.min(12,Math.max(goingBeyondDone()?5:4,extent+2));if(radius===PLOT_RADIUS)return;PLOT_RADIUS=radius;PLOT_COUNT=(radius*2+1)**2;MIN=-radius*16-8;MAX=radius*16+8;WORLD_SIZE=MAX-MIN;for(let k of Object.keys(nodes))delete nodes[k];navRevision++;terrainDirty=objectsDirty=true;mapBaseKey='';fishWaterCache=null}function baseNodes(r){const key=r==='Overworld'?r+':'+(S.overworldBiomesVersion===1?1:0):r;if(nodes[key])return nodes[key];let a=[];for(let x=MIN+1;x<MAX-1;x+=2)for(let z=MIN+1;z<MAX-1;z+=2){if(wet(x,z,r)||Math.abs(x)<2&&Math.abs(z)<2)continue;let h=hash(x,z,r==='Overworld'?1:r==='Nether'?9:19),type=h<.21?'wood':h<.34?'stone':h<.40?'food':h<.425?'animals':null;if(r==='Overworld'){const biome=overworldBiomeTile(x,z)?.[0];if((biome===2||biome===4)&&type!=='stone'||biome===2&&hash(x,z,759)>.30||biome===3&&type==='wood'&&hash(x,z,758)>.28)continue}if(r==='Overworld'&&type==='stone'&&hash(x,z,177)<.14)type='redstone';if(r==='Nether'&&['wood','food'].includes(type))continue;if(r==='End'&&type==='wood')type='ore';if(r==='Nether'&&type==='stone')type='quartz';if(r==='End'&&type==='stone')type='gems';if(type)a.push({x,z,type,id:r+':'+x+','+z})}return nodes[key]=a}
 const STARTER_STONE_ID='Overworld:tutorial-stone';
 let tutorialNodeMemo;
 function makeNodes(realm){
@@ -560,7 +626,7 @@ function costText(c){return Object.entries(c).map(([k,v])=>`${icons[k]||k} ${v}`
 function territoryCost(k){let [x,z]=tilecenter(k),n=Math.abs(x/16)+Math.abs(z/16);return 55+45*n+30*(n-1)*(n-1)}
 function adjacent(k){let [x,z]=k.split(',').map(Number);return [[x+1,z],[x-1,z],[x,z+1],[x,z-1]].some(([a,b])=>S.owned[R()].includes(`${a},${b}`))}
 function validPlot(k){if(!/^-?\d+,-?\d+$/.test(k))return false;let [x,z]=k.split(',').map(Number);return Math.abs(x)<=PLOT_RADIUS&&Math.abs(z)<=PLOT_RADIUS}
-function unlock(k){if(!validPlot(k)||S.owned[R()].includes(k))return;let c=territoryCost(k);if(!adjacent(k))return toast('Unlock an adjacent territory first.');if(R()==='Overworld'&&chapterIndex()===0&&!S.progression.goals.farm)return toast('Establish a farm before claiming new territory.');if(S.owned[R()].length>=progressLimits().plots)return toast('Territory limit reached · complete the next chapter');if(S.r.gold<c)return toast(`You need ${c} gold.`);pay({gold:c});S.owned[R()].push(k);worldBounds();discoverPlot(k);navRevision++;terrainDirty=objectsDirty=uiDirty=true;log(`New territory claimed for ${c} gold.`);toast('Territory unlocked. You can now build here.');renderUI()}
+function unlock(k){if(!validPlot(k)||S.owned[R()].includes(k))return;let c=territoryCost(k);if(!adjacent(k))return toast('Unlock an adjacent territory first.');if(R()==='Overworld'&&chapterIndex()===0&&!S.progression.goals.farm)return toast('Establish a farm before claiming new territory.');if(S.owned[R()].length>=progressLimits().plots)return toast('Territory limit reached · complete the next chapter');if(S.r.gold<c)return toast(`You need ${c} gold.`);pay({gold:c});let firstFrontier=R()==='Overworld'&&!goingBeyondDone();S.owned[R()].push(k);worldBounds();discoverPlot(k);navRevision++;terrainDirty=objectsDirty=uiDirty=true;log(`New territory claimed for ${c} gold.`);toast(firstFrontier&&goingBeyondDone()?'Going Beyond complete · new land revealed.':'Territory unlocked. You can now build here.');renderUI();saveGame(true)}
 function techLocked(type){if(R()==='Nether'&&['civic','hall'].includes(type))return 'The Nether uses outposts and local Storage, not Town Halls';let t=specs[type],lock=progressLock(type);if(lock)return lock;if(t?.rank!=null&&(R()!=='Overworld'||kingdomState().rank<t.rank))return 'Requires '+RANKS[t.rank].name+' rank in Overworld';if(t?.tech==='redstone'&&(!has('hall')||adults().length<5))return 'Needs town hall + 5 villagers';if(t?.tech==='grinder'&&(!has('hall')||!has('forge')||adults().length<8))return 'Needs town hall + blacksmith + 8 villagers';if(type==='daylightsensor'&&R()!=='Overworld')return 'Daylight sensors need the Overworld sky';if(type==='ironfarm'&&R()!=='Overworld')return 'Build the Iron farm in the Overworld';if(type==='ironfarm'&&!researchState().done.engineering)return 'Research Engineering first';if(type==='ironfarm'&&!has('smelter'))return 'Complete a Smelter first';return ''}
 function shoreDirection(x,z){return [[0,1],[1,0],[0,-1],[-1,0]].find(([a,b])=>wet(x+a,z+b)&&!wet(x,z))||null}
 const PLACE_EPS=1e-6;
@@ -581,8 +647,13 @@ function placementPoint(type,p){if(!p||!specs[type])return p;let x=p.rawX??p.x,z
 window.togglePlacementGrid=()=>{placementGrid=!placementGrid;savePlacement();overlayKey='';updatePlacementControls()};
 window.togglePlacementSnap=()=>{placementSnap=!placementSnap;savePlacement();overlayKey='';placementCache.key='';updatePlacementControls()};
 // A front entrance keeps a single usable landing, not a ring around the building.
-const OPEN_DOOR_TILES=new Set(['road','cobble','quartz','bridge','cobblebridge','quartzbridge','redwire','daylightsensor','pressureplate','repeater','spiketrap']);
-const NO_FRONT_DOOR=new Set(['townmove','road','cobble','quartz','bridge','cobblebridge','quartzbridge','redwire','lever','redlamp','daylightsensor','pressureplate','repeater','piston','stickypiston','pistonblock','pistonpanel','spiketrap','lamp','sign','bench','flowerbed','fountain','park','well','wall','gate','farm','melon','autofarm','treefarm','pen','fishdock','harbor','ballista']);
+// Low redstone hardware and a dry road occupy different layers of the same tile.
+const ROAD_MOUNT_TYPES=new Set(['lever','redbutton','redwire','repeater','pressureplate','spiketrap','daylightsensor']);
+function roadMountPair(a,b,x,z){
+ return b.x===x&&b.z===z&&(ROAD_TYPES.has(a)&&ROAD_MOUNT_TYPES.has(b.type)||ROAD_MOUNT_TYPES.has(a)&&ROAD_TYPES.has(b.type))
+}
+const OPEN_DOOR_TILES=new Set(['road','cobble','quartz','bridge','cobblebridge','quartzbridge','redwire','lever','redbutton','daylightsensor','pressureplate','repeater','spiketrap']);
+const NO_FRONT_DOOR=new Set(['townmove','road','cobble','quartz','bridge','cobblebridge','quartzbridge','redwire','lever','redbutton','redlamp','daylightsensor','pressureplate','repeater','piston','stickypiston','pistonblock','pistonpanel','spiketrap','lamp','sign','bench','flowerbed','fountain','park','well','wall','gate','farm','melon','autofarm','treefarm','pen','fishdock','harbor','ballista']);
 function doorBlocker(b){return b.hp!==0&&!OPEN_DOOR_TILES.has(b.type)}
 function doorPointInside(b,p,padding=0){const size=structureSize(b)/2+padding;return Math.abs(b.x-p.x)<size-PLACE_EPS&&Math.abs(b.z-p.z)<size-PLACE_EPS}
 function entranceStandingClear(p,ignore=null,ignoreCamp=false){
@@ -600,7 +671,10 @@ function entranceStandingClear(p,ignore=null,ignoreCamp=false){
 const MINE_FRONT_INNER=1.79,MINE_FRONT_OUTER=3.04,MINE_MAX_STAIR_RISE=1.05;
 const MINE_GRADE_REASON='Level or build up the ground in front of the Mine entrance';
 function mineFrontHeight(p){
- return roadStepHeight(p.x,p.z)??(bridgeAt(p.x,p.z)?bridgeDeckHeight(p.x,p.z):ground(Math.round(p.x),Math.round(p.z)));
+ // Ordinary auto-treads are not the ground: a mine's own apron replaces
+ // those treads where they would clash, while the original terrain stays intact.
+ const x=Math.round(p.x),z=Math.round(p.z),r=roadLookup().roads.get(x+','+z);
+ return bridgeAt(x,z)?bridgeDeckHeight(p.x,p.z):ground(x,z)+(ROAD_TYPES.has(r?.type)?.043:0);
 }
 function mineStairTread(stair,front){
  const t=clamp((MINE_FRONT_OUTER-front)/(MINE_FRONT_OUTER-MINE_FRONT_INNER),0,.99999);
@@ -624,32 +698,38 @@ function mineEntranceLanes(mine,ignore=mine,obstacle=null,ignoreCamp=false){
    const wetTile=[-ACTOR_RADIUS,ACTOR_RADIUS].flatMap(x=>[-ACTOR_RADIUS,ACTOR_RADIUS].map(z=>({x:Math.round(p.x+x),z:Math.round(p.z+z)}))).find(t=>wet(t.x,t.z)&&!bridgeAt(t.x,t.z));
    failures.push({tile:wetTile||tile,reason:wetTile?'The Mine needs a dry entrance or a bridge in front':'Clear a path in front of the Mine entrance'});continue
   }
-  const step=mineFrontHeight(p),rise=floor-step;
+  const apron=fieldWorldPoint(mine,lane,MINE_FRONT_OUTER);
+  const stand=mineFrontHeight(p),bottom=mineFrontHeight(apron),rise=floor-bottom;
   let stair=null;
-  if(Math.abs(rise)>.085){
+  if(Math.abs(floor-stand)>.085){
    // This is one short flight, not a free terrain edit or a second bridge.
-   const plan={lo:lateral[0],hi:lateral[1],bottom:step,top:floor,steps:Math.ceil(Math.abs(rise)/.25)};
-   const apron=fieldWorldPoint(mine,lane,MINE_FRONT_OUTER);
+   const plan={lo:lateral[0],hi:lateral[1],bottom,top:floor,steps:Math.max(1,Math.ceil(Math.abs(rise)/.25))};
    const outer={x:Math.round(apron.x),z:Math.round(apron.z)};
-   let blocker=!inside(outer.x,outer.z)||!own(outer.x,outer.z)||!clear(apron)||Math.abs(mineFrontHeight(apron)-step)>.27?outer:null;
+   let blocker=!inside(outer.x,outer.z)||!own(outer.x,outer.z)||!clear(apron)||bridgeAt(outer.x,outer.z)?outer:null;
    for(const front of [2.28,2.51,2.76,3.02])for(const across of [lane,...lateral.map(x=>x*.98)]){
     if(blocker)break;
     const q=fieldWorldPoint(mine,across,front),at={x:Math.round(q.x),z:Math.round(q.z)};
     if(wet(at.x,at.z)||mineFrontHeight(q)>mineStairTread(plan,front)+.09)blocker=at;
    }
-   if(Math.abs(rise)>MINE_MAX_STAIR_RISE||blocker){failures.push({tile:Math.abs(rise)>MINE_MAX_STAIR_RISE?tile:blocker,reason:MINE_GRADE_REASON});continue}
+   const tooHigh=Math.max(Math.abs(rise),Math.abs(floor-stand),Math.abs(bottom-stand))>MINE_MAX_STAIR_RISE;
+   if(tooHigh||blocker){failures.push({tile:tooHigh?tile:blocker,reason:MINE_GRADE_REASON});continue}
    stair=plan
   }
   // The standing tile also needs a real route off the apron.
   const exits=[[dx,dz],[dz,-dx],[-dz,dx]].map(([x,z])=>({x:tile.x+x,z:tile.z+z})).filter(t=>inside(t.x,t.z)&&own(t.x,t.z)&&clear(t));
-  if(!exits.some(t=>Math.abs(mineFrontHeight(t)-step)<=1.05||bridgeAt(t.x,t.z)||bridgeAt(tile.x,tile.z))){
+  if(!exits.some(t=>Math.abs(mineFrontHeight(t)-(stair?bottom:stand))<=1.05||bridgeAt(t.x,t.z)||bridgeAt(tile.x,tile.z))){
    failures.push({tile:exits[0]||tile,reason:exits.length?MINE_GRADE_REASON:'Leave a walkable tile beside or in front of the Mine entrance'});continue
   }
   candidates.push(p);
   if(stair)stairs.push(stair);
  }
- const gradeFailure=failures.find(f=>f.reason===MINE_GRADE_REASON)||null;
- return {candidates,stairs,failure:gradeFailure||failures[0]||null,gradeFailure}
+ const gradeFailure=failures.find(f=>f.reason===MINE_GRADE_REASON)||null,joined=[];
+ for(const stair of stairs.sort((a,b)=>a.lo-b.lo)){
+  const prev=joined.at(-1);
+  if(prev&&Math.abs(prev.hi-stair.lo)<.001&&Math.abs(prev.bottom-stair.bottom)<.015&&prev.steps===stair.steps)prev.hi=stair.hi;
+  else joined.push(stair)
+ }
+ return {candidates,stairs:joined,failure:gradeFailure||failures[0]||null,gradeFailure}
 }
 
 function minePlacementIssue(p,err,ignore,orientation){
@@ -790,7 +870,7 @@ function doorPlacementError(site,ignore=null,ignoreCamp=false){
  if(site.rotation!==null&&!NO_FRONT_DOOR.has(site.type)&&!usableDoorLanding(site,ignore,null,ignoreCamp))return 'Leave one clear block in front of the '+specs[site.type].name+' entrance';
  return '';
 }
-function canBuild(type,x,z,ignore=null,plannedClear=null,orientation=0){if(type==='townmove')return townMoveError(x,z);if(type==='nether'&&R()!=='Overworld')return 'Build the Nether portal in the Overworld; it links automatically';const landmark=type==='ruinmove'?movingWatchtower():null;if(type==='ruinmove'&&!landmark)return 'Choose a restored watchtower first';if(landmark)ignore=landmark;if(type==='civic'||type==='hall'&&R()==='Overworld'&&!ignore)return 'Upgrade the town square instead';if(type==='outpost'&&buildings().filter(b=>b.type==='outpost'&&b.hp>0&&b!==ignore).concat([townPosition()]).some(c=>tile(c.x,c.z)===tile(x,z)||dist2(c,{x,z})<12))return 'Choose another plot at least 12 blocks from a settlement';if(['castle','palace'].includes(type)&&buildings().some(b=>b!==ignore&&b.type===type&&b.hp>0))return 'Only one royal seat of this type';let t=specs[type],size=buildFootprint(type,ignore),s=size/2-.03,locked=techLocked(type),mount=type==='daylightsensor'?redstoneLampAt(x,z):null;if(locked&&!ignore)return locked;if(!ignore){let limit=buildLimit(type);if(limit)return limit;let workshop=assemblyWorkshopRequirement(type);if(workshop)return workshop;}if(['fishdock','harbor'].includes(type)&&(R()!=='Overworld'||!shoreDirection(x,z)))return 'Place on a dry riverbank';if(!footprintOwned(x,z,size))return 'Footprint crosses unclaimed land';if(netherFortressConflict(x,z,size/2-.03))return 'Keep the fortress walls and towers intact';let cells=footprintCells(x,z,size);for(let p of cells)if(!isBridge(type)&&wet(p.x,p.z))return 'Footprint overlaps water';let center=townPosition(),radius=R()==='Overworld'&&S.townPosition?2:1.5;if(R()!=='Nether'&&Math.abs(x-center.x)<radius+s&&Math.abs(z-center.z)<radius+s)return 'Keep the supply camp accessible';if(buildings().some(b=>b!==ignore&&b!==mount&&!(ROAD_TYPES.has(type)&&b.type==='pressureplate'&&complete(b))&&(b.hp>0||cottageRubble(b))&&Math.abs(b.x-x)<(structureSize(b)+size)/2-PLACE_EPS&&Math.abs(b.z-z)<(structureSize(b)+size)/2-PLACE_EPS))return 'Space occupied';if(discoveries().some(d=>d!==landmark&&d.landmark&&!d.dismantled&&d.realm===R()&&Math.abs(d.x-x)<s+.85&&Math.abs(d.z-z)<s+.85))return 'Preserve the landmark site';if(landmark){const heights=cells.map(p=>ground(p.x,p.z));if(Math.max(...heights)-Math.min(...heights)>.16)return 'Choose level ground for the watchtower';}if(buildings().some(b=>b!==ignore&&pistonHead(b)&&Math.abs(b.pistonStroke.x-x)<(1+size)/2-PLACE_EPS&&Math.abs(b.pistonStroke.z-z)<(1+size)/2-PLACE_EPS))return 'Keep the extended piston clear';if(t.cat!=='Roads'&&!['pressureplate','pistonpanel','spiketrap'].includes(type)&&S.roads.some(r=>r.realm===R()&&Math.abs(r.x-x)<(size+1)/2-PLACE_EPS&&Math.abs(r.z-z)<(size+1)/2-PLACE_EPS))return 'Keep existing roads clear';if(t.cat==='Roads'&&S.roads.some(r=>r.realm===R()&&r.x===x&&r.z===z&&((r.type===type&&!isBridge(type)||isBridge(type)&&r.type==='bridge'&&(r.material||'bridge')===type)||['sign','harbor'].includes(type))))return 'Already built';if(t.cat==='Realms'&&!has('hall'))return 'Build a town hall first';if(makeNodes(R()).some(n=>n.id!==plannedClear&&n.type!=='animals'&&!resourceHidden(n)&&(!S.depleted[n.id]||n.type==='wood'&&growStage(n)>0)&&!blocked(n.x,n.z)&&Math.abs(n.x-x)<s+.25&&Math.abs(n.z-z)<s+.25))return 'Clear trees and rocks first';let doorError=doorPlacementError({type,x,z,rotation:landmark?null:orientation,...(type==='grinder'&&ignore?{id:ignore.id,grinderDesign:ignore.grinderDesign}:{})},ignore);if(doorError)return doorError;if(!ignore&&!can(localConstructionQuote(type,{x,z})))return 'Not enough resources';return ''}
+function canBuild(type,x,z,ignore=null,plannedClear=null,orientation=0){if(type==='townmove')return townMoveError(x,z);if(type==='nether'&&R()!=='Overworld')return 'Build the Nether portal in the Overworld; it links automatically';const landmark=type==='ruinmove'?movingWatchtower():null;if(type==='ruinmove'&&!landmark)return 'Choose a restored watchtower first';if(landmark)ignore=landmark;if(type==='civic'||type==='hall'&&R()==='Overworld'&&!ignore)return 'Upgrade the town square instead';if(type==='outpost'&&buildings().filter(b=>b.type==='outpost'&&b.hp>0&&b!==ignore).concat([townPosition()]).some(c=>tile(c.x,c.z)===tile(x,z)||dist2(c,{x,z})<12))return 'Choose another plot at least 12 blocks from a settlement';if(['castle','palace'].includes(type)&&buildings().some(b=>b!==ignore&&b.type===type&&b.hp>0))return 'Only one royal seat of this type';let t=specs[type],size=buildFootprint(type,ignore),s=size/2-.03,locked=techLocked(type),mount=type==='daylightsensor'?redstoneLampAt(x,z):null;if(locked&&!ignore)return locked;if(!ignore){let limit=buildLimit(type);if(limit)return limit;let workshop=assemblyWorkshopRequirement(type);if(workshop)return workshop;}if(['fishdock','harbor'].includes(type)&&(R()!=='Overworld'||!shoreDirection(x,z)))return 'Place on a dry riverbank';if(!footprintOwned(x,z,size))return 'Footprint crosses unclaimed land';if(netherFortressConflict(x,z,size/2-.03))return 'Keep the fortress walls and towers intact';let cells=footprintCells(x,z,size);for(let p of cells)if(!isBridge(type)&&wet(p.x,p.z))return 'Footprint overlaps water';let center=townPosition(),radius=R()==='Overworld'&&S.townPosition?2:1.5;if(R()!=='Nether'&&Math.abs(x-center.x)<radius+s&&Math.abs(z-center.z)<radius+s)return 'Keep the supply camp accessible';if(buildings().some(b=>b!==ignore&&b!==mount&&!roadMountPair(type,b,x,z)&&(b.hp>0||cottageRubble(b))&&Math.abs(b.x-x)<(structureSize(b)+size)/2-PLACE_EPS&&Math.abs(b.z-z)<(structureSize(b)+size)/2-PLACE_EPS))return 'Space occupied';if(discoveries().some(d=>d!==landmark&&d.landmark&&!d.dismantled&&d.realm===R()&&Math.abs(d.x-x)<s+.85&&Math.abs(d.z-z)<s+.85))return 'Preserve the landmark site';if(landmark){const heights=cells.map(p=>ground(p.x,p.z));if(Math.max(...heights)-Math.min(...heights)>.16)return 'Choose level ground for the watchtower';}if(buildings().some(b=>b!==ignore&&pistonHead(b)&&Math.abs(b.pistonStroke.x-x)<(1+size)/2-PLACE_EPS&&Math.abs(b.pistonStroke.z-z)<(1+size)/2-PLACE_EPS))return 'Keep the extended piston clear';if(t.cat!=='Roads'&&!['pressureplate','pistonpanel','spiketrap'].includes(type)&&S.roads.some(r=>r.realm===R()&&!roadMountPair(type,r,x,z)&&Math.abs(r.x-x)<(size+1)/2-PLACE_EPS&&Math.abs(r.z-z)<(size+1)/2-PLACE_EPS))return 'Keep existing roads clear';if(t.cat==='Roads'&&S.roads.some(r=>r.realm===R()&&r.x===x&&r.z===z&&((r.type===type&&!isBridge(type)||isBridge(type)&&r.type==='bridge'&&(r.material||'bridge')===type)||['sign','harbor'].includes(type))))return 'Already built';if(t.cat==='Realms'&&!has('hall'))return 'Build a town hall first';if(makeNodes(R()).some(n=>n.id!==plannedClear&&n.type!=='animals'&&!resourceHidden(n)&&(!S.depleted[n.id]||n.type==='wood'&&growStage(n)>0)&&!blocked(n.x,n.z)&&Math.abs(n.x-x)<s+.25&&Math.abs(n.z-z)<s+.25))return 'Clear trees and rocks first';let doorError=doorPlacementError({type,x,z,rotation:landmark?null:orientation,...(type==='grinder'&&ignore?{id:ignore.id,grinderDesign:ignore.grinderDesign}:{})},ignore);if(doorError)return doorError;if(!ignore&&!can(localConstructionQuote(type,{x,z})))return 'Not enough resources';return ''}
 let navRevision=Date.now();
 function flattenError(x,z,size=flattenBrush){
  let radius=(size-1)/2;
@@ -913,8 +993,8 @@ function workplaceWorkerBlock(w,b,role,kind){
  const main=workplaceMainRole(w);
  if(main==='Mayor'||w.role==='Mayor'||w.id===governance().mayorId)return 'Running Town governance';
  if(kind==='backup'){
-  if(role==='Guard')return 'Guard is a main profession only';
-  if(main==='Guard')return 'Guards do not have a backup profession';
+  if(role==='Guard'&&!reserveDefenceConsent(w))return 'Enable reserve defence on the villager first';
+  if(['Guard','Archer'].includes(main))return 'Dedicated defenders keep their primary watch';
   if(main===role)return 'This is already their main profession';
   if(w.backupRole===role&&w.backupSiteId===b.id)return 'Already the backup here';
  }else if(main===role&&(w.backupActive?w.primaryWorkplaceId:w.workplaceId)===b.id)return 'Already assigned here';
@@ -995,7 +1075,7 @@ function workplaceAppointmentControls(b){
 window.openWorkplaceAssignment=(id,kind='main',selectedRole=null)=>{
  const b=workplaceAssignmentSite(id);if(!b)return toast('This workplace is not ready.');
  const rolesHere=workplaceRoles(b),role=rolesHere.includes(selectedRole)?selectedRole:rolesHere[0],name=specs[b.type].name,full=!workplaceHasSlot(b,role);
- const backupPermitted=role!=='Guard',mode=kind==='backup'&&backupPermitted?'backup':'main';
+ const backupPermitted=role!=='Guard'||localAdults().some(reserveDefenceConsent),mode=kind==='backup'&&backupPermitted?'backup':'main';
  workplaceAssignment={state:S,id,mode,role};
  const rolePicker=rolesHere.length>1?'<label for="workplaceRole">Workplace profession</label><select id="workplaceRole" onchange="openWorkplaceAssignment('+id+',&quot;'+mode+'&quot;,this.value)">'+rolesHere.map(r=>'<option value="'+r+'" '+(r===role?'selected':'')+'>'+escapeText(professionLabel(r))+' · '+workplaceStaff(b,r).length+'/'+jobSlots(b,levelOf(b),r)+'</option>').join('')+'</select>':'';
  const workers=S.workers.filter(w=>w.realm===b.realm&&w.hp>0),blocked=new Map(workers.map(w=>[w.id,workplaceWorkerBlock(w,b,role,mode)])),
@@ -1009,7 +1089,7 @@ window.openWorkplaceAssignment=(id,kind='main',selectedRole=null)=>{
   return '<option value="'+w.id+'" '+(why?'disabled':'')+'>'+escapeText(label)+'</option>'
  }).join('');
  modal('<div class="eyebrow">Workplace assignment</div><h1>Assign worker to '+escapeText(name)+'</h1>'+
- rolePicker+(backupPermitted?'<div class="settings-tabs" aria-label="Assignment type"><button type="button" aria-pressed="'+(mode==='main')+'" onclick="openWorkplaceAssignment('+id+',&quot;main&quot;,&quot;'+role+'&quot;)">Main profession</button><button type="button" aria-pressed="'+(mode==='backup')+'" onclick="openWorkplaceAssignment('+id+',&quot;backup&quot;,&quot;'+role+'&quot;)">Backup profession</button></div>':'<p class="muted">Guard is a main profession only.</p>')+
+ rolePicker+(backupPermitted?'<div class="settings-tabs" aria-label="Assignment type"><button type="button" aria-pressed="'+(mode==='main')+'" onclick="openWorkplaceAssignment('+id+',&quot;main&quot;,&quot;'+role+'&quot;)">Main profession</button><button type="button" aria-pressed="'+(mode==='backup')+'" onclick="openWorkplaceAssignment('+id+',&quot;backup&quot;,&quot;'+role+'&quot;)">Backup profession</button></div>':'<p class="muted">Reserve Guards must opt in from their villager inspector.</p>')+
  '<p>'+ (mode==='backup'?'Keeps their main job. They work at this '+escapeText(name)+' only when their main job is idle and there is a free slot. Choosing a new backup replaces their previous backup.':'Changes their main profession to '+escapeText(professionLabel(role))+'. They will be assigned to this exact workplace.')+'</p><p class="muted">Busy, resting, or travelling villagers start when free. A new order replaces the same queued assignment type.</p>'+(role==='Market Seller'?'<p class="muted">The seller meets the visiting trader to sell village surplus.</p>':'')+
  (full?'<p class="muted">All '+escapeText(professionLabel(role))+' slots are occupied here.'+(backupPermitted?' Backups wait for a free slot and never replace an assigned worker.':'')+'</p>':'')+
  '<label for="workplaceWorker">Choose villager</label><select id="workplaceWorker"><option value="">Choose an adult</option>'+options+'</select>'+
@@ -1033,8 +1113,8 @@ window.confirmWorkplaceAssignment=()=>{
  toast(wait?w.name+' queued · '+wait+'.':w.name+' assigned as '+(request.mode==='backup'?'backup ':'')+role+'.');return true
 };
 function syncJobs(){syncMayorProfession();for(let realm of ['Overworld','Nether','End'])for(let role of Object.keys(JOB_RULES)){let sites=jobBuildings(role,realm),staff=jobStaff(role,realm).filter(w=>jobRole(w)===role).sort((a,b)=>Number(!!a.backupActive)-Number(!!b.backupActive)||a.id-b.id),used=new Map();for(let w of S.workers.filter(w=>w.realm===realm&&w.backupActive&&w.primaryRole===role)){let b=sites.find(b=>b.id===w.primaryWorkplaceId);if(b)used.set(b.id,(used.get(b.id)||0)+1)}for(let w of staff){let b=sites.find(b=>b.id===w.workplaceId);if(!b||(used.get(b.id)||0)>=jobSlots(b,levelOf(b),role)){leaveMine(w);w.workplaceId=null;continue}used.set(b.id,(used.get(b.id)||0)+1)}for(let w of staff){if(w.workplaceId!=null)continue;if(role==='Miner'&&surfaceMiningRealm(realm)&&!sites.length&&staff[0]===w)continue;const target=w.backupActive&&w.backupRole===role&&w.backupSiteId!=null?w.backupSiteId:null;let b=nearest(w,sites.filter(b=>(target===null||b.id===target)&&(used.get(b.id)||0)<jobSlots(b,levelOf(b),role)));if(b){w.workplaceId=b.id;used.set(b.id,(used.get(b.id)||0)+1);if(!w.clearOrder&&!w.manualOrder&&!w.autoBuild){w.target=null;w.timer=0;clearWorkerRoute(w)}continue}if(w.backupRole||w.backupActive){continue}if(w.clearOrder){w.clearOrder.previous='Idle';w.clearOrder.autoBuild=false}else if(w.manualOrder)w.manualOrder.previous='Idle';else if(w.autoBuild)w.previous='Idle';else{let carry=w.carry;setRole(w,'Idle',true);if(carry&&Object.keys(carry).length){w.carry=carry;w.phase='return'}log(w.name+' is available: no '+role.toLowerCase()+' position remains.')}}}}
-function workplaceInfo(b){if(b.type==='cartwright')return cartwrightInspector(b);if(b.type==='mine')return mineInspector(b);let role=Object.keys(JOB_RULES).find(r=>JOB_RULES[r].types.includes(b.type));if(!role)return '';let cap=jobSlots(b),staff=workplaceStaff(b,role),main=staff.filter(w=>!(w.backupActive&&w.backupRole===role&&w.backupSiteId===b.id));return advancedInspector(b)+(b.type==='pen'?stablePenText(b):'')+(b.type==='fishdock'?'<div class="upgrade-box"><b>'+ (levelOf(b)>1?'Cold storage':'Fresh catch')+' · '+fishStored(b)+'/'+fishCapacity(levelOf(b))+' fish</b><div class="meter"><i style="width:'+Math.min(100,100*fishStored(b)/fishCapacity(levelOf(b)))+'%"></i></div><p class="muted">6 food per fish · delivered in batches of '+fishCapacity(levelOf(b))+'</p></div>':'')+'<div class="upgrade-box"><b>Workplace · '+staff.length+'/'+cap+' '+role.toLowerCase()+'s</b><p class="muted">'+(main.length?main.map(w=>escapeText(w.name)).join(', '):staff.length?'Slot covered by a backup':'No workers assigned')+'</p>'+(levelOf(b)<3?'<p class="muted">Next level: '+jobSlots(b,levelOf(b)+1)+' worker positions</p>':'') +workplaceAppointmentControls(b)+'</div>'}
-function setRole(w,role,temporary=false,preservePlan=false){if(w.regionalDuty)return false;if(w.id===governance().mayorId&&role!=='Mayor'||role==='Mayor'&&w.id!==governance().mayorId)return false;if(isChild(w)&&role!=='Idle')return false;if(!temporary&&jobError(w,role))return false;if(w.transport&&w.role!==role)releaseTransport(w);releaseAssemblyKit(w);if(w.huntOrder)clearHuntOrder(w);leaveMayorOffice(w);cancelHerd(w);let workplace=!temporary&&JOB_RULES[role]?(jobRole(w)===role&&assignedWorkplace(w)?assignedWorkplace(w):chooseWorkplace(w,role)):null;leaveMine(w);delete w.mineApproach;delete w.mineApproachRevision;delete w.mineRetry;let existingCargo=w.carry;if(!temporary){w.workplaceId=workplace?.id??null;if(!preservePlan){delete w.foodRelief;delete w.backupActive;delete w.primaryWorkplaceId;w.primaryRole=role;if(role!=='Idle')delete w.newResidentNeedsRole;delete w.backupBlockedSince;delete w.backupReadySince;if(w.backupRole===role||role==='Mayor'||role==='Guard'){delete w.backupRole;delete w.backupSiteId}}}delete w.clearOrder;delete w.leisureSite;delete w.leisureUntil;delete w.resting;delete w.idleProgress;delete w.idleGoal;delete w.idleUntil;delete w.jobRetryAt;delete w.jobFailures;gatheringScans.delete(w);delete w.waitReason;delete w.buildSite;delete w.priorityBuildId;delete w.buildApproach;delete w.buildRouteRevision;delete w.workingAt;delete w.manualOrder;delete w.sleepState;delete w.sleepHome;delete w.sleepSince;delete w.sleepFallback;delete w.fishStage;delete w.fishDock;delete w.fishBiteAt;if(w.role==='Guard'||role==='Guard')guardRosterCache.delete(w.realm);w.role=role;if(role==='Miner')w.waitReason=workplace?'Walking to mine entrance':w.realm==='Nether'?'Collecting surface quartz':'Collecting surface stone';else if(role==='Hauler')w.waitReason='Walking to minecart';w.station=null;w.routeKey=null;w.route=null;w.phase='seek';w.target=null;w.timer=0;w.carry=existingCargo&&Object.keys(existingCargo).length?existingCargo:null;if(w.carry)w.phase='return';w.autoBuild=false;if((role==='Guard'||role==='Archer')&&!w.equip&&S.r.gear>0){S.r.gear--;w.equip=true}uiDirty=true;return true}
+function workplaceInfo(b){if(b.type==='cartwright')return cartwrightInspector(b);if(b.type==='mine')return mineInspector(b);let role=Object.keys(JOB_RULES).find(r=>JOB_RULES[r].types.includes(b.type));if(!role)return '';let cap=jobSlots(b),staff=workplaceStaff(b,role),main=staff.filter(w=>!(w.backupActive&&w.backupRole===role&&w.backupSiteId===b.id));return advancedInspector(b)+(b.type==='pen'?stablePenText(b):'')+(b.type==='fishdock'?'<div class="upgrade-box"><b>'+ (levelOf(b)>1?'Cold storage':'Fresh catch')+' · '+fishStored(b)+'/'+fishCapacity(levelOf(b))+' fish</b><div class="meter"><i style="width:'+Math.min(100,100*fishStored(b)/fishCapacity(levelOf(b)))+'%"></i></div><p class="muted">6 food per fish · delivered in batches of '+fishCapacity(levelOf(b))+'</p></div>':'')+'<div class="upgrade-box"><b>Workplace · '+staff.length+'/'+cap+' '+role.toLowerCase()+'s</b><p class="muted">'+(main.length?main.map(w=>escapeText(w.name)).join(', '):staff.length?'Slot covered by a backup':'No workers assigned')+'</p>'+(levelOf(b)<3?'<p class="muted">Next level: '+jobSlots(b,levelOf(b)+1)+' worker positions</p>':'') +workplaceAppointmentControls(b)+'</div>'+indoorWorkerList(b)}
+function setRole(w,role,temporary=false,preservePlan=false){if(w.regionalDuty)return false;if(w.id===governance().mayorId&&role!=='Mayor'||role==='Mayor'&&w.id!==governance().mayorId)return false;if(isChild(w)&&role!=='Idle')return false;if(!temporary&&jobError(w,role))return false;if(w.transport&&w.role!==role)releaseTransport(w);releaseAssemblyKit(w);if(w.huntOrder)clearHuntOrder(w);leaveMayorOffice(w);cancelHerd(w);let workplace=!temporary&&JOB_RULES[role]?(jobRole(w)===role&&assignedWorkplace(w)?assignedWorkplace(w):chooseWorkplace(w,role)):null;leaveMine(w);delete w.mineApproach;delete w.mineApproachRevision;delete w.mineRetry;let existingCargo=w.carry;if(!temporary){w.workplaceId=workplace?.id??null;if(!preservePlan){delete w.foodRelief;delete w.reserveDefenceDuty;delete w.backupActive;delete w.primaryWorkplaceId;w.primaryRole=role;if(role!=='Idle')delete w.newResidentNeedsRole;delete w.backupBlockedSince;delete w.backupReadySince;if(w.backupRole===role||role==='Mayor'||role==='Guard'){delete w.backupRole;delete w.backupSiteId}}}delete w.clearOrder;clearLeisure(w);delete w.idleUntil;delete w.jobRetryAt;delete w.jobFailures;gatheringScans.delete(w);delete w.waitReason;delete w.buildSite;delete w.priorityBuildId;delete w.buildApproach;delete w.buildRouteRevision;delete w.workingAt;delete w.manualOrder;delete w.sleepState;delete w.sleepHome;delete w.sleepSince;delete w.sleepFallback;delete w.fishStage;delete w.fishDock;delete w.fishBiteAt;if(w.role==='Guard'||role==='Guard')guardRosterCache.delete(w.realm);w.role=role;if(role==='Miner')w.waitReason=workplace?'Walking to mine entrance':w.realm==='Nether'?'Collecting surface quartz':'Collecting surface stone';else if(role==='Hauler')w.waitReason='Walking to minecart';w.station=null;w.routeKey=null;w.route=null;w.phase='seek';w.target=null;w.timer=0;w.carry=existingCargo&&Object.keys(existingCargo).length?existingCargo:null;if(w.carry)w.phase='return';w.autoBuild=false;if((role==='Guard'||role==='Archer')&&!w.equip&&S.r.gear>0){S.r.gear--;w.equip=true}uiDirty=true;return true}
 function recruit(){window.openFamilies()}
 function loc(o){return {x:o.x,z:o.z}}
 function isBridge(t){return ['bridge','cobblebridge','quartzbridge'].includes(t)}
@@ -1055,8 +1135,22 @@ function bridgeProfiles(){
  for(let lane of lanes.values()){let q=lane[0],a=null,b=null;for(let sign of [-1,1])for(let d=1;d<=32;d++){let x=q.x+dx*d*sign,z=q.z+dz*d*sign;if(!inside(x,z))break;if(!wet(x,z)){let e={pos:x*dx+z*dz,y:ground(x,z)+.045};if(sign<0)a=e;else b=e;break}}
  if(a&&b){ends.push({a,b});coverage+=lane.length/(b.pos-a.pos-1||1)}}
  if(ends.length){let lo=median(ends.map(e=>e.a.pos)),hi=median(ends.map(e=>e.b.pos));options.push({dx,dz,lo,hi,y0:median(ends.map(e=>e.a.y)),y1:median(ends.map(e=>e.b.y)),score:coverage/lanes.size,span:hi-lo})}}
- let p=options.sort((a,b)=>b.score-a.score||a.span-b.span)[0]||null;
- for(let q of group)profiles.set(q.x+','+q.z,p);
+ // Manually plotted crossings keep their chosen axis as lanes are completed,
+ // without rewriting the profiles of adjacent legacy bridge tiles.
+ const inferred=options.sort((a,b)=>b.score-a.score||a.span-b.span)[0]||null,plannedProfiles=new Map();
+ for(const q of group){
+  let p=inferred;
+  if(validBridgeDeckPlan(q.deckPlan)){
+   const [dx,dz,y]=q.deckPlan,key=q.deckPlan.join(',');
+   p=plannedProfiles.get(key);
+   if(!p){
+    const axis=options.find(o=>o.dx===dx&&o.dz===dz);
+    const positions=group.map(q=>q.x*dx+q.z*dz),lo=axis?.lo??Math.min(...positions),hi=axis?.hi??Math.max(...positions);
+    p={dx,dz,lo,hi,y0:y,y1:y,span:hi-lo};plannedProfiles.set(key,p)
+   }
+  }
+  profiles.set(q.x+','+q.z,p)
+ }
  }
  return bridgeProfileCache={state:S,rev:navRevision,realm:R(),tiles,profiles}
 }
@@ -1073,11 +1167,21 @@ function bridgeGrade(p,x,z){
  if(fromLow<.5)return low;
  return Math.min(high,low+steps*.25)
 }
+function validBridgeDeckPlan(v){return Array.isArray(v)&&((v[0]===1&&v[1]===0)||(v[0]===0&&v[1]===1))&&Number.isFinite(v[2])&&v[2]>=-.45&&v[2]<=64}
 function bridgeDeckHeight(x,z){
- let X=Math.round(x),Z=Math.round(z),p=bridgeProfile(X,Z);
+ let X=Math.round(x),Z=Math.round(z),data=bridgeProfiles(),deck=data.tiles.get(X+','+Z)?.deckPlan,p=data.profiles.get(X+','+Z);
+ if(validBridgeDeckPlan(deck))return deck[2];
  if(!p)return Math.max(0,ground(X,Z))+.045;
  let a=x*p.dx+z*p.dz,sample=Math.floor((a+.5)*4)/4-.375;
  return bridgeGrade(p,p.dx*sample,p.dz*sample)
+}
+// A narrowing or offset lane can end over water while another lane
+// continues. Treat that perpendicular edge as exposed, not as an entry.
+function bridgeEndDrop(r,p,sign){
+ const x=r.x+p.dx*sign,z=r.z+p.dz*sign,neighbor=roadLookup().roads.get(x+','+z);
+ if(isBridge(neighbor?.type))return false;
+ const edge=bridgeDeckHeight(r.x+p.dx*sign*.46,r.z+p.dz*sign*.46);
+ return !inside(x,z)||wet(x,z)||edge-ground(x,z)>.38
 }
 // Decorative rails only: share the existing deck profile and never change collision or deck height.
 function bridgeDecorations(r,p){
@@ -1087,17 +1191,21 @@ function bridgeDecorations(r,p){
  // Rail the full crossing envelope, including dry landing cells beside a wet lane.
  if(along<Math.floor(p.lo)||along>Math.ceil(p.hi))return;
  let completed=roadLookup().roads,hasDeck=(xx,zz)=>isBridge(completed.get(xx+','+zz)?.type);
+ const railAt=(xx,zz,side)=>{
+  const at=xx*dx+zz*dz;
+  if(at<Math.floor(p.lo)||at>Math.ceil(p.hi)||!hasDeck(xx,zz))return false;
+  const nx=xx+dz*side,nz=zz+dx*side,landing=completed.get(nx+','+nz);
+  return !hasDeck(nx,nz)&&!(landing&&ROAD_TYPES.has(landing.type)&&!wet(nx,nz)&&Math.abs(ground(nx,nz)+.045-bridgeDeckHeight(xx,zz))<.27)
+ };
  let post=stone?(material==='quartzbridge'?'#d4cfc1':'#777e73'):'#80603d',rail=stone?(material==='quartzbridge'?'#e1dccf':'#9a9e92'):'#b39a70';
  for(let side of [-1,1]){
-  // Rails protect exposed deck edges, not internal lanes or usable bank-side connections.
-  const nx=x+dz*side,nz=z+dx*side,landing=completed.get(nx+','+nz);
-  if(hasDeck(nx,nz)||landing&&ROAD_TYPES.has(landing.type)&&!wet(nx,nz)&&Math.abs(ground(nx,nz)+.045-bridgeDeckHeight(x,z))<.27)continue;
+  if(!railAt(x,z,side))continue;
   let cx=dz*side*.43,cz=dx*side*.43;
   let point=t=>({x:x+dx*t+cx,z:z+dz*t+cz});
   let height=t=>bridgeDeckHeight(x+dx*clamp(t,-.499,.499),z+dz*clamp(t,-.499,.499));
   // One post per tile, plus a terminal post where the next wet span tile ends.
   let posts=[-.44];
-  if(!hasDeck(x+dx,z+dz)||along>=Math.ceil(p.hi))posts.push(.44);
+  if(!railAt(x+dx,z+dz,side))posts.push(.44);
   for(let t of posts){let q=point(t),h=height(t);cube(q.x,h,q.z,stone?.12:.085,stone?.43:.51,stone?.12:.085,post);cube(q.x,h+(stone?.43:.51),q.z,.14,.045,.14,post)}
   // Continuous short rail sections; stepped vertical joins connect differing slab heights.
   for(let level of (stone?[.30]:[.22,.42])){
@@ -1112,9 +1220,24 @@ function bridgeDecorations(r,p){
     begin=i;h=next;
    }
    let nx=x+dx,nz=z+dz;
-   if(hasDeck(nx,nz)&&along<Math.ceil(p.hi)){let h=height(.375)+level,next=bridgeDeckHeight(nx-dx*.375,nz-dz*.375)+level;if(Math.abs(next-h)>.001){let q=point(.5),th=stone?.09:.035;cube(q.x,Math.min(h,next),q.z,th,Math.abs(next-h)+th,th,rail)}}
+   if(railAt(nx,nz,side)){let h=height(.375)+level,next=bridgeDeckHeight(nx-dx*.375,nz-dz*.375)+level;if(Math.abs(next-h)>.001){let q=point(.5),th=stone?.09:.035;cube(q.x,Math.min(h,next),q.z,th,Math.abs(next-h)+th,th,rail)}}
   }
  }
+ // Join the side rails around the exposed shoulder while leaving the
+ // continuing lane completely open. Posts sit on the same corner lattice.
+ for(const sign of [-1,1]){
+  if(!bridgeEndDrop(r,p,sign))continue;
+  const x0=x+dx*sign*.43,z0=z+dz*sign*.43,h=bridgeDeckHeight(x0,z0);
+  for(const side of [-1,1]){
+   const px=x0+dz*.43*side,pz=z0+dx*.43*side;
+   cube(px,h,pz,stone?.12:.085,stone?.43:.51,stone?.12:.085,post);
+   cube(px,h+(stone?.43:.51),pz,.14,.045,.14,post)
+  }
+  for(const level of (stone?[.30]:[.22,.42])){
+   const th=stone?.09:.035;cube(x0,h+level,z0,dx?th:.86,th,dz?th:.86,rail)
+  }
+ }
+
 }
 // Only genuinely long, completed, high-clearance crossings receive arches.
 function bridgeArchPlan(p){
@@ -1162,7 +1285,7 @@ function bridgeSurface(r){
  for(let i=0;i<4;i++){
   let off=(i-1.5)*.25,xx=x+dx*off,zz=z+dz*off,h=bridgeDeckHeight(xx,zz);
   // Only thicken the actual riser, never the rest of the deck.
-  let prev=p?bridgeGrade(p,xx-dx*.25,zz-dz*.25):h,next=p?bridgeGrade(p,xx+dx*.25,zz+dz*.25):h;
+  let fixed=validBridgeDeckPlan(r.deckPlan),prev=p&&!fixed?bridgeGrade(p,xx-dx*.25,zz-dz*.25):h,next=p&&!fixed?bridgeGrade(p,xx+dx*.25,zz+dz*.25):h;
   let base=Math.min(h,prev,next)-.13;
   for(let j=0;j<(stone?2:1);j++){let cross=stone?(j-.5)*.5:0;cube(xx+dz*cross,base,zz+dx*cross,dx?.25:(stone?.5:1),h-base,dz?.25:(stone?.5:1),colors[(i+j)%colors.length])}
  }
@@ -1241,9 +1364,32 @@ function fieldFenceObstacles(b){
 }
 function cropGateVisible(b){return !adjoiningFieldIntervals(b)[0].some(e=>e.lo<.75&&e.hi>-.75)}
 let netherBridgeDeckOpen=false;
+function portalFrameNav(b){
+ const rotated=((b.rotation||0)%2)!==0,axis=rotated?[0,1]:[1,0];
+ // Match the rendered portal uprights instead of treating its entire
+ // foundation and its open front landing as a three-block wall.
+ return [-1,1].map(side=>({x:b.x+axis[0]*side*1.3,z:b.z+axis[1]*side*1.3,
+  rx:rotated?.30:.25,rz:rotated?.25:.30,buildingId:b.id,buildingType:b.type}))
+}
+let portalPadMemo=null;
+function portalPadHeight(x,z){
+ if(portalPadMemo?.state!==S||portalPadMemo.realm!==R()||portalPadMemo.rev!==navRevision)
+  portalPadMemo={state:S,realm:R(),rev:navRevision,pads:buildings().filter(b=>b.type==='nether'&&complete(b)&&!b.relocating)
+   .map(b=>({x:b.x,z:b.z,height:foundationHeight(b.x,b.z,structureSize(b))+.02}))};
+ const pad=portalPadMemo.pads.find(p=>Math.abs(p.x-x)<=1.43&&Math.abs(p.z-z)<=1.43);
+ return pad?.height??null
+}
+function portalApronApproaches(actor,b){
+ const yaw=(b.rotation||0)*Math.PI/2,dx=Math.round(Math.sin(yaw)),dz=Math.round(Math.cos(yaw)),points=[];
+ for(const side of [1,-1])for(const lateral of [0,-.55,.55]){
+  const p={x:b.x+dx*side*1.07+dz*lateral,z:b.z+dz*side*1.07-dx*lateral};
+  if(own(Math.round(p.x),Math.round(p.z))&&walkable(p.x,p.z))points.push(p)
+ }
+ return points.sort((a,b)=>dist2(actor,a)-dist2(actor,b))
+}
 function cottageRubble(b){return b.type==='house'&&b.hp<=0}
 function cottageRubbleHalf(b){return structureSize(b)*.5-.08}
-function navData(){if(navCache?.revision===navRevision&&navCache.realm===R()&&navCache.state===S)return navCache;const local=buildings();let obs=local.filter(b=>b.hp>0&&!ROAD_TYPES.has(b.type)&&!isBridge(b.type)&&!(['redwire','daylightsensor','pressureplate','repeater','spiketrap'].includes(b.type)&&complete(b))).flatMap(b=>farmEnclosure(b.type)&&complete(b)?fieldFenceObstacles(b):[{x:b.x,z:b.z,rx:structureSize(b)*.5,rz:structureSize(b)*.5,gate:b.type==='gate'&&complete(b),rotation:b.rotation||0,buildingId:b.id,buildingType:b.type}]);const rubble=local.filter(cottageRubble);for(const b of rubble){const half=cottageRubbleHalf(b);obs.push({x:b.x,z:b.z,rx:half,rz:half,buildingId:b.id,buildingType:'cottage-rubble',rubble:true})}for(const b of local)if(pistonHead(b))obs.push({x:b.pistonStroke.x,z:b.pistonStroke.z,rx:.48,rz:.48,buildingId:b.id,buildingType:'piston-head'});let roads=new Map(S.roads.filter(onrealm).map(r=>[r.x+','+r.z,r.type]));let resource=new Map();for(let n of makeNodes(R()))if(!resourceHidden(n)&&(!S.depleted[n.id]||n.type==='wood'&&growStage(n)>=2)&&!blocked(n.x,n.z)&&!roads.has(n.x+','+n.z)&&['wood','food','stone','ore','quartz','gems','redstone'].includes(n.type)){const radius=n.type==='wood'?.24:n.type==='food'?.41:.46;resource.set(n.x+','+n.z,{x:n.x,z:n.z,rx:radius,rz:radius})}let buckets=new Map();for(let o of [...obs,...netherFortressBoxes(),...campObstacles().map(o=>({...o,campObstacle:true})),...resource.values()])for(let x=Math.floor(o.x-o.rx-1);x<=Math.ceil(o.x+o.rx+1);x++)for(let z=Math.floor(o.z-o.rz-1);z<=Math.ceil(o.z+o.rz+1);z++){let k=x+','+z;if(!buckets.has(k))buckets.set(k,[]);buckets.get(k).push(o)}navCache={revision:navRevision,realm:R(),state:S,roads,buckets,hasRubble:rubble.length>0,work:new Set(),burning:R()==='Nether'?new Set(S.roads.filter(r=>netherTimberBridge(r)&&r.burning).map(r=>r.x+','+r.z)):new Set()};navCache.work=pathWorkBypasses();navCache.workGroups=constructionWorkGroups(navCache);navCache.bridgeProofCells=bridgeWorkPlan().cells;return navCache}
+function navData(){if(navCache?.revision===navRevision&&navCache.realm===R()&&navCache.state===S)return navCache;const local=buildings();let obs=local.filter(b=>b.hp>0&&!ROAD_TYPES.has(b.type)&&!isBridge(b.type)&&!(['redwire','lever','daylightsensor','redbutton','pressureplate','repeater','spiketrap'].includes(b.type)&&complete(b))).flatMap(b=>b.type==='nether'&&complete(b)&&!b.relocating?portalFrameNav(b):farmEnclosure(b.type)&&complete(b)?fieldFenceObstacles(b):[{x:b.x,z:b.z,rx:structureSize(b)*.5,rz:structureSize(b)*.5,gate:b.type==='gate'&&complete(b),rotation:b.rotation||0,buildingId:b.id,buildingType:b.type}]);const rubble=local.filter(cottageRubble);for(const b of rubble){const half=cottageRubbleHalf(b);obs.push({x:b.x,z:b.z,rx:half,rz:half,buildingId:b.id,buildingType:'cottage-rubble',rubble:true})}for(const b of local)if(pistonHead(b))obs.push({x:b.pistonStroke.x,z:b.pistonStroke.z,rx:.48,rz:.48,buildingId:b.id,buildingType:'piston-head'});let roads=new Map(S.roads.filter(onrealm).map(r=>[r.x+','+r.z,r.type]));let resource=new Map();for(let n of makeNodes(R()))if(!resourceHidden(n)&&(!S.depleted[n.id]||n.type==='wood'&&growStage(n)>=2)&&!blocked(n.x,n.z)&&!roads.has(n.x+','+n.z)&&['wood','food','stone','ore','quartz','gems','redstone'].includes(n.type)){const radius=n.type==='wood'?.24:n.type==='food'?.41:.46;resource.set(n.x+','+n.z,{x:n.x,z:n.z,rx:radius,rz:radius})}let buckets=new Map();for(let o of [...obs,...netherFortressBoxes(),...campObstacles().map(o=>({...o,campObstacle:true})),...resource.values()])for(let x=Math.floor(o.x-o.rx-1);x<=Math.ceil(o.x+o.rx+1);x++)for(let z=Math.floor(o.z-o.rz-1);z<=Math.ceil(o.z+o.rz+1);z++){let k=x+','+z;if(!buckets.has(k))buckets.set(k,[]);buckets.get(k).push(o)}navCache={revision:navRevision,realm:R(),state:S,roads,buckets,hasRubble:rubble.length>0,work:new Set(),burning:R()==='Nether'?new Set(S.roads.filter(r=>netherTimberBridge(r)&&r.burning).map(r=>r.x+','+r.z)):new Set()};navCache.work=pathWorkBypasses();navCache.workGroups=constructionWorkGroups(navCache);navCache.bridgeProofCells=bridgeWorkPlan().cells;return navCache}
 // Only tape off a component whose entire exterior ring is dry, walkable and grade-connected.
 const PATH_WORK_STEPS=[[1,0],[-1,0],[0,1],[0,-1]];
 function pathWorkBypasses(){
@@ -1379,6 +1525,9 @@ function constructionEgressTick(w,dt){
  const x=Math.round(w.x),z=Math.round(w.z),here=x+','+z,group=groups.get(here),access=constructionAccess(nav,w);
  if(group&&group===access.workAssigned)return false;
  const water=wet(x,z)&&nav.roads.get(here)==='bridge';
+ // A crew staging at the front of a bridge uses the same already-solid
+ // deck for its return trip. Evacuation here otherwise fights normal travel.
+ if(water&&workingBuilder(w)&&bridgeCrewMayStay(w))return false;
  if(!group&&!water)return false;
  let route=constructionEvacuations.get(w);
  if(route?.rev!==navRevision||route.state!==S||(!route.path?.length&&route.key!==here)){
@@ -1659,7 +1808,7 @@ function harborAccess(b){let dir=shoreDirection(b.x,b.z);if(!dir)return null;let
 let waterRouteCache=new Map(),waterRouteRevision;
 function harborWaterRoute(a,b){if(waterRouteRevision!==navRevision){waterRouteCache.clear();waterRouteRevision=navRevision}let key=R()+':'+a.id+':'+b.id;if(waterRouteCache.has(key))return waterRouteCache.get(key);let A=harborAccess(a),B=harborAccess(b);if(!A||!B)return null;let start=A.water,end=B.water,k=p=>p.x+','+p.z,q=[start],prev=new Map([[k(start),null]]),found=false;for(let i=0;i<q.length;i++){let p=q[i];if(k(p)===k(end)){found=true;break}for(let [dx,dz] of [[1,0],[-1,0],[0,1],[0,-1]]){let n={x:p.x+dx,z:p.z+dz};if(!inside(n.x,n.z)||!wet(n.x,n.z)||bridgeAt(n.x,n.z)||prev.has(k(n)))continue;prev.set(k(n),p);q.push(n)}}let route=null;if(found){route=[];for(let p=end;p;p=prev.get(k(p)))route.unshift({...p});route.push({...B.land})}waterRouteCache.set(key,route);return route}
 function pathfind(w,p){let land=landPath(w,p);if(land!==null||w.kind==='raid'||R()!=='Overworld')return land;let docks=harbors();if(docks.length<2)return null;let origins=docks.slice().sort((a,b)=>dist2(w,a)-dist2(w,b)).slice(0,4),destinations=docks.slice().sort((a,b)=>dist2(p,a)-dist2(p,b)).slice(0,4);for(let a of origins){let A=harborAccess(a);if(!A)continue;let first=landPath(w,A.land);if(first===null)continue;for(let b of destinations){if(a===b)continue;let B=harborAccess(b),water=harborWaterRoute(a,b);if(!B||!water)continue;let last=landPath({...w,...B.land},p);if(last!==null)return [...first,{...A.land,board:water},...last]}}return null}
-function boatStep(w,dt){let trip=w.boatTrip;if(!trip)return false;let p=trip.points[trip.index];if(!p){delete w.boatTrip;clearWorkerRoute(w);return true}let d=dist2(w,p),amount=Math.min(d,dt*3.2);if(d>.001){w.angle=Math.atan2(p.x-w.x,p.z-w.z);w.x+=(p.x-w.x)*amount/d;w.z+=(p.z-w.z)*amount/d}if(d<=amount+.001){w.x=p.x;w.z=p.z;trip.index++;if(trip.index>=trip.points.length){delete w.boatTrip;clearWorkerRoute(w);return true}}return false}
+function boatStep(w,dt){let trip=w.boatTrip;if(!trip)return false;let p=trip.points[trip.index];if(!p){delete w.boatTrip;clearWorkerRoute(w);return true}let d=dist2(w,p),amount=Math.min(d,dt*3.2);if(d>.001){w.angle=Math.atan2(p.x-w.x,p.z-w.z);w.x+=(p.x-w.x)*amount/d;w.z+=(p.z-w.z)*amount/d}if(d<=amount+.001){w.x=p.x;w.z=p.z;trip.index++;if(trip.index>=trip.points.length){if(w.realm==='Overworld'&&!S.progression?.journal?.villagePractice_boat&&trip.points.some(q=>wet(Math.round(q.x),Math.round(q.z),'Overworld'))){markVillagePractice('boat');uiDirty=true}delete w.boatTrip;clearWorkerRoute(w);return true}}return false}
 function ferryTick(w,dt){let o=w.ferryOrder;if(!o)return false;if(w.boatTrip){if(boatStep(w,dt)){delete w.ferryOrder;w.waitReason=null;log(w.name+' arrived at the harbour.')}return true}let a=harbors().find(b=>b.id===o.from),b=harbors().find(b=>b.id===o.to),A=a&&harborAccess(a),route=a&&b&&harborWaterRoute(a,b);if(!A||!route){delete w.ferryOrder;w.waitReason='Harbour route unavailable';return true}w.waitReason='Heading to harbour';if(walk(w,A.land,dt)&&dist2(w,A.land)<.25){w.boatTrip={points:route.map(p=>({...p})),index:0};w.waitReason='Sailing';clearWorkerRoute(w)}return true}
 window.openHarbor=id=>{let a=harbors().find(b=>b.id===id);if(!a)return;let destinations=harbors().filter(b=>b!==a&&harborWaterRoute(a,b)),people=localAdults().filter(w=>!w.clearOrder&&!w.boatTrip&&!w.ferryOrder&&!['Guard','Archer'].includes(w.role)&&!w.regionalDuty&&!w.sleepState);if(!destinations.length)return toast('Build another harbour on the same navigable waterway.');if(!people.length)return toast('No available civilian villagers.');modal('<h1>Harbour transport</h1><p>Choose a villager and a connected destination. They will walk to this harbour, sail across and resume their profession.</p><label>Villager</label><select id="ferryWorker">'+people.map(w=>'<option value="'+w.id+'">'+escapeText(w.name)+'</option>').join('')+'</select><label>Destination</label><select id="ferryDestination">'+destinations.map(b=>'<option value="'+b.id+'">Harbour '+b.id+' · X '+b.x+', Z '+b.z+'</option>').join('')+'</select><button class="gold" onclick="sendFerry('+id+')">Send villager</button><button onclick="closeModal()">Cancel</button>')};
 window.sendFerry=id=>{let a=harbors().find(b=>b.id===id),b=harbors().find(b=>b.id===Number($('ferryDestination').value)),w=workers().find(w=>w.id===Number($('ferryWorker').value));if(!a||!b||!w||isChild(w)||w.regionalDuty||w.boatTrip||w.ferryOrder||!harborWaterRoute(a,b))return toast('Route unavailable');w.ferryOrder={from:a.id,to:b.id};delete w.sleepState;clearWorkerRoute(w);closeModal();saveGame(true);renderUI()};
@@ -1871,7 +2020,7 @@ function dropPoint(w){
  if(search.points.length){const recovery=civicRescue(w);if(recovery){w.dropChoice=recovery;return recovery}}
  return null
 }
-function finishBuilding(b){delete b.accessRoad;delete b.homeRebuildOrder;if(isPiston(b))delete b.pistonStroke;debugLog('construction','Completed '+b.type,{building:b.id,x:b.x,z:b.z,level:levelOf(b)});worldSound('complete',b,.85);countConstructionCompletion(b);b.progress=1;recordMineExpansion(b);if(!b.relocating&&!b.farmOutputStart&&FARM_OUTPUT_ROWS[b.type]){const m=farmOutputMeter();b.farmOutputStart={real:m.real,world:m.world}}if(b.type==='storage')markVillagePractice('storage');if(b.type==='treefarm'&&b.realm==='Overworld')markVillagePractice('treefarm');if(b.type==='mine'&&b.realm==='Overworld')villageMineStory().completed=true;navRevision++;objectsDirty=true;if(b.type==='treefarm'&&!b.relocating)b.timberReady=S.elapsed+3*DAY_SECONDS;delete b.relocating;if(specs[b.type].cat==='Roads'&&!['sign','harbor'].includes(b.type)){S.roads=S.roads.filter(r=>!(r.realm===b.realm&&r.x===b.x&&r.z===b.z));S.roads.push({x:b.x,z:b.z,type:isBridge(b.type)?'bridge':b.type,realm:b.realm,...(isBridge(b.type)?{material:b.type}: {})});S.buildings=S.buildings.filter(r=>r!==b);navRevision++;markDevelopment();terrainDirty=true;if(selected?.id===b.id)selected=null;log(specs[b.type].name+' completed.');return}log(`${specs[b.type].name} completed.`);if(b.type==='nether'&&b.realm==='Overworld'){if(!S.unlocks.includes('Nether'))S.unlocks.push('Nether');syncNetherPortalLinks()}if(b.type==='end'&&!S.unlocks.includes('End'))S.unlocks.push('End');if(b.type==='house'){syncHousing();toast('Cottage ready! A vacant home attracts a new settler.');}else toast(`${specs[b.type].name} completed.`)}
+function finishBuilding(b){delete b.accessRoad;delete b.homeRebuildOrder;delete b.playerRebuildOrder;if(isPiston(b))delete b.pistonStroke;debugLog('construction','Completed '+b.type,{building:b.id,x:b.x,z:b.z,level:levelOf(b)});worldSound('complete',b,.85);countConstructionCompletion(b);b.progress=1;recordMineExpansion(b);if(!b.relocating&&!b.farmOutputStart&&FARM_OUTPUT_ROWS[b.type]){const m=farmOutputMeter();b.farmOutputStart={real:m.real,world:m.world}}if(b.type==='storage')markVillagePractice('storage');if(b.type==='treefarm'&&b.realm==='Overworld')markVillagePractice('treefarm');if(b.type==='mine'&&b.realm==='Overworld')villageMineStory().completed=true;navRevision++;objectsDirty=true;if(b.type==='treefarm'&&!b.relocating)b.timberReady=S.elapsed+3*DAY_SECONDS;delete b.relocating;if(specs[b.type].cat==='Roads'&&!['sign','harbor'].includes(b.type)){S.roads=S.roads.filter(r=>!(r.realm===b.realm&&r.x===b.x&&r.z===b.z));S.roads.push({x:b.x,z:b.z,type:isBridge(b.type)?'bridge':b.type,realm:b.realm,...(isBridge(b.type)?{material:b.type,...(b.deckPlan?{deckPlan:b.deckPlan}:null)}: {})});S.buildings=S.buildings.filter(r=>r!==b);navRevision++;markDevelopment();terrainDirty=true;if(selected?.id===b.id)selected=null;log(specs[b.type].name+' completed.');return}log(`${specs[b.type].name} completed.`);if(b.type==='nether'&&b.realm==='Overworld'){if(!S.unlocks.includes('Nether'))S.unlocks.push('Nether');syncNetherPortalLinks()}if(b.type==='end'&&!S.unlocks.includes('End'))S.unlocks.push('End');if(b.type==='house'){syncHousing();toast('Cottage ready! A vacant home attracts a new settler.');}else toast(`${specs[b.type].name} completed.`)}
 function nightHours(){return S.time>=BEDTIME||S.time<SUNRISE}
 function lampsOn(){return R()==='Overworld'&&(S.time>=SUNSET||S.time<SUNRISE)}function nightLight(){return lampsOn()?(S.time>=SUNSET?.45+.55*clamp((S.time-SUNSET)/2,0,1):.45+.55*clamp((SUNRISE-S.time)/2,0,1)):0}
 function buildingEntrance(b,offset=.6){let q=structureSize(b)/2+offset,a=(b.rotation||0)*Math.PI/2;return {x:b.x+Math.sin(a)*q,z:b.z+Math.cos(a)*q}}
@@ -2124,15 +2273,16 @@ const guardRosterCache=new Map();
 function guardRoster(realm){
  const cached=guardRosterCache.get(realm);
  if(cached?.state===S&&cached.elapsed===S.elapsed&&cached.length===S.workers.length)return cached.crew;
- const crew=S.workers.filter(w=>w.realm===realm&&w.role==='Guard'&&w.hp>0&&!isChild(w)&&!w.regionalDuty&&!w.boatTrip&&!w.ferryOrder).sort((a,b)=>a.id-b.id);
+ const crew=S.workers.filter(w=>w.realm===realm&&w.role==='Guard'&&!w.reserveDefenceDuty&&w.hp>0&&!isChild(w)&&!w.regionalDuty&&!w.boatTrip&&!w.ferryOrder).sort((a,b)=>a.id-b.id);
  guardRosterCache.set(realm,{state:S,elapsed:S.elapsed,length:S.workers.length,crew});return crew
 }
 function guardShift(w){
  if(w.role!=='Guard'||w.hp<=0||isChild(w)||w.regionalDuty||w.boatTrip||w.ferryOrder)return null;
+ if(w.reserveDefenceDuty)return {name:'Day',solo:false};
  const crew=guardRoster(w.realm),index=crew.indexOf(w);
  return index<0?null:{name:index%2===0?'Night':'Day',solo:crew.length===1}
 }
-function guardShiftLabel(w){const shift=guardShift(w);return shift?shift.name+' watch · '+(shift.name==='Night'?'rests in the early morning':'rests overnight'):''}
+function guardShiftLabel(w){if(w.reserveDefenceDuty&&w.role==='Guard')return 'Reserve guard · daytime support';const shift=guardShift(w);return shift?shift.name+' watch · '+(shift.name==='Night'?'rests in the early morning':'rests overnight'):''}
 function guardDuty(w){
  const shift=guardShift(w);
  if(!shift)return null;
@@ -2151,10 +2301,11 @@ function archerEligible(w){return w.role==='Archer'&&w.hp>0&&!isChild(w)&&!w.reg
 function archerPost(w){return archerEligible(w)?S.buildings.find(b=>b.id===w.workplaceId&&b.realm===w.realm&&complete(b)&&!b.fire&&['tower','ballista'].includes(b.type)):null}
 function archerShift(w){
  if(!archerEligible(w))return null;
+ if(w.reserveDefenceDuty)return 'Day';
  const post=archerPost(w);
  if(!post||w.realm!==R())return 'Day';
  const settlement=settlementOf(post),posts=new Map(buildings().filter(b=>complete(b)&&!b.fire&&['tower','ballista'].includes(b.type)&&settlementOf(b)===settlement).map(b=>[b.id,b])),count=new Map();
- const crew=workers().filter(q=>archerEligible(q)&&posts.has(q.workplaceId)).sort((a,b)=>a.id-b.id).filter(q=>{
+ const crew=workers().filter(q=>archerEligible(q)&&!q.reserveDefenceDuty&&posts.has(q.workplaceId)).sort((a,b)=>a.id-b.id).filter(q=>{
   const used=count.get(q.workplaceId)||0;
   count.set(q.workplaceId,used+1);
   return used<jobSlots(posts.get(q.workplaceId),undefined,'Archer')
@@ -2170,7 +2321,7 @@ function archerDuty(w){
  if(shift==='Day')return nightHours()?'rest':'patrol';
  return nightHours()?'patrol':S.time<12?'rest':'off'
 }
-function defenderShiftLabel(w){const shift=archerShift(w);return shift?(shift==='Night'?'Night watch · rests 06:00–12:00':'Day watch · rests overnight'):guardShiftLabel(w)}
+function defenderShiftLabel(w){if(w.reserveDefenceDuty&&w.role==='Archer')return 'Reserve archer · daytime support';const shift=archerShift(w);return shift?(shift==='Night'?'Night watch · rests 06:00–12:00':'Day watch · rests overnight'):guardShiftLabel(w)}
 function archerStandDown(w){
  if(w.station!=null){delete w.station;clearWorkerRoute(w);uiDirty=true}
  guardStandDown(w)
@@ -2229,10 +2380,64 @@ function firefightingTick(w,dt){
   duty.route=reach
  }
  if(walk(w,p,dt,true,duty.route.full)&&dist2(w,p)<.32){
-  w.angle=Math.atan2(b.x-w.x,b.z-w.z);w.waitReason='Putting out a fire';b.fire=Math.max(0,b.fire-dt*.55)
+  w.angle=Math.atan2(b.x-w.x,b.z-w.z);w.waitReason='Putting out a fire';b.fire=Math.max(0,b.fire-dt*.55);if(b.fire===0)recordFireResponse(w,b)
  }else if(w.route===null){duty.index++;delete duty.route;clearWorkerRoute(w)}
  return true
 }
+
+function recordedFireResponse(){return !!S.progression?.journal?.fireResponse}
+function recordFireResponse(w,b){
+ if(w.realm!=='Overworld'||b.realm!=='Overworld'||!fireWell(w))return;
+ const j=S.progression.journal??={};
+ if(b.fireDrill)delete b.fireDrill;
+ if(!j.fireResponse){j.fireResponse=true;j.nextLocalFireDay=S.day+9;log(w.name+' put out the fire using the village well. Fire response recorded.');toast('Firefighting complete · '+w.name+' put out the fire.');debugLog('quest','Firefighter extinguished building fire',{id:b.id,well:fireWell(w).id,worker:w.id});saveGame(true);uiDirty=true}
+}
+function localFireSites(well,worker,drill){
+ return buildings().filter(b=>b!==well&&complete(b)&&!b.fire&&!b.upgrade&&!b.relocating&&b.hp>=70&&['house','storage','lumber','sawmill'].includes(b.type)&&(!drill||dist2(well,b)<=10+3*(levelOf(well)-1))&&accessibleApproaches(worker,b).some(p=>Math.abs(ground(p.x,p.z)-ground(well.x,well.z))<=1));
+}
+function localFireSafe(){return R()==='Overworld'&&!document.hidden&&!nightHours()&&!activeHostiles()&&!townThreatType()&&!scheduledRaidNotice()}
+function reviewLocalFire(){
+ if(R()!=='Overworld'||chapterIndex()<3)return;
+ const j=S.progression.journal??={};
+ const training=buildings().find(b=>b.fireDrill);
+ if(training){
+  // Tactical activity, an invalid well or lost Firefighter safely cancels the demonstration.
+  if(!localFireSafe()||!complete(training)||!workers().some(w=>handlesFire(w)&&fireWell(w).id===training.fireDrill.well)||S.elapsed>=training.fireDrill.expires){
+   training.fire=0;delete training.fireDrill;j.nextFireDrillAt=S.elapsed+30;objectsDirty=uiDirty=true;
+  }
+  return;
+ }
+ if(!localFireSafe()||activeBuildingFires().length)return;
+ if(!recordedFireResponse()){
+  if(S.elapsed<(j.nextFireDrillAt||0))return;
+  j.nextFireDrillAt=S.elapsed+12;
+  const responder=workers().find(w=>handlesFire(w)&&w.playerProfession&&!w.sleepState);
+  const well=responder&&fireWell(responder);if(!well)return;
+  const b=nearest(well,localFireSites(well,responder,true));if(!b)return;
+  b.fire=.38;b.fireDrill={expires:S.elapsed+55,well:well.id};objectsDirty=uiDirty=true;
+  toast('Firefighting drill · watch your Firefighter respond');log('The village staged a supervised fire drill at the '+specs[b.type].name+'. No damage or spread during the drill.');saveGame(true);
+ }else{
+  j.nextLocalFireDay??=S.day+9;
+  if(S.day<j.nextLocalFireDay||S.time<10||S.time>16)return;
+  j.nextLocalFireDay=S.day+8+Math.floor(Math.random()*5);
+  const staffed=workers().find(handlesFire),well=staffed&&fireWell(staffed);if(!well)return;
+  const b=nearest(well,localFireSites(well,staffed,false));if(!b)return;
+  b.fire=.48;b.fireOrigin='Accidental fire';buildingIncident(b,'Fire','A small accidental fire has started.');objectsDirty=true;
+  toast('FIRE · '+specs[b.type].name+' needs attention');log('The Town Hall bell warned of a fire at the '+specs[b.type].name+'.');saveGame(true);
+ }
+}
+let localFireWorld=null,nextLocalFireReview=0;
+function tickLocalFire(){if(localFireWorld!==S||S.elapsed>=nextLocalFireReview){localFireWorld=S;nextLocalFireReview=S.elapsed+1;reviewLocalFire()}}
+function fireQuestCopy(){
+ const well=worldBuildings('well').length,crew=workers().find(w=>w.playerProfession&&handlesFire(w)),drill=buildings().find(b=>b.fireDrill);
+ return recordedFireResponse()?'Fire extinguished':!well?'Build a Well from Build → Village':!crew?'Open People and assign a villager as Firefighter':drill?'Drill underway · let your Firefighter reach the practice site':'Keep a well close to a cottage or depot and run a safe daylight shift';
+}
+window.openFireResponseQuest=()=>{
+ const status=fireQuestCopy(),drill=buildings().find(b=>b.fireDrill);
+ modal('<div class="eyebrow">Chapter IV · Emergency services</div><h1>Answer the Fire Bell</h1><p>'+escapeText(status)+'</p><ol><li>Build a Well from Build → Village if you do not have one.</li><li>Open People and change an adult’s main role to Firefighter. The villager takes a post at the well.</li><li>Keep a cottage or depot near the well with clear access. Unpause during safe daylight to start the fire drill.</li><li>Watch the Firefighter reach the site and extinguish the practice fire. Drills cannot damage buildings or spread.</li></ol>'+(drill?'<button onclick="focusFireDrill()">Locate the drill</button> ':recordedFireResponse()?'':'<button onclick="showFireResponseControls()">Show me where</button> ')+'<button onclick="closeModal()">Done</button>');
+};
+window.showFireResponseControls=()=>{closeModal();startQuestMenuCoach(worldBuildings('well').length?'guideFirefighter':'guideWell')};
+window.focusFireDrill=()=>{const b=buildings().find(b=>b.fireDrill);if(!b)return;closeModal();target=[b.x,0,b.z];distance=23;cameraMoving=true};
 function sleepTick(w,dt){
  const emergency=handlesFire(w)&&activeBuildingFires().length>0,hostile=activeHostiles(w.realm);
  const watch=guardDuty(w)||archerDuty(w),shouldSleep=watch?watch==='rest':nightHours();
@@ -2500,9 +2705,206 @@ function finishManual(w){if(!w.manualOrder)return;delete w.manualBlockedSince;le
 function clearWorkerRoute(w){walkRequests.delete(w);autoFerries.delete(w);w.route=null;w.routeKey=null;w.routeRetry=0;w.routePartial=false}
 function exactRoute(w,p){if(!walkable(p.x,p.z))return null;let route=pathfind(w,p);if(route===null)return null;let end=route.at(-1)||w;return dist2(end,p)<.22?route:null}
 function accessibleApproaches(w,b){let q=structureSize(b)/2+.68,points=[];for(let d of [[0,1],[1,0],[0,-1],[-1,0]])for(let k of [0,-.65,.65,-1.3,1.3]){let p={x:b.x+d[0]*q+d[1]*k,z:b.z+d[1]*q+d[0]*k};if(own(Math.round(p.x),Math.round(p.z))&&walkable(p.x,p.z))points.push(p)}return points.sort((a,b)=>dist2(w,a)-dist2(w,b))}
-function clearLeisure(w){delete w.leisureSite;delete w.leisureUntil;delete w.resting;delete w.idleGoal;delete w.idleProgress;clearWorkerRoute(w)}
+function clearLeisure(w){ruinLeisure.delete(w);workStandby.delete(w);workStorageAdvice.delete(w);delete w.leisureSite;delete w.leisureUntil;delete w.resting;delete w.idleGoal;delete w.idleProgress;clearWorkerRoute(w)}
 function chooseLeisure(w,home){let sites=buildings().filter(b=>complete(b)&&['park','bench','fountain'].includes(b.type)&&(!isChild(w)||b.type!=='bench')&&(!home||dist2(home,b)<12)&&!workers().some(v=>v!==w&&v.leisureSite===b.id&&b.type==='bench'));for(let b of sites.sort((a,b)=>dist2(w,a)-dist2(w,b)).slice(0,5)){for(let p of accessibleApproaches(w,b)){let route=exactRoute(w,p);if(route!==null){w.leisureSite=b.id;return {p,route}}}}return null}
+// Monument visits run only from the existing idle branch. A failed optional
+// walking route never replaces work or triggers ferry/recovery travel.
+const ruinLeisure=new WeakMap(),ruinVisitRetry=new WeakMap();
+function visitableLandmark(d){
+ return d.realm===R()&&[1,2,3].includes(d.landmark)&&d.restored&&!d.dismantled&&!d.work&&own(d.x,d.z);
+}
+function landmarkViewingSpots(d){
+ // Keep the visitor clear of the monument's widest step, including rotation.
+ return [[0,1.55],[1.55,0],[0,-1.55],[-1.55,0]].map(([x,z])=>({x:d.x+x,z:d.z+z}))
+  .filter(p=>own(p.x,p.z)&&!wet(Math.round(p.x),Math.round(p.z))&&walkable(p.x,p.z)&&
+   Math.abs(ground(p.x,p.z)-ground(d.x,d.z))<=1.05);
+}
+function canVisitLandmarks(w){
+ return !nightHours()&&!activeHostiles(w.realm)&&!w.carry&&!w.manualOrder&&!w.clearOrder&&!w.regionalDuty&&
+  !w.boatTrip&&!w.ferryOrder&&!w.station&&!w.sleepState;
+}
+function startLandmarkVisit(w,home){
+ if(!canVisitLandmarks(w)||S.elapsed<(ruinVisitRetry.get(w)||0))return false;
+ ruinVisitRetry.set(w,S.elapsed+24+Math.random()*12);
+ const candidates=discoveries().filter(d=>visitableLandmark(d)&&dist2(w,d)<20&&(!home||dist2(home,d)<12)&&
+  !workers().some(v=>v!==w&&ruinLeisure.get(v)?.site===d)).sort((a,b)=>dist2(w,a)-dist2(w,b)).slice(0,2)
+  .flatMap(site=>landmarkViewingSpots(site).sort((a,b)=>dist2(w,a)-dist2(w,b)).slice(0,2).map(p=>({site,p})));
+ if(!candidates.length)return false;
+ ruinLeisure.set(w,{candidates,realm:R(),revision:navRevision,started:S.elapsed,task:null});
+ return true
+}
+function stepLandmarkVisit(w,dt){
+ const v=ruinLeisure.get(w);if(!v)return false;
+ const end=()=>{clearLeisure(w);return false};
+ if(v.realm!==R()||!canVisitLandmarks(w))return end();
+ if(!v.site){
+  if(v.revision!==navRevision){v.revision=navRevision;v.task=null}
+  if(!v.candidates.length||S.elapsed-v.started>4)return end();
+  const {site,p}=v.candidates[0];
+  if(!visitableLandmark(site)||workers().some(other=>other!==w&&ruinLeisure.get(other)?.site===site)){
+   v.task=null;v.candidates.shift();return true
+  }
+  v.task??=requestLandRoute(w,p,true);
+  if(!v.task?.done)return true;
+  const path=v.task.result?.route||[],last=path.at(-1)||w;
+  let length=0,previous=w;
+  for(const step of path||[]){length+=dist2(previous,step);previous=step}
+  if(!v.task.result?.final||dist2(last,p)>.22||length>28){v.task=null;v.candidates.shift();return true}
+  clearWorkerRoute(w);w.route=path.map(step=>({...step}));w.routeKey=routeKeyFor(p);
+  Object.assign(v,{site,p,moved:S.elapsed});delete v.candidates;delete v.task
+ }
+ if(!visitableLandmark(v.site)||!walkable(v.p.x,v.p.z)||dist2(v.p,v.site)>2)return end();
+ const title=v.site.landmark===3?'restored watchtower':lifeLandmark(v.site).toLowerCase();
+ if(v.until!==undefined){
+  if(S.elapsed>=v.until)return end();
+  w.waitReason='Admiring the '+title;w.angle=Math.atan2(v.site.x-w.x,v.site.z-w.z);return true
+ }
+ w.waitReason='Walking to the '+title;
+ const old={x:w.x,z:w.z},arrived=walk(w,v.p,dt*.7,false,true);
+ if(dist2(old,w)>.002)v.moved=S.elapsed;
+ if((arrived&&dist2(w,v.p)<.32)||dist2(w,v.p)<.18){
+  v.until=S.elapsed+5+Math.random()*4;w.waitReason='Admiring the '+title;
+  w.angle=Math.atan2(v.site.x-w.x,v.site.z-w.z);clearWorkerRoute(w);return true
+ }
+ if(w.route===null||S.elapsed-v.moved>6)return end();
+ return true
+}
+const workStandby=new WeakMap(),workStorageAdvice=new WeakMap();
+function workerStorageIssue(cargo,base=storageCapacity()){
+ const keys=Object.entries(cargo||{}).filter(([k,n])=>storedResource(k)&&n>storageMaterialFree(k,S.r,base)).map(([k])=>k);
+ if(!keys.length)return null;
+ const material=keys.map(k=>storageName(k).toLowerCase()).join(' and ');
+ const allFull=keys.every(k=>storageMaterialFree(k,S.r,base)===0);
+ const label=allFull?material[0].toUpperCase()+material.slice(1)+' storage full':'Not enough room for '+material+' in storage';
+ const user=keys.filter(k=>(storageCustomCap(k)??Infinity)<storageAutoCap(k,base)), physical=keys.filter(k=>!user.includes(k));
+ const describe=list=>list.map(k=>storageName(k).toLowerCase()).join(' and ');
+ const advice=[user.length?'Raise the '+describe(user)+' limit in Set material limits.':'',
+  physical.length?'Build or upgrade storage to make room for '+describe(physical)+'.':''].filter(Boolean).join(' ');
+ return {label,advice,batches:Object.fromEntries(keys.map(k=>[k,cargo[k]]))}
+}
+function roleStorageIssue(w,role,site=backupSite(w,role)){
+ if(role==='Miner'){
+  if(site){const output=mineYield(site,false),stock=levelOf(site)>=2?mineLoad(site):{};
+   for(const k of Object.keys(output))output[k]+=stock[k]||0;
+   return workerStorageIssue(output)
+  }
+  const state={};gatheringCandidates(w,role,state);return state.issue||null
+ }
+ if(role==='Fisher'&&site)return workerStorageIssue({food:6});
+ if((role==='Woodcutter'||role==='Forager')&&!storageGatherSpace(w,role))return workerStorageIssue(role==='Woodcutter'?{wood:1}:{food:1});
+ return null
+}
+function storageStandbyWorker(w){
+ return w.realm===R()&&w.hp>0&&!isChild(w)&&!['Idle','Mayor','Scout','Guard','Archer'].includes(w.role)&&
+  !w.sleepState&&!nightHours()&&!activeHostiles(w.realm)&&!w.regionalDuty&&!w.boatTrip&&!w.ferryOrder&&
+  !w.carry&&!w.manualOrder&&!w.clearOrder&&!w.huntOrder&&!w.herd&&!w.autoBuild&&!w.foodRelief&&
+  !w.storageSale&&!w.workplaceOrders&&!w.mineEntry&&!w.insideMineId&&!w.insideMayorHall&&!w.station&&
+  w.phase!=='return'&&w.buildSite==null&&!assignedRuin(w)
+}
+function storageStandbyReachable(w,plan){
+ let scan=plan.storageScan;
+ if(!scan||scan.nav!==navRevision||S.elapsed-scan.since>12){
+  const role=w.role,site=assignedWorkplace(w);
+  const points=role==='Fisher'?[site&&fishingSpot(site)]:site&&['Hauler','Miner'].includes(role)?[buildingEntrance(site,.8)]:
+   gatheringCandidates(w,role,null,true).sort((a,b)=>dist2(w,a)-dist2(w,b)).slice(0,6)
+    .flatMap(n=>gatheringApproaches(w,n).slice(0,2));
+  scan=plan.storageScan={nav:navRevision,since:S.elapsed,points:points.filter(p=>p&&walkable(p.x,p.z)).slice(0,8),ready:false};
+ }
+ if(scan.ready)return true;
+ while(scan.points.length&&dist2(w,scan.points[0])<.3){scan.ready=true;return true}
+ if(!scan.points.length)return false;
+ scan.ticket??=requestLandRoute(w,scan.points[0],SETTLEMENT_MAX_ROUTE_RADIUS);
+ if(!scan.ticket?.done)return false;
+ const result=scan.ticket.result;
+ if(result?.final&&dist2(result.route.at(-1)||w,scan.points[0])<.28){scan.ready=true;return true}
+ scan.points.shift();scan.ticket=null;return false
+}
+function storageAdviserChecking(w){
+ // The optional managed fallback owns its own work search. Don't report its still-pending
+ // candidates as stranded. The smaller ruleset (without this policy) reports immediately.
+ if(typeof adviserIdleWorkText!=='function'||!mayorRunsTownReview()||!governance().policies.roles||!governance().policies.backups||
+    w.playerProfession||w.backupManual||w.mayorBackup===false||!w.backupRole||w.target||w.resting||
+    !builderFree(w)||S.elapsed<(w.mayorRoleNext||0)||S.time<SUNRISE||S.time>=SUNSET||
+    ['Firefighter','Scout'].includes(w.role))return false;
+ return !adviserIdleWorkText(w).startsWith('No alternate job is ready:')
+}
+function workStandbyCentre(w){
+ return R()==='Overworld'?nearest(w,settlementCenters())||townPosition():townPosition()
+}
+function storageStandbySummary(base){
+ const counts=new Map(),people=new Set();
+ for(const w of localAdults()){
+  const plan=workStandby.get(w);
+  if(!plan?.blocked||plan.alternateReady||S.elapsed-plan.seen>1.25||w.waitReason!==plan.storageStatus||
+     !storageStandbyWorker(w)||!walkable(w.x,w.z)||storageAdviserChecking(w))continue;
+  const pending=Object.entries(plan.blocked).filter(([k,n])=>n>storageMaterialFree(k,S.r,base));
+  if(!pending.length)continue;
+  people.add(w.id);
+  for(const [k] of pending){if(!counts.has(k))counts.set(k,new Set());counts.get(k).add(w.id)}
+ }
+ return {counts,people}
+}
+const WORK_STANDBY_OFFSETS=[[-3.8,2.7],[3.8,2.7],[-4.4,3.9],[4.4,3.9],[-2.6,4.8],[2.6,4.8],[-4.8,-1.2],[4.8,-1.2],
+  [-5.2,1],[5.2,1],[-4.2,-3],[4.2,-3],[-2.4,-4.5],[2.4,-4.5],[0,5.75],[0,-5.2]];
+function workStandbyOptions(w,centre){
+ const offsets=WORK_STANDBY_OFFSETS,start=Math.abs(w.id*7+Math.floor(S.elapsed/6))%offsets.length;
+ const depotSpots=buildings().filter(b=>complete(b)&&['storage','lumber','warehouse','outpost'].includes(b.type)).flatMap(depotFrontApproaches);
+ return offsets.map((_,i)=>townLocal(...offsets[(i+start)%offsets.length],centre)).filter(p=>
+  dist2(w,p)>.72&&own(p.x,p.z)&&!wet(Math.round(p.x),Math.round(p.z))&&walkable(p.x,p.z)&&
+  !depotSpots.some(o=>dist2(o,p)<1.5)&&!workers().some(other=>other!==w&&(dist2(other,p)<.62||
+   workStandby.get(other)?.goal&&dist2(workStandby.get(other).goal,p)<.78))).slice(0,6)
+}
+function waitForWork(w,dt,reason,issue=null){
+ const previous=workStandby.get(w);
+ const jobKey=[R(),w.role,w.primaryRole,w.backupRole,w.primaryWorkplaceId,w.backupSiteId,w.workplaceId].join('|');
+ let plan=previous;
+ if(!plan||plan.key!==jobKey||S.elapsed-plan.seen>1){
+  plan={key:jobKey,poll:0,retry:S.elapsed+(Math.abs(w.id)%5)*.12};workStandby.set(w,plan)
+ }
+ plan.seen=S.elapsed;
+ const alternate=w.backupActive?w.primaryRole:w.backupRole;
+ if(S.elapsed>=plan.poll){
+  plan.poll=S.elapsed+1.25;
+  plan.alternateReady=!!(alternate&&alternate!==w.role&&professionReady(w,alternate));
+  plan.alternateIssue=!plan.alternateReady&&alternate&&alternate!==w.role?roleStorageIssue(w,alternate):null;
+  plan.blocked=issue?.batches&&storageStandbyWorker(w)&&storageStandbyReachable(w,plan)?issue.batches:null;
+ }
+ const detail=issue||plan.alternateIssue,status=detail?.label||reason;
+ plan.storageStatus=status;if(!issue?.batches)plan.blocked=null;
+ if(w.waitReason!==status)uiDirty=true;
+ w.waitReason=status;
+ if(detail)workStorageAdvice.set(w,{status,text:detail.advice});else workStorageAdvice.delete(w);
+ if(plan.alternateReady||!canVisitLandmarks(w)||w.foodRelief||w.insideMineId||w.mineEntry||w.phase==='return'||!walkable(w.x,w.z)){
+  if(plan.goal&&w.routeKey===routeKeyFor(plan.goal))clearWorkerRoute(w);
+  delete plan.goal;plan.scan=null;return
+ }
+ const centre=workStandbyCentre(w);
+ if(dist2(w,centre)>38)return;
+ if(plan.goal){
+  const p=plan.goal;
+  if(!own(p.x,p.z)||!walkable(p.x,p.z)||dist2(p,centre)>6.4||S.elapsed-plan.progress>8){delete plan.goal;plan.retry=S.elapsed+5;return}
+  const old={x:w.x,z:w.z},arrived=walk(w,p,dt*.65,false,SETTLEMENT_DETOUR_RADIUS);
+  if(dist2(old,w)>.003)plan.progress=S.elapsed;
+  if((arrived&&dist2(w,p)<.35)||dist2(w,p)<.2){
+   delete plan.goal;clearWorkerRoute(w);plan.retry=S.elapsed+4+(Math.abs(w.id)%5)
+  }else if(w.route===null){delete plan.goal;plan.retry=S.elapsed+7}
+  return
+ }
+ if(S.elapsed<plan.retry)return;
+ if(!plan.scan||plan.scan.revision!==navRevision)plan.scan={revision:navRevision,points:workStandbyOptions(w,centre),started:S.elapsed};
+ const scan=plan.scan,p=scan.points[0];
+ if(!p||S.elapsed-scan.started>4){plan.scan=null;plan.retry=S.elapsed+10;return}
+ scan.route??=requestLandRoute(w,p,SETTLEMENT_DETOUR_RADIUS);
+ if(!scan.route?.done)return;
+ const result=scan.route.result;
+ if(!result?.final||dist2(result.route.at(-1)||w,p)>.22){scan.points.shift();scan.route=null;return}
+ clearWorkerRoute(w);w.route=result.route.map(node=>({...node}));w.routeKey=routeKeyFor(p);plan.goal=p;plan.progress=S.elapsed;plan.scan=null
+}
 function idleWander(w,dt,reason='Available',home=null){
+ if(stepLandmarkVisit(w,dt))return;
+ if(!home&&/^(Needs (a|workplace)|Waiting for accessible construction|Awaiting construction orders|Animal pen and horse stalls full)/.test(reason)){
+  waitForWork(w,dt,reason);return
+ }
  if(w.leisureSite&&!buildings().some(b=>b.id===w.leisureSite&&complete(b))){clearLeisure(w)}
  if(w.leisureUntil>S.elapsed){w.waitReason=w.resting?'Resting by a bench':isChild(w)?'Playing at the park':'Enjoying the village';return}
  if(w.leisureUntil){clearLeisure(w);w.idleUntil=S.elapsed+1}
@@ -2511,6 +2913,7 @@ function idleWander(w,dt,reason='Available',home=null){
   if((arrived&&dist2(w,p)<.35)||dist2(w,p)<.20){let b=buildings().find(b=>b.id===w.leisureSite&&complete(b));w.idleGoal=null;clearWorkerRoute(w);if(b){w.leisureUntil=S.elapsed+4+Math.random()*5;w.resting=b.type==='bench';w.angle=Math.atan2(b.x-w.x,b.z-w.z)}else w.idleUntil=S.elapsed+1.5+Math.random()*3;return}
   if(w.route===null||arrived||S.elapsed-w.idleProgress>8){clearLeisure(w);w.idleUntil=S.elapsed+2}return}
  if(S.elapsed<(w.idleUntil||0))return;
+ if(Math.random()<.28&&startLandmarkVisit(w,home))return;
  let visit=Math.random()<.5?chooseLeisure(w,home):null;if(visit){w.idleGoal=visit.p;w.idleProgress=S.elapsed;clearWorkerRoute(w);return}
  let center=home||w,choices=[];for(let i=0;i<24;i++){let a=Math.random()*Math.PI*2,r=home?structureSize(home)/2+1.2+Math.random()*3:1.5+Math.random()*3;choices.push({x:Math.round(center.x+Math.sin(a)*r),z:Math.round(center.z+Math.cos(a)*r)})}
  for(let p of choices){if(!own(p.x,p.z)||dist2(w,p)<1||!walkable(p.x,p.z))continue;let route=exactRoute(w,p);if(route===null||!route.length)continue;w.idleGoal=p;w.idleProgress=S.elapsed;clearWorkerRoute(w);return}
@@ -2546,7 +2949,7 @@ const WILD_ROLES=['Woodcutter','Miner','Forager'];
 function routedWildJob(w,role=w.role){
  return WILD_ROLES.includes(role)&&!w.manualOrder&&!(role==='Miner'&&backupSite(w,role))&&!(R()==='Overworld'&&harbors().length>=2)
 }
-function gatheringCandidates(w,role,storageState=null){
+function gatheringCandidates(w,role,storageState=null,ignoreCapacity=false){
  const type={Woodcutter:'wood',Miner:'stone',Forager:'food',Herder:'animals',Farmer:'food'}[role];
  if(!type)return [];
  const range=!w.manualOrder&&WILD_ROLES.includes(role)?wildHarvestRange(w):null;
@@ -2571,9 +2974,14 @@ function gatheringCandidates(w,role,storageState=null){
   // Only natural nodes are reserved for regular gatherers; staffed workplaces
   // keep their own existing slot rules. Tie-break legacy shared targets by ID.
   choices=choices.filter(n=>!orders.has(n.id)&&(n.building||!occupied.has(n.id)));
-  const hadChoices=choices.length,base=storageCapacity(),naturalRoom={};
+  if(ignoreCapacity)return choices;
+  const available=choices,hadChoices=choices.length,base=storageCapacity(),naturalRoom={};
   choices=choices.filter(n=>n.building==='farm'?Object.keys(wheatHarvestBatch(n)).length>0:n.building?storageFits(gatheringOutput(n),{},base):(naturalRoom[n.type]??=storageFits(gatheringOutput(n),{},base)));
-  if(storageState&&hadChoices&&!choices.length)storageState.limited=true;
+  if(storageState&&hadChoices&&!choices.length){
+   storageState.limited=true;
+   const source=role==='Miner'?(available.find(n=>n.type==='stone')||available[0]):available[0];
+   storageState.issue=workerStorageIssue(gatheringOutput(source),base)
+  }
  }
  return choices
 }
@@ -2779,7 +3187,7 @@ function timberWaitMarkup(w){
  const farm=buildings().filter(b=>b.type==='treefarm'&&complete(b)&&b.timberReady>S.elapsed).sort((a,b)=>a.timberReady-b.timberReady)[0];
  const travel=q.point?'Walking to a waiting spot by the town square.':q.parked?'Waiting beside the town square.':'';
  const reason=/no safe route/i.test(w.waitReason||'')?'Trees remain, but no safe walking route was found.':/no reachable storage/i.test(w.waitReason||'')?'There is no verified route back to storage.':/no available/i.test(w.waitReason||'')?'No available timber source in gathering range.':'';
- const backup=w.backupRole?'<p class="muted">Backup: '+escapeText(professionLabel(w.backupRole))+'. It starts when that job has work.</p>':'<button type="button" onclick="openWorkerBackup('+w.id+')">No backup · Choose backup</button>';
+ const rebuild=backupRebuildText(w),backup=w.backupRole?'<p class="muted">Backup: '+escapeText(professionLabel(w.backupRole))+'. '+escapeText(rebuild||'It starts when that job has work.')+'</p>':'<button type="button" onclick="openWorkerBackup('+w.id+')">No backup · Choose backup</button>';
  return (reason?'<p>'+reason+'</p>':'')+(travel?'<p>'+travel+'</p>':'')+(farm?'<p>Tree Farm regrowing · about '+Math.ceil((farm.timberReady-S.elapsed)/60)+' min at normal speed.</p><button type="button" onclick="locateWaitingTreeFarm('+farm.id+')">Locate Tree Farm</button>':'')+backup
 }
 window.locateWaitingTreeFarm=id=>{
@@ -2832,7 +3240,7 @@ function gatherTravel(w,dt){
 
 function releaseBuilder(w){delete w.buildSite;delete w.buildApproach;delete w.buildRouteRevision;delete w.workingAt;if(w.autoBuild){let previous=roles.includes(w.previous)&&w.previous!=='Builder'?w.previous:'Idle';delete w.previous;if(!setRole(w,previous,false,!!w.backupActive))setRole(w,'Idle',true);return true}return false}
 // Construction and upgrades can use a small crew. Repairs keep one builder.
-function buildJob(b){return b.hp>0&&adviserSensorReady(b)&&assemblyBuildReady(b)&&(!b.accessRoad||b.accessRoad.every(p=>S.roads.some(r=>r.realm===b.realm&&r.x===p.x&&r.z===p.z&&['road','cobble','quartz','bridge','cobblebridge','quartzbridge'].includes(r.type))))&&(b.progress<1||b.upgrade||b.hp<100&&b.fire<=0&&repairMaterialsReady(b))}
+function buildJob(b){return b.hp>0&&(!isBridge(b.type)||b.progress>=1||bridgeBuildAnchors(b).length>0)&&(!b.playerRebuildOrder||!rebuildSafetyHold(b))&&adviserSensorReady(b)&&assemblyBuildReady(b)&&(!b.accessRoad||b.accessRoad.every(p=>S.roads.some(r=>r.realm===b.realm&&r.x===p.x&&r.z===p.z&&['road','cobble','quartz','bridge','cobblebridge','quartzbridge'].includes(r.type))))&&(b.progress<1||b.upgrade||b.hp<100&&b.fire<=0&&repairMaterialsReady(b))}
 // The order paid once when placed. These packed kits are reserved work,
  // not another inventory item that a worker can deposit or accidentally sell.
 const ASSEMBLY_TRIPS=Object.freeze({piston:1,stickypiston:1,spiketrap:1,ironfarm:2,autofarm:3,grinder:2});
@@ -2913,7 +3321,7 @@ function deliverAssemblyKit(w,b){
 }
 const builderSearches=new WeakMap();function clearBuildJob(w){releaseAssemblyKit(w);builderSearches.delete(w);delete w.buildLastMove;delete w.buildProbe;delete w.buildRetryAt;delete w.buildSite;delete w.buildApproach;delete w.buildRouteRevision;delete w.workingAt;clearWorkerRoute(w)}
 const BUILD_CREW_LIMIT=4,BUILD_CREW_SPACING=.60;
-function builderCrewLimit(b){return pendingAssemblyKits(b)?1:b.progress<1||b.upgrade?BUILD_CREW_LIMIT:1}
+function builderCrewLimit(b){return pendingAssemblyKits(b)||isBridge(b.type)?1:b.progress<1||b.upgrade?BUILD_CREW_LIMIT:1}
 function builderCrewPeers(w){return workers().filter(v=>v!==w&&workingBuilder(v)&&v.hp>0&&!v.sleepState&&!v.clearOrder&&!v.manualOrder&&!v.regionalDuty)}
 // Crew logistics should use the same side as the visible door. Portals,
 // mine layouts, perimeter structures and roads keep their authored staging.
@@ -2934,14 +3342,65 @@ function builderFrontPoints(b){
   points.push({x:b.x+dx*(half+.68)+dz*offset,z:b.z+dz*(half+.68)-dx*offset});
  return points
 }
+let bridgeWorkSupportMemo=null;
+function bridgeWorkSupport(){
+ if(bridgeWorkSupportMemo?.world===S&&bridgeWorkSupportMemo.rev===navRevision&&bridgeWorkSupportMemo.realm===R())return bridgeWorkSupportMemo;
+ const nav=navData(),supported=new Set(),queue=[];
+ const key=(x,z)=>x+','+z,isDeck=(x,z)=>nav.roads.get(key(x,z))==='bridge'&&!nav.burning.has(key(x,z));
+ const usable=(p,q)=>walkable(q.x,q.z)&&netherFireEdge(p,q);
+ for(const r of S.roads){
+  if(!onrealm(r)||!isDeck(r.x,r.z)||!walkable(r.x,r.z))continue;
+  if(!wet(r.x,r.z)||PATH_WORK_STEPS.some(([dx,dz])=>{
+   const p={x:r.x+dx,z:r.z+dz};return inside(p.x,p.z)&&!wet(p.x,p.z)&&usable(r,p)
+  })){supported.add(key(r.x,r.z));queue.push(r)}
+ }
+ for(let i=0;i<queue.length;i++){
+  const a=queue[i];
+  for(const [dx,dz] of PATH_WORK_STEPS){
+   const p={x:a.x+dx,z:a.z+dz},k=key(p.x,p.z);
+   if(!supported.has(k)&&isDeck(p.x,p.z)&&usable(a,p)){supported.add(k);queue.push(p)}
+  }
+ }
+ return bridgeWorkSupportMemo={world:S,rev:navRevision,realm:R(),supported,anchors:new Map()}
+}
+function bridgeBuildAnchors(b){
+ const support=bridgeWorkSupport(),cached=support.anchors.get(b);if(cached)return cached;
+ const points=[];
+ // The origin of a land-side tile is already solid. A water tile may only
+ // be built from an orthogonally adjacent dry tile or shore-backed deck.
+ for(const [dx,dz] of [[0,0],...PATH_WORK_STEPS]){
+  const x=b.x+dx,z=b.z+dz;
+  if(!inside(x,z)||!own(x,z)||!walkable(x,z)||wet(x,z)&&(!support.supported.has(x+','+z)||!dx&&!dz))continue;
+  points.push({x,z})
+ }
+ support.anchors.set(b,points);return points
+}
+function sameBridgeRun(a,b){
+ const key=a.bridgeOrder?.[0];return b.realm===a.realm&&isBridge(b.type)&&(key==null?b.bridgeOrder==null:b.bridgeOrder?.[0]===key)&&dist2(a,b)<=1.01
+}
+function bridgeCrewMayStay(w){
+ const key=Math.round(w.x)+','+Math.round(w.z);
+ if(!bridgeWorkSupport().supported.has(key))return false;
+ const job=buildings().find(b=>b.id===w.buildSite&&isBridge(b.type)&&b.progress<1&&buildJob(b));
+ if(job)return true;
+ const last=bridgeHandoffs.get(w);
+ return !!last&&S.elapsed<last.until&&buildings().some(b=>sameBridgeRun(last.tile,b)&&b.progress<1&&buildJob(b))
+}
+function bridgeWorkAnchorValid(b,p){
+ return bridgeBuildAnchors(b).some(q=>dist2(p,q)<.08)
+}
 function builderApproaches(w,b){
+ if(isBridge(b.type))return bridgeBuildAnchors(b).slice().sort((a,b)=>dist2(w,a)-dist2(w,b)||a.x-b.x||a.z-b.z);
  if(!BUILDER_FRONT_TYPES.has(b.type))return accessibleApproaches(w,b);
  return builderFrontPoints(b).filter(p=>own(Math.round(p.x),Math.round(p.z))&&walkable(p.x,p.z)).sort((a,b)=>dist2(w,a)-dist2(w,b));
 }
 function builderApproachFree(w,b,p,peers){
  return peers.every(q=>{
-  if(q.buildSite!==b.id)return true;
-  const spot=q.buildRouteRevision===navRevision?(q.buildApproach||builderSearches.get(q)?.p):null;
+  if(q===w)return true;
+  const bridge=isBridge(b.type),other=bridge&&buildings().find(c=>c.id===q.buildSite&&isBridge(c.type)&&c.hp>0&&c.progress<1);
+  if(q.buildSite!==b.id&&!other)return true;
+  const spot=(bridge&&q.buildApproach&&bridgeWorkAnchorValid(other||b,q.buildApproach))?q.buildApproach:
+   q.buildRouteRevision===navRevision?(q.buildApproach||builderSearches.get(q)?.p):null;
   return !spot||dist2(spot,p)>=BUILD_CREW_SPACING
  })
 }
@@ -2983,11 +3442,61 @@ function urgentHomeRepair(b){return b.type==='house'&&complete(b)&&b.hp<=75&&!b.
 function homeWorkRank(b){
  return b.type!=='house'?0:(b.rebuildRequest||b.progress<1&&(b.homeRebuildOrder||b.previousIncident))?2:urgentHomeRepair(b)?1:0
 }
-function priorityBackupJob(b,keep=false){return queuedConstruction(b)||urgentHomeRepair(b)||keep&&b.type==='house'&&complete(b)&&b.hp<100&&!b.fire&&!b.upgrade}
+function priorityBackupJob(b,keep=false){return queuedConstruction(b)||b.adviserRepair&&complete(b)&&b.hp<100||urgentHomeRepair(b)||keep&&b.type==='house'&&complete(b)&&b.hp<100&&!b.fire&&!b.upgrade}
+const builderBridgeStandbys=new WeakMap();
+function builderBridgeStandby(w,dt){
+ let plan=builderBridgeStandbys.get(w);
+ if(plan?.world!==S||plan.realm!==R()){builderBridgeStandbys.delete(w);plan=null}
+ const nav=navData(),tx=Math.round(w.x),tz=Math.round(w.z);
+ if(!plan){
+  let near=false;
+  for(let dx=-2;dx<=2&&!near;dx++)for(let dz=-2;dz<=2&&!near;dz++)near=nav.roads.get((tx+dx)+','+(tz+dz))==='bridge'&&dist2(w,{x:tx+dx,z:tz+dz})<1.65;
+  if(!near)return false
+ }
+ const label='Awaiting construction orders';
+ if(!plan||plan.rev!==navRevision){
+  const town=R()==='Overworld'?(nearest(w,settlementCenters())||townPosition()):townPosition();
+  const start=w.id%16,points=[];
+  for(let i=0;i<16;i++){
+   const j=(start+i)%16,r=3.8+(j%3)*.85,a=j*Math.PI/8,p={x:town.x+Math.cos(a)*r,z:town.z+Math.sin(a)*r};
+   const x=Math.round(p.x),z=Math.round(p.z);
+   if(!inside(x,z)||!own(x,z)||wet(x,z)||!walkable(p.x,p.z)||bridgeAt(x,z)||
+    navData().workGroups.has(x+','+z)||!guardPatrolSafe(p)||
+    workers().some(q=>q!==w&&q.role==='Builder'&&dist2(builderBridgeStandbys.get(q)?.point||q,p)<1.12))continue;
+   points.push(p)
+  }
+  const keep=plan?.point;if(keep&&points.some(p=>dist2(p,keep)<.10))points.sort((a,b)=>dist2(keep,a)-dist2(keep,b));
+  plan={world:S,realm:R(),rev:navRevision,points,index:0,last:{x:w.x,z:w.z},since:S.elapsed};builderBridgeStandbys.set(w,plan);
+ }
+ if(!plan.point){
+  if(S.elapsed<(plan.retry||0)){w.waitReason=label;return true}
+  for(let k=0;k<3&&plan.index<plan.points.length;k++){
+   const p=plan.points[plan.index],ticket=requestLandRoute(w,p,SETTLEMENT_MAX_ROUTE_RADIUS);
+   if(!ticket?.done){w.waitReason=label+' · checking a route to town';return true}
+   if(ticket.result?.final&&dist2(ticket.result.route.at(-1)||w,p)<.22&&
+     workers().every(q=>q===w||!builderBridgeStandbys.get(q)?.point||dist2(builderBridgeStandbys.get(q).point,p)>=1.12)){
+    plan.point=p;plan.last={x:w.x,z:w.z};plan.since=S.elapsed;clearWorkerRoute(w);
+    w.route=ticket.result.route.map(q=>({...q}));w.routeKey=routeKeyFor(p);w.routePartial=false;break
+   }
+   plan.index++
+  }
+  if(!plan.point){
+   if(plan.index>=plan.points.length){plan.retry=S.elapsed+8;plan.index=0}
+   w.waitReason=label+' · no clear route back from the bridge';return true
+  }
+ }
+ const p=plan.point;
+ if(walk(w,p,dt,false,SETTLEMENT_MAX_ROUTE_RADIUS)&&dist2(w,p)<.25){w.waitReason=label+' · waiting near town';return true}
+ if(dist2(w,plan.last)>.22){plan.since=S.elapsed;plan.last={x:w.x,z:w.z}}
+ if(w.route===null&&w.routeKey||S.elapsed-plan.since>8){plan.index++;delete plan.point;clearWorkerRoute(w)}
+ w.waitReason=label+' · heading back to town';return true
+}
 function builderTick(w,dt){
  if(!workingBuilder(w)){clearBuildJob(w);return}
  // A backup waiting for a verified next tile must not take an arbitrary crew slot.
  if(w.priorityBuildId!=null&&bridgeHandoffs.get(w)?.tile.id===w.priorityBuildId)return;
+ const paid=buildings().find(b=>b.id===w.buildSite&&b.playerRebuildOrder&&b.hp>0&&b.progress<1);
+ if(paid){const hold=rebuildSafetyHold(paid);if(hold){w.waitReason=hold;return}}
  let jobs=buildings().filter(buildJob),peers=builderCrewPeers(w);
  if(!recoverWalker(w)){if(stepOutOfCottageRubble(w,dt))return;clearBuildJob(w);w.waitReason='Builder trapped · clear nearby land';return}
  if(w.buildFailureRevision!==navRevision){w.buildFailures={};w.buildFailureRevision=navRevision}
@@ -2997,23 +3506,33 @@ function builderTick(w,dt){
   if(w.buildSite!=null||w.buildApproach||w.buildProbe)clearBuildJob(w);
   const occupied=new Map(jobs.map(b=>[b.id,assigned(b).length]));
   let free=jobs.filter(b=>occupied.get(b.id)<builderCrewLimit(b)&&(w.buildFailures?.[b.id]||0)<=S.elapsed);
-  free.sort((a,b)=>homeWorkRank(b)-homeWorkRank(a)||(b.priority||0)-(a.priority||0)||Number(!!occupied.get(a.id))-Number(!!occupied.get(b.id))||Number(builderCrewLimit(b)>1)-Number(builderCrewLimit(a)>1)||occupied.get(a.id)-occupied.get(b.id)||a.id-b.id);
-  b=free[0];if(!b){if(!jobs.length&&releaseBuilder(w))return;idleWander(w,dt,jobs.length?(jobs.some(j=>BUILDER_FRONT_TYPES.has(j.type)&&(w.buildFailures?.[j.id]||0)>S.elapsed)?'Waiting for clear front access to construction':'Waiting for accessible construction'):'Awaiting construction orders');return}clearLeisure(w);w.buildSite=b.id
+  const handoff=bridgeHandoffs.get(w),continueBridge=b=>handoff&&S.elapsed<handoff.until&&sameBridgeRun(handoff.tile,b);
+  free.sort((a,b)=>homeWorkRank(b)-homeWorkRank(a)||Number(!!continueBridge(b))-Number(!!continueBridge(a))||(b.priority||0)-(a.priority||0)||Number(!!occupied.get(a.id))-Number(!!occupied.get(b.id))||Number(builderCrewLimit(b)>1)-Number(builderCrewLimit(a)>1)||occupied.get(a.id)-occupied.get(b.id)||(isBridge(a.type)&&isBridge(b.type)?dist2(w,a)-dist2(w,b):0)||a.id-b.id);
+  b=free[0];if(!b){if(!jobs.length&&releaseBuilder(w))return;if(builderBridgeStandby(w,dt))return;idleWander(w,dt,jobs.length?(jobs.some(j=>BUILDER_FRONT_TYPES.has(j.type)&&(w.buildFailures?.[j.id]||0)>S.elapsed)?'Waiting for clear front access to construction':'Waiting for accessible construction'):'Awaiting construction orders');return}builderBridgeStandbys.delete(w);clearLeisure(w);w.buildSite=b.id
  }
  w.idleGoal=null;w.waitReason=null;
  if(assemblyPickupTick(w,b,dt))return;
- if(w.buildApproach&&(!builderApproachFree(w,b,w.buildApproach,peers)||BUILDER_FRONT_TYPES.has(b.type)&&!builderAtFront(b,w.buildApproach))){delete w.buildApproach;delete w.buildProbe;builderSearches.delete(w);clearWorkerRoute(w)}
+ const bridge=isBridge(b.type);
+ if(w.buildApproach&&(!builderApproachFree(w,b,w.buildApproach,peers)||bridge&&!bridgeWorkAnchorValid(b,w.buildApproach)||BUILDER_FRONT_TYPES.has(b.type)&&!builderAtFront(b,w.buildApproach))){delete w.buildApproach;delete w.buildProbe;builderSearches.delete(w);clearWorkerRoute(w)}
+ const standing=bridge&&w.buildApproach&&dist2(w,w.buildApproach)<.21&&walkable(w.x,w.z)&&segmentClear(w.x,w.z,w.buildApproach.x,w.buildApproach.z);
+ if(standing&&w.buildRouteRevision!==navRevision){
+  w.buildRouteRevision=navRevision;w.route=[];w.routePartial=false;w.routeKey=routeKeyFor(w.buildApproach);w.buildLastMove=S.elapsed
+ }
  if(!w.buildApproach||w.buildRouteRevision!==navRevision||!walkable(w.buildApproach.x,w.buildApproach.z)){
- if(w.buildRouteRevision!==navRevision||!w.buildProbe){w.buildApproach=null;w.buildRouteRevision=navRevision;w.buildProbe={points:builderApproaches(w,b),index:0};builderSearches.delete(w);w.buildRetryAt=0;clearWorkerRoute(w)}
+ if(w.buildRouteRevision!==navRevision||!w.buildProbe){
+  const retained=bridge&&w.buildApproach,points=builderApproaches(w,b);
+  if(retained)points.sort((a,b)=>Number(dist2(retained,b)<.08)-Number(dist2(retained,a)<.08));
+  w.buildApproach=null;w.buildRouteRevision=navRevision;w.buildProbe={points,index:0};builderSearches.delete(w);w.buildRetryAt=0;clearWorkerRoute(w)
+ }
  if(S.elapsed<(w.buildRetryAt||0)){w.waitReason='Finding access to '+specs[b.type].name;return}
  let probe=w.buildProbe,route=null,p=null,task=builderSearches.get(w);
  while(!task&&probe.index<probe.points.length){p=probe.points[probe.index++];if(!builderApproachFree(w,b,p,peers))continue;task={p,request:null,wide:false,start:{x:w.x,z:w.z},revision:navRevision};builderSearches.set(w,task)}
  if(task&&!builderApproachFree(w,b,task.p,peers)){builderSearches.delete(w);task=null}
- if(task){p=task.p;if(!task.request)task.request=requestLandRoute(w,p,task.wide?SETTLEMENT_MAX_ROUTE_RADIUS:false);if(!task.request||!task.request.done){w.waitReason='Finding access to '+specs[b.type].name;return}let res=task.request.result;if(!res&&!task.wide){task.wide=true;task.request=null;w.waitReason='Checking a longer route to '+specs[b.type].name;return}builderSearches.delete(w);if(res&&(!res.final||dist2(res.route.at(-1)||task.start,p)<.22)){route=res.route.map(q=>({...q}));w.routePartial=!res.final}else if(harbors().length>=2){w.buildApproach=p;delete w.buildProbe;w.routeKey=null;w.route=[];w.buildLastMove=S.elapsed;return}}
+ if(task){p=task.p;if(!task.request)task.request=requestLandRoute(w,p,task.wide?SETTLEMENT_MAX_ROUTE_RADIUS:false);if(!task.request||!task.request.done){w.waitReason='Finding access to '+specs[b.type].name;return}let res=task.request.result;if(!res&&!task.wide){task.wide=true;task.request=null;w.waitReason='Checking a longer route to '+specs[b.type].name;return}builderSearches.delete(w);if(res&&(!res.final||dist2(res.route.at(-1)||task.start,p)<.22)){route=res.route.map(q=>({...q}));w.routePartial=!res.final}else if(!bridge&&harbors().length>=2){w.buildApproach=p;delete w.buildProbe;w.routeKey=null;w.route=[];w.buildLastMove=S.elapsed;return}}
  if(route!==null){w.buildApproach=p;delete w.buildProbe;w.buildLastMove=S.elapsed;w.route=route;w.routeKey=routeKeyFor(p);w.routeRetry=S.elapsed+1.4}
- else {if(probe.index>=probe.points.length){if(probe.points.length&&safeBuilderRescue(w,b,peers))return;w.buildFailures[b.id]=S.elapsed+8;clearBuildJob(w);debugLog('construction','Construction access blocked',{worker:w.id,building:b.id,type:b.type},'build-blocked-'+w.id,5);w.waitReason='Construction blocked · clear '+(BUILDER_FRONT_TYPES.has(b.type)?'the front of ':'access to ')+specs[b.type].name}else{w.buildRetryAt=S.elapsed+.30;w.waitReason='Finding access to '+specs[b.type].name}return}
+ else {if(probe.index>=probe.points.length){if(!bridge&&probe.points.length&&safeBuilderRescue(w,b,peers))return;w.buildFailures[b.id]=S.elapsed+8;clearBuildJob(w);debugLog('construction','Construction access blocked',{worker:w.id,building:b.id,type:b.type},'build-blocked-'+w.id,5);w.waitReason='Construction blocked · clear '+(BUILDER_FRONT_TYPES.has(b.type)?'the front of ':'access to ')+specs[b.type].name}else{w.buildRetryAt=S.elapsed+.30;w.waitReason='Finding access to '+specs[b.type].name}return}
  }
- let bx=w.x,bz=w.z,arrived=walk(w,w.buildApproach,dt);if(Math.hypot(w.x-bx,w.z-bz)>.002)w.buildLastMove=S.elapsed;w.buildLastMove??=S.elapsed;if(!arrived||dist2(w,w.buildApproach)>.36||BUILDER_FRONT_TYPES.has(b.type)&&!builderAtFront(b,w,.14)){if(w.route===null||S.elapsed-w.buildLastMove>8){if(safeBuilderRescue(w,b,peers))return;w.buildFailures[b.id]=S.elapsed+5;clearBuildJob(w);w.waitReason='Rechecking construction access';return}w.waitReason=carryingAssemblyKit(w)?'Carrying components to '+specs[b.type].name:'Walking to '+specs[b.type].name;return}
+ let bx=w.x,bz=w.z,arrived=standing||walk(w,w.buildApproach,dt,!bridge,bridge?SETTLEMENT_MAX_ROUTE_RADIUS:false);if(Math.hypot(w.x-bx,w.z-bz)>.002)w.buildLastMove=S.elapsed;w.buildLastMove??=S.elapsed;if(!arrived||dist2(w,w.buildApproach)>.36||BUILDER_FRONT_TYPES.has(b.type)&&!builderAtFront(b,w,.14)){if(w.route===null||S.elapsed-w.buildLastMove>8){if(!bridge&&safeBuilderRescue(w,b,peers))return;w.buildFailures[b.id]=S.elapsed+5;clearBuildJob(w);w.waitReason='Rechecking construction access';return}w.waitReason=carryingAssemblyKit(w)?'Carrying components to '+specs[b.type].name:'Walking to '+specs[b.type].name;return}
  if(deliverAssemblyKit(w,b))return;
  builderRescueChecks.delete(w);w.workingAt=S.elapsed;worldSound('hammer',w,.55);w.angle=Math.atan2(b.x-w.x,b.z-w.z);w.waitReason='Building '+specs[b.type].name;
  if(b.progress<1){
@@ -3021,13 +3540,18 @@ function builderTick(w,dt){
   if(Math.floor(b.progress*12)!==old)objectsDirty=true;
   if(b.progress>=1){
    finishBuilding(b);clearBuildJob(w);
-   if(w.backupActive&&w.priorityBuildId===b.id&&isBridge(b.type))
-    bridgeHandoffs.set(w,{tile:b,until:S.elapsed+2});
+   if(bridge)bridgeHandoffs.set(w,{tile:b,until:S.elapsed+(w.backupActive?2:3)});
   }
  }
  else if(b.upgrade){w.waitReason='Upgrading '+specs[b.type].name;let old=Math.floor(b.upgrade.progress*10);b.upgrade.progress=Math.min(1,b.upgrade.progress+dt/(constructionTime(b.type)*.8));if(Math.floor(b.upgrade.progress*10)!==old)objectsDirty=true;if(b.upgrade.progress>=1){finishUpgrade(b);clearBuildJob(w)}}
- else if(repairMaterialsReady(b)){let old=Math.floor(b.hp/10);b.hp=Math.min(100,b.hp+dt*8);if(Math.floor(b.hp/10)>old){S.r.wood--;S.r.stone--;objectsDirty=true}if(b.hp>=100)clearBuildJob(w)}
- if(!w.buildSite){w.waitReason=null;if(!walkable(w.x,w.z)){let p=builderApproaches(w,b)[0];if(p){w.x=p.x;w.z=p.z}}if(!buildings().some(buildJob))releaseBuilder(w);uiDirty=true}
+ else if(repairMaterialsReady(b)){
+  w.waitReason='Repairing '+specs[b.type].name;
+  const old=Math.floor(b.hp/10),next=Math.min(100,b.hp+dt*8),used=Math.floor(next/10)-old;
+  if(used){pay({wood:used,stone:used});objectsDirty=uiDirty=true}
+  b.hp=next;
+  if(b.hp>=100){delete b.adviserRepair;clearBuildJob(w);objectsDirty=uiDirty=true}
+ }
+ if(!w.buildSite){w.waitReason=null;if(!bridge&&!walkable(w.x,w.z)){let p=builderApproaches(w,b)[0];if(p){w.x=p.x;w.z=p.z}}if(!buildings().some(buildJob))releaseBuilder(w);uiDirty=true}
 }
 function mineCapacity(b){return levelOf(b)>=3?40:24}
 function mineLoad(b){b.mineLoad??={};return b.mineLoad}
@@ -3150,20 +3674,20 @@ function tickMineCarts(dt){for(let b of buildings().filter(b=>b.type==='mine'&&c
 function mineCartCanUnload(b){const load=mineLoad(b);return b.realm==='Nether'&&(load.ore||0)>0||storageHasRoomFor(load)}
 function takeMineCart(w,b){let c=mineCart(b);if(c.state!=='ready'||!loadCount(mineLoad(b))||w.carry)return false;const stock=mineLoad(b),oldOre=b.realm==='Nether'?stock.ore||0:0;if(oldOre)delete stock.ore;const cargo=takeRoomyCargo(stock);if(oldOre)cargo.ore=oldOre;if(!Object.keys(cargo).length){w.waitReason='Minecart waiting for storage space';return false}w.carry=cargo;if(b.realm==='Overworld'&&(w.carry.iron||w.carry.diamonds))w.deepMineCargo=true;if(!loadCount(stock)){c.state='descending';c.progress=0;}leaveMine(w);w.phase='return';w.timer=0;w.waitReason='Delivering minecart load';clearWorkerRoute(w);uiDirty=true;return true}
 function mineWorker(w,dt){let b=assignedWorkplace(w);if(!b){leaveMine(w);idleWander(w,dt,'Needs a completed mine');return}let level=levelOf(b),cart=level>=2?mineCart(b):null,haulers=level>=2?mineStaff(b,'Hauler').filter(v=>v.role==='Hauler'&&!v.clearOrder&&!v.manualOrder&&!v.boatTrip&&!v.ferryOrder):[],fallback=cart?.state==='ready'&&!haulers.length&&mineStaff(b,'Miner').filter(v=>v.role==='Miner'&&!v.manualOrder&&!v.clearOrder&&!v.carry).sort((a,b)=>a.id-b.id)[0]===w;
- if(fallback){leaveMine(w);if(!mineCartCanUnload(b)){w.waitReason='Minecart waiting for storage space';return}w.waitReason='Collecting minecart · no hauler';if(approachMine(w,b,dt))takeMineCart(w,b);return}
+ if(fallback){leaveMine(w);if(!mineCartCanUnload(b)){waitForWork(w,dt,'Minecart waiting for storage space',workerStorageIssue(mineLoad(b)));return}w.waitReason='Collecting minecart · no hauler';if(approachMine(w,b,dt))takeMineCart(w,b);return}
  const output=mineYield(b,false),load=cart?mineLoad(b):{},fits={};
  for(const [k,n] of Object.entries(output))fits[k]=n+(load[k]||0);
  const limit=storageGatherFailure(fits);
  if(limit&&(!cart||cart.state==='underground')){
   if(cart&&loadCount(load)){cart.state='rising';cart.progress=0;uiDirty=true}
-  w.waitReason=limit;return
+  leaveMine(w);waitForWork(w,dt,limit,workerStorageIssue(fits));return
  }
  if(!w.insideMineId){if(!w.mineEntry||w.mineEntry.id!==b.id){w.waitReason='Walking to mine entrance';if(!approachMine(w,b,dt))return;w.mineEntry={id:b.id,progress:0};clearWorkerRoute(w)}w.waitReason='Entering mine';w.mineEntry.progress=Math.min(1,w.mineEntry.progress+dt/.8);w.movedAt=S.elapsed;w.walkDistance=(w.walkDistance||0)+dt*1.8;if(w.mineEntry.progress<1)return;delete w.mineEntry;w.insideMineId=b.id;w.mineWork=0;w.phase='underground';clearWorkerRoute(w);uiDirty=true}
  if(cart&&cart.state!=='underground'){w.waitReason='Underground · waiting for empty cart';return}
  w.waitReason='Mining underground';w.mineWork=(w.mineWork||0)+dt;if(w.mineWork<[5,4,3.2][level-1])return;w.mineWork=0;if(level===1){leaveMine(w);w.carry=output;w.phase='return';w.waitReason='Delivering mined resources';clearWorkerRoute(w);return}
  let stock=mineLoad(b),room=mineCapacity(b)-loadCount(stock);if(storageIntakeFree('diamonds')>(stock.diamonds||0)&&mineProspect(b,room)){stock.diamonds=(stock.diamonds||0)+1;room--}if(b.realm==='Overworld'&&room>0&&storageIntakeFree('iron')>(stock.iron||0)){stock.iron=(stock.iron||0)+1;room--}if(level===3&&b.realm==='Overworld'&&room>0&&storageIntakeFree('gems')>(stock.gems||0)&&Math.random()<.15)output.gems=1;for(let [k,n] of Object.entries(output)){let amount=Math.min(room,n);if(amount>0)stock[k]=(stock[k]||0)+amount;room-=amount;if(room<=0)break}if(room<=0){cart.state='rising';cart.progress=0}uiDirty=true
 }
-function haulWorker(w,dt){let b=assignedWorkplace(w);if(!b){idleWander(w,dt,'Needs a level 2 mine');return}let c=mineCart(b);if(c.state==='ready'&&!mineCartCanUnload(b)){w.waitReason='Minecart waiting for storage space';return}w.waitReason=c.state==='ready'?'Collecting minecart':'Waiting for minecart';if(!approachMine(w,b,dt))return;if(c.state==='ready')takeMineCart(w,b)}
+function haulWorker(w,dt){let b=assignedWorkplace(w);if(!b){idleWander(w,dt,'Needs a level 2 mine');return}let c=mineCart(b);if(c.state==='ready'&&!mineCartCanUnload(b)){waitForWork(w,dt,'Minecart waiting for storage space',workerStorageIssue(mineLoad(b)));return}w.waitReason=c.state==='ready'?'Collecting minecart':'Waiting for minecart';if(!approachMine(w,b,dt))return;if(c.state==='ready')takeMineCart(w,b)}
 function mineWorkerActions(b){let staff=[...mineStaff(b,'Miner'),...mineStaff(b,'Hauler')];return staff.map(w=>'<button class="mine-assign" onclick="inspectWorker('+w.id+')">Manage '+escapeText(w.name)+'</button>').join('')}
 function mineEntranceNote(b){
  const check=mineEntranceLanes(b),problem=check.gradeFailure;
@@ -3221,7 +3745,19 @@ function herderTick(w,dt){let b=assignedWorkplace(w);if(!b){cancelHerd(w);idleWa
  if(o.stage==='enter'){let f=Math.min(1,(o.progress||0)+dt/2.5);o.progress=f;let gate=herdGate(b),inside=penPoint(b,.65),outside=o.outside,wp=penPoint(b,specs.pen.size/2+.78+(1.3-specs.pen.size/2-.78)*Math.min(1,f*1.7));w.x=wp.x;w.z=wp.z;w.angle=Math.atan2(b.x-w.x,b.z-w.z);w.movedAt=S.elapsed;w.walkDistance=(w.walkDistance||0)+dt*1.4;let t=Math.max(0,Math.min(1,(f-.12)/.88)),p=t<.55?{x:o.animalStart.x+(gate.x-o.animalStart.x)*t/.55,z:o.animalStart.z+(gate.z-o.animalStart.z)*t/.55}:{x:gate.x+(inside.x-gate.x)*(t-.55)/.45,z:gate.z+(inside.z-gate.z)*(t-.55)/.45};let floor=foundationHeight(b.x,b.z,specs.pen.size);herdMoveAnimal(a,o,p.x,p.z,dt,t>.55?floor+.025:null);w.waitReason='Opening gate · guiding '+a.kind+' inside';if(f===1){const stored=keepHerderAnimal(b,a);if(!stored){fail('No free space left in this pen');return}let n=makeNodes(R()).find(n=>n.id===a.id);if(n)depleteNode(n);else{navRevision++;objectsDirty=true}let index=stored.index,captive=getAnimal(stored.id,b.x+(index%4-1.5)*.91,b.z+(Math.floor(index/4)-2)*.76,a.kind,b.id);captive.x=inside.x;captive.z=inside.z;captive.wait=S.elapsed+1;delete o.animal;o.stage='exit';o.progress=0;S.harvest++;if(a.kind==='horse'){log(w.name+' brought a wild horse to the pen.');saveGame(true)}worldSound('deposit',w,.6);uiDirty=true}return}
 }
 function fishCapacity(l){return [1,5,10][clamp(l,1,3)-1]}function fishStored(b){return Math.max(0,Math.floor(b.fishStored||0))}function fishingSpot(b){let d=shoreDirection(b.x,b.z);return d?{x:b.x-d[0],z:b.z-d[1]}:null}
-function fishWorker(w,dt){let b=assignedWorkplace(w),p=b&&fishingSpot(b);if(!p){delete w.fishStage;idleWander(w,dt,'Needs a fishing dock');return}if(w.fishDock!==b.id){w.fishDock=b.id;w.fishStage='waiting';w.timer=0;delete w.fishBiteAt}if(!walk(w,p,dt)){w.waitReason='Walking to fishing dock';return}w.angle=Math.atan2(b.x-w.x,b.z-w.z);w.phase='work';let cap=fishCapacity(levelOf(b));function deliver(){let count=Math.min(cap,fishStored(b),Math.floor(storageIntakeFree('food')/6));if(!count)return false;b.fishStored=fishStored(b)-count;w.carry={food:count*6};w.fishCargo=count;w.phase='return';w.timer=0;w.fishStage='waiting';delete w.fishBiteAt;w.waitReason='Delivering '+count+' fish';clearWorkerRoute(w);objectsDirty=true;return true}if(w.fishStage!=='reeling'&&fishStored(b)>0&&(fishStored(b)>=cap||fishStored(b)*6>=storageIntakeFree('food'))&&deliver())return;if(w.fishStage!=='reeling'&&storageIntakeFree('food')<(fishStored(b)+1)*6){w.waitReason='Not enough room for fish in storage · check material limits';return}if(w.fishStage==='reeling'){w.timer+=dt;w.waitReason='Fish on the line!';if(w.timer>=1.05){b.fishStored=fishStored(b)+1;objectsDirty=true;worldSound('fish',w,.8);w.timer=0;w.fishStage='waiting';delete w.fishBiteAt;if(fishStored(b)>=cap)deliver()}return}w.fishStage='waiting';w.waitReason='Waiting for a bite · '+fishStored(b)+'/'+cap+' fish stored';w.fishBiteAt??=5+Math.random()*5;w.timer+=dt;if(w.timer>=w.fishBiteAt){w.timer=0;w.fishStage='reeling';w.waitReason='Fish on the line!'}}
+const fishingAccessWait=new WeakMap();
+function fishingRouteBlocked(w,b){const q=fishingAccessWait.get(w);return !!q&&q.dock===b?.id&&q.revision===navRevision&&S.elapsed<q.until}
+function fishWorker(w,dt){let b=assignedWorkplace(w),p=b&&fishingSpot(b);if(!p||!walkable(p.x,p.z)){delete w.fishStage;if(p)waitForWork(w,dt,'Fishing dock access blocked · clear the approach');else idleWander(w,dt,'Needs a fishing dock');return}if(w.fishDock!==b.id){w.fishDock=b.id;w.fishStage='waiting';w.timer=0;delete w.fishBiteAt}
+ if(w.fishStage!=='reeling'&&storageIntakeFree('food')<6){waitForWork(w,dt,'Not enough room for fish in storage',workerStorageIssue({food:6}));return}
+ const accessReason='Fishing dock access blocked · clear the approach';
+ if(fishingRouteBlocked(w,b)){waitForWork(w,dt,accessReason);return}
+ if(!walk(w,p,dt)){
+  if(w.route===null){fishingAccessWait.set(w,{dock:b.id,revision:navRevision,until:S.elapsed+12});waitForWork(w,dt,accessReason)}
+  else w.waitReason='Walking to fishing dock';
+  return
+ }
+ fishingAccessWait.delete(w);
+ w.angle=Math.atan2(b.x-w.x,b.z-w.z);w.phase='work';let cap=fishCapacity(levelOf(b));function deliver(){let count=Math.min(cap,fishStored(b),Math.floor(storageIntakeFree('food')/6));if(!count)return false;b.fishStored=fishStored(b)-count;w.carry={food:count*6};w.fishCargo=count;w.phase='return';w.timer=0;w.fishStage='waiting';delete w.fishBiteAt;w.waitReason='Delivering '+count+' fish';clearWorkerRoute(w);objectsDirty=true;return true}if(w.fishStage!=='reeling'&&fishStored(b)>0&&(fishStored(b)>=cap||(fishStored(b)+1)*6>storageIntakeFree('food'))&&deliver())return;if(w.fishStage!=='reeling'&&storageIntakeFree('food')<(fishStored(b)+1)*6){waitForWork(w,dt,'Not enough room for fish in storage',workerStorageIssue({food:(fishStored(b)+1)*6}));return}if(w.fishStage==='reeling'){w.timer+=dt;w.waitReason='Fish on the line!';if(w.timer>=1.05){b.fishStored=fishStored(b)+1;objectsDirty=true;worldSound('fish',w,.8);w.timer=0;w.fishStage='waiting';delete w.fishBiteAt;if(fishStored(b)>=cap)deliver()}return}w.fishStage='waiting';w.waitReason='Waiting for a bite · '+fishStored(b)+'/'+cap+' fish stored';w.fishBiteAt??=5+Math.random()*5;w.timer+=dt;if(w.timer>=w.fishBiteAt){w.timer=0;w.fishStage='reeling';w.waitReason='Fish on the line!'}}
 // Bulk clearing is a temporary player-directed job, never a permanent profession.
 const CLEAR_TYPES=new Set(['wood','stone','ore','redstone','quartz','gems','food']);
 function clearableNode(n,ordered=false){return CLEAR_TYPES.has(n.type)&&(own(n.x,n.z)||ordered===true&&resourceOverlapsOwned(n))&&!resourceHidden(n)&&!blocked(n.x,n.z)&&!S.roads.some(r=>onrealm(r)&&dist2(n,r)<1)}
@@ -3319,7 +3855,29 @@ function villageClearTick(w,dt){
 function clearingControls(w){if(isChild(w))return '';let o=w.clearOrder,count=villageClearNodes(!o?.byMayor).length;return o?'<p class="muted">'+(o.cleared||0)+' cleared · '+count+' remaining</p>'+(o.accessNeed?'<p class="info">Access report · '+(o.accessNeed.water?'River crossing':'Blocked route')+' · '+escapeText(o.accessNeed.status||'Awaiting mayor review')+'</p>':''):'<p class="muted">'+count+' wild resources on or overlapping claimed land. Clearing preserves buildings and farms.</p>'}
 function clearingButtons(w){if(w.role==='Mayor'||isChild(w)||!w.clearOrder&&primaryGuard(w))return '';return w.clearOrder?'<button class="gold" onclick="cancelVillageClear('+w.id+')">Cancel clearing</button>':'<button class="gold" '+(!villageClearNodes(true).length||w.boatTrip||w.ferryOrder||w.hp<=0?'disabled':'')+' onclick="startVillageClear('+w.id+')">Clear village</button>'}
 function leaveMayorOffice(w){if(!w.insideMayorHall)return;let b=S.buildings.find(b=>b.id===w.insideMayorHall&&b.realm===w.realm),p=b?buildingEntrance(b,.9):townLocal(0,2.6);w.x=p.x;w.z=p.z;delete w.insideMayorHall;clearWorkerRoute(w);w.waitReason=null;uiDirty=true}
-function guardTravelWatch(w){if(!['Guard','Archer'].includes(w.role)||w.station||w.boatTrip||w.ferryOrder||w.sleepState||w.defenceTarget!=null||w.waitReason!=='Patrolling'){delete w.guardTravel;return}let p=w.guardTravel;if(!p||p.realm!==R()||dist2(w,p)>2){w.guardTravel={x:w.x,z:w.z,realm:R(),since:S.elapsed};return}if(S.elapsed-p.since<12)return;let choices=defaultDefencePatrol(w).filter(q=>dist2(w,q)>3).sort((a,b)=>dist2(w,a)-dist2(w,b));let q=choices.find(q=>workers().every(a=>a===w||dist2(a,q)>.8))||choices[0];if(q){let from={x:w.x,z:w.z};w.x=q.x;w.z=q.z;w.lastSafeLand={x:q.x,z:q.z,realm:R()};w.patrol=(w.patrol||0)+1;delete w.guardProgress;w.guardStalls=0;clearWorkerRoute(w);debugLog('navigation','Patrol displacement watchdog recovered guard',{worker:w.id,from,to:q,stalledSeconds:S.elapsed-p.since},'guard-travel-'+w.id,5)}w.guardTravel={x:w.x,z:w.z,realm:R(),since:S.elapsed}}function workerTick(w,dt){if(w.transport&&!transportWorkerAllowed(w))releaseTransport(w);if(netherEvacuate(w,dt)||portalDuty(w)||constructionEgressTick(w,dt)||w.workplaceOrders&&!(handlesFire(w)&&activeBuildingFires().length)&&workplaceOrdersTick(w))return;if(w.regionalDuty){let scout=regionalWorld().expeditions.find(e=>e.kind==='scout'&&e.units.includes(w.id));if(scout){scoutWorkerTick(w,scout,dt);return}if(regionalWorld().expeditions.some(e=>e.kind==='attack'&&e.units.includes(w.id))){w.waitReason='On regional military expedition';return}delete w.regionalDuty}guardTravelWatch(w);if(w.insideMayorHall&&(w.role!=='Mayor'||nightHours()||w.hp<=0||w.ferryOrder||w.boatTrip||w.carry||activeHostiles(w.realm)||!S.buildings.some(b=>b.id===w.insideMayorHall&&b.realm===w.realm&&complete(b)&&!b.fire)))leaveMayorOffice(w);if(w.herd&&(w.role!=='Herder'||nightHours()||w.hp<=0||w.clearOrder||w.ferryOrder||w.boatTrip||assignedWorkplace(w)?.id!==w.herd.pen))cancelHerd(w);if((w.insideMineId||w.mineEntry)&&(nightHours()||w.role!=='Miner'||w.manualOrder||w.clearOrder||w.ferryOrder||!assignedWorkplace(w)||assignedWorkplace(w).id!==(w.insideMineId||w.mineEntry?.id)))leaveMine(w);if(w.hp<=0){w.hp=100;Object.assign(w,townLocal(0,2.6));setRole(w,'Idle');log(`${w.name} recovered at camp after being injured.`);return}if(w.boatTrip){if(w.ferryOrder)ferryTick(w,dt);else boatStep(w,dt);return}if(!w.insideMineId&&!w.mineEntry&&!w.insideMayorHall&&!w.herd&&!w.station){if(w.sleepState==='indoors'){if(stepOutOfCottageRubble(w,dt))return}else if(!recoverWalker(w)){if(stepOutOfCottageRubble(w,dt))return;w.waitReason='Blocked terrain · awaiting safe access';return}}if(firefightingTick(w,dt))return;let defenceAlert=w.role==='Guard'?activeHostiles(w.realm):archerAlert(w);const archeryDuty=archerDuty(w);if(archeryDuty==='rest'||archeryDuty==='off')archerStandDown(w);if(defenceAlert&&w.sleepState){let home=bedroom(w);if(w.sleepState==='indoors'&&home){let p=buildingEntrance(home,.8);if(walkable(p.x,p.z)){w.x=p.x;w.z=p.z}}delete w.sleepState;delete w.sleepHome;delete w.sleepSince;delete w.sleepFallback;delete w.sleepJourney;delete w.sleepRouteStatus;clearWorkerRoute(w);w.waitReason='Emergency defence · responding';uiDirty=true}if(!defenceAlert&&sleepTick(w,dt)){if(w.role==='Guard')guardStandDown(w);if(w.huntOrder?.stage==='swing'){w.huntOrder.stage='travel';delete w.attackAt;delete w.attackAngle}return}if(w.ferryOrder&&ferryTick(w,dt))return;if(w.huntOrder&&huntTick(w,dt))return;if(archeryDuty==='off'&&!w.carry){idleWander(w,dt,'Off duty · night watch resumes at 21:00',bedroom(w));return}if(!defenceAlert&&guardDuty(w)==='off'&&!w.carry){guardStandDown(w);idleWander(w,dt,'Off duty · night watch resumes at 21:00',bedroom(w));return}if(!defenceAlert&&netherLootWorkerTick(w,dt))return;if(!defenceAlert&&mayorRestTick(w,dt))return;if(!defenceAlert&&playerRebuildTick(w,dt))return;foodReliefTick(w);backupProfessionTick(w);if(!defenceAlert&&storageTradeWorker(w,dt))return;if(storagePause(w,dt))return;if(w.clearOrder&&!defenceAlert){villageClearTick(w,dt);return}if(isChild(w)){idleWander(w,dt*.85,'Playing near home',bedroom(w));return}if(w.role==='Mayor'&&w.phase!=='return'){let hall=globalCivic(),usable=hall&&complete(hall)&&!hall.fire&&!activeHostiles(w.realm);if(w.insideMayorHall&&usable){w.waitReason='Inside '+civicName(hall)+' · managing village';return}let p=usable?buildingEntrance(hall,.9):townLocal(0,2.6);w.waitReason=usable?'Walking to '+civicName(hall):'Managing village at camp';if(walk(w,p,dt)&&usable&&dist2(w,p)<.4){w.angle=Math.atan2(hall.x-w.x,hall.z-w.z);w.insideMayorHall=hall.id;w.waitReason='Inside '+civicName(hall)+' · managing village';clearWorkerRoute(w);uiDirty=true}return}if((w.role==='Idle'||w.role==='Scout')&&w.phase!=='return'){idleWander(w,dt,w.role==='Scout'?'Awaiting a scout expedition':'Available');return}
+function guardTravelWatch(w){
+ if(!['Guard','Archer'].includes(w.role)||w.station||w.boatTrip||w.ferryOrder||w.sleepState||w.defenceTarget!=null||w.waitReason!=='Patrolling'){
+  delete w.guardTravel;return
+ }
+ const previous=w.guardTravel,now=S.elapsed;
+ if(!previous||previous.realm!==R()||dist2(w,previous)>.30){w.guardTravel={x:w.x,z:w.z,realm:R(),since:now};return}
+ if(now-previous.since<12)return;
+ // Replan after actual lack of movement, not slow travel around a corner.
+ // Never jump a patrolling guard to another waypoint.
+ w.patrol=(w.patrol||0)+1;delete w.guardProgress;clearWorkerRoute(w);
+ debugLog('navigation','Patrol watchdog checking the next reachable waypoint',{worker:w.id,x:w.x,z:w.z},'guard-travel-'+w.id,5);
+ w.guardTravel={x:w.x,z:w.z,realm:R(),since:now}
+}
+function workerTick(w,dt){
+ const previous=indoorWork.get(w);if(previous)previous.active=false;
+ try{workerDutyTick(w,dt)}finally{
+  const visit=indoorWork.get(w);
+  if(visit&&(!visit.active||!currentIndoorWork(w))){
+   indoorWork.delete(w);uiDirty=true;lastDynamic=0
+  }
+ }
+}
+function workerDutyTick(w,dt){if(w.transport&&!transportWorkerAllowed(w))releaseTransport(w);if(netherEvacuate(w,dt)||portalDuty(w)||constructionEgressTick(w,dt)||w.workplaceOrders&&!(handlesFire(w)&&activeBuildingFires().length)&&workplaceOrdersTick(w))return;if(w.regionalDuty){let scout=regionalWorld().expeditions.find(e=>e.kind==='scout'&&e.units.includes(w.id));if(scout){scoutWorkerTick(w,scout,dt);return}if(regionalWorld().expeditions.some(e=>e.kind==='attack'&&e.units.includes(w.id))){w.waitReason='On regional military expedition';return}delete w.regionalDuty}guardTravelWatch(w);if(w.insideMayorHall&&(w.role!=='Mayor'||nightHours()||w.hp<=0||w.ferryOrder||w.boatTrip||w.carry||activeHostiles(w.realm)||!S.buildings.some(b=>b.id===w.insideMayorHall&&b.realm===w.realm&&complete(b)&&!b.fire)))leaveMayorOffice(w);if(w.herd&&(w.role!=='Herder'||nightHours()||w.hp<=0||w.clearOrder||w.ferryOrder||w.boatTrip||assignedWorkplace(w)?.id!==w.herd.pen))cancelHerd(w);if((w.insideMineId||w.mineEntry)&&(nightHours()||w.role!=='Miner'||w.manualOrder||w.clearOrder||w.ferryOrder||!assignedWorkplace(w)||assignedWorkplace(w).id!==(w.insideMineId||w.mineEntry?.id)))leaveMine(w);if(w.hp<=0){w.hp=100;Object.assign(w,townLocal(0,2.6));setRole(w,'Idle');log(`${w.name} recovered at camp after being injured.`);return}if(w.boatTrip){if(w.ferryOrder)ferryTick(w,dt);else boatStep(w,dt);return}if(!w.insideMineId&&!w.mineEntry&&!w.insideMayorHall&&!w.herd&&!w.station){if(w.sleepState==='indoors'){if(stepOutOfCottageRubble(w,dt))return}else if(!recoverWalker(w)){if(stepOutOfCottageRubble(w,dt))return;w.waitReason='Blocked terrain · awaiting safe access';return}}if(firefightingTick(w,dt))return;let defenceAlert=w.role==='Guard'?activeHostiles(w.realm):archerAlert(w);const archeryDuty=archerDuty(w);if(archeryDuty==='rest'||archeryDuty==='off')archerStandDown(w);if(defenceAlert&&w.sleepState){let home=bedroom(w);if(w.sleepState==='indoors'&&home){let p=buildingEntrance(home,.8);if(walkable(p.x,p.z)){w.x=p.x;w.z=p.z}}delete w.sleepState;delete w.sleepHome;delete w.sleepSince;delete w.sleepFallback;delete w.sleepJourney;delete w.sleepRouteStatus;clearWorkerRoute(w);w.waitReason='Emergency defence · responding';uiDirty=true}if(!defenceAlert&&sleepTick(w,dt)){if(w.role==='Guard')guardStandDown(w);if(w.huntOrder?.stage==='swing'){w.huntOrder.stage='travel';delete w.attackAt;delete w.attackAngle}return}if(w.ferryOrder&&ferryTick(w,dt))return;if(w.huntOrder&&huntTick(w,dt))return;if(archeryDuty==='off'&&!w.carry){idleWander(w,dt,'Off duty · night watch resumes at 21:00',bedroom(w));return}if(!defenceAlert&&guardDuty(w)==='off'&&!w.carry){guardStandDown(w);idleWander(w,dt,'Off duty · night watch resumes at 21:00',bedroom(w));return}if(!defenceAlert&&netherLootWorkerTick(w,dt))return;if(!defenceAlert&&mayorRestTick(w,dt))return;if(!defenceAlert&&playerRebuildTick(w,dt))return;if(!defenceAlert&&golemCareWorkerTick(w,dt))return;foodReliefTick(w);backupProfessionTick(w);if(!defenceAlert&&storageTradeWorker(w,dt))return;if(storagePause(w,dt))return;if(w.clearOrder&&!defenceAlert){villageClearTick(w,dt);return}if(isChild(w)){idleWander(w,dt*.85,'Playing near home',bedroom(w));return}if(w.role==='Mayor'&&w.phase!=='return'){let hall=globalCivic(),usable=hall&&complete(hall)&&!hall.fire&&!activeHostiles(w.realm);if(w.insideMayorHall&&usable){w.waitReason='Inside '+civicName(hall)+' · managing village';return}let p=usable?buildingEntrance(hall,.9):townLocal(0,2.6);w.waitReason=usable?'Walking to '+civicName(hall):'Managing village at camp';if(walk(w,p,dt)&&usable&&dist2(w,p)<.4){w.angle=Math.atan2(hall.x-w.x,hall.z-w.z);w.insideMayorHall=hall.id;w.waitReason='Inside '+civicName(hall)+' · managing village';clearWorkerRoute(w);uiDirty=true}return}if((w.role==='Idle'||w.role==='Scout')&&w.phase!=='return'){idleWander(w,dt,w.role==='Scout'?'Awaiting a scout expedition':'Available');return}
  if(transportWorkTick(w,dt))return;
 if(workingBuilder(w)&&w.phase!=='return'){if(!ruinBuilderTick(w,dt))builderTick(w,dt);return}
 if(w.role==='Miner'&&!w.manualOrder&&!w.carry&&w.phase!=='return'){
@@ -3334,10 +3892,16 @@ if(advancedWorker(w,dt))return;if(w.role==='Herder'&&w.phase!=='return'){herderT
 if((w.role==='Guard'||w.role==='Archer')&&(w.phase!=='return'||S.events.some(e=>onrealm(e)&&e.hp>0))){if(!w.equip&&S.r.gear>0){S.r.gear--;w.equip=true}
  const archer=w.role==='Archer',assigned=archer?archerPost(w):null,threats=S.events.filter(e=>archer?archerThreat(w,e,assigned):onrealm(e)&&e.hp>0);
  let e=defenceEnemy(w,threats.filter(e=>archer||e.kind!=='dragon')),tower=null,range=archer?6:1.6;w.timer=Math.max(0,w.timer-dt);
- if(e){if(w.defenceTarget!==e.id){debugLog('defence','Defender responding',{worker:w.id,name:w.name,role:w.role,enemy:e.id,target:e.attackingBuilding,personalDistance:dist2(w,e),post:assignedWorkplace(w)?.id,postDistance:assignedWorkplace(w)?dist2(assignedWorkplace(w),e):null});w.defenceTarget=e.id;delete w.defenceGoal;delete w.defenceApproach;clearWorkerRoute(w)}w.waitReason='Responding to '+(e.kind==='dragon'?'dragon attack':e.mobType?hostileName(e):'raid');
+ if(e){if(w.defenceTarget!==e.id){debugLog('defence','Defender responding',{worker:w.id,name:w.name,role:w.role,enemy:e.id,target:e.attackingBuilding,personalDistance:dist2(w,e),post:assignedWorkplace(w)?.id,postDistance:assignedWorkplace(w)?dist2(assignedWorkplace(w),e):null});w.defenceTarget=e.id;delete w.patrolRestUntil;delete w.defenceGoal;delete w.defenceApproach;clearWorkerRoute(w)}w.waitReason='Responding to '+(e.kind==='dragon'?'dragon attack':e.mobType?hostileName(e):'raid');
  if(assigned&&complete(assigned)&&dist2(assigned,e)<=defenceRange(assigned)){let p=buildingEntrance(assigned,.8);if(w.station===assigned.id||walk(w,p,dt)){w.station=assigned.id;tower=assigned;range=defenceRange(tower)}else{w.station=null;return}}
  else {w.station=null;if(dist2(w,e)>range){defenceApproach(w,e,range,dt)}else{delete w.defenceGoal;clearWorkerRoute(w)}}}
- else {if(w.defenceTarget!=null){delete w.defenceTarget;delete w.defenceGoal;clearWorkerRoute(w)}w.waitReason=threats.length?'Protecting village · airborne threat':'Patrolling';if(assigned&&complete(assigned)){if(w.station===assigned.id||walk(w,buildingEntrance(assigned,.8),dt))w.station=assigned.id;w.waitReason=w.station===assigned.id?archerShift(w)+' watch · on station':'Walking to '+specs[assigned.type].name;return}w.station=null;if(!guardPatrolSafe(w)&&buildings().some(b=>b.hp>0&&['fishdock','harbor'].includes(b.type)&&Math.hypot(b.x-w.x,b.z-w.z)<structureSize(b)/2+3.5)&&S.elapsed-(w.movedAt??-99)>2){let safe=defaultDefencePatrol(w).sort((a,b)=>dist2(w,a)-dist2(w,b))[0];if(safe){let from={x:w.x,z:w.z};w.x=safe.x;w.z=safe.z;w.lastSafeLand={x:w.x,z:w.z,realm:R()};delete w.guardProgress;clearWorkerRoute(w);debugLog('navigation','Guard recovered from dock exclusion zone',{worker:w.id,from,to:{x:w.x,z:w.z}},'guard-dock-'+w.id,5)}}let rally=militaryState().rally;if(rally&&rally.realm===R()&&walkable(rally.x,rally.z)){w.waitReason='Holding rally point';walk(w,rally,dt);return}const gatekeeper=lockdownGuardStation(w);if(gatekeeper){w.waitReason='Gatekeeper · watching the entrance';if(dist2(w,gatekeeper)>.4)walk(w,gatekeeper,dt,false);return}let post=guardPost(w),path=(S.patrol.length?S.patrol.filter(p=>p.realm===R()&&(!post||dist2(p,post)<=guardPatrolRadius(post))):defaultDefencePatrol(w)).filter(guardPatrolSafe);if(!path.length)path=defaultDefencePatrol(w);if(!path.length){w.waitReason='Patrol access blocked';if(post){let p=buildingEntrance(post,.8);if(walkable(p.x,p.z))walk(w,p,dt,false)}else idleWander(w,dt,'Patrol access blocked');return}let index=((w.patrol||0)+w.id*3)%path.length,p=path[index];let progress=w.guardProgress;if(!progress||progress.index!==index||dist2(w,progress)> .35)progress=w.guardProgress={index,rev:navRevision,x:w.x,z:w.z,since:S.elapsed};if(S.elapsed-progress.since>7){w.guardStalls=(w.guardStalls||0)+1;if(w.guardStalls>=2){let safe=defaultDefencePatrol(w).sort((a,b)=>dist2(w,a)-dist2(w,b))[0];if(safe){w.x=safe.x;w.z=safe.z;w.guardStalls=0;debugLog('navigation','Recovered isolated guard to patrol street',{worker:w.id})}}}else if(dist2(w,p)<.3)w.guardStalls=0;if(walk(w,p,dt,false)&&dist2(w,p)<.4||w.route===null&&w.routeKey||S.elapsed-progress.since>7){w.patrol=(w.patrol||0)+1;delete w.guardProgress;clearWorkerRoute(w)}return}
+ else {if(w.defenceTarget!=null){delete w.defenceTarget;delete w.defenceGoal;clearWorkerRoute(w)}w.waitReason=threats.length?'Protecting village · airborne threat':'Patrolling';if(assigned&&complete(assigned)){if(w.station===assigned.id||walk(w,buildingEntrance(assigned,.8),dt))w.station=assigned.id;w.waitReason=w.station===assigned.id?archerShift(w)+' watch · on station':'Walking to '+specs[assigned.type].name;return}w.station=null;if(!guardPatrolSafe(w)&&buildings().some(b=>b.hp>0&&['fishdock','harbor'].includes(b.type)&&Math.hypot(b.x-w.x,b.z-w.z)<structureSize(b)/2+3.5)&&S.elapsed-(w.movedAt??-99)>2){let safe=defaultDefencePatrol(w).sort((a,b)=>dist2(w,a)-dist2(w,b))[0];if(safe){let from={x:w.x,z:w.z};w.x=safe.x;w.z=safe.z;w.lastSafeLand={x:w.x,z:w.z,realm:R()};delete w.guardProgress;clearWorkerRoute(w);debugLog('navigation','Guard recovered from dock exclusion zone',{worker:w.id,from,to:{x:w.x,z:w.z}},'guard-dock-'+w.id,5)}}let rally=militaryState().rally;if(rally&&rally.realm===R()&&walkable(rally.x,rally.z)){w.waitReason='Holding rally point';walk(w,rally,dt);return}const gatekeeper=lockdownGuardStation(w);if(gatekeeper){w.waitReason='Gatekeeper · watching the entrance';if(dist2(w,gatekeeper)>.4)walk(w,gatekeeper,dt,false);return}let post=guardPost(w),path=(S.patrol.length?S.patrol.filter(p=>p.realm===R()&&(!post||dist2(p,post)<=guardPatrolRadius(post))):defaultDefencePatrol(w)).filter(guardPatrolSafe);if(!path.length)path=defaultDefencePatrol(w);if(!path.length){w.waitReason='Patrol access blocked';if(post){let p=buildingEntrance(post,.8);if(walkable(p.x,p.z))walk(w,p,dt,false)}else idleWander(w,dt,'Patrol access blocked');return}if(threats.length)delete w.patrolRestUntil;
+ if(!archer&&!threats.length&&S.elapsed<(w.patrolRestUntil||0)&&guardPatrolSafe(w)){w.waitReason='Resting on patrol · watching the area';return}
+ let index=((w.patrol||0)+w.id*3)%path.length,p=path[index];let progress=w.guardProgress;if(!progress||progress.index!==index||dist2(w,progress)> .35)progress=w.guardProgress={index,rev:navRevision,x:w.x,z:w.z,since:S.elapsed};if(dist2(w,p)<.3)w.guardStalls=0;const arrived=walk(w,p,dt*(archer||threats.length?1:.76),false)&&dist2(w,p)<.4;
+ if(arrived||w.route===null&&w.routeKey||S.elapsed-progress.since>7){
+  w.patrol=(w.patrol||0)+1;delete w.guardProgress;clearWorkerRoute(w);
+  if(arrived&&!archer&&!threats.length&&w.patrol%2===0){w.patrolRestUntil=S.elapsed+2+hash(w.id,w.patrol,518)*3;w.waitReason='Resting on patrol · watching the area'}
+ }return}
  if(e&&dist2(tower||w,e)<=range&&w.timer<=0){if(w.role==='Archer'&&S.r.arrows<=0){w.waitReason='Defending · out of arrows';return;}w.waitReason='Engaging '+(hostileName(e));let power=w.role==='Archer'?(tower?.type==='ballista'?19:8):10;power+=w.equip?5:0;power+=bestLevel('barracks')?2+bestLevel('barracks'):0;power+=tower?3*(levelOf(tower)-1):0;e.hp-=power;debugLog('combat','Defender hit enemy',{worker:w.id,enemy:e.id,damage:power,enemyHP:Math.max(0,e.hp)});worldSound('attack',w,.85);w.attackAt=S.elapsed;w.attackAngle=Math.atan2(e.x-(tower||w).x,e.z-(tower||w).z);w.timer=w.role==='Archer'?1.8:1.1;if(w.role==='Archer'){S.r.arrows--;fx.push({kind:'arrow',x:tower?tower.x:w.x,z:tower?tower.z:w.z,y:tower?ground(tower.x,tower.z)+5:1.5,tx:e.x,tz:e.z,ty:e.kind==='dragon'?6:1,ttl:.42,max:.42})}else if(Math.random()<.15&&e.encounter!=='wanderer')w.hp-=5;if(e.hp<=0){S.kills++;const nativeLoot=recordNetherDrop(e);if(!nativeLoot&&e.encounter!=='wanderer')add('gold',e.kind==='dragon'?100:12);if(e.kind==='dragon')add('gems',2);log(e.kind==='dragon'?'Dragon defeated! 100 gold and 2 gems recovered.':'A '+hostileName(e)+' was defeated.');uiDirty=true}}return}
 if(w.role==='Firefighter'&&w.phase!=='return'){const well=fireWell(w);idleWander(w,dt,well?'On fire watch':'Needs a well',well);return}
 if(w.role==='Smith'&&w.phase!=='return'){let b=assignedWorkplace(w);if(b)smithRefinerTick(w,b,dt);return}
@@ -3347,14 +3911,14 @@ let storageState={},candidates=gatheringCandidates(w,role,storageState);
 if(role==='Woodcutter'&&!storageState.limited&&timberWaitStaging(w,dt))return;
 if(w.manualOrder&&!candidates.length){finishManual(w);uiDirty=true;return}
 if(w.target?.villageStone&&!candidates.some(n=>n.id===w.target.id)){resetGatherRoute(w,'Village stone is no longer available',false);return}
-if(!w.target?.approach||!candidates.find(n=>n.id===w.target.id&&(!farmEnclosure(n.building)||dist2(n,w.target)<.08))){w.target=nextGatheringJob(w,candidates);w.timer=0;w.phase='seek'}if(!w.target){if(storageState.limited){if(role==='Woodcutter')timberWaiting.delete(w);w.waitReason='Not enough room for an available harvest · check material limits';return}if(w.manualOrder&&!nightHours()){
+if(!w.target?.approach||!candidates.find(n=>n.id===w.target.id&&(!farmEnclosure(n.building)||dist2(n,w.target)<.08))){w.target=nextGatheringJob(w,candidates);w.timer=0;w.phase='seek'}if(!w.target){if(storageState.limited){if(role==='Woodcutter')timberWaiting.delete(w);waitForWork(w,dt,'Not enough room for an available harvest',storageState.issue);return}if(w.manualOrder&&!nightHours()){
  w.manualBlockedSince??=S.elapsed;
  if(S.elapsed-w.manualBlockedSince>20){
   manualHarvestScan=null;
   delete w.manualBlockedSince;finishManual(w);toast('No safe gathering route. Clear a path or try another worker.');uiDirty=true;return
  }
-}if(role==='Farmer'&&cropField(assignedWorkplace(w)?.type)&&wheatStage(assignedWorkplace(w))<3){w.waitReason=assignedWorkplace(w).type==='melon'?'Waiting for garden crops to ripen':'Waiting for wheat to ripen';return}if(!routedWildJob(w))w.waitReason=candidates.length?'Searching for a reachable resource · retrying':'No available resources for this job';debugLog('worker',w.waitReason,{worker:w.id,name:w.name,role:w.role,candidates:candidates.length},'gather-wait-'+w.id,12);if(role==='Woodcutter'&&/no safe route|no available|no reachable storage/i.test(w.waitReason||''))timberWaitStaging(w,dt,true);return}if(role==='Woodcutter')timberWaiting.delete(w);w.waitReason=null;w.idleGoal=null;if(role==='Herder'){let p=candidates.find(n=>n.id===w.target.id);if(p)w.target=p}let arrived=gatherTravel(w,dt);if(arrived){delete w.manualBlockedSince;w.phase='work';w.waitReason=cropField(w.target.building)?(w.target.building==='melon'?(w.timer>=1.4?'Reseeding garden beds':'Picking garden crops'):(w.timer>=1.4?'Sowing new wheat':'Reaping wheat')):w.target.type==='wood'?'Chopping timber':w.target.type==='food'?'Gathering food':w.target.villageStone?'Clearing village stone':'Mining surface deposit';w.timer+=dt*(role==='Farmer'?cropRate():1);if(w.timer>=((role==='Farmer'&&w.target.building)?2.4/(1+.20*(levelOf(assignedWorkplace(w)||{level:1})-1)):2.4)){let t=w.target,cargo=transportCargo(w,t.building==='farm'?wheatHarvestBatch(t):gatheringOutput(t));const limit=Object.keys(cargo).length?storageGatherFailure(cargo):'No room for this harvest in Food or Wheat storage';
-if(limit){w.waitReason=limit;w.timer=2.4;return}
+}if(role==='Farmer'&&cropField(assignedWorkplace(w)?.type)&&wheatStage(assignedWorkplace(w))<3){w.waitReason=assignedWorkplace(w).type==='melon'?'Waiting for garden crops to ripen':'Waiting for wheat to ripen';return}if(!routedWildJob(w))w.waitReason=candidates.length?'Searching for a reachable resource · retrying':'No available resources for this job';debugLog('worker',w.waitReason,{worker:w.id,name:w.name,role:w.role,candidates:candidates.length},'gather-wait-'+w.id,12);if(/no safe route|no available|no reachable storage/i.test(w.waitReason||'')){if(role==='Woodcutter')timberWaitStaging(w,dt,true);else waitForWork(w,dt,w.waitReason)}return}if(role==='Woodcutter')timberWaiting.delete(w);w.waitReason=null;w.idleGoal=null;if(role==='Herder'){let p=candidates.find(n=>n.id===w.target.id);if(p)w.target=p}let arrived=gatherTravel(w,dt);if(arrived){delete w.manualBlockedSince;w.phase='work';w.waitReason=cropField(w.target.building)?(w.target.building==='melon'?(w.timer>=1.4?'Reseeding garden beds':'Picking garden crops'):(w.timer>=1.4?'Sowing new wheat':'Reaping wheat')):w.target.type==='wood'?'Chopping timber':w.target.type==='food'?'Gathering food':w.target.villageStone?'Clearing village stone':'Mining surface deposit';w.timer+=dt*(role==='Farmer'?cropRate():1);if(w.timer>=((role==='Farmer'&&w.target.building)?2.4/(1+.20*(levelOf(assignedWorkplace(w)||{level:1})-1)):2.4)){let t=w.target,cargo=transportCargo(w,t.building==='farm'?wheatHarvestBatch(t):gatheringOutput(t));const limit=Object.keys(cargo).length?storageGatherFailure(cargo):'No room for this harvest in Food or Wheat storage';
+if(limit){w.timer=2.4;waitForWork(w,dt,limit,workerStorageIssue(cargo));return}
 if(cropField(t.building)){const field=assignedWorkplace(w);if(!field||wheatStage(field)!==3){resetGatherRoute(w,'Waiting for crops to ripen',false);return}seedWheat(field)}
  w.carry=cargo;farmOutputMarkOrigin(w,t.building&&buildings().find(b=>'b'+b.id===t.id),cargo,t.building==='farm');if(t.building==='treefarm'){let b=buildings().find(b=>'b'+b.id===t.id);if(b){b.timberReady=S.elapsed+3*DAY_SECONDS;objectsDirty=true}}else if(!t.building){depleteNode(t,!!w.manualOrder)}markCarriedSource(w.carry,t.type==='food'&&!t.building?(w.manualOrder?'brush':'berries'):t.type);debugLog('worker','Resource gathered',{worker:w.id,name:w.name,cargo:{...w.carry},target:t.id});delete w.gatherWatch;w.phase='return';w.timer=0;w.target=null}}}
 const NEXT_WANDER_MIN=1.8,NEXT_WANDER_SPREAD=1.4,FIRST_HOSTILE_WAIT=.14;
@@ -3372,6 +3936,16 @@ function hostileSchedule(){
 function introductoryDefence(){return !(S.kills>0||S.progression?.goals?.defence||S.progression?.chapter>0)}
 const RAID_NOTICE_LEAD=.045,RAID_NOTICE_MIN_SECONDS=8;
 function scheduledRaidNotice(){return R()==='Overworld'&&S.hostileSchedule?.ready?S.hostileSchedule.raidNotice:null}
+let hostileArrivalWorld=null,hostileArrivalGeneration=0;
+function hostileArrival(){
+ if(hostileArrivalWorld!==S){hostileArrivalWorld=S;hostileArrivalGeneration++}
+ if(R()!=='Overworld')return null;
+ const wave=S.events.filter(e=>e.realm==='Overworld'&&e.hp>0&&(e.kind==='raid'||e.kind==='dragon'));
+ if(!wave.length)return null;
+ const e=wave[0],id=e.arrivalWave||e.raidAlert||('hostile:'+e.id);
+ for(const member of wave)member.arrivalWave=id;
+ return {id:'hostile-entry:'+hostileArrivalGeneration+':'+id,text:wave.some(e=>e.kind==='dragon')?'Dragon overhead':wave.every(e=>e.mobType)?'Hostile mobs at the frontier':'Raiders at the frontier'}
+}
 function raidCueState(){
  const wave=S.events.filter(e=>e.realm===R()&&e.hp>0&&(e.encounter==='scheduled-raid'||e.introHazard));
  const current=wave.find(e=>e.raidAlert)?.raidAlert;
@@ -3672,7 +4246,7 @@ function retireScheduledThreat(e,reason){
 function wanderingZombieTick(e,dt,guard){
  let starter=e.encounter==='starter',origin=e.origin||{x:e.x,z:e.z},leash=starter?15:12;
  if(e.age>(starter?100:75)||dist2(e,origin)>leash){retireScheduledThreat(e,'The zombie wandered away.');return}
- let exposed=w=>w.hp>0&&!isChild(w)&&!w.insideMineId&&!w.insideMayorHall&&!w.boatTrip&&!w.regionalDuty&&w.sleepState!=='indoors'&&walkable(w.x,w.z);
+ let exposed=w=>w.hp>0&&!isChild(w)&&!w.insideMineId&&!w.insideMayorHall&&!workerHiddenAtWork(w)&&!w.boatTrip&&!w.regionalDuty&&w.sleepState!=='indoors'&&walkable(w.x,w.z);
  let nearby=workers().filter(w=>exposed(w)&&dist2(w,origin)<=leash&&dist2(w,e)<=(starter?8:3.4));
  let target=starter?nearby.find(w=>w===guard):nearest(e,nearby);
  if(target){
@@ -3703,11 +4277,11 @@ function wanderingZombieTick(e,dt,guard){
  }
  walk(e,e.mobGoal,dt*.39,false)
 }
-function buildingIncident(b,cause,detail){debugLog('damage',detail,{building:b.id,type:b.type,hp:b.hp,cause,x:b.x,z:b.z});b.lastIncident={cause,detail,day:S.day,time:S.time};if(b.hp<=0){releasePendingAdviserSensor(b);b.destroyedBy={...b.lastIncident};b.fire=0;delete b.upgrade}uiDirty=true}
+function buildingIncident(b,cause,detail){debugLog('damage',detail,{building:b.id,type:b.type,hp:b.hp,cause,x:b.x,z:b.z});b.lastIncident={cause,detail,day:S.day,time:S.time};if(b.hp<=0){releasePendingAdviserSensor(b);b.destroyedBy={...b.lastIncident};b.fire=0;delete b.playerRebuildOrder;delete b.adviserRepair;delete b.upgrade}uiDirty=true}
 function incidentTime(i){let h=Math.floor(i.time||0)%24,m=Math.floor(((i.time||0)%1)*60);return 'Day '+i.day+' · '+String(h).padStart(2,'0')+':'+String(m).padStart(2,'0')}
 function buildingIncidentInfo(b){let i=b.hp<=0?b.destroyedBy:b.lastIncident;if(!i)return b.hp<=0?'<div class="upgrade-box"><b>Cause unknown</b><p class="muted">This building was destroyed before incident tracking was introduced.</p></div>':'';return '<div class="upgrade-box"><b>'+escapeText(i.cause)+'</b><p>'+escapeText(i.detail)+'</p><p class="muted">'+incidentTime(i)+'</p>'+(b.hp<=0?'<p class="muted">The structure is no longer usable. Clear the ruins to build again.</p>':'')+'</div>'}
 const IRON_GOLEM_MAX=3,IRON_GOLEM_POPULATION=15,IRON_GOLEM_HEALTH=180;
-const GOLEM_GUIDE='A village can support one friendly Iron golem per 15 living residents, up to three in the Overworld. A natural arrival is possible every 5–15 in-game days when there is room and a safe spot. Golems never sleep. Nearby attackers prefer a golem they can reach.';
+const GOLEM_GUIDE='A village can support one friendly Iron golem per 15 living residents, up to three in the Overworld. A natural arrival is possible every 5–15 in-game days when there is room and a safe spot. Golems never sleep, but pause between patrols. Nearby attackers prefer a golem they can reach.';
 function ironGolems(){return S.golems??=[]}
 function localIronGolems(){return R()==='Overworld'?ironGolems().filter(g=>g.hp>0):[]}
 function migrateIronGolems(){
@@ -3716,7 +4290,7 @@ function migrateIronGolems(){
   if(!g||!Number.isSafeInteger(g.id)||g.id<1||seen.has(g.id)||g.realm!=='Overworld'||!inside(g.x,g.z)||
    !Number.isFinite(g.hp)||g.hp<=0||!Number.isSafeInteger(g.settlementId))return false;
   seen.add(g.id);g.hp=Math.min(g.hp,IRON_GOLEM_HEALTH);g.angle=Number(g.angle)||0;g.timer=0;g.waitReason='Patrolling';g.patrolIndex=0;
-  delete g.patrolGoal;delete g.defenceTarget;delete g.defenceApproach;clearWorkerRoute(g);return true
+  delete g.patrolGoal;delete g.patrolRestUntil;delete g.defenceTarget;delete g.defenceApproach;clearWorkerRoute(g);return true
  }).slice(0,IRON_GOLEM_MAX);
  if(!Number.isSafeInteger(S.golemNextDay)||S.golemNextDay<1||S.golemNextDay>S.day+15)delete S.golemNextDay;
 }
@@ -3825,13 +4399,150 @@ function golemCalendarTick(){
    if(!p){golemReviewEvent('noGround',center,'An Iron golem could not arrive at '+center.name+': no safe, dry, claimed space nearby.');continue}
    const golem={...p,id:S.seq++,realm:'Overworld',settlementId:center.id,hp:IRON_GOLEM_HEALTH,angle:0,timer:0,patrolIndex:0,waitReason:'Patrolling'};
    kept.push(golem);
-   golemReviewEvent('arrived',center,'A friendly Iron golem arrived to protect '+center.name+'.',golem.id);uiDirty=true;return true
+   golemReviewEvent('arrived',center,'A friendly Iron golem arrived to protect '+center.name+'.',golem.id);
+   const notices=Array.isArray(S.golemArrivalNotices)?S.golemArrivalNotices:[];S.golemArrivalNotices=[...notices,{id:golem.id,settlementId:center.id}].slice(-IRON_GOLEM_MAX);
+   uiDirty=true;return true
   }
   return false
  })
 }
+function renderGolemArrivalNotice(){
+ if(R()!=='Overworld'||!Array.isArray(S.golemArrivalNotices)||!S.golemArrivalNotices.length||
+  !$('toast').hidden||!$('loading').classList.contains('hidden')||$('modal').classList.contains('show'))return;
+ const notice=S.golemArrivalNotices.shift();
+ if(!localIronGolems().some(g=>g.id===notice?.id))return;
+ const name=settlementCenters().find(p=>p.id===notice.settlementId)?.name||'your village';
+ toast('Iron Golem arrived · Now protecting '+name+'.');
+ saveGame(true)
+}
+const GOLEM_CARE_BATCH=8,GOLEM_HP_PER_FOOD=IRON_GOLEM_HEALTH/100,GOLEM_CARE_COOLDOWN=70;
+let golemCare={world:null,job:null,probe:null,next:0};
+function golemCareState(){
+ if(golemCare.world!==S)golemCare={world:S,job:null,probe:null,next:0};
+ return golemCare
+}
+function golemCareReserve(){
+ const meals=dailyFoodNeeded();
+ return Math.max(24,meals*2,governance().policies.food?mayorFoodThresholds().recovered:0)
+}
+function golemCareCost(g){
+ const missing=Math.max(0,IRON_GOLEM_HEALTH-g.hp);
+ return Math.min(GOLEM_CARE_BATCH,Math.max(0,Math.floor((S.r.food||0)-golemCareReserve())),Math.ceil(missing/GOLEM_HP_PER_FOOD-1e-8))
+}
+function golemCareForager(w){
+ return w?.realm==='Overworld'&&w.role==='Forager'&&w.hp>0&&!isChild(w)&&w.mayorBackup!==false&&
+  !w.carry&&!w.target&&w.phase==='seek'&&!w.regionalDuty&&!w.manualOrder&&!w.clearOrder&&!w.workplaceOrders&&!w.foodRelief&&!w.storageSale&&
+  !w.sleepState&&!w.resting&&!w.herd&&!w.boatTrip&&!w.ferryOrder&&!w.huntOrder&&!w.station&&!w.transport&&w.buildSite==null
+}
+function golemCareAllowed(g){
+ return !!g&&g.hp>0&&g.hp<IRON_GOLEM_HEALTH&&g.careAllowed!==false&&g.realm==='Overworld'&&R()==='Overworld'&&
+  S.time>=SUNRISE&&S.time<SUNSET&&!activeHostiles('Overworld')
+}
+function golemCareHolding(g){
+ const care=golemCareState();
+ return golemCareAllowed(g)&&(care.job?.g===g||care.probe?.g===g)&&golemCareCost(g)>0
+}
+function golemCareStop(message=''){
+ const care=golemCareState(),old=care.job;
+ care.job=null;care.probe=null;care.next=S.elapsed+9;
+ if(old?.w&&!old.w.carry)clearWorkerRoute(old.w);
+ if(old?.g){old.g.careNote=message;uiDirty=true}
+}
+function golemCareRoute(from,to){
+ if(!walkable(to.x,to.z))return false;
+ if(dist2(from,to)<.24)return true;
+ const task=requestLandRoute(from,to,SETTLEMENT_MAX_ROUTE_RADIUS);
+ if(!task?.done)return null;
+ const route=task.result;
+ return !!route?.final&&dist2(route.route.at(-1)||from,to)<.24
+}
+function golemCareReview(){
+ const care=golemCareState();
+ if(R()!=='Overworld')return;
+ if(care.job){
+  const {g,w,since}=care.job;
+  if(!golemCareAllowed(g)||!ironGolems().includes(g)||!golemCareForager(w)||!S.workers.includes(w)||!golemCareCost(g)||S.elapsed-since>60)golemCareStop('Repair delivery paused.');
+  return
+ }
+ if(S.elapsed<care.next)return;
+ care.next=S.elapsed+.35;
+ if(care.probe&&(!golemCareAllowed(care.probe.g)||navRevision!==care.probe.rev||!golemCareCost(care.probe.g)||S.elapsed-care.probe.since>10)){
+  golemCareStop('Waiting for a safe Forager route.');return
+ }
+ if(!care.probe){
+  if(S.time<SUNRISE||S.time>=SUNSET||activeHostiles('Overworld')){care.next=S.elapsed+5;return}
+  const damaged=localIronGolems().filter(g=>golemCareAllowed(g)&&S.elapsed>=(g.careNextAt||0)&&g.patrolRestUntil>S.elapsed).sort((a,b)=>a.hp-b.hp||a.id-b.id);
+  const g=damaged.find(g=>golemCareCost(g)>0);
+  if(!g){care.next=S.elapsed+1;return}
+  const crew=workers().filter(golemCareForager).sort((a,b)=>dist2(a,g)-dist2(b,g)).slice(0,3);
+  if(!crew.length){g.careNote='Waiting for an available Forager.';care.next=S.elapsed+8;return}
+  const destination=[[1.12,0],[-1.12,0],[0,1.12],[0,-1.12]].map(([dx,dz])=>({x:g.x+dx,z:g.z+dz})).filter(p=>own(p.x,p.z)&&walkable(p.x,p.z)&&segmentClear(p.x,p.z,g.x,g.z));
+  const candidates=[];
+  for(const w of crew){
+   const pickups=[...storageSites({...w,carry:{food:1}}),...hallStorageApproaches()].filter(p=>walkable(p.x,p.z)&&(!p.depot||buildings().some(b=>b.id===p.depot&&complete(b)&&!b.fire&&!b.relocating))).sort((a,b)=>dist2(w,a)+dist2(g,a)-dist2(w,b)-dist2(g,b)).slice(0,3);
+   for(const from of pickups)for(const at of destination)candidates.push({w,from,at});
+  }
+  care.probe={g,rev:navRevision,since:S.elapsed,candidates,index:0};
+ }
+ const proof=care.probe,g=proof.g;
+ for(let n=0;n<4;n++){
+  const q=proof.candidates[proof.index];
+  if(!q){g.careNote='Waiting for a reachable food depot and a safe route.';golemCareStop(g.careNote);return}
+  if(!golemCareForager(q.w)){proof.index++;continue}
+  const out=golemCareRoute(q.from,q.at);
+  if(out===null)return;
+  if(!out){proof.index++;continue}
+  const inbound=golemCareRoute(q.w,q.from);
+  if(inbound===null)return;
+  if(!inbound){proof.index++;continue}
+  clearWorkerRoute(q.w);care.job={...q,g,since:S.elapsed,stage:'collect',rev:navRevision};
+  care.probe=null;g.careNote='Scheduled: '+q.w.name+' is bringing a food batch.';uiDirty=true;return
+ }
+}
+function golemCareWorkerTick(w,dt){
+ const care=golemCareState(),job=care.job,probe=care.probe;
+ if(job?.w!==w){
+  if(!job&&probe?.candidates[probe.index]?.w===w&&golemCareForager(w)&&golemCareAllowed(probe.g)){w.waitReason='Checking a safe delivery route to Iron golem';return true}
+  return false
+ }
+ const g=job.g;
+ if(!golemCareForager(w)||!golemCareAllowed(g)||!golemCareCost(g)||!ironGolems().includes(g)||S.elapsed-job.since>60){golemCareStop('Repair delivery paused.');return false}
+ const p=job.stage==='collect'?job.from:job.at;
+ if(!walkable(p.x,p.z)||dist2(job.at,g)>1.55||job.stage==='collect'&&p.depot&&!buildings().some(b=>b.id===p.depot&&complete(b)&&!b.fire&&!b.relocating)){golemCareStop('Waiting for a safe Forager route.');return false}
+ w.waitReason=job.stage==='collect'?'Collecting food for Iron golem':'Delivering food to Iron golem';
+ if(!walk(w,p,dt,false,SETTLEMENT_MAX_ROUTE_RADIUS)||dist2(w,p)>.33){
+  if(w.route===null&&w.routeKey){golemCareStop('Waiting for a safe Forager route.');return false}
+  return true
+ }
+ if(job.stage==='collect'){
+  job.stage='deliver';clearWorkerRoute(w);return true
+ }
+ if(dist2(w,g)>1.55||!segmentClear(w.x,w.z,g.x,g.z)){golemCareStop('Waiting for a clear work spot beside the Iron golem.');return false}
+ const cost=golemCareCost(g),healed=Math.min(IRON_GOLEM_HEALTH-g.hp,cost*GOLEM_HP_PER_FOOD);
+ if(cost<=0||healed<=0){golemCareStop();return false}
+ // Both are committed at the same safe handoff. Nothing physical or paid can be lost in transit.
+ pay({food:cost});g.hp=Math.min(IRON_GOLEM_HEALTH,g.hp+healed);g.careNextAt=S.elapsed+GOLEM_CARE_COOLDOWN;
+ const receipt=w.name+' repaired the Iron golem with '+cost+' food.';
+ log(receipt);debugLog('golem','Golem repair delivered',{golem:g.id,worker:w.id,food:cost,healed,hp:g.hp});
+ golemCareStop(receipt);w.waitReason='Delivered food for Iron golem maintenance';saveGame(true);return true
+}
+function ironGolemCareText(g){
+ if(g.careAllowed===false)return 'Automatic maintenance is off.';
+ if(g.hp>=IRON_GOLEM_HEALTH)return 'No maintenance needed.';
+ if(!golemCareAllowed(g))return activeHostiles('Overworld')?'Maintenance waits until the attack ends.':'Maintenance resumes in daylight.';
+ if(!golemCareCost(g))return 'Waiting for food above the '+golemCareReserve()+'-food village reserve.';
+ if(S.elapsed<(g.careNextAt||0))return 'Next batch in about '+Math.ceil(g.careNextAt-S.elapsed)+' s at normal speed.';
+ return g.careNote||'Waiting for a reachable Forager and the next patrol rest.'
+}
+window.toggleIronGolemCare=id=>{
+ const g=localIronGolems().find(g=>g.id===id);if(!g)return false;
+ g.careAllowed=g.careAllowed===false;
+ const care=golemCareState();if(!g.careAllowed&&(care.job?.g===g||care.probe?.g===g))golemCareStop();
+ saveGame(true);renderSelection(true);return true
+};
 function golemTick(dt){
  if(R()!=='Overworld')return;
+ golemCareReview();
  for(const g of localIronGolems()){
   const center=settlementCenters().find(c=>c.id===g.settlementId);
   if(!center||!recoverWalker(g))continue;
@@ -3839,7 +4550,7 @@ function golemTick(dt){
   const e=nearest(g,S.events.filter(e=>e.realm==='Overworld'&&e.hp>0&&e.kind!=='dragon'&&e.encounter!=='starter'&&dist2(e,g)<=9&&dist2(e,center)<=16&&
    (e.golemTargetId===g.id||segmentClear(g.x,g.z,e.x,e.z))));
   if(e){
-   if(g.defenceTarget!==e.id){g.defenceTarget=e.id;delete g.patrolGoal;clearWorkerRoute(g)}
+   if(g.defenceTarget!==e.id){g.defenceTarget=e.id;delete g.patrolRestUntil;delete g.patrolGoal;clearWorkerRoute(g)}
    g.waitReason='Defending the village';
    if(dist2(g,e)>1.72||!segmentClear(g.x,g.z,e.x,e.z))defenceApproach(g,e,1.72,dt*.57);
    else if(g.timer<=0){
@@ -3850,13 +4561,25 @@ function golemTick(dt){
    continue
   }
   if(g.defenceTarget!=null){delete g.defenceTarget;delete g.defenceApproach;clearWorkerRoute(g)}
-  g.waitReason='Patrolling';
-  if(!g.patrolGoal||g.patrolGoal.rev!==navRevision||S.elapsed-(g.patrolGoal.since||0)>9){
+  if(golemCareHolding(g)){g.waitReason='Waiting for maintenance';continue}
+  const trouble=activeHostiles(g.realm);
+  if(trouble)delete g.patrolRestUntil;
+  else if(S.elapsed<(g.patrolRestUntil||0)){g.waitReason='Resting on watch';continue}
+  g.waitReason='Patrolling · watching the village';
+  if(!g.patrolGoal||g.patrolGoal.rev!==navRevision||S.elapsed-(g.patrolGoal.progressAt||0)>14){
    const p=golemGroundPoint(center,(++g.patrolIndex*7)%36);
-   g.patrolGoal=p&&{...p,rev:navRevision,since:S.elapsed};
+   g.patrolGoal=p&&{...p,rev:navRevision,progressAt:S.elapsed,last:{x:g.x,z:g.z}};
    clearWorkerRoute(g)
   }
-  if(g.patrolGoal&&(walk(g,g.patrolGoal,dt*.57,false)||g.route===null))g.patrolGoal=null
+  const goal=g.patrolGoal;
+  if(goal){
+   const arrived=walk(g,goal,dt*(trouble?.57:.40),false)&&dist2(g,goal)<.42;
+   if(dist2(g,goal.last)>.28){goal.progressAt=S.elapsed;goal.last={x:g.x,z:g.z}}
+   if(arrived||g.route===null&&g.routeKey){
+    g.patrolGoal=null;
+    if(arrived&&!trouble){g.patrolRestUntil=S.elapsed+4+hash(g.id,g.patrolIndex,145)*5;g.waitReason='Resting on watch'}
+   }
+  }
  }
 }
 function golemForAttacker(e){
@@ -3885,13 +4608,17 @@ function attackNearbyGolem(e,dt){
  }
  return true
 }
-function ironGolemInspector(g){return g?'<div class="inspect-kicker">FRIENDLY DEFENDER</div><b>Iron golem</b><p>'+escapeText(g.waitReason||'Patrolling')+' · '+Math.ceil(g.hp)+' / '+IRON_GOLEM_HEALTH+' HP</p><p class="muted">'+GOLEM_GUIDE+'</p>':'This golem is no longer here.'}
+function ironGolemInspector(g){
+ if(!g)return 'This golem is no longer here.';
+ const hp=Math.ceil(g.hp),pct=Math.round(g.hp/IRON_GOLEM_HEALTH*100),opt=g.careAllowed!==false;
+ return '<div class="inspect-kicker">FRIENDLY DEFENDER</div><b>Iron golem</b><p>'+escapeText(g.waitReason||'Patrolling')+' · '+hp+' / '+IRON_GOLEM_HEALTH+' HP</p><div class="meter" role="meter" aria-label="Iron golem health" aria-valuemin="0" aria-valuemax="'+IRON_GOLEM_HEALTH+'" aria-valuenow="'+hp+'"><i style="width:'+pct+'%"></i></div><div class="upgrade-box"><b>Maintenance</b><p>'+escapeText(ironGolemCareText(g))+'</p><p class="muted">Foragers bring up to '+GOLEM_CARE_BATCH+' food at a time; each food restores up to 1.8 HP. Almost empty to full costs about 100 food. Supplies are paid only after a safe delivery.</p><button type="button" role="switch" aria-checked="'+opt+'" onclick="toggleIronGolemCare('+g.id+')">Automatic maintenance</button></div><p class="muted">'+GOLEM_GUIDE+'</p>'
+}
 function protectedRaid(e){return e.encounter==='scheduled-raid'&&!(e.raidMature??(kingdomState().rank>=3))}
 function raidBuildingDamage(e,b,damage){
  return protectedRaid(e)&&b.type==='house'?Math.min(damage,Math.max(0,b.hp-45)):damage
 }
-function eventTick(dt,guard){let lostProtection=false;for(let e of S.events.filter(e=>e.realm===R()&&e.hp>0)){e.age+=dt;e.timer-=dt;if(e.netherNative){netherNativeTick(e,dt);continue}if(e.introHazard){townThreatCombat(e,dt);continue}if(e.encounter&&(!guard||guard.hp<=0||guard.role!=='Guard')&&(e.encounter==='starter'||!golemForAttacker(e))){retireScheduledThreat(e,lostProtection?'':'The threat withdrew while the Barracks had no available Guard.');lostProtection=true;continue}if(attackNearbyGolem(e,dt)){if(e.age>(e.encounter==='wanderer'?75:e.mobType?110:protectedRaid(e)?38:65))retireScheduledThreat(e,'The attacker broke off and withdrew.');continue}if(e.encounter==='starter'||e.encounter==='wanderer'){wanderingZombieTick(e,dt,guard);continue}if(mobCombat(e,dt))continue;let targets=buildings().filter(b=>b.hp>0);let t=nearest(e,targets);let p=t||{x:0,z:0};if(e.kind==='dragon'){let a=e.age*.7;e.x=p.x+Math.cos(a)*6;e.z=p.z+Math.sin(a)*6;e.angle=-a;if(e.timer<=0){e.timer=5.5;if(t&&protectedRaid(e)){const n=raidBuildingDamage(e,t,Math.min(5,Math.max(0,t.hp-1)));if(n){t.hp-=n;buildingIncident(t,'Dragon attack','Scorched by a frontier dragon; no building fire started.');objectsDirty=true}}else if(t){t.fire=Math.max(t.fire,.75);t.hp=Math.max(0,t.hp-9/(1+.3*(levelOf(t)-1)));t.fireOrigin='Dragon attack';buildingIncident(t,'Dragon attack',t.hp<=0?'Destroyed directly by dragon fire.':'Struck by a dragon and set alight.');if(t.hp===0){t.fire=0;navRevision++;log(`${specs[t.type].name} destroyed by dragon fire.`)}fx.push({kind:'fire',x:e.x,z:e.z,y:6,tx:t.x,tz:t.z,ty:1.2,ttl:.9,max:.9});log(`Dragon set ${specs[t.type].name.toLowerCase()} alight!`);objectsDirty=true}else S.r.wood=Math.max(0,S.r.wood-2)}if(e.age>48){e.hp=0;log('The dragon flew away. Repair the damage.')}}else{if(t){let wall=nearest(e,targets.filter(b=>['wall','gate'].includes(b.type)&&dist2(b,e)<3));if(wall)p=wall}if((dist2(e,p)<(t?specs[p.type].size/2+1.5:1.5)||walk(e,p,dt*.57))&&e.timer<=0&&dist2(e,p)<(t?specs[p.type].size/2+1.5:1.5)){e.timer=3.2;e.attackAt=S.elapsed;e.attackingBuilding=t?p.id:null;if(t){const damage=raidBuildingDamage(e,p,(e.mobType?3:protectedRaid(e)?5:12)*difficultySettings().damage/(1+.35*(levelOf(p)-1)));p.hp=Math.max(0,p.hp-damage);if(damage>0){buildingIncident(p,e.mobType?'Hostile mob attack':'Raider attack',p.hp<=0?'Destroyed by '+hostileName(e)+'.':'Damaged by '+hostileName(e)+'.');worldSound('attack',e,.78)}if(p.hp===0){navRevision++;log(`${specs[p.type].name} destroyed by raiders.`)};objectsDirty=true}else{S.r.gold=Math.max(0,S.r.gold-5);S.r.food=Math.max(0,S.r.food-2)}}if(e.age>(e.mobType?110:protectedRaid(e)?38:65)){e.hp=0;log(e.mobType?'The hostile creature wandered away.':'Surviving raiders withdrew.')}}}S.events=S.events.filter(e=>e.hp>0);recordFirstTownRaidResolved()}
-function separateWorkers(dt){let list=workers().filter(w=>!portalDuty(w)&&!w.insideMineId&&!w.boatTrip&&!w.station&&!['indoors','camp'].includes(w.sleepState));if(traderVisible())list.push(S.trader);let bins=new Map();for(let i=0;i<list.length;i++){let w=list[i],k=Math.floor(w.x/2)+','+Math.floor(w.z/2);if(!bins.has(k))bins.set(k,[]);bins.get(k).push(i)}for(let i=0;i<list.length;i++){let a=list[i],cx=Math.floor(a.x/2),cz=Math.floor(a.z/2),near=[];for(let x=cx-1;x<=cx+1;x++)for(let z=cz-1;z<=cz+1;z++)for(let j of bins.get(x+','+z)||[])if(j>i)near.push(j);near.sort((a,b)=>a-b);for(let j of near){let b=list[j],dx=b.x-a.x,dz=b.z-a.z,d=Math.hypot(dx,dz);if(d>=.53)continue;let moving=w=>S.elapsed-(w.movedAt??-99)<.1&&!!w.route?.length;for(let [w,other,sign] of [[a,b,-1],[b,a,1]]){if(w.kind==='trader'&&w.phase==='trading')continue;if(w.herd||w.leisureUntil>S.elapsed||w.idleGoal&&!moving(w)||w.role==='Builder'&&(w.buildProbe||S.elapsed-(w.workingAt??-99)<.15))continue;let active=moving(w),push=Math.min(dt*.8,Math.max(0,(.53-d)*.22)),vx=d>.001?dx/d*sign:Math.cos((a.id+b.id)*2.4)*sign,vz=d>.001?dz/d*sign:Math.sin((a.id+b.id)*2.4)*sign;if(active){let next=w.route[0],mx=next.x-w.x,mz=next.z-w.z,mag=Math.hypot(mx,mz);if(mag<.001)continue;mx/=mag;mz/=mag;let side=vx*mz-vz*mx;if(Math.abs(side)<.05)side=1;vx=mz*Math.sign(side);vz=-mx*Math.sign(side);push=Math.min(push,dt*.4)}let x=w.x+vx*push,z=w.z+vz*push;const nav=navData();if(segmentClear(w.x,w.z,x,z)&&workConnector(nav,constructionAccess(nav,w),w,{x,z})){w.x=x;w.z=z}}}}}
+function eventTick(dt,guard){let lostProtection=false;for(let e of S.events.filter(e=>e.realm===R()&&e.hp>0)){e.age+=dt;e.timer-=dt;if(e.netherNative){netherNativeTick(e,dt);continue}if(e.introHazard){townThreatCombat(e,dt);continue}if(e.encounter&&(!guard||guard.hp<=0||guard.role!=='Guard')&&(e.encounter==='starter'||!golemForAttacker(e))){retireScheduledThreat(e,lostProtection?'':'The threat withdrew while the Barracks had no available Guard.');lostProtection=true;continue}if(attackNearbyGolem(e,dt)){if(e.age>(e.encounter==='wanderer'?75:e.mobType?110:protectedRaid(e)?38:65))retireScheduledThreat(e,'The attacker broke off and withdrew.');continue}if(e.encounter==='starter'||e.encounter==='wanderer'){wanderingZombieTick(e,dt,guard);continue}if(mobCombat(e,dt))continue;let targets=buildings().filter(b=>b.hp>0);let t=nearest(e,targets);let p=t||{x:0,z:0};if(e.kind==='dragon'){let a=e.age*.7;e.x=p.x+Math.cos(a)*6;e.z=p.z+Math.sin(a)*6;e.angle=-a;if(e.timer<=0){e.timer=5.5;if(t&&protectedRaid(e)){const n=raidBuildingDamage(e,t,Math.min(5,Math.max(0,t.hp-1)));if(n){t.hp-=n;buildingIncident(t,'Dragon attack','Scorched by a frontier dragon; no building fire started.');objectsDirty=true}}else if(t){const ignite=recordedFireResponse();if(ignite)t.fire=Math.max(t.fire,.75);t.hp=Math.max(0,t.hp-9/(1+.3*(levelOf(t)-1)));if(ignite)t.fireOrigin='Dragon attack';buildingIncident(t,'Dragon attack',t.hp<=0?'Destroyed directly by dragon fire.':ignite?'Struck by a dragon and set alight.':'Scorched by a frontier dragon; no building fire started.');if(t.hp===0){t.fire=0;navRevision++;log(`${specs[t.type].name} destroyed by dragon fire.`)}fx.push({kind:'fire',x:e.x,z:e.z,y:6,tx:t.x,tz:t.z,ty:1.2,ttl:.9,max:.9});log(ignite?`Dragon set ${specs[t.type].name.toLowerCase()} alight!`:`Dragon scorched ${specs[t.type].name.toLowerCase()}.`);objectsDirty=true}else S.r.wood=Math.max(0,S.r.wood-2)}if(e.age>48){e.hp=0;log('The dragon flew away. Repair the damage.')}}else{if(t){let wall=nearest(e,targets.filter(b=>['wall','gate'].includes(b.type)&&dist2(b,e)<3));if(wall)p=wall}if((dist2(e,p)<(t?specs[p.type].size/2+1.5:1.5)||walk(e,p,dt*.57))&&e.timer<=0&&dist2(e,p)<(t?specs[p.type].size/2+1.5:1.5)){e.timer=3.2;e.attackAt=S.elapsed;e.attackingBuilding=t?p.id:null;if(t){const damage=raidBuildingDamage(e,p,(e.mobType?3:protectedRaid(e)?5:12)*difficultySettings().damage/(1+.35*(levelOf(p)-1)));p.hp=Math.max(0,p.hp-damage);if(damage>0){buildingIncident(p,e.mobType?'Hostile mob attack':'Raider attack',p.hp<=0?'Destroyed by '+hostileName(e)+'.':'Damaged by '+hostileName(e)+'.');worldSound('attack',e,.78)}if(p.hp===0){navRevision++;log(`${specs[p.type].name} destroyed by raiders.`)};objectsDirty=true}else{S.r.gold=Math.max(0,S.r.gold-5);S.r.food=Math.max(0,S.r.food-2)}}if(e.age>(e.mobType?110:protectedRaid(e)?38:65)){e.hp=0;log(e.mobType?'The hostile creature wandered away.':'Surviving raiders withdrew.')}}}S.events=S.events.filter(e=>e.hp>0);recordFirstTownRaidResolved()}
+function separateWorkers(dt){let list=workers().filter(w=>!portalDuty(w)&&!w.insideMineId&&!currentIndoorWork(w)&&!w.boatTrip&&!w.station&&!['indoors','camp'].includes(w.sleepState));if(traderVisible())list.push(S.trader);let bins=new Map();for(let i=0;i<list.length;i++){let w=list[i],k=Math.floor(w.x/2)+','+Math.floor(w.z/2);if(!bins.has(k))bins.set(k,[]);bins.get(k).push(i)}for(let i=0;i<list.length;i++){let a=list[i],cx=Math.floor(a.x/2),cz=Math.floor(a.z/2),near=[];for(let x=cx-1;x<=cx+1;x++)for(let z=cz-1;z<=cz+1;z++)for(let j of bins.get(x+','+z)||[])if(j>i)near.push(j);near.sort((a,b)=>a-b);for(let j of near){let b=list[j],dx=b.x-a.x,dz=b.z-a.z,d=Math.hypot(dx,dz);if(d>=.53)continue;let moving=w=>S.elapsed-(w.movedAt??-99)<.1&&!!w.route?.length;for(let [w,other,sign] of [[a,b,-1],[b,a,1]]){if(w.kind==='trader'&&w.phase==='trading')continue;if(w.herd||w.leisureUntil>S.elapsed||w.idleGoal&&!moving(w)||w.role==='Builder'&&(w.buildProbe||S.elapsed-(w.workingAt??-99)<.15))continue;let active=moving(w),push=Math.min(dt*.8,Math.max(0,(.53-d)*.22)),vx=d>.001?dx/d*sign:Math.cos((a.id+b.id)*2.4)*sign,vz=d>.001?dz/d*sign:Math.sin((a.id+b.id)*2.4)*sign;if(active){let next=w.route[0],mx=next.x-w.x,mz=next.z-w.z,mag=Math.hypot(mx,mz);if(mag<.001)continue;mx/=mag;mz/=mag;let side=vx*mz-vz*mx;if(Math.abs(side)<.05)side=1;vx=mz*Math.sign(side);vz=-mx*Math.sign(side);push=Math.min(push,dt*.4)}let x=w.x+vx*push,z=w.z+vz*push;const nav=navData();if(segmentClear(w.x,w.z,x,z)&&workConnector(nav,constructionAccess(nav,w),w,{x,z})){w.x=x;w.z=z}}}}}
 // On narrow bridges agents can pass through each other briefly rather than mutually blocking.
 // The merchant is not a villager: no housing, rations or worker assignment.
 function traderHere(){return R()==='Overworld'&&!nightHours()&&S.trader?.phase==='trading'&&S.trader.realm===R()}
@@ -4048,8 +4775,8 @@ function traderTick(dt){if(R()!=='Overworld'){S.nextMerchant+=dt;if(S.trader){le
 window.focusTrader=()=>{if(!traderVisible())return toast('The trader is not in this realm.');let t=S.trader;target=[t.x,Math.max(0,ground(t.x,t.z)),t.z];distance=12;selected={kind:'trader'};mode=null;closeModal();renderUI()};
 window.openTrader=()=>tradeUI();
 function dailyFoodNeeded(){return Math.ceil((adults().length*5+S.workers.filter(isChild).length*3)*(seasonName()==='Winter'?1.25:1))}
-function beginCalendarDay(measureFarmProduction=false){S.day++;golemCalendarTick();seasonDay();villageMilestones();communityDay();for(let b of S.buildings.filter(b=>b.type==='pen'&&complete(b))){let l=levelOf(b),count=b.animals||0;if(count>=2){const stored=add('food',Math.floor(count/2)*l);if(measureFarmProduction)recordDirectFarmFood(b,stored);if(l>=2&&count<5+5*l&&S.day%(l===3?2:3)===0){let kinds=penKinds(b),pair=kinds.find(k=>kinds.filter(a=>a===k).length>=2);if(pair){kinds.push(pair);b.animals=kinds.length;log('A new '+pair+' was born in the animal pen.')}}}}const ration=dailyFoodNeeded(),food=Math.min(S.r.food,ration);S.r.food-=food;const fed=food>=ration;advancedDay(fed);if(!fed)log('Food shortage: '+food+' of '+ration+' food was available for today’s meals.');else if(ration>0&&S.r.food===0)log('Everyone ate today. Food stores are empty; gather more for tomorrow.');if(S.r.food>0)add('gold',S.buildings.filter(b=>complete(b)&&['house','hall','civic'].includes(b.type)).reduce((n,b)=>n+(b.type==='house'?4*levelOf(b):4*(levelOf(b)-1)),0));log('Day '+S.day+' begins. '+food+' food consumed.');lifeDay()}
-function advanceClock(dt){let before=lampsOn(),remaining=dt;while(remaining>1e-8){let rate=nightHours()?NIGHT_RATE:DAY_RATE,bound=S.time<SUNRISE?SUNRISE:S.time<BEDTIME?BEDTIME:24;let to=(bound-S.time)/rate;if(remaining+1e-8>=to){S.time=bound;remaining=Math.max(0,remaining-to);if(bound===24){S.time=0;beginCalendarDay(true)}}else{S.time+=remaining*rate;remaining=0}}if(before!==lampsOn())objectsDirty=true}
+function beginCalendarDay(measureFarmProduction=false){S.day++;seasonDay();villageMilestones();communityDay();for(let b of S.buildings.filter(b=>b.type==='pen'&&complete(b))){let l=levelOf(b),count=b.animals||0;if(count>=2){const stored=add('food',Math.floor(count/2)*l);if(measureFarmProduction)recordDirectFarmFood(b,stored);if(l>=2&&count<5+5*l&&S.day%(l===3?2:3)===0){let kinds=penKinds(b),pair=kinds.find(k=>kinds.filter(a=>a===k).length>=2);if(pair){kinds.push(pair);b.animals=kinds.length;log('A new '+pair+' was born in the animal pen.')}}}}const ration=dailyFoodNeeded(),food=Math.min(S.r.food,ration);S.r.food-=food;const fed=food>=ration;advancedDay(fed);if(!fed)log('Food shortage: '+food+' of '+ration+' food was available for today’s meals.');else if(ration>0&&S.r.food===0)log('Everyone ate today. Food stores are empty; gather more for tomorrow.');if(S.r.food>0)add('gold',S.buildings.filter(b=>complete(b)&&['house','hall','civic'].includes(b.type)).reduce((n,b)=>n+(b.type==='house'?4*levelOf(b):4*(levelOf(b)-1)),0));log('Day '+S.day+' begins. '+food+' food consumed.');lifeDay()}
+function advanceClock(dt){let before=lampsOn(),remaining=dt;while(remaining>1e-8){let rate=nightHours()?NIGHT_RATE:DAY_RATE,bound=S.time<SUNRISE?SUNRISE:S.time<BEDTIME?BEDTIME:24;let to=(bound-S.time)/rate;if(remaining+1e-8>=to){S.time=bound;remaining=Math.max(0,remaining-to);if(bound===24){S.time=0;beginCalendarDay(true)}else if(bound===SUNRISE)golemCalendarTick()}else{S.time+=remaining*rate;remaining=0}}if(before!==lampsOn())objectsDirty=true}
 function nightWatch(w){return nightHours()&&guardShift(w)?.name==='Night'}
 function sleepReadiness(){
  const people=workers().filter(w=>w.hp>0),present=people.filter(w=>!w.regionalDuty),guards=present.filter(w=>w.role==='Guard'),archers=present.filter(w=>nightHours()&&archerShift(w)==='Night'),sleepers=present.filter(w=>w.role!=='Guard'&&!archers.includes(w));
@@ -4064,7 +4791,7 @@ function skipNight(){let r=sleepReadiness();if(!r.ready)return false;let beforeM
  for(let k of ['nextMerchant','nextEvent'])if(S[k]>S.elapsed)S[k]=Math.max(S.elapsed,S[k]-skipped);
  if(S.trader?.phase==='trading'&&S.trader.leaveAt>S.elapsed)S.trader.leaveAt=Math.max(S.elapsed,S.trader.leaveAt-skipped);
  for(let b of S.buildings)if(cropField(b.type)&&wheatStage(b)<3){const crop=b.type==='melon'?b.gardenCrop:b.wheat;crop.seededAt-=skipped;crop.readyAt-=skipped}
- if(beforeMidnight)beginCalendarDay();S.time=SUNRISE;
+ if(beforeMidnight)beginCalendarDay();S.time=SUNRISE;golemCalendarTick();
  for(const w of S.workers)if(w.sleepState){delete w.sleepState;delete w.sleepHome;delete w.sleepSince;delete w.sleepFallback;delete w.sleepJourney;delete w.sleepRouteStatus;delete w.sleepRetryAt;delete w.sleepRetryRevision;delete w.sleepField;bedtimeAvoid.delete(w);bedtimePendingWait.delete(w);resumeBedtimeDelivery(w);clearWorkerRoute(w)}
  objectsDirty=true;log('The village rested until sunrise.');saveGame(true);return true
 }
@@ -4226,7 +4953,7 @@ window.resolveCouncil=(id,index)=>{
 function sim(dt){if(!cloudCanPlay())return;if(jobSyncState!==S||S.elapsed-jobSyncAt>=1){jobSyncState=S;jobSyncAt=S.elapsed;syncJobs()}let opened=S.elapsed-(S.chestOpenedAt??-99)<.8;S.elapsed+=dt;netherBridgeTick(dt);if(opened&&S.elapsed-(S.chestOpenedAt??-99)>=.8)objectsDirty=true;let beforeWorld=(S.day-1)*24+S.time;advanceClock(dt);farmOutputMeter().world+=Math.max(0,(S.day-1)*24+S.time-beforeWorld);advancedTick(dt);populationTick(dt);mayorTick();kingdomTick();councilTick();regionalTick();refreshRegionalScoutUI();traderTick(dt);realmTripsTick(dt);let guarded=hostileTick();
 migrateClearing();for(let k of Object.keys(S.depleted))if(S.depleted[k]<=S.elapsed){let n=makeNodes(R()).find(n=>n.id===k);if(n&&n.type!=='animals'&&developedLand(n))permanentlyClear(n);else delete S.depleted[k];navRevision++;sceneryDirty=true}if(S.elapsed-growthVisualAt>=2){growthVisualAt=S.elapsed;let signature=makeNodes(R()).filter(n=>n.type==='wood'&&S.depleted[n.id]&&!resourceHidden(n)).map(n=>n.id+':'+growStage(n)).join('|')+'|'+buildings().filter(b=>b.type==='treefarm'&&complete(b)).map(b=>b.id+':'+farmTreeStage(b)).join('|');if(signature!==sim.growthSignature){sim.growthSignature=signature;navRevision++;objectsDirty=true}const wheatSignature=buildings().filter(b=>cropField(b.type)&&complete(b)).map(b=>b.id+':'+wheatStage(b)).join('|');if(wheatSignature!==sim.wheatSignature){sim.wheatSignature=wheatSignature;objectsDirty=uiDirty=true}}tickAnimals(dt);tickMineCarts(dt);if(Math.floor(S.elapsed/5)!==Math.floor((S.elapsed-dt)/5))tickTransportStock();
 dispatchWaitingOrders();
-syncFireAlerts();for(let w of workers())workerTick(w,dt);golemTick(dt);separateWorkers(dt);mayorOffscreenColony(dt);netherEncounterTick();let wasAttacked=S.events.some(e=>e.realm===R()&&e.hp>0);eventTick(dt,guarded);if(R()==='Overworld'&&wasAttacked&&!activeHostiles()){let g=hostileSchedule();if(g.ready)g.nextMob=introductoryDefence()?calendarNow()+.2:Math.max(g.nextMob||0,calendarNow()+.6)}for(let b of buildings()){if(b.fire>0&&b.hp>0){let well=buildings().some(w=>w.type==='well'&&complete(w)&&dist2(w,b)<=10+3*(levelOf(w)-1));b.fire=clamp(b.fire+dt*(well?-.24:.027),0,1);let old=Math.floor(b.hp/10);b.hp=Math.max(0,b.hp-dt*b.fire*(well?.25:1.5));if(Math.floor(b.hp/10)!==old)objectsDirty=true;if(b.hp===0){buildingIncident(b,b.fireOrigin==='Dragon attack'?'Dragon fire':'Fire',b.fireOrigin==='Dragon attack'?'Burned down after being set alight by a dragon.':b.fireOrigin?'Burned down after fire spread from a nearby building.':'Burned down in a fire.');b.fire=0;navRevision++;log(`${specs[b.type].name} burned down.`);objectsDirty=true}else if(Math.random()<dt*.04*b.fire){let near=buildings().find(c=>c!==b&&c.hp>0&&!c.fire&&dist2(b,c)<(structureSize(b)+structureSize(c))/2+2&&!['wall','well','tower'].includes(c.type));if(near){near.fire=.4;near.fireOrigin='Spread from '+specs[b.type].name;buildingIncident(near,'Fire spread','Caught fire from a nearby '+specs[b.type].name.toLowerCase()+'.');log('Fire spread to a nearby building!')}}}}syncFireAlerts();samplePressurePlates();tickRepeaters();tickRedstoneHardware();tickLockdown();tickGrinders(dt);if(daylightLessonWorld!==S||S.elapsed>=nextDaylightLessonAt){daylightLessonWorld=S;nextDaylightLessonAt=S.elapsed+1;checkDaylightLesson()}if(S.autoSkipNight&&sleepReadiness().ready)skipNight();if(S.elapsed-saveAt>12&&performance.now()-(sim.lastRealSave||0)>10000){saveAt=S.elapsed;sim.lastRealSave=performance.now();saveGame(true)}}
+tickLocalFire();syncFireAlerts();for(let w of workers())workerTick(w,dt);golemTick(dt);separateWorkers(dt);mayorOffscreenColony(dt);netherEncounterTick();let wasAttacked=S.events.some(e=>e.realm===R()&&e.hp>0);eventTick(dt,guarded);if(R()==='Overworld'&&wasAttacked&&!activeHostiles()){let g=hostileSchedule();if(g.ready)g.nextMob=introductoryDefence()?calendarNow()+.2:Math.max(g.nextMob||0,calendarNow()+.6)}for(let b of buildings()){if(b.fire>0&&b.hp>0&&!b.fireDrill){let well=buildings().some(w=>w.type==='well'&&complete(w)&&dist2(w,b)<=10+3*(levelOf(w)-1));b.fire=clamp(b.fire+dt*(well?-.24:.027),0,1);let old=Math.floor(b.hp/10);b.hp=Math.max(0,b.hp-dt*b.fire*(well?.25:1.5));if(Math.floor(b.hp/10)!==old)objectsDirty=true;if(b.hp===0){buildingIncident(b,b.fireOrigin==='Dragon attack'?'Dragon fire':'Fire',b.fireOrigin==='Dragon attack'?'Burned down after being set alight by a dragon.':b.fireOrigin?'Burned down after fire spread from a nearby building.':'Burned down in a fire.');b.fire=0;navRevision++;log(`${specs[b.type].name} burned down.`);objectsDirty=true}else if((R()!=='Overworld'||recordedFireResponse())&&Math.random()<dt*.04*b.fire){let near=buildings().find(c=>c!==b&&c.hp>0&&!c.fire&&dist2(b,c)<(structureSize(b)+structureSize(c))/2+2&&!['wall','well','tower'].includes(c.type));if(near){near.fire=.4;near.fireOrigin='Spread from '+specs[b.type].name;buildingIncident(near,'Fire spread','Caught fire from a nearby '+specs[b.type].name.toLowerCase()+'.');log('Fire spread to a nearby building!')}}}}syncFireAlerts();samplePressurePlates();tickRepeaters();tickRedstoneHardware();tickLockdown();tickGrinders(dt);if(daylightLessonWorld!==S||S.elapsed>=nextDaylightLessonAt){daylightLessonWorld=S;nextDaylightLessonAt=S.elapsed+1;checkDaylightLesson()}if(S.autoSkipNight&&sleepReadiness().ready)skipNight();if(S.elapsed-saveAt>12&&performance.now()-(sim.lastRealSave||0)>10000){saveAt=S.elapsed;sim.lastRealSave=performance.now();saveGame(true)}}
 let modalFocusOrigin=null,modalReturnPanel='';
 const dialogControls='button,summary,input,select,textarea,a[href],[tabindex],[contenteditable="true"]';
 function modalControlVisible(el,root){
@@ -4253,6 +4980,7 @@ function focusWindow(root,selector=''){
 }
 function modal(html,{kind='',focus='',pauseWorld=false}={}){
  const layer=$('modal'),d=$('dialog');
+ if(d.dataset.window==='cloud-device-lock'&&!cloudCanPlay())return;
  if(!layer.classList.contains('show')){
   cancelWorldInputForModal();
   const active=document.activeElement;
@@ -4277,8 +5005,8 @@ function modal(html,{kind='',focus='',pauseWorld=false}={}){
  focusWindow(d,focus);
 }
 function closeModal(){
+ if($('dialog')?.dataset.window==='cloud-device-lock'&&!cloudCanPlay())return;
  const d=$('dialog'),layer=$('modal'),wasOpen=layer.classList.contains('show');
- if(d.dataset.window==='cloud-device-lock'&&!cloudCanPlay())return;
  if(d.classList.contains('title-screen')){d.classList.remove('title-screen');S.tutorialIntroduced=true;saveGame(true)}
  layer.classList.remove('show');window.gameHUD?.sync();if(lineDraw)clearLine();
  if(wasOpen){
@@ -4519,7 +5247,7 @@ function netherLanding(origin){
   const occupied=netherFortressConflict(gate.x,gate.z,q/2)||footprintCells(gate.x,gate.z,q).some(p=>wet(p.x,p.z))||
    buildings().some(b=>b!==gate&&b.hp>0&&Math.abs(b.x-gate.x)<(structureSize(b)+q)/2-PLACE_EPS&&Math.abs(b.z-gate.z)<(structureSize(b)+q)/2-PLACE_EPS);
   const y=foundationHeight(gate.x,gate.z,q);
-  if(!occupied)result.spot=accessibleApproaches(gate,gate).find(p=>{
+  if(!occupied)result.spot=[...portalApronApproaches(gate,gate),...accessibleApproaches(gate,gate)].find(p=>{
    if(!own(Math.round(p.x),Math.round(p.z))||Math.abs(ground(Math.round(p.x),Math.round(p.z))-y)>1.05)return false;
    return PATH_WORK_STEPS.some(([dx,dz])=>own(Math.round(p.x+dx),Math.round(p.z+dz))&&portalSegmentClear(p,{x:p.x+dx,z:p.z+dz}))
   })||null;
@@ -4581,7 +5309,7 @@ function portalStep(w,t,target,dt){
 }
 function portalLandPath(from,to){return portalRoute(from,to)!==null}
 function portalEntrance(portal,from,skip=null){
- return withRealm('Overworld',()=>accessibleApproaches(from,portal).filter(q=>!skip||dist2(q,skip)>.22).slice(0,10).find(q=>portalLandPath(from,q))||null)
+ return withRealm('Overworld',()=>[...(portal.type==='nether'?portalApronApproaches(from,portal):[]),...accessibleApproaches(from,portal).slice(0,10)].filter(q=>!skip||dist2(q,skip)>.22).find(q=>portalLandPath(from,q))||null)
 }
 function outpostCottage(realm){
  const cottages=S.buildings.filter(b=>b.type==='house'&&b.realm===realm&&b.hp>0);
@@ -4828,8 +5556,8 @@ window.openNetherSupplyLine=()=>{
  row(j.blazeRod,'Deliver a Blaze rod','Protect the outpost, select a dropped Blaze rod and choose Collect loot. A villager must carry it to the local depot. Shared stock alone does not count.')+
  row(j.enderPearl,'Deliver an Ender pearl','Collect a pearl dropped by an Enderman and let a villager unload it at the Nether depot.')+
  row(j.eye,'Craft an Eye of Ender','Open Realms → Craft Eyes of Ender. One Blaze rod and one Ender pearl make an Eye you can use in the required End portal recipe.')+
- (netherSupplyDone()?'<p class="good">✓ Nether Supply Line complete</p>':j.blazeRod&&j.enderPearl?'<button class="gold" onclick="openEyeCraft()">Craft Eyes of Ender</button>':'')+
- '<button onclick="openRealms()">Back to Realms</button>',{kind:'nether-supply'});
+ (netherSupplyDone()?'<p class="good">✓ Nether Supply Line complete</p>':j.blazeRod&&j.enderPearl?'<button class="gold" onclick="guideRealmQuest(&quot;End&quot;,&quot;craft&quot;)">Show crafting controls in Realms</button>':'')+
+ '<button onclick="openObjectives()">Quest journal</button>',{kind:'nether-supply'});
  return true
 };
 function realmQuestState(realm){
@@ -4871,35 +5599,44 @@ function realmStoryRow(row,realm){
 }
 function realmQuestAction(realm,q){
  const button=(text,code)=>'<button type="button" class="gold" onclick="'+code+'">'+text+'</button>';
- const local=R()===realm,home=R()==='Overworld',returnHome=button('Return to Overworld',"travel('Overworld')");
- const visit=button('Visit '+realm,"travel('"+realm+"')");
+ const guide=(text,step)=>button(text,"guideRealmQuest('"+realm+"','"+step+"')");
+ const local=R()===realm,home=R()==='Overworld',returnHome=guide('Show me how to return','return');
  if(!home&&!local)return returnHome;
- if(q.done)return local?returnHome:button('Open Realms','openRealms()');
+ if(q.done)return local?returnHome:'';
  if(!q.gate){
   if(!home)return returnHome;
   if(q.pendingPortal)return button('Locate portal construction','focusRealmQuestSite('+q.pendingPortal.id+')');
-  if(!techLocked(q.type))return button('Review '+specs[q.type].name+' blueprint',"questNavigate('"+q.type+"')")+' '+button('Show '+specs[q.type].name+' in Build',"questNavigate('guide"+(realm==='End'?'EndPortal':'NetherPortal')+"')")+(realm==='End'?' '+eyeCraftButton():'');
+  if(!techLocked(q.type))return button('Show '+specs[q.type].name+' in Build',"questNavigate('guide"+(realm==='End'?'EndPortal':'NetherPortal')+"')")+(realm==='End'?' '+guide('Show Eyes of Ender in Realms','craft'):'');
   return '';
  }
- if(!q.visited)return local?'':visit;
+ if(!q.visited)return local?'':guide('Show me how to visit '+realm,'visit');
  if(!q.surveyed||!q.founded){
   if(!home)return returnHome;
-  if(q.trip)return button('View expedition','openRealms()');
-  return !q.surveyed?button('Choose a scout','openRealms()'):button('Review outpost expedition','openRealms()');
+  return q.trip?guide('Show expedition controls','status'):!q.surveyed?guide('Show scouting controls','scout'):guide('Show outpost controls','found');
  }
  if(!q.local.length&&vacantRealmOutpost(realm)){
   if(!home)return returnHome;
   const needs=portalCandidates(realm,true,false,true).length?'':' <p class="muted">In People, assign a spare adult without a household as Builder. Keep one other adult in the Overworld. The vacant cottage is already paid for.</p>';
-  return button('Send replacement settler',"openRealmResettle('"+realm+"')")+needs
+  return guide('Show replacement settler controls','resettle')+needs
  }
- if(!local)return visit;
- if(!q.mine)return q.mineOrder?button('Locate mine construction','focusRealmQuestSite('+q.mineOrder.id+')'):button('Review Mine blueprint',"questNavigate('mine')")+' '+button('Show Mine in Build',"questNavigate('guideMine')")+' <button type="button" onclick="questNavigate(\'expand\')">Open expansion map</button>';
- const miner=q.local.find(w=>w.role==='Miner')||q.local.find(w=>w.role==='Idle')||q.local[0];
- return miner?button('Choose a local Miner','openRealmQuestMiner('+miner.id+')'):'';
+ if(!local)return guide('Show me how to visit '+realm,'visit');
+ if(!q.mine)return q.mineOrder?button('Locate mine construction','focusRealmQuestSite('+q.mineOrder.id+')'):button('Show Mine in Build',"questNavigate('guideMine')")+' '+button('Show claim controls',"questNavigate('guideClaim')");
+ return guide('Show local Miner controls','miner');
 }
-window.openRealmQuestMiner=id=>{
- const w=workers().find(w=>w.id===id&&w.hp>0&&!isChild(w)&&!w.regionalDuty);if(!w)return;
- closeModal();returnToTownForQuest();window.openWorkerProfession(id)
+window.guideRealmQuest=(realm,step)=>{
+ if(!Object.hasOwn(PORTAL_REALMS,realm)||!['visit','return','craft','status','scout','found','resettle','miner'].includes(step))return;
+ closeModal();const key='guideRealm:'+realm+':'+step,route=step==='miner'?'People → Change job → Miner':step==='return'?'Back home · or Menu → Travel realms':'Menu → Travel realms · or select the portal';
+ questMenuRoutes[key]??={phone:route,desktop:route,realm,step};startQuestMenuCoach(key);
+};
+function locateLessonBuilding(b,label){
+ if(!b||b.realm!==R())return false;
+ closeModal();resetTools();stopFollowing();selected=null;window.gameHUD?.hidePanels();target=[b.x,ground(b.x,b.z)+.6,b.z];distance=17;cameraMoving=true;renderUI();toast(label);
+ return true;
+}
+window.guideBoatObjective=id=>{
+ const b=harbors().find(b=>b.id===id);
+ if(!locateLessonBuilding(b,'Select the harbour in the world, then choose Boat travel.'))return;
+ const key='guideFerry:'+id;questMenuRoutes[key]??={phone:'Select harbour → Boat travel',desktop:'Select harbour → Boat travel',ferry:id};startQuestMenuCoach(key);
 };
 window.focusRealmQuestSite=id=>{
  const b=buildings().find(b=>b.id===id&&b.hp>0);
@@ -4948,7 +5685,7 @@ function realmUI(){
   const title=escapeText(realm),worker=trip&&S.workers.find(w=>w.id===trip.worker),blocked=realm==='Nether'&&portal&&!portalLand(realm,portal);
   const survey=report?'<p>Survey · day '+report.day+' · '+(Object.entries(report.supplies).filter(([,n])=>n>0).map(([k,n])=>n+' '+REALM_SURVEY_RESOURCES[k].toLowerCase()).join(' · ')||'No reachable useful resources near the landing')+'</p>':'';
   const actions=inCapital&&portal&&!trip&&!blocked?'<div class="goal-actions"><button onclick="openRealmDispatch(\''+realm+'\',false)" '+(scoutBlock?'disabled':'')+'>Send scout</button>'+(outpost?'<button onclick="openRealmDispatch(\''+realm+'\',false,true)" '+(!visitors.length?'disabled':'')+'>Send visitor</button>':'')+(found?'<button onclick="openRealmDispatch(\''+realm+'\',true)" '+(!settlers.length||!can(realmCottageQuote(realm))?'disabled':'')+'>Found outpost · '+costText(realmCottageQuote(realm))+'</button>':'')+'</div>'+(scoutBlock?'<p class="muted">'+escapeText(scoutBlock)+'</p>':'')+(found&&!settlers.length?'<p class="muted">Founding requires an available Builder with no household to leave behind.</p>':''):'';
-  return '<section class="life-card"><h3>'+title+'</h3><p>'+details[realm]+'</p><p>'+(!portal?'Complete and maintain an Overworld '+realm+' portal.':outpost?'Outpost cottage ready · '+residents(outpost).length+' resident(s)':pending&&!trip?'Outpost cottage is queued. Visit this realm and assign a Builder to finish it.':'Portal ready')+'</p>'+
+  return '<section class="life-card" data-realm-card="'+title+'"><h3>'+title+'</h3><p>'+details[realm]+'</p><p>'+(!portal?'Complete and maintain an Overworld '+realm+' portal.':outpost?'Outpost cottage ready · '+residents(outpost).length+' resident(s)':pending&&!trip?'Outpost cottage is queued. Visit this realm and assign a Builder to finish it.':'Portal ready')+'</p>'+
    (realm==='Nether'&&portal?netherLinkMarkup(portal):'')+(trip?'<p>'+escapeText(worker?.name||'Scout')+' · '+escapeText(worker?.waitReason||'Preparing to depart')+'</p><button onclick="recallRealmTrip(\''+realm+'\')">Recall villager</button>':'')+survey+actions+
    '<button onclick="travel(\''+realm+'\')" '+(!portal||R()===realm?'disabled':'')+'>'+(R()===realm?'Current realm':outpost?'Visit '+realm+' outpost':'Visit '+realm)+'</button>'+(realmQuestState(realm).opened?'<button type="button" onclick="openRealmQuest(\''+realm+'\')">View realm quest</button>':'')+
    (inCapital&&portal&&!blocked&&!trip&&vacantRealmOutpost(realm)?'<button onclick="openRealmResettle(\''+realm+'\')">Send replacement settler</button>':'')+
@@ -5067,7 +5804,7 @@ function fireCueState(){
 }
 let lastFireCue='';
 function syncFireAlerts(){if(!window.BlockshireAudio)return;const fireAlerts=fireCueState(),key=fireAlerts.join();if(key===lastFireCue)return;lastFireCue=key;window.BlockshireAudio.updateScene({fireAlerts,paused:!simulationAllowed()})}
-let audioUpdateAt=-Infinity;function updateWorldAudio(now){if(!window.BlockshireAudio||now-audioUpdateAt<450)return;audioUpdateAt=now;let water=0;if(R()==='Overworld'){let d=Math.abs(target[2]-river(target[0]));water=Math.max(0,1-d/12)*Math.min(1,24/distance)}window.BlockshireAudio.updateScene({night:nightHours(),realm:R(),danger:activeHostiles(),...raidCueState(),fireAlerts:fireCueState(),water,paused:!simulationAllowed()});if(!simulationAllowed())return;let nearby=workers().filter(w=>!w.sleepState&&dist2(w,{x:target[0],z:target[2]})<Math.max(10,distance*.7));let walking=nearby.find(w=>S.elapsed-(w.movedAt??-100)<.16);if(walking)worldSound('step',walking,.28);let working=nearby.find(w=>w.phase==='work'&&S.elapsed-(w.movedAt??-100)>.16);if(working)worldSound(working.role==='Woodcutter'?'chop':working.role==='Miner'?'mine':working.role==='Fisher'?'fish':'step',working,.5)}
+let audioUpdateAt=-Infinity;function updateWorldAudio(now){if(!window.BlockshireAudio||now-audioUpdateAt<450)return;audioUpdateAt=now;let water=0;if(R()==='Overworld'){let d=Math.abs(target[2]-river(target[0]));water=Math.max(0,1-d/12)*Math.min(1,24/distance)}window.BlockshireAudio.updateScene({night:nightHours(),realm:R(),danger:activeHostiles(),...raidCueState(),arrivalAlert:hostileArrival()?.id||'',fireAlerts:fireCueState(),water,paused:!simulationAllowed()});if(!simulationAllowed())return;let nearby=workers().filter(w=>!w.sleepState&&dist2(w,{x:target[0],z:target[2]})<Math.max(10,distance*.7));let walking=nearby.find(w=>S.elapsed-(w.movedAt??-100)<.16);if(walking)worldSound('step',walking,.28);let working=nearby.find(w=>w.phase==='work'&&S.elapsed-(w.movedAt??-100)>.16);if(working)worldSound(working.role==='Woodcutter'?'chop':working.role==='Miner'?'mine':working.role==='Fisher'?'fish':'step',working,.5)}
 const MOUSE_DRAG_LAYOUTS={
  'pan-left':{label:'Left pan / Right rotate',help:'Left-drag to pan · right-drag to orbit'},
  'orbit-left':{label:'Left rotate / Right pan',help:'Left-drag to orbit · right-drag to pan'}
@@ -5089,7 +5826,7 @@ function helpUI(){modal('<div class="eyebrow">Field guide</div><h1>Controls</h1>
 function titleScreen(){let existing=S.tutorialIntroduced||S.day>1||S.elapsed>1||S.buildings.some(b=>b.type==='house');modal('<div class="title-menu"><img src="logo.svg" alt=""><div class="title-kicker">KINGDOMS &amp; CONQUEST</div><h1>Blockshire</h1><div class="title-rule"></div><div class="title-actions"><button class="gold" onclick="enterKingdom()">'+(existing?'Continue':'Start playing')+'</button>'+(existing?'<button onclick="resetGame()">New game</button>':'')+'</div></div>');$('dialog').classList.add('title-screen')}
 window.enterKingdom=()=>{S.tutorialIntroduced=true;saveGame(true);closeModal();renderUI()};
 function menuRow(icon,title,desc,action){return '<button class="menu-row" onclick="'+action+'"><span class="menu-symbol" aria-hidden="true">'+icon+'</span><span class="menu-label"><b>'+title+'</b><small>'+desc+'</small></span><span class="menu-chevron" aria-hidden="true">›</span></button>'}
-window.gameMenu=()=>{modal('<h1>Settings</h1><div class="pause-summary"><img src="logo.svg" alt=""><div><b>Blockshire</b><small>'+escapeText(tier())+' · Day '+S.day+'</small></div><span class="pause-tag">'+(speed===0?'Paused':'Running')+'</span></div><button id="resumeSettings" class="gold resume-game" onclick="closeModal()">Back to game</button>'+audioControls()+'<section class="menu-section settings-quick"><h3>Save &amp; recovery</h3>'+menuRow('☁','Account saves',escapeText(cloudStatus()),'openCloudSaves()')+menuRow('↓','Save game','Save your current kingdom','saveGame();closeModal()')+menuRow('↗','Save & world management','Export, import and recover a world','openSaveManagement()')+'</section><section class="menu-section"><h3>Gameplay & preferences</h3>'+menuRow('◷','Gameplay · Offline progress','Work while you are away','openOfflineSettings()')+menuRow('♜','Leadership','Settlement governance and assistant controls','openGovernance()')+menuRow('▣','Graphics','Visual quality and performance','graphicsSettings()')+menuRow('⌨','Controls & tutorials','Camera, building and tutorial tips','helpUI()')+'</section><section class="menu-section"><h3>Support</h3>'+menuRow('≡','Diagnostics','Game logs, worker status and performance','openDiagnostics()')+'</section>'+'<details class="menu-section advanced-world"><summary>Reset options</summary><button class="menu-row danger reset-world-row" onclick="resetGame()"><span class="menu-symbol" aria-hidden="true">↻</span><span class="menu-label"><b>Reset world</b><small>Start again from day one · backup retained</small></span><span class="menu-chevron" aria-hidden="true">›</span></button></details>'+'<footer class="settings-app-version" aria-label="Blockshire application version">Version <span id="gameApplicationVersion">'+escapeText(APP_VERSION)+'</span></footer>',{kind:'settings',focus:'#resumeSettings'})};
+window.gameMenu=()=>{modal('<h1>Settings</h1><div class="pause-summary"><img src="logo.svg" alt=""><div><b>Blockshire</b><small>'+escapeText(tier())+' · Day '+S.day+'</small></div><span class="pause-tag">'+(speed===0?'Paused':'Running')+'</span></div><button id="resumeSettings" class="gold resume-game" onclick="closeModal()">Back to game</button>'+'<section class="menu-section settings-quick"><h3>Account</h3>'+menuRow('☁','Manage account',escapeText(cloudStatus()),'openCloudSaves()').replace('<small>','<small id="settingsAccountStatus">')+'</section>'+audioControls()+'<section class="menu-section settings-quick"><h3>Save &amp; recovery</h3>'+(cloud.user?menuRow('↓','Export save','Download a backup of this kingdom','exportKingdom()'):menuRow('↓','Save game','Save your current kingdom','saveGame();closeModal()')+menuRow('↗','Save & world management','Export, import and recover a world','openSaveManagement()'))+'</section><section class="menu-section"><h3>Gameplay & preferences</h3>'+(!cloud.user?menuRow('◷','Gameplay · Offline progress','Work while you are away','openOfflineSettings()'):'')+menuRow('♜','Leadership','Settlement governance and assistant controls','openGovernance()')+menuRow('▣','Graphics','Visual quality and performance','graphicsSettings()')+menuRow('⌨','Controls & tutorials','Camera, building and tutorial tips','helpUI()')+'</section><section class="menu-section"><h3>Support</h3>'+menuRow('≡','Diagnostics','Game logs, worker status and performance','openDiagnostics()')+'</section>'+(!cloud.user?'<details class="menu-section advanced-world"><summary>Reset options</summary><button class="menu-row danger reset-world-row" onclick="resetGame()"><span class="menu-symbol" aria-hidden="true">↻</span><span class="menu-label"><b>Reset world</b><small>Start again from day one · backup retained</small></span><span class="menu-chevron" aria-hidden="true">›</span></button></details>':'')+'<footer class="settings-app-version" aria-label="Blockshire application version">Version <span id="gameApplicationVersion">'+escapeText(APP_VERSION)+'</span></footer>',{kind:'settings',focus:'#resumeSettings'})};
 const saveTransferOptions=()=>({modal:(html,options)=>modal(html,{...options,pauseWorld:true}),back:window.openSaveManagement,storage:()=>{try{return window.localStorage}catch{return null}},key:KEY,current:()=>S,mapOptions:{building:type=>Object.hasOwn(specs,type)?specs[type]:null,surface:(save,x,z)=>wet(x,z,'Overworld',save)?null:ground(x,z,'Overworld',save)},rules:{buildings:new Set(Object.keys(specs)),roles:new Set(roles)},reopen:()=>{loadingReplacementSave=true;location.reload()}});
 window.openSaveTransfer=()=>{if(cloudReplacementAllowed())window.BlockshireSaveTransfer?.open(saveTransferOptions())};
 window.restoreSaveTransfer=()=>{if(cloudReplacementAllowed())window.BlockshireSaveTransfer?.restore(saveTransferOptions())};
@@ -5098,12 +5835,12 @@ window.openResourceLedger=()=>{modal('<div class="eyebrow">Kingdom inventory</di
 
 window.restoreVillage=()=>{if(!cloudReplacementAllowed())return;try{let b=JSON.parse(localStorage.getItem(KEY+'-backup'));if(!b?.workers?.length)return toast('No backed-up village found.');if(!confirm('Restore your previous village?'))return;S=b;S.offlineAt=Date.now();S.offlineEligible=false;worldBounds();lockdownMainState();migrateIronGolems();migrateGrowth();migrateVisits();syncHousing();navRevision++;mode=null;selected=null;saveAt=S.elapsed;terrainDirty=objectsDirty=true;home();closeModal();renderUI();saveGame(true);toast('Previous village restored.')}catch(e){toast('Unable to restore village.')}};
 
-window.resetGame=()=>{if(!cloudReplacementAllowed())return;modal('<div class="eyebrow">Start over</div><h1>Reset your kingdom?</h1><p>This will erase your current active village, including buildings, villagers, resources and progression, and start a new game from day one.</p><p>A backup of your current village will be retained in this browser for recovery.</p><label for="resetWorldConfirm">Type RESET to confirm</label><input id="resetWorldConfirm" type="text" autocomplete="off" spellcheck="false" oninput="document.getElementById(\'confirmWorldReset\').disabled=this.value.trim().toUpperCase()!==\'RESET\'" onkeydown="event.stopPropagation()"><button onclick="gameMenu()">Cancel</button> <button id="confirmWorldReset" class="danger" disabled onclick="confirmResetGame()">Reset world</button>',{pauseWorld:true})};window.confirmResetGame=()=>{if(!cloudReplacementAllowed())return;if($('resetWorldConfirm')?.value.trim().toUpperCase()!=='RESET')return;try{localStorage.setItem(KEY+'-backup',JSON.stringify(S));localStorage.setItem(KEY+'-recovery',JSON.stringify(S))}catch(e){toast('Reset cancelled: unable to back up current village');return}loadingReplacementSave=true;try{localStorage.setItem(KEY,JSON.stringify(initial()))}catch(e){loadingReplacementSave=false;toast('Reset cancelled: browser storage unavailable');return}location.reload()};
+window.resetGame=()=>{if(!cloudReplacementAllowed())return;modal('<div class="eyebrow">Start over</div><h1>Reset your kingdom?</h1><p>This will erase your current active village, including buildings, villagers, resources and progression, and start a new game from day one.</p><p>A backup of your current village will be retained in this browser for recovery.</p><label for="resetWorldConfirm">Type RESET to confirm</label><input id="resetWorldConfirm" type="text" autocomplete="off" spellcheck="false" oninput="document.getElementById(\'confirmWorldReset\').disabled=this.value.trim().toUpperCase()!==\'RESET\'" onkeydown="event.stopPropagation()"><button onclick="gameMenu()">Cancel</button> <button id="confirmWorldReset" class="danger" disabled onclick="confirmResetGame()">Reset world</button>',{pauseWorld:true})};window.confirmResetGame=()=>{if($('resetWorldConfirm')?.value.trim().toUpperCase()!=='RESET')return;try{localStorage.setItem(KEY+'-backup',JSON.stringify(S));localStorage.setItem(KEY+'-recovery',JSON.stringify(S))}catch(e){toast('Reset cancelled: unable to back up current village');return}loadingReplacementSave=true;try{localStorage.setItem(KEY,JSON.stringify(initial()))}catch(e){loadingReplacementSave=false;toast('Reset cancelled: browser storage unavailable');return}location.reload()};
 function compactHUD(){return true}function revealInspector(){if(!$('right').classList.contains('show')){inspectorSize(false);inspectorResetScroll()}if(window.gameHUD){window.gameHUD.open('inspector');return}$('right').classList.remove('folded');$('left').classList.remove('show');$('right').classList.add('show')}function selectBuilding(id){revealInspector();selected={kind:'building',id};mode=null;uiDirty=true;renderUI()}
-window.repairBuilding=id=>{let b=S.buildings.find(b=>b.id===id);if(!b||b.hp<=0)return;if(!can({wood:5,stone:3}))return toast('Repair costs 5 wood and 3 stone.');pay({wood:5,stone:3});b.hp=Math.min(100,b.hp+35);objectsDirty=true;renderUI();toast('Building repaired.')};window.removeBuilding=id=>{let b=S.buildings.find(b=>b.id===id);if(b?.linkedNetherOrigin!=null||b?.type==='nether'&&realmJournal().trips.Nether?.portal===id)return toast('Change this portal from the Overworld after villagers return.');if(!b||b.type==='civic')return;if(b.hp>0&&b.progress<1&&!b.relocating)return window.cancelBuildOrder(id);if(complete(b)||storageBuildingCapacity(b)>0)return openStorageRemoval(b,false);removeBuildingImmediately(b)};window.claimTerritory=k=>unlock(k);
+window.repairBuilding=id=>{let b=S.buildings.find(b=>b.id===id);if(!b||b.hp<=0)return;if(!can({wood:5,stone:3}))return toast('Repair costs 5 wood and 3 stone.');pay({wood:5,stone:3});b.hp=Math.min(100,b.hp+35);if(b.hp===100)delete b.adviserRepair;objectsDirty=true;renderUI();toast('Building repaired.')};window.removeBuilding=id=>{let b=S.buildings.find(b=>b.id===id);if(b?.linkedNetherOrigin!=null||b?.type==='nether'&&realmJournal().trips.Nether?.portal===id)return toast('Change this portal from the Overworld after villagers return.');if(!b||b.type==='civic')return;if(b.hp>0&&b.progress<1&&!b.relocating)return window.cancelBuildOrder(id);if(complete(b)||storageBuildingCapacity(b)>0)return openStorageRemoval(b,false);removeBuildingImmediately(b)};window.claimTerritory=k=>unlock(k);
 function saleGoodLabel(good){return good==='grain'?'wheat':good}
 function workerStatus(w){let text=workerStatusText(w);return !w.transport&&S.elapsed<w.cartRouteNoticeUntil&&!w.boatTrip&&!w.sleepState?text+' · On foot: no cart-safe route (bridges must be two tiles wide)':text}
-function workerStatusText(w){if(isChild(w)&&!w.sleepState)return w.waitReason||'Child · growing up';if(w.boatTrip)return 'Sailing between harbours';if(w.ferryOrder)return 'Travelling to harbour';if(w.sleepState==='indoors')return activeHostiles(w.realm)?'Sheltering at home · hostile threat':'Sleeping at home';if(w.sleepState==='camp')return w.sleepField?'Resting safely outdoors · no clear camp route':activeHostiles(w.realm)?'Sheltering at camp · hostile threat':w.sleepHome!=null?'Sleeping at camp · home route blocked':'Sleeping at camp · needs housing';if(w.sleepState==='going')return w.sleepRouteStatus||'Checking route to bed';if(w.herd)return w.waitReason||'Herding livestock';if(w.insideMayorHall)return 'Inside Town Hall · managing village';if(w.insideMineId)return w.waitReason||'Mining underground';if(w.clearOrder)return w.waitReason||'Clearing village';if(w.waitReason)return w.waitReason;if(w.manualOrder&&w.phase!=='return')return 'Assigned clearing order';if(w.role==='Idle')return 'Available';if(w.phase==='return')return w.role==='Fisher'&&w.fishCargo?'Delivering '+w.fishCargo+' fish':'Returning with '+costText(w.carry||{});if(w.phase==='work')return 'Gathering resources';if(w.role==='Builder')return 'Constructing / repairing';if(w.role==='Guard')return 'Patrolling';if(w.role==='Archer')return 'Defending · '+S.r.arrows+' arrows';if(w.role==='Farmer'&&!has('farm')&&!has('melon'))return 'Needs a farm';if(w.role==='Herder'&&!has('pen'))return 'Needs an animal pen';if(w.role==='Smith'&&!has('forge'))return 'Needs a blacksmith';return w.role==='Woodcutter'?'Seeking timber':w.role==='Miner'?'Seeking minerals':w.role==='Firefighter'?'On fire watch':'Working'}
+function workerStatusText(w){if(isChild(w)&&!w.sleepState)return w.waitReason||'Child · growing up';if(w.boatTrip)return 'Sailing between harbours';if(w.ferryOrder)return 'Travelling to harbour';if(w.sleepState==='indoors')return activeHostiles(w.realm)?'Sheltering at home · hostile threat':'Sleeping at home';if(w.sleepState==='camp')return w.sleepField?'Resting safely outdoors · no clear camp route':activeHostiles(w.realm)?'Sheltering at camp · hostile threat':w.sleepHome!=null?'Sleeping at camp · home route blocked':'Sleeping at camp · needs housing';if(w.sleepState==='going')return w.sleepRouteStatus||'Checking route to bed';if(w.herd)return w.waitReason||'Herding livestock';if(w.insideMayorHall)return 'Inside Town Hall · managing village';if(w.insideMineId)return w.waitReason||'Mining underground';const indoor=currentIndoorWork(w);if(indoor)return (OPEN_WORKSTATIONS[indoor.type]?'At ':'Inside ')+specs[indoor.type].name+(w.waitReason?' · '+w.waitReason:'');if(w.clearOrder)return w.waitReason||'Clearing village';if(w.waitReason)return w.waitReason;if(w.manualOrder&&w.phase!=='return')return 'Assigned clearing order';if(w.role==='Idle')return 'Available';if(w.phase==='return')return w.role==='Fisher'&&w.fishCargo?'Delivering '+w.fishCargo+' fish':'Returning with '+costText(w.carry||{});if(w.phase==='work')return 'Gathering resources';if(w.role==='Builder')return 'Constructing / repairing';if(w.role==='Guard')return 'Patrolling';if(w.role==='Archer')return 'Defending · '+S.r.arrows+' arrows';if(w.role==='Farmer'&&!has('farm')&&!has('melon'))return 'Needs a farm';if(w.role==='Herder'&&!has('pen'))return 'Needs an animal pen';if(w.role==='Smith'&&!has('forge'))return 'Needs a blacksmith';return w.role==='Woodcutter'?'Seeking timber':w.role==='Miner'?'Seeking minerals':w.role==='Firefighter'?'On fire watch':'Working'}
 let workforceFilter='All';function roleCounts(){return Object.fromEntries(roles.map(r=>[r,localAdults().filter(w=>w.role===r).length]))}window.filterWorkforce=r=>{workforceFilter=r;renderUI()};
 // Context-sensitive chapter help. All actions open existing controls rather than bypassing simulation rules.
 function goalBuilding(type){let all=S.buildings.filter(b=>b.type===type&&b.hp>0);return all.find(complete)||all.sort((a,b)=>b.progress-a.progress)[0]}
@@ -5192,13 +5929,13 @@ const chapterGoals=[
  {id:'cottage',title:'Build a cottage',done:()=>!!goalBuilding('house')&&complete(goalBuilding('house')),progress:()=>goalBuildProgress('house'),intro:'A cottage provides a home for one household.',cost:()=>specs.house.cost,steps:['Collect the materials shown above.','Assign Builder once the materials are ready. A backup Builder helps when their primary work is unavailable.','Open Village and select Cottage.','Find clear, dry, owned land. Click when the placement preview is green.','Wait for the builder to arrive and finish the house.'],tip:'Clear trees and rocks or flatten land if the preview is red. Press R to rotate before placing.',actions:[['Open cottage blueprint','house'],['Gather materials','people']]},
  {id:'settler',title:'Welcome a second settler',done:()=>adults().length>=2,progress:()=>Math.min(2,adults().length)+' / 2 adults',intro:'Travellers arrive naturally when a home is vacant. No recruitment payment is needed.',requirements:()=>[{ok:vacantHouses('Overworld').length>0,text:'Vacant homes: '+vacantHouses('Overworld').length}],steps:['Build a cottage for your first villager.','Build another cottage to provide a vacant home.','Keep the game running. With at least 4 food and no active threat, your first newcomer will start walking to the vacant cottage shortly.','Click the new adult to assign a profession.'],tip:'Adult children get the first vacant homes. Adults consume 5 food per day; children consume 3. Winter increases daily food needs by 25%.',actions:[['View households','recruit'],['Open cottage blueprint','house']]},
  {id:'farm',title:'Establish a farm',done:()=>!!goalBuilding('farm')&&complete(goalBuilding('farm')),progress:()=>goalBuildProgress('farm'),intro:'A wheat farm provides renewable food.',cost:()=>specs.farm.cost,steps:['Collect the materials shown above.','Make sure there is a Builder.','Open Production and choose Wheat farm.','Place it on clear, level, owned land and wait for construction.','Assign a villager as Farmer to harvest wheat and deliver food.'],tip:'This objective specifically requires a completed wheat farm, not a melon farm.',actions:[['Open wheat farm blueprint','farm'],['Choose a villager','people']]},
- {id:'territory',title:'Claim new territory',done:()=>S.owned.Overworld.length>1,progress:()=>Math.min(2,S.owned.Overworld.length)+' / 2 Overworld territories',intro:'Buy neighbouring plots to grow your kingdom.',cost:()=>({gold:goalPlotCost()}),requirements:()=>[{ok:R()==='Overworld',text:'Currently in the Overworld'}],steps:['Earn gold from trading or daily cottage income when food is available.','Click Expand land to see the overhead plot map.','Select a gold-outlined neighbouring plot to inspect its price.','Click Claim territory in the inspector.'],tip:'The first neighbouring plot costs 100 gold. Purchasing land does not automatically clear trees and rocks.',actions:[['Open expansion map','expand'],['Open trading post','trade']]},
+ {id:'territory',title:'Going Beyond',done:goingBeyondDone,progress:()=>goingBeyondDone()?'1 / 1 new chunk unlocked':'0 / 1 new chunk unlocked',intro:'Claim your first chunk next to the starter land. It opens new ground for building and reveals more terrain at the edge of the map.',cost:()=>({gold:goalPlotCost()}),requirements:()=>[{ok:R()==='Overworld',text:'Currently in the Overworld'}],steps:['Earn gold from trading or daily cottage income when food is available.','Click Expand land to see the overhead plot map.','Select a gold-outlined neighbouring chunk to inspect its price.','Click Claim territory. The new 16 × 16 chunk is yours, and the map extends beyond it.'],tip:'The first neighbouring chunk costs 100 gold. A chunk you already claimed counts, and existing land and buildings stay as they are.',actions:[['Open expansion map','expand'],['Open trading post','trade']]},
  {id:'defence',title:'Defeat a hostile creature',done:()=>S.kills>0,progress:()=>Math.min(1,S.kills)+' / 1 enemies defeated',intro:'Defeat a wandering hostile creature. Finish the Barracks and assign an active Guard to trigger the first encounter.',requirements:()=>[{ok:!!readyDefence(),text:'Finished Barracks with a local Guard assigned'},{ok:S.r.arrows>0,text:S.r.arrows+' arrows available (archers only)'}],steps:['Unlock the Barracks by establishing your farm, welcoming a settler and claiming land. Build the Barracks to unlock Guard positions.','Assign a Guard. Archers are optional and require a tower and arrows.','Keep the Barracks staffed. One weak zombie will approach shortly after the Guard takes the post.','Defenders automatically respond. Defeat one hostile creature to unlock Chapter II.'],tip:'Early settlements encounter only one weak mob at a time. Full raids unlock in Chapter II. No test raid is needed.',actions:[['Choose defenders','people'],['Open defence buildings','defence']]}
 ];
 const CHAPTERS=[
  {name:'I · A New Home',population:6,plots:3,homes:6,production:2,unlocks:['house','farm','well','storage','lumber','mine','barracks','tower','wall','gate','road','bridge','lamp','bench','fishdock']},
  {name:'II · The Village',population:16,plots:8,homes:12,production:4,unlocks:['market','forge','pen','melon','treefarm','cobble','sign','flowerbed','park','harbor']},
- {name:'III · A Growing Town',population:32,plots:20,homes:24,production:8,unlocks:['fountain','ballista','redstoneworkshop','redwire','lever','redlamp','daylightsensor','pressureplate','repeater','piston','stickypiston','pistonblock','pistonpanel','spiketrap']},
+ {name:'III · A Growing Town',population:32,plots:20,homes:24,production:8,unlocks:['fountain','ballista','redstoneworkshop','redwire','lever','redbutton','redlamp','daylightsensor','pressureplate','repeater','piston','stickypiston','pistonblock','pistonpanel','spiketrap']},
  {name:'IV · The City',population:64,plots:45,homes:48,production:16,unlocks:['quartz','outpost','castle','ironfarm','grinder','nether']},
  {name:'V · The Kingdom',population:150,plots:100,homes:100,production:32,unlocks:['palace']},
  {name:'VI · The Empire',population:300,plots:225,homes:200,production:64,unlocks:['end']}
@@ -5270,6 +6007,7 @@ const VILLAGE_PRACTICE=[STORAGE_PRACTICE,TREE_FARM_PRACTICE,MINER_EXPANSION,
   return false
  }},
  {id:'fishing',title:'From river to table',type:'fishdock',steps:'Use Build → Production → Fishing dock. Place it on a valid bank with water beside it and clear walking access, then select the completed dock → Assign worker. Fish are counted when the Fisher delivers food to storage.',done:()=>false},
+ {id:'boat',title:'Launch your first boat',type:'harbor',steps:'Build two Boat harbours on dry banks of the same waterway (Build → Roads). Make sure both entrances can be reached and there is an open water route between them. Select a completed harbour → Boat travel, then send a villager. The quest completes when the boat actually reaches the other harbour.',done:()=>S.log.some(line=>typeof line==='string'&&line.endsWith(' arrived at the harbour.'))},
  {id:'pen',title:'Raise farm animals',type:'pen',steps:'Use Build → Production → Animal pen. Place it on clear, dry, claimed land with room to walk through the gate. No pond is required. Once a Builder finishes it, select the pen → Assign worker and choose an adult as the Herder.',done:()=>worldBuildings('pen').some(b=>(b.animals||0)>=2)},
  {id:'transport',title:'Equip your workers',type:'cartwright',steps:'Use Build → Production → Cartwright. When construction is finished, select it and choose Make wheelbarrow or Make horse cart. With Auto-dispatch on, eligible working villagers collect a free vehicle automatically.',done:()=>worldBuildings('cartwright').some(b=>transportCount(b,'wheelbarrow')+transportCount(b,'cart')>0)},
 ];
@@ -5306,6 +6044,28 @@ function storageQuestButton(where){
  return '<button type="button" class="quest-storage-offer" data-storage-quest="'+where+'" onclick="openStorageQuest()"><span>Build Storage</span><small>Optional</small><span aria-hidden="true">›</span></button>'
 }
 const ASSISTANT_QUEST_TITLE='Appoint an Assistant Mayor';
+const ASSISTANT_BACKUP_QUEST_TITLE='Manage backup professions';
+function assistantBackupDone(){return S.progression?.journal?.villagePractice_assistantBackups===true}
+function assistantBackupGrandfathered(hall=globalCivic()){
+ return (S.progression?.chapter||0)>=2||kingdomState().rank>=2||!!hall&&(levelOf(hall)>=2||hall.upgrade?.to>=2)
+}
+function assistantBackupSatisfied(hall=globalCivic()){return assistantBackupDone()||assistantBackupGrandfathered(hall)}
+function syncAssistantBackupQuest(){
+ if(!assistantBackupDone()&&S.governance?.policies?.backups===true&&assistantQuestReady()&&electedMayor()){
+  markVillagePractice('assistantBackups');saveGame(true)
+ }
+}
+window.openAssistantBackupQuest=()=>{
+ syncAssistantBackupQuest();
+ const done=assistantBackupDone(),passed=assistantBackupGrandfathered(),ready=assistantQuestReady()&&!!electedMayor();
+ modal('<div class="eyebrow">Chapter II · Main quest</div><h1>'+ASSISTANT_BACKUP_QUEST_TITLE+'</h1>'+
+  (done?'<div class="goal-progress good">✓ Completed</div><p>You learned how to delegate backup jobs. Turning the policy off does not undo this quest.</p>':
+   passed?'<div class="goal-progress good">Already passed</div><p>Your settlement already passed this milestone.</p>':
+   '<p>Choose what your Adviser can do. Available policies start on for a new Adviser, except backup professions. You can turn any policy off, and more unlock as your settlement grows.</p>'+
+   '<ol><li>Select your <b>Town Hall</b>, or open <b>Build → Village → Town Hall</b>.</li><li>Select <b>'+deputyTitle()+' &amp; policies</b>, then the <b>Policies</b> tab.</li><li>Under Workforce, switch <b>Manage backup professions</b> on.</li></ol>'+
+   (ready?'<button class="gold" onclick="questNavigate(\'guideAssistantPolicies\')">Show me where</button>':'<p class="muted">Appoint an Adviser before changing the policy.</p>'))+
+  ' <button onclick="openObjectives()">‹ Quest journal</button>');
+};
 function assistantQuestHallReady(){const hall=globalCivic();return !!hall&&levelOf(hall)>=1}
 function assistantQuestReady(){return R()==='Overworld'&&assistantQuestHallReady()&&kingdomState().rank>=1}
 function assistantQuestDone(){return S.progression?.journal?.villagePractice_assistantMayor===true}
@@ -5326,7 +6086,7 @@ window.openAssistantQuest=()=>{
  modal('<div class="eyebrow">Chapter 2 · Main quest</div><h1>'+ASSISTANT_QUEST_TITLE+'</h1>'+
   (done?'<div class="goal-progress good">✓ Completed</div><p>You have appointed a villager to help run your settlement.</p>':grandfathered?'<div class="goal-progress good">Already passed</div><p>Your settlement already passed this milestone. You do not need to appoint someone to continue.</p>':
    '<p>Choose an adult villager to handle routine jobs under the policies you set. You stay in charge. Appoint an Adviser before upgrading to the Grand Town Hall.</p>'+
-   (ready?'<p>At your current rank this role is called <b>'+title+'</b>. Pick a villager and select Appoint.</p><button class="gold" onclick="openAssistantQuestAppointment()">Open '+title+' &amp; policies</button>':
+   (ready?'<p>At your current rank this role is called <b>'+title+'</b>. Select Town Hall, choose <b>Appoint '+(/^[AEIOU]/.test(title)?'an ':'a ')+title+'</b>, then pick a villager and select <b>Appoint</b>.</p><button class="gold" onclick="openAssistantQuestAppointment()">Show me where</button>':
     '<div class="goal-req '+(hall?'good':'')+'">'+(hall?'✓ ':'○ ')+'Complete Town Hall Level 1</div>'+
     '<div class="goal-req '+(village?'good':'')+'">'+(village?'✓ ':'○ ')+'Proclaim Village rank</div>'+
     (R()==='Overworld'?(!hall?'<button class="gold" onclick="questNavigate(&quot;town&quot;)">View Town Square</button>':'<button class="gold" onclick="questNavigate(&quot;rank&quot;)">View Village requirements</button>'):'<p class="muted">Return to the Overworld to appoint someone.</p>')))+
@@ -5334,7 +6094,7 @@ window.openAssistantQuest=()=>{
 };
 window.openAssistantQuestAppointment=()=>{
  if(!assistantQuestReady())return window.openAssistantQuest();
- returnToTownForQuest();window.openMayorAppointment();
+ closeModal();startQuestMenuCoach('guideAssistantAppointment');
 };
 const START_FAMILY_TITLE='Start a Family';
 function questFamilyHome(){const people=new Map(S.workers.map(w=>[w.id,w]));const shares=(w,p)=>p&&w.id!==p.id&&w.homeId!=null&&w.homeId===p.homeId&&w.realm===p.realm&&!!houseFor(w);return S.workers.find(w=>{if(isChild(w))return w.parents?.some(id=>{const p=people.get(id);return shares(w,p)&&!isChild(p)});const p=people.get(w.partnerId);return shares(w,p)&&!isChild(p)&&p.partnerId===w.id})}
@@ -5343,7 +6103,7 @@ function localFamilyAdults(){return adults().filter(w=>w.realm==='Overworld'&&w.
 function startFamilyReady(){return startFamilyDone()||chapterIndex()>=2&&localFamilyAdults().length>=2&&familyHouses('Overworld').length>0}
 function startFamilyLink(){return startFamilyReady()?'<button onclick="openStartFamilyQuest()">'+START_FAMILY_TITLE+(startFamilyDone()?' · Complete':' · Optional')+'</button>':''}
 function familyQuestCottage(){const homes=familyHouses('Overworld');return homes.find(b=>levelOf(b)>=2&&residents(b).some(w=>!isChild(w)&&!w.partnerId))||homes.find(b=>levelOf(b)<2&&b.upgrade)||homes.find(b=>levelOf(b)<2&&b.hp>=70&&!b.fire&&residents(b).length)||homes.find(b=>levelOf(b)<2)||homes[0]}
-window.focusFamilyQuestCottage=()=>{if(R()!=='Overworld')return toast('Return to the Overworld first.');const b=familyQuestCottage();if(!b)return window.goalAction('house');return onboardingAction({kind:'construction',building:b})};
+window.focusFamilyQuestCottage=()=>{if(R()!=='Overworld')return toast('Return to the Overworld first.');const b=familyQuestCottage();if(!b){closeModal();return startQuestBlueprintCoach('house')}return onboardingAction({kind:'construction',building:b})};
 window.openStartFamilyQuest=()=>{const done=startFamilyDone(),homes=familyHouses('Overworld'),people=localFamilyAdults(),housed=people.filter(w=>houseFor(w)).length;const room=homes.some(b=>levelOf(b)>=2),pending=homes.some(b=>levelOf(b)<2&&b.upgrade?.to>=2);const checks=[{ok:housed>=2,text:housed>=2?'Two adults have homes':'House two adult villagers ('+housed+' / 2)'},{ok:room,text:room?'Level 2 cottage ready':pending?'Finish the cottage upgrade already under way':'Upgrade an occupied cottage to level 2'},{ok:done,text:'A family shares a cottage'}];modal('<div class="eyebrow">Optional quest · Households</div><h1>'+START_FAMILY_TITLE+'</h1>'+(done?'<div class="goal-progress good">✓ Completed</div><p>A family has shared a home in your settlement.</p>':'<p>Chapter III village project. Learn how to make room for a household without building a separate cottage for every adult.</p>'+checks.map(({ok,text})=>'<div class="goal-req '+(ok?'good':'')+'">'+(ok?'✓ ':'○ ')+escapeText(text)+'</div>').join('')+'<ol><li>Click an occupied cottage in your village and choose <b>Upgrade to Level 2</b> in its Inspector. A Builder must finish the upgrade.</li><li>Keep two eligible adults housed, then let the game run. Compatible, unrelated single adults can pair on their own after at least one in-game day as residents. If nobody can pair yet, leave a cottage vacant for a newcomer.</li><li>Use <b>View households</b> below or select the cottage to see who shares it.</li></ol><p>Level 1 houses one adult. Level 2 makes room for a couple. Level 3 adds room for up to two children if food and village capacity allow. Children are not needed to finish this quest.</p>'+(R()!=='Overworld'?'<button class="gold" onclick="travel(\'Overworld\')">Return to Overworld</button>':'<button class="gold" onclick="focusFamilyQuestCottage()">'+(homes.length?'Locate cottage':'Open cottage blueprint')+'</button>'))+' <button onclick="openFamilies()">View households</button> <button onclick="openVillagePractice()">Village projects</button>')};
 function villagePracticeVisible(q){if(q.id==='pen'||q.id==='transport')return practiceDone(q)||(R()==='Overworld'&&chapterIndex()>=(q.id==='pen'?1:2));if(q.id==='mineExpansion')return chapterIndex()>=2||!!S.progression?.journal?.villagePractice_mineExpansion;if(q.id==='treefarm')return practiceDone(q)||treeFarmPracticePending();return practiceDone(q)||(R()==='Overworld'&&(!techLocked(q.type)||q.id==='storage'&&storageQuestOffered()))}
 function villagePracticeLink(){return (startFamilyReady()||VILLAGE_PRACTICE.some(villagePracticeVisible)?'<button onclick="openVillagePractice()">Optional village quests</button> ':'')}
@@ -5384,10 +6144,10 @@ function villagePracticeCard(q){
    detail='<p class="muted">'+(full?'Storage is full. ':'')+'Build cost: '+costText(specs.storage.cost)+'.'+
     (Object.keys(missing).length?' Still needed: '+costText(missing)+'.':'')+'</p>';
    if(!lock){
-    if(!Object.keys(missing).length)buttons='<button class="gold" onclick="questNavigate(\'storage\')">Open Storage blueprint</button>';
+    if(!Object.keys(missing).length)buttons='<button class="gold" onclick="questNavigate(\'storage\')">Show Storage in Build</button>';
     else{
      detail+='<p class="muted">'+(full?'Spend available supplies, or sell some to a trader to make room. Then gather the missing materials.':'Gather the missing materials, then return here.')+'</p>';
-     if(full)buttons='<button onclick="questNavigate(\'trade\')">Open Trading post</button>'
+     if(full)buttons='<button onclick="questNavigate(\'trade\')">Show Trade controls</button>'
     }
    }
   }
@@ -5410,11 +6170,15 @@ function villagePracticeCard(q){
     detail+='<p>Collect taxes or sell surplus goods to a visiting trader.</p>';
     buttons+='<button onclick="questNavigate(\'trade\')">Check trade</button>';
    }
-  }else buttons='<button class="gold" onclick="questNavigate(\'treefarm\')">Open Tree Farm blueprint</button> <button onclick="questNavigate(\'guideTreeFarm\')">Show Tree Farm in Build</button>';
+  }else buttons='<button class="gold" onclick="questNavigate(\'treefarm\')">Show Tree Farm in Build</button>';
  }else if(q.id==='mineExpansion'){
   const mines=worldBuildings('mine'),mine=mines.find(b=>levelOf(b)===1),pending=buildings().find(b=>b.type==='mine'&&b.hp>0&&!complete(b)),cost=localConstructionQuote('mine',buildCataloguePoint()),positions=mines.reduce((n,b)=>n+jobSlots(b,levelOf(b),'Miner'),0);
   detail='<p class="muted">'+mines.length+' completed Mines · '+positions+' Miner positions. A Level 1 Mine adds two positions. In Chapter III, a Level 2 Mine has four positions and unlocks a minecart and Hauler.</p>'+(!done?'<p class="muted">New Mine: '+costText(cost)+'. '+(mine?'Level 2 upgrade: '+costText(upgradeCost(mine))+'.':'')+'</p><p>Once the work is complete, open People and assign a Miner. Miners will use a reachable Mine if there is a slot.</p>':'');
-  if(!done)buttons=(pending?'<button onclick="focusRealmQuestSite('+pending.id+')">Locate mine construction</button>':'<button class="gold" onclick="showTownMineBuildMenu()">Open Production menu</button> <button onclick="questNavigate(&quot;guideMine&quot;)">Show Mine in Build</button>')+(mine?'<button onclick="focusRealmQuestSite('+mine.id+')">Locate existing Mine</button>':'');
+  if(!done)buttons=(pending?'<button onclick="focusRealmQuestSite('+pending.id+')">Locate mine construction</button>':'<button class="gold" onclick="questNavigate(&quot;guideMine&quot;)">Show Mine in Build</button>')+(mine?'<button onclick="focusRealmQuestSite('+mine.id+')">Locate existing Mine</button>':'');
+ }else if(q.id==='boat'&&!done&&!lock&&R()==='Overworld'){
+  const docks=harbors(),origin=docks.find(a=>docks.some(b=>a!==b&&harborWaterRoute(a,b)));
+  detail='<p class="muted">'+Math.min(2,docks.length)+' / 2 completed Boat harbours. '+(origin?'Water route found. Send a villager to finish.':docks.length>=2?'These harbours need a clear water connection. Bridge decks block the boat route.':'Choose shore tiles with clear land access behind them.')+'</p>';
+  buttons=origin?'<button class="gold" onclick="guideBoatObjective('+origin.id+')">Locate departure harbour</button>':'<button onclick="questNavigate(\'harbor\')">Show Boat harbour in Build</button>';
  }else if(q.id==='pen'||q.id==='transport'||q.id==='fishing'){
   ({detail,buttons}=guidedProductionPractice(q,done,lock));
  }else if(q.id==='grinder'&&!done&&!lock){
@@ -5432,7 +6196,6 @@ function villagePracticeCard(q){
   (!done&&lock?'<p class="muted">'+escapeText(lock)+'</p>':'')+buttons+
   (q.id==='grinder'&&!done&&!lock?'<button onclick="openRedstoneWorkshop()">Wiring help</button>':'')+'</section>'
 }
-window.showTownMineBuildMenu=()=>{closeModal();returnToTownForQuest();if(expandMode)toggleExpansion(false);resetTools();window.changeTab('Production');window.gameHUD?.open('build');renderUI()};
 window.focusTreeFarmPractice=()=>{
  const b=buildings().find(b=>b.type==='treefarm'&&b.hp>0&&!complete(b));
  if(b)onboardingAction({kind:'construction',building:b});
@@ -5462,7 +6225,7 @@ window.focusVillageUpgrade=type=>{const entry=villageUpgradeTasks().find(item=>i
 window.openVillageUpgradeQuest=()=>{const tasks=villageUpgradeTasks(),count=tasks.filter(v=>v.done).length;
  const rows=tasks.map(({type,label,done,target:b})=>{let detail='';if(!done){if(!b)detail='<p class="muted">Build a '+label.toLowerCase()+' first.</p>';else if(!complete(b))detail='<p class="muted">Finish construction before upgrading.</p>';else if(b.upgrade)detail='<p class="muted">Upgrade queued · '+Math.floor(b.upgrade.progress*100)+'%. Only a finished upgrade counts.</p>';else {const cost=upgradeCost(b),req=[...upgradeRequirements(b),{ok:b.hp>=70&&!b.fire,text:'At least 70% condition and no fire'}];detail=req.map(r=>'<p class="'+(r.ok?'good':'muted')+'">'+(r.ok?'✓ ':'○ ')+escapeText(r.text)+'</p>').join('')+'<p class="'+(can(cost)?'good':'muted')+'">Materials: '+costText(cost)+'</p>'}}
  return '<section class="upgrade-box"><b>'+(done?'✓ ':'○ ')+label+' · Level 2</b>'+detail+(!done?'<button onclick="focusVillageUpgrade(&quot;'+type+'&quot;)" '+(R()!=='Overworld'?'disabled':'')+'>'+(b?'Locate '+label.toLowerCase():'Open '+label.toLowerCase()+' blueprint')+'</button>':'')+'</section>'}).join('');
- modal('<div class="eyebrow">Chapter 2 · Quest guide</div><h1>Upgrade a cottage and wheat farm</h1><div class="goal-progress '+(count===2?'good':'')+'">'+count+' / 2 upgrades completed</div><p>Select each building and choose Upgrade. Any cottage style counts.</p>'+(R()!=='Overworld'?'<button class="gold" onclick="travel(&quot;Overworld&quot;)">Return to Overworld</button>':'')+rows+'<button onclick="openObjectives()">Quest journal</button>')
+ modal('<div class="eyebrow">Chapter 2 · Quest guide</div><h1>Upgrade a cottage and wheat farm</h1><div class="goal-progress '+(count===2?'good':'')+'">'+count+' / 2 upgrades completed</div><p>Select each building and choose Upgrade. Any cottage style counts.</p>'+(R()!=='Overworld'?'<button class="gold" onclick="guideRealmQuest(&quot;Nether&quot;,&quot;return&quot;)">Show me how to return</button>':'')+rows+'<button onclick="openObjectives()">Quest journal</button>')
 };
 const VILLAGE_MINE_QUEST='villageMine';
 const VILLAGE_MINE_TITLE='Build a village mine';
@@ -5529,7 +6292,7 @@ window.openVillageMineQuest=(noSite=false)=>{
   buildStaffHint()+'<button class="gold" onclick="focusVillageMine()">Locate mine construction</button>':p.lock?'':p.missing?.length?
   (storageFree()===0?'<p>Storage is full. Free capacity so villagers can deliver the missing materials.</p><button onclick="openTownStorage()">Review storage</button>':'')+
   '<button class="gold" onclick="questNavigate(&quot;people&quot;)">Manage gatherers</button>':
-  (noSite?'<p class="muted">No clear build area was found nearby. Clear a 4 × 4 spot and leave a block at the entrance, or claim more land.</p><button onclick="questNavigate(&quot;expand&quot;)">Open expansion map</button> <button onclick="questNavigate(&quot;guideMine&quot;)">Show Mine in Build</button>':
+  (noSite?'<p class="muted">No clear build area was found nearby. Clear a 4 × 4 spot and leave a block at the entrance, or claim more land.</p><button onclick="questNavigate(&quot;expand&quot;)">Show claim controls</button> <button onclick="questNavigate(&quot;guideMine&quot;)">Show Mine in Build</button>':
    '<button class="gold" onclick="focusVillageMine()">Find mine build area</button> <button onclick="questNavigate(&quot;guideMine&quot;)">Show Mine in Build</button>');
  modal('<div class="eyebrow">Chapter 2 · Quest guide</div><h1>'+VILLAGE_MINE_TITLE+'</h1>'+status+
   (!p.done?'<p>Finish a Mine before investigating the ruined watchtower.</p>'+resources+tasks:'<p>Your completed mine counts. Continue to Across the River.</p>')+
@@ -5541,13 +6304,9 @@ window.focusVillageMine=()=>{
  if(p.pending)return onboardingAction({kind:'construction',building:p.pending});
  const site=findVillageMineSite();if(!site)return window.openVillageMineQuest(true);
  closeModal();returnToTownForQuest();stopFollowing();window.gameHUD?.hidePanels();resetTools();
- window.changeTab('Production');window.choose('mine');
- if(mode!=='mine')return;
- rotation=site.rotation;hover={x:site.x,z:site.z,rawX:site.x,rawZ:site.z};
  target=[site.x,foundationHeight(site.x,site.z,specs.mine.size)+.3,site.z];distance=15;
- if(touchPlacement())refocusPlacement(hover);
- overlayKey='';touchBuildStatusKey='';updatePlacementControls();renderTouchPlacement();renderUI();
- toast(touchPlacement()?'Mine preview · tap Build here to place it.':'Mine blueprint ready · click the highlighted site to place it.');
+ startQuestMenuCoach('guideMine');
+ renderUI();
 };
 window.villageMineQuestAction=()=>{
  const p=villageMineQuestState();
@@ -5577,8 +6336,8 @@ window.openArcherLesson=()=>{
  const ready=archerLesson(),{tower,pending}=archerLessonCopy(),cost=costText(localConstructionQuote('tower',buildCataloguePoint(),'Overworld'));
  modal('<div class="eyebrow">Chapter II · The Village</div><h1>Prepare the village watch</h1><p>As the village grows, hostile creatures and Griefers will take notice. A staffed tower gives your villagers an early warning and a way to defend their homes.</p><ol><li>Open <b>Build → Defence → Archer tower</b>. '+(!tower&&!pending?'The first tower costs '+escapeText(cost)+'. ':'')+'Place it near your cottages or bridge with a clear entrance and a Builder to finish it.</li><li>Select the finished tower → <b>Assign worker</b>, and choose an adult as its main Archer. You can also choose Archer from People.</li><li>Keep arrows in storage. You get a starter bundle the first time you staff the tower. Later a Blacksmith can make more.</li></ol>'+(ready.completed?'<p class="good">Village watch ready.</p>':'')+(ready.completed?'':tower?'<button type="button" class="gold" onclick="focusRealmQuestSite('+tower.id+')">Locate Archer tower</button> <button type="button" onclick="openWorkplaceAssignment('+tower.id+')">Assign Archer</button>':pending?'<button class="gold" onclick="focusRealmQuestSite('+pending.id+')">Show tower construction</button>':'<button type="button" class="gold" onclick="showArcherLessonDefence()">Open Defence blueprints</button> <button onclick="questNavigate(&quot;guideArcherTower&quot;)">Show Archer tower in Build</button>')+' <button type="button" onclick="openObjectives()">Quest journal</button>');
 };
-window.showArcherLessonDefence=()=>{closeModal();returnToTownForQuest();if(expandMode)toggleExpansion(false);resetTools();window.changeTab('Defence');window.gameHUD?.open('build');renderUI()};
-window.showArcherLessonPeople=()=>{closeModal();returnToTownForQuest();window.goalAction('people')};
+window.showArcherLessonDefence=()=>{closeModal();startQuestBlueprintCoach('tower')};
+window.showArcherLessonPeople=()=>{closeModal();startQuestMenuCoach('guideArcher')};
 // A permanent quest journal. Completed milestones are never reintroduced by later losses.
 function storyQuests(){
  let c=chapterIndex(),p=S.progression,rank=kingdomState().rank,core=globalCivic(),lv=core?levelOf(core):0;
@@ -5591,12 +6350,13 @@ function storyQuests(){
  q('hall',1,'Establish your Town Hall',lv>=1,'Civic building · '+lv+'/1','Select Town Square, meet the requirements and commission the upgrade.','town','Town Square'),
  q('village',1,'Proclaim your Village',rank>=1,rank>=1?'Village proclaimed':villageReady?'Town Hall ready · all requirements met':lv>=1?'Town Hall ready · meet the remaining requirements':'Finish the Town Hall first',
   'Once your settlement qualifies, proclaim it a Village. Build a mine before heading across the river, and appoint an Adviser before upgrading the Town Hall.',
-  villageReady?'proclaimVillage':'rank',villageReady?'Proclaim Village':'Review Village requirements'),
+  'guideProclaimVillage','Show me where'),
  ...(lv>=1&&rank>=1&&!villageMineStory().grandfathered?[villageMineQuestRow(q)]:[]),
  ...(lv>=1&&rank>=1&&!villageMineRequired()&&!riverStoryState().grandfathered?[riverStoryQuest(q)]:[]),
  q('scout',1,scouts.length?'Wait for a scout report':'Send a scout beyond the borders',discovered||!!p.scoutGuideDone,scouts.length?scouts.length+' out scouting · '+scoutEtaLabel(eta):'Exploration',scouts.length?'Open Kingdom → Explore and look in Scouts in the field. Discoveries appear when your scout returns.':'Open Kingdom → Explore. In World map, choose an adult and a compass direction, then select Dispatch scout. New settlements remain hidden until your scout returns.','guideScout','Show me where'),
  ...((c===1&&lv>=1&&rank>=1)||upgraded===2?[q('villageUpgrades',1,'Upgrade a cottage and wheat farm',upgraded===2,upgraded+' / 2 upgrades completed','Finish a level 2 upgrade on one cottage of any style and a wheat farm.','villageUpgrades','View upgrades')]:[]),
  ...(lv>=1&&rank>=1||assistantQuestDone()?[q('assistant',1,ASSISTANT_QUEST_TITLE,assistantQuestSatisfied(),assistantQuestDone()?'Adviser appointed':assistantQuestGrandfathered()?'Milestone already passed':'Appointment needed','Open Town Hall → Adviser & policies. Choose an adult and select Appoint. You still control major decisions.','assistant','View appointment guide')]:[]),
+ ...(assistantQuestDone()||assistantBackupDone()?[q('assistantBackups',1,ASSISTANT_BACKUP_QUEST_TITLE,assistantBackupSatisfied(),assistantBackupDone()?'Policy learned':assistantBackupGrandfathered()?'Milestone already passed':'Turn on the policy','Select Town Hall → Adviser & policies → Policies. Under Workforce, switch Manage backup professions on.','assistantBackups','View policy guide')]:[]),
  ...(!defence.grandfathered&&rank>=1&&lv>=1?[q('archerLesson',1,'Prepare the village watch',defence.completed,defence.completed?'Archer Tower staffed':watch.detail,'Build an Archer Tower from Build → Defence, then assign an Archer from People.','archerLesson','Prepare the watch')]:[]),
  q('grand',1,'Upgrade to Grand Town Hall',lv>=2,'Civic level '+lv+'/2','Open Build → Village → Town Hall. Check the Upgrade to Grand Town Hall requirements and select its cost button to commission the work.','guideGrandHall','Show me where'),
  q('market',2,'Establish a market',!!worldBuildings('market').length,'Trade infrastructure','Open Build → Production → Market. Place the market on clear land so traders can reach it.','guideMarket','Show me where'),
@@ -5604,10 +6364,11 @@ function storyQuests(){
  q('townrank',2,'Become a Town',rank>=2,'Kingdom rank','Meet the population and infrastructure requirements. You become Mayor.','rank','View requirements'),
  ...((c>=2||S.progression.journal?.lockdown)?[lockdownStoryRow(q)]:[]),
  q('palacecore',2,'Upgrade to Civic Palace',lv>=3,'Civic level '+lv+'/3','Upgrade your Grand Town Hall.','town','Town Hall'),
+ q('fireResponse',3,'Answer the Fire Bell',recordedFireResponse(),fireQuestCopy(),'Manually assign a Firefighter to a real well, then respond to a safe practice fire.','fireResponse','Read fire drill instructions'),
  q('city',3,'Become a City',rank>=3,'Kingdom rank','Grow your population and complete the city defences.','rank','View requirements'),
  ...redstoneStoryRows(q),
  realmStoryRow(q,'Nether'),
- q('outpost',3,'Establish a second settlement',rank>=4||rank>=3&&inhabitedSettlements().length>=2,'Regional expansion','Build an outpost and provide housing, or incorporate an inhabited regional settlement.','rank','Manage settlements'),
+ q('outpost',3,'Establish a second settlement',rank>=4||rank>=3&&inhabitedSettlements().length>=2,'Regional expansion','Open Build → Kingdom → Settlement hall. Build it on claimed land outside the capital and provide housing, or incorporate an inhabited regional settlement through Explore.','outpost','Show Settlement hall in Build'),
  q('castle',3,'Build a royal castle',!!worldBuildings('castle').length,'Royal infrastructure','Choose a suitable site for the castle.','castle','Build castle'),
  q('kingdom',3,'Become a Kingdom',rank>=4,'Kingdom rank','Meet the requirements and proclaim Kingdom rank.','rank','View requirements'),
  q('monarch',4,'Become King of Blockshire',rank>=4,'Royal government','Your Kingdom rank makes you King. Appoint local mayors to administer settlements.','rank','Royal government'),
@@ -5617,7 +6378,9 @@ function storyQuests(){
  ];
  p.journal??={};for(let item of later){
   if(item.id==='endExpedition'){if(item.done)p.journal.endExpedition=true;continue}
+  if(item.id==='fireResponse'){item.done=recordedFireResponse();continue}
   if(item.id==='lockdownStory'){item.done=lockdownStorySatisfied();continue}
+  if(item.id==='assistantBackups'){if(assistantBackupDone())p.journal.assistantBackups=true;continue}
   if(item.id==='riverRuin'){if(item.done)p.journal[item.id]=true;else delete p.journal[item.id];continue}
   if(item.done||item.chapter<c&&item.id!=='scout')p.journal[item.id]=true;
   item.done=!!p.journal[item.id]
@@ -5631,26 +6394,39 @@ function returnToTownForQuest(){
  if(!player)return;
  playerStop();toast('Back in town view for this quest')
 }
-function questNavigate(action){closeModal();if(action==='realmNether'||action==='realmEnd')return window.openRealmQuest(action==='realmNether'?'Nether':'End');if(action==='archerLesson')return window.openArcherLesson();if(action==='lockdownStory')return window.openLockdown();if(action==='redstonePlansHelp')return window.openRedstoneStoryHelp(false);if(action==='grinderStoryHelp')return window.openRedstoneStoryHelp(true);if(action==='assistant')return window.openAssistantQuest();if(Object.hasOwn(questMenuRoutes,action))return startQuestMenuCoach(action);if(action==='town'){returnToTownForQuest();return window.selectTownCore()}if(action==='clearObstacle'){const n=starterObstacle();if(n)onboardingAction({kind:'clearObstacle',node:n});return}if(action==='villageMine')return window.villageMineQuestAction();if(action==='villageUpgrades')return window.openVillageUpgradeQuest();if(action==='riverRuin')return window.openRiverRuinQuest();if(action==='riverPlot'){returnToTownForQuest();const plot=riverQuestPlan(riverRuin()).claim;return plot?window.focusRiverPlot(plot):window.openRiverRuinQuest()}if(action==='riverBuild')return window.prepareRiverBridge();if(action==='riverBank')return window.focusRiverRuinBank();if(action==='riverFind')return window.focusDiscovery(riverRuin()?.id);if(action==='proclaimVillage')return window.proclaimVillageFromQuest();if(action==='rank')return window.openKingdom();if(action==='mayor')return window.openGovernance();if(action==='scout'||action==='scoutStatus')return window.openRegionalWorld(action==='scoutStatus');return window.goalAction(action)}
+function questNavigate(action){closeModal();if(action==='fireResponse')return window.openFireResponseQuest();if(action==='realmNether'||action==='realmEnd')return window.openRealmQuest(action==='realmNether'?'Nether':'End');if(action==='archerLesson')return window.openArcherLesson();if(action==='lockdownStory')return window.openLockdown();if(action==='redstonePlansHelp')return window.openRedstoneStoryHelp(false);if(action==='grinderStoryHelp')return window.openRedstoneStoryHelp(true);if(action==='assistant')return window.openAssistantQuest();if(action==='assistantBackups')return window.openAssistantBackupQuest();if(Object.hasOwn(questMenuRoutes,action))return startQuestMenuCoach(action);if(action==='town')return startQuestMenuCoach('guideTownControls');if(action==='clearObstacle'){const n=starterObstacle();if(n)onboardingAction({kind:'clearObstacle',node:n});return}if(action==='villageMine')return window.villageMineQuestAction();if(action==='villageUpgrades')return window.openVillageUpgradeQuest();if(action==='riverRuin')return window.openRiverRuinQuest();if(action==='riverPlot'){returnToTownForQuest();const plot=riverQuestPlan(riverRuin()).claim;return plot?window.focusRiverPlot(plot):window.openRiverRuinQuest()}if(action==='riverBuild')return window.prepareRiverBridge();if(action==='riverBank')return window.focusRiverRuinBank();if(action==='riverFind')return window.focusDiscovery(riverRuin()?.id);if(action==='proclaimVillage')return startQuestMenuCoach('guideProclaimVillage');if(action==='rank')return startQuestMenuCoach('guideRankControls');if(action==='mayor')return window.openGovernance();if(action==='scout'||action==='scoutStatus')return startQuestMenuCoach('guideScout');if(action==='trade')return startQuestMenuCoach('guideTrade');if(action==='expand')return startQuestMenuCoach('guideClaim');if(action==='people')return startQuestMenuCoach('guidePeople');return Object.hasOwn(specs,action)?startQuestBlueprintCoach(action):window.goalAction(action)}
 window.questNavigate=questNavigate;
 window.questGuideAction=()=>{let q=activeQuest();if(q)window.openStoryQuest(q.id);else window.openObjectives()};
-window.questQuickAction=()=>{let q=activeQuest();if(onboardingAction(onboardingPlan(q)))return;let w=firstGatherer();if(q?.id==='resources'&&w){closeModal();returnToTownForQuest();return window.focusWorker(w.id)}if(q)questNavigate(q.action);else window.openKingdom()};
-window.openStoryQuest=id=>{let q=storyQuests().find(q=>q.id===id);if(!q)return;if(q.original)return openGoal(id);if(q.id===VILLAGE_MINE_QUEST)return window.openVillageMineQuest();if(q.id==='villageUpgrades')return window.openVillageUpgradeQuest();if(q.id==='assistant')return window.openAssistantQuest();if(q.id==='archerLesson')return window.openArcherLesson();if(q.id==='lockdownStory')return window.openLockdown();if(q.id==='redstonePlans')return window.openRedstoneStoryHelp(false);if(q.id==='mobGrinder')return window.openRedstoneStoryHelp(true);if(q.id==='netherExpedition'||q.id==='endExpedition')return window.openRealmQuest(q.id==='netherExpedition'?'Nether':'End');if(q.id==='riverRuin')return window.openRiverRuinQuest();let reward=q.id==='village'?villageBlueprintReward():'';let req=q.id==='village'&&!q.done?rankRequirements(1):q.action==='rank'&&kingdomState().rank<5?rankRequirements(kingdomState().rank+1):(q.action==='town'||q.action==='guideGrandHall')?civicRequirements(civicCore()):[];modal('<div class="eyebrow">Chapter '+(q.chapter+1)+' · Quest guide</div><h1>'+escapeText(q.title)+'</h1><div class="goal-progress '+(q.done?'good':'')+'">'+(q.done?'✓ Completed':escapeText(q.detail))+'</div><p>'+escapeText(q.hint)+'</p>'+reward+(!q.done&&req.length?'<h3>Requirements</h3>'+req.map(r=>'<div class="goal-req '+(r.ok?'good':'')+'">'+(r.ok?'✓ ':'○ ')+escapeText(r.text)+'</div>').join(''):'')+(!q.done?'<button class="'+(q.action==='proclaimVillage'?'rank-ready-action':'gold')+'" onclick="questNavigate(\''+q.action+'\')">'+escapeText(q.label)+'</button>':'')+' <button onclick="openObjectives()">Quest journal</button>')};
+window.questQuickAction=()=>{const q=activeQuest();if(q?.original)return showEarlyQuestControls(q.id);if(q)questNavigate(q.action);else window.openKingdom()};
+window.openStoryQuest=id=>{if(id==='fireResponse'&&(chapterIndex()>=3||recordedFireResponse()))return window.openFireResponseQuest();let q=storyQuests().find(q=>q.id===id);if(!q)return;if(q.original)return openGoal(id);if(q.id===VILLAGE_MINE_QUEST)return window.openVillageMineQuest();if(q.id==='villageUpgrades')return window.openVillageUpgradeQuest();if(q.id==='assistant')return window.openAssistantQuest();if(q.id==='assistantBackups')return window.openAssistantBackupQuest();if(q.id==='archerLesson')return window.openArcherLesson();if(q.id==='lockdownStory')return window.openLockdown();if(q.id==='redstonePlans')return window.openRedstoneStoryHelp(false);if(q.id==='mobGrinder')return window.openRedstoneStoryHelp(true);if(q.id==='netherExpedition'||q.id==='endExpedition')return window.openRealmQuest(q.id==='netherExpedition'?'Nether':'End');if(q.id==='riverRuin')return window.openRiverRuinQuest();let reward=q.id==='village'?villageBlueprintReward():'';let req=q.id==='village'&&!q.done?rankRequirements(1):q.action==='rank'&&kingdomState().rank<5?rankRequirements(kingdomState().rank+1):(q.action==='town'||q.action==='guideGrandHall')?civicRequirements(civicCore()):[];modal('<div class="eyebrow">Chapter '+(q.chapter+1)+' · Quest guide</div><h1>'+escapeText(q.title)+'</h1><div class="goal-progress '+(q.done?'good':'')+'">'+(q.done?'✓ Completed':escapeText(q.detail))+'</div><p>'+escapeText(q.hint)+'</p>'+reward+(!q.done&&req.length?'<h3>Requirements</h3>'+req.map(r=>'<div class="goal-req '+(r.ok?'good':'')+'">'+(r.ok?'✓ ':'○ ')+escapeText(r.text)+'</div>').join(''):'')+(!q.done?'<button class="'+(q.action==='proclaimVillage'?'rank-ready-action':'gold')+'" onclick="questNavigate(\''+q.action+'\')">'+escapeText(q.label)+'</button>':'')+' <button onclick="openObjectives()">Quest journal</button>')};
 
 
 
 /* Adaptive Chapter I onboarding, using real requirements rather than scripted clicks. */
 function onboardingActive(){return R()==='Overworld'&&chapterIndex()===0&&!S.progression.tutorialDismissed&&!S.progression.onboardingGraduated}
 function onboardingWorker(role){let p=localAdults().filter(w=>w.hp>0&&!w.regionalDuty&&!w.clearOrder&&!w.manualOrder&&!w.boatTrip&&!w.ferryOrder&&!w.autoBuild&&w.role!=='Mayor'&&!['Guard','Archer'].includes(w.role)&&!jobError(w,role));return p.find(w=>w.role===role)||p.find(w=>w.role==='Idle'&&!w.carry)||p.find(w=>!w.carry&&w.role!=='Farmer'&&w.role!=='Builder')||p.find(w=>!w.carry&&w.role!=='Builder')||p.find(w=>!w.carry&&w.role==='Builder'&&!buildings().some(buildJob))||p.find(w=>w.carry&&w.role!=='Builder')}
-function onboardingPlan(q){
- if(!q||!onboardingActive())return null;
+let earlyQuestControls=null;
+function showEarlyQuestControls(id){
+ const q=storyQuests().find(item=>item.id===id&&item.original&&!item.done);
+ if(!q||R()!=='Overworld')return;
+ closeModal();returnToTownForQuest();stopQuestMenuCoach();
+ earlyQuestControls={state:S,id};
+ const next=onboardingPlan(q,true);
+ // Finding something in the world is a waypoint. Choosing a job, a shop,
+ // a map tool or a blueprint is something the player does themselves.
+ if(next?.kind==='clearObstacle')return onboardingAction(next);
+ tutorialGuide();if(next?.tip)toast(next.tip);
+}
+window.showEarlyQuestControls=showEarlyQuestControls;
+function onboardingPlan(q,forced=false){
+ if(!q||!onboardingActive()&&!forced)return null;
  const plan=(kind,tip,label,extra={})=>({kind,tip,label,...extra});
  const rolePlan=(role,reason,cost=null)=>{
   let w=onboardingWorker(role),name=w?.name||'a villager';
   if(!w)return plan('people','Choose an available adult to assign as '+role+'.','View villagers',{cost});
   if(w.carry&&w.role!==role)return plan('waitWorker',name+' is carrying supplies. Let them deliver these before changing to '+role+'. '+reason,'Focus '+name,{worker:w,role,cost});
   if(w.role===role)return plan('waitWorker',name+' is already '+role.toLowerCase()+'. '+reason+' '+(nightHours()?'Wait for daylight.':workerStatus(w)+'. Let the game run.'),'Focus '+name,{worker:w,role,cost});
-  return plan('role',reason+' Tap below, then assign '+role+' to '+name+'.','Change '+name+' to '+role,{worker:w,role,cost});
+  return plan('role',reason+' Open People, find '+name+' and choose '+role+' from their role controls.','Change '+name+' to '+role,{worker:w,role,cost});
  };
  const goldPlan=cost=>{
   let need=Math.max(0,Math.ceil(cost.gold-(S.r.gold||0))),reserve=Math.max(8,localAdults().length*4),quotes=traderQuotes().filter(a=>a[3]==='gold'&&S.r[a[1]]>=a[2]&&(a[1]!=='food'||S.r.food-a[2]>=reserve)&&!traderSaleBlock(a[1],a[2],a[4]));
@@ -5805,12 +6581,11 @@ function tutorialFrame(t){
  if(far)setWorldMarker(riverFarBankMarker,project([far.x,ground(far.x,far.z)+1,far.z]),layout)
 }
 function tutorialWelcome(){
- const firstJob=touchGame()?'Tap <b>Choose job</b> on the quest card, then pick Woodcutter.':'Open People, choose your villager and assign the Woodcutter profession.';
+ const firstJob='Open <b>People</b>, select your villager’s role control, and pick <b>Woodcutter</b>.';
  modal('<div class="eyebrow">Chapter I · A new home</div><h1>Welcome to Blockshire</h1>'+
   '<p class="intro-lead">A new settlement starts with one villager. You decide how it grows.</p>'+
   '<article class="intro-first"><span class="intro-step" aria-hidden="true">01</span><div><div class="eyebrow">Your first task</div><h2>Give your villager a job</h2><p>'+firstJob+' You’ll use that timber for your first cottage.</p></div></article>'+
   '<p class="intro-guide"><b>Look for the gold hints.</b> They show you what to do next as new features unlock.</p>'+
-  (!cloud.user?'<p><button type="button" onclick="openCloudSaves()">Continue with Google</button></p>':'')+
   '<footer class="window-actions"><button type="button" onclick="skipGuidedGame()">Play without tips</button><button type="button" id="beginGuided" class="gold" onclick="startGuidedGame()">Start guided game</button></footer>',
   {kind:'intro',focus:'#beginGuided',pauseWorld:true});
 }
@@ -5840,6 +6615,7 @@ function tutorialModalGuide(q){let d=$('dialog'),h=d.querySelector('#gameWindowT
 }
 const questMenuRoutes={
  guideMine:{phone:'Build → Production → Mine',desktop:'Build → Production → Mine',blueprint:'mine',category:'Production'},
+ guideRiverBridge:{phone:'Build → Roads → Wood bridge',desktop:'Build → Roads → Wood bridge',blueprint:'bridge',category:'Roads'},
  guideTreeFarm:{phone:'Build → Production → Tree farm',desktop:'Build → Production → Tree farm',blueprint:'treefarm',category:'Production'},
  guideArcherTower:{phone:'Build → Defence → Archer tower',desktop:'Build → Defence → Archer tower',blueprint:'tower',category:'Defence'},
  guideGrinder:{phone:'Build → Production → Mob grinder',desktop:'Build → Production → Mob grinder',blueprint:'grinder',category:'Production'},
@@ -5853,8 +6629,19 @@ const questMenuRoutes={
  guideLockdownWorkshop:{phone:'Build → Redstone → Redstone Workshop',desktop:'Build → Redstone → Redstone Workshop',blueprint:'redstoneworkshop',category:'Redstone'},
  guideLockdownGate:{phone:'Build → Redstone → Sticky piston',desktop:'Build → Redstone → Sticky piston',blueprint:'stickypiston',category:'Redstone'},
  guideLockdownLamp:{phone:'Build → Redstone → Redstone lamp',desktop:'Build → Redstone → Redstone lamp',blueprint:'redlamp',category:'Redstone'},
+ guideTownControls:{phone:'Build → Village → Town Hall',desktop:'Build → Village → Town Hall',shortcut:'selectTownCore()',category:'Village'},
+ guideRankControls:{phone:'Kingdom → Kingdom ranks',desktop:'Kingdom → Kingdom ranks',dashboard:'rank'},
+ guideArcher:{phone:'People → Change job → Archer',desktop:'People → Change job → Archer',profession:'Archer'},
+ guidePeople:{phone:'People → Change job',desktop:'People → Change job',profession:''},
+ guideClaim:{phone:'Map → Claim land',desktop:'Menu → Claim territory',dashboard:'claim'},
+ guideTrade:{phone:'Kingdom → Trade',desktop:'Kingdom → Trade',dashboard:'trade'},
+ guideWell:{phone:'Build → Village → Well',desktop:'Build → Village → Well',blueprint:'well',category:'Village'},
+ guideFirefighter:{phone:'People → Change job → Firefighter',desktop:'People → Change job → Firefighter',profession:'Firefighter'},
  guideScout:{phone:'Kingdom → Explore → World map',desktop:'Kingdom → Explore → World map'},
  guideGrandHall:{phone:'Build → Village → Town Hall',desktop:'Build → Village → Town Hall'},
+ guideProclaimVillage:{phone:'Build → Village → Town Hall',desktop:'Build → Village → Town Hall'},
+ guideAssistantAppointment:{phone:'Town Hall → Appoint an Adviser',desktop:'Town Hall → Appoint an Adviser'},
+ guideAssistantPolicies:{phone:'Town Hall → Adviser & policies → Policies',desktop:'Town Hall → Adviser & policies → Policies'},
  guideMarket:{phone:'Build → Production → Market',desktop:'Build → Production → Market'}
 };
 let questMenuCoach=null,nextQuestMenuCoach=0;
@@ -5862,7 +6649,14 @@ function stopQuestMenuCoach(){
  if(!questMenuCoach)return;
  questMenuCoach=null;$('dialog').querySelector('.quest-route-tip')?.remove();tutorialMark(null)
 }
+function startQuestBlueprintCoach(type){
+ const spec=specs[type];if(!spec)return;
+ const key='guideBlueprint:'+type,route='Build → '+spec.cat+' → '+spec.name;
+ questMenuRoutes[key]??={phone:route,desktop:route,blueprint:type,category:spec.cat};
+ return startQuestMenuCoach(key)
+}
 function startQuestMenuCoach(action){
+ earlyQuestControls=null;
  returnToTownForQuest();
  stopQuestMenuCoach();tutorialClear();
  questMenuCoach={action,world:S,realm:R()};nextQuestMenuCoach=0;
@@ -5876,7 +6670,48 @@ function renderQuestMenuCoach(){
  const {action}=coach,dialog=$('dialog'),modalOpen=$('modal').classList.contains('show');
  const visible=selector=>[...document.querySelectorAll(selector)].find(tutorialVisible);
  let targetControl=null,tip='';
- if(action==='guideScout'){
+ const route=questMenuRoutes[action];
+ if(route.realm){
+  const {realm,step}=route,q=realmQuestState(realm);
+  if(step==='visit'&&R()===realm||step==='return'&&R()==='Overworld'||step==='scout'&&q.surveyed||step==='found'&&q.founded||step==='resettle'&&q.local.length||step==='miner'&&q.delivered){stopQuestMenuCoach();return false}
+  if(step==='miner'){
+   if(!modalOpen){targetControl=visible('#selection [data-profession="Miner"]')||visible('#selection [data-job-control="search"]')||visible('#left .people-profession')||visible('#mobileNav [data-mobile-tab="people"]');tip='Select a resident, choose Change job, and pick Miner.'}
+  }else if(modalOpen){
+   const pane=dialog.querySelector('[data-realm-card="'+realm+'"]');
+   if(step==='return')targetControl=[...dialog.querySelectorAll('button')].find(b=>b.textContent.trim()==='Return to Overworld');
+   else if(pane){
+    const labels={visit:/^Visit /,scout:/^Send scout$/,found:/^Found outpost/,resettle:/^Send replacement settler$/,status:/^Recall villager$/};
+    targetControl=step==='craft'?[...dialog.querySelectorAll('button')].find(b=>/^Craft.*Eyes/i.test(b.textContent.trim())):step==='status'?pane.querySelector('h3'):[...pane.querySelectorAll('button')].find(b=>labels[step]?.test(b.textContent.trim()));
+    if(step==='status')tip='Your scout or Builder’s current status is shown below the realm name.';
+   }else if($('realmTraveller')){targetControl=$('realmTraveller').value?[...dialog.querySelectorAll('button')].find(b=>/^Dispatch /.test(b.textContent.trim())):$('realmTraveller');tip='Choose an eligible villager, then confirm the expedition with Dispatch.'}
+  }else{
+   targetControl=step==='return'&&visible('#backHomeRealm')||[...document.querySelectorAll('#selection button')].find(b=>b.textContent.trim()==='Realm travel'&&tutorialVisible(b))||visible('#realmTravelTool')||visible('#mobileNav [data-mobile-tab="tools"]');
+  }
+ }else if(route.ferry){
+  if(!!S.progression?.journal?.villagePractice_boat){stopQuestMenuCoach();return false}
+  if(modalOpen&&$('ferryDestination')){
+   targetControl=$('ferryDestination');tip='Choose the destination and villager before you send the boat.';
+  }else if(!modalOpen)targetControl=visible('#selection button[onclick="openHarbor('+route.ferry+')"]');
+ }else if(Object.hasOwn(route,'profession')){
+  if(action==='guideFirefighter'&&workers().some(w=>w.playerProfession&&handlesFire(w))){stopQuestMenuCoach();return false}
+  if(!modalOpen)targetControl=(route.profession&&visible('#selection [data-profession="'+route.profession+'"]'))||visible('#selection [data-job-control="search"]')||visible('#left .people-profession')||visible('#mobileNav [data-mobile-tab="people"]');
+ }else if(route.dashboard){
+  if(!modalOpen)targetControl=route.dashboard==='claim'?visible('#mapClaims')||visible('#expandTool')||visible(touchGame()?'#mobileNav [data-mobile-tab="map"]':'#mobileNav [data-mobile-tab="tools"]'):visible('#managementDock [onclick="'+(route.dashboard==='rank'?'openKingdom()':'openTrader()')+'"]')||visible('#mobileNav [data-mobile-tab="kingdom"]');
+  else if(route.dashboard==='rank')targetControl=visible('#dialog button[onclick="proclaimRank()"]');
+ }else if(action==='guideAssistantAppointment'||action==='guideAssistantPolicies'||action==='guideProclaimVillage'){
+  const appoint=action==='guideAssistantAppointment',proclaim=action==='guideProclaimVillage';
+  if(proclaim?kingdomState().rank>=1:appoint?assistantQuestDone():assistantBackupDone()){stopQuestMenuCoach();return false}
+  if(modalOpen&&dialog.querySelector('.governance-window')&&!proclaim){
+   if(appoint){targetControl=dialog.querySelector('.gov-election button[onclick="electMayor()"]');tip='Choose an adult villager, then select Appoint.'}
+   else if(mayorTab!=='policies'){targetControl=dialog.querySelector('.gov-tabs button[onclick="setMayorTab(\'policies\')"]');tip='Select Policies to see the options you can turn on or off.'}
+   else{targetControl=dialog.querySelector('[role="switch"][aria-label="Manage backup professions"]');tip='Switch Manage backup professions on. You can turn it off again later.'}
+  }else if(!modalOpen){
+   targetControl=(proclaim?visible('#selection button[onclick="proclaimRank()"]'):appoint?visible('#selection button[onclick="openMayorAppointment()"]'):visible('#selection button[onclick="openGovernance()"]'))||
+    visible('#tiles .build-shortcut[onclick="selectTownCore()"]')||
+    [...$('tabs').querySelectorAll('button')].find(b=>b.textContent.trim()==='Village'&&tutorialVisible(b))||
+    visible('#mobileNav [data-mobile-tab="build"]')||visible('#foldBuild')
+  }
+ }else if(action==='guideScout'){
   const region=regionalWorld(),scouting=activeRegionalScouts().some(e=>!e.recalled);
   if(region.explored?.length||region.factions.some(f=>f.discovered)){stopQuestMenuCoach();return false}
   if(modalOpen&&regionalScoutOpen()){
@@ -5913,17 +6748,17 @@ function renderQuestMenuCoach(){
  return true
 }
 document.addEventListener('keydown',e=>{
- if(e.key==='Escape'&&!$('modal').classList.contains('show'))stopQuestMenuCoach()
+ if(e.key==='Escape'&&!$('modal').classList.contains('show')){earlyQuestControls=null;stopQuestMenuCoach()}
 },true);
 function tutorialGuide(){
- let el=$('tutorialHint');if(!el)return;el.style.removeProperty('display');if(renderQuestMenuCoach()){el.hidden=true;return}let p=S.progression;if(!p||!onboardingActive()){
+ let el=$('tutorialHint');if(!el)return;el.style.removeProperty('display');if(renderQuestMenuCoach()){el.hidden=true;return}let p=S.progression;const lesson=earlyQuestControls?.state===S&&R()==='Overworld'&&!p?.goals?.[earlyQuestControls.id]?earlyQuestControls:null;if(!lesson)earlyQuestControls=null;if(!p||!onboardingActive()&&!lesson){
   el.hidden=true;$('dialog').querySelector('.guide-modal-tip')?.remove();tutorialClear();
   const n=explicitStarterMarker?.state===S?starterObstacle():null;
   if(n&&n.id===explicitStarterMarker.id&&selected?.id!==n.id){$('tutorialWorldMarker')?.classList.add('starter-obstacle');tutorialPoint(n,STARTER_OBSTACLES[n.type][0],n.type==='wood'?1.45:.63)}
   else explicitStarterMarker=null;
   return
  }
- let q=activeQuest(),plan=onboardingPlan(q),targetEl=null,tip='',world=null,worldLabel='',height=1;let sel=$('selection'),right=$('right').classList.contains('show'),left=$('left').classList.contains('show'),build=$('buildDock'),nav=s=>document.querySelector('#mobileNav [data-mobile-tab="'+s+'"]'),find=s=>Array.from(document.querySelectorAll(s)).find(tutorialVisible);
+ let q=lesson?storyQuests().find(v=>v.id===lesson.id):activeQuest(),plan=onboardingPlan(q,!!lesson),targetEl=null,tip='',world=null,worldLabel='',height=1;let sel=$('selection'),right=$('right').classList.contains('show'),left=$('left').classList.contains('show'),build=$('buildDock'),nav=s=>document.querySelector('#mobileNav [data-mobile-tab="'+s+'"]'),find=s=>Array.from(document.querySelectorAll(s)).find(tutorialVisible);
  tutorialWorldPoint=null;
  $('tutorialWorldMarker')?.classList.toggle('starter-obstacle',plan?.kind==='clearObstacle');
  if($('modal').classList.contains('show')){el.hidden=true;tutorialModalGuide(q);return}
@@ -5933,8 +6768,8 @@ function tutorialGuide(){
  tip=plan.tip;
  if(plan.kind==='role'&&plan.worker){
   world=plan.worker;worldLabel='Choose '+plan.role;height=2;
-  if(right&&selected?.kind==='worker'&&selected.id===plan.worker.id){targetEl=sel.querySelector('[data-recommended-role="'+plan.role+'"]')||sel.querySelector('[data-profession="'+plan.role+'"]')||sel.querySelector('#inspectorJob');tip='Tap Assign '+plan.role+' in the villager panel.'}
-  else if(left){targetEl=find('#people [onclick="inspectWorker('+plan.worker.id+')"]')}
+  if(right&&selected?.kind==='worker'&&selected.id===plan.worker.id){targetEl=sel.querySelector('[data-recommended-role="'+plan.role+'"]')||sel.querySelector('[data-profession="'+plan.role+'"]')||sel.querySelector('.worker-overview-jobs button')||sel.querySelector('#inspectorJob');tip='Select the villager’s role control, then choose '+plan.role+'.'}
+  else if(left){targetEl=find('#people [data-person="'+plan.worker.id+'"] .people-profession')||find('#people [data-person="'+plan.worker.id+'"] .worker-name')}
   else targetEl=nav('people');
  }
  else if(plan.kind==='waitWorker'){world=plan.worker;worldLabel=plan.worker.name+' · '+plan.worker.role;height=2;if(speed===0)tip='Press Play to resume the simulation. '+tip}
@@ -5948,14 +6783,13 @@ function tutorialGuide(){
   else if(build.classList.contains('mobile-open')){let tile=build.querySelector('[onclick="choose(\''+plan.type+'\')"]');targetEl=tutorialVisible(tile)?tile:Array.from($('tabs').querySelectorAll('button')).find(b=>b.textContent.trim()===specs[plan.type].cat);tip=tile&&tutorialVisible(tile)?'Select the highlighted blueprint.':'Open '+specs[plan.type].cat+' and select '+specs[plan.type].name+'.'}
   else targetEl=nav('build');
  }
- else if(plan.kind==='expand'){if(expandMode){if(right&&selected?.kind==='territory'){targetEl=sel.querySelector('[onclick^="claimTerritory("]');tip=targetEl&&!targetEl.disabled?'Press Claim territory to purchase this plot.':'Select an affordable gold-outlined neighbouring plot.'}else{targetEl=$('expandLegend');tip='Tap a gold-outlined neighbouring plot to inspect it.'}}else targetEl=nav('map')}
- else if(plan.kind==='trade'||plan.kind==='waitGold'){if(traderVisible()){world=S.trader;worldLabel='Travelling trader';height=2}targetEl=find('#questGuide .quest-go,#questGuide .quest-summary')}
+ else if(plan.kind==='expand'){if(expandMode){if(right&&selected?.kind==='territory'){targetEl=sel.querySelector('[onclick^="claimTerritory("]');tip=targetEl&&!targetEl.disabled?'Press Claim territory to purchase this plot.':'Select an affordable gold-outlined neighbouring plot.'}else{targetEl=$('expandLegend');tip='Tap a gold-outlined neighbouring plot to inspect it.'}}else targetEl=find('#mapClaims')||find('#expandTool')||nav(touchGame()?'map':'tools')}
+ else if(plan.kind==='trade'||plan.kind==='waitGold'){if(traderVisible()){world=S.trader;worldLabel='Travelling trader';height=2}targetEl=find('#managementDock [onclick="openTrader()"]')||nav('kingdom')}
  else if(plan.kind==='people')targetEl=nav('people');
  else if(plan.kind==='storage'){targetEl=find('.storage-hud')||find('#moreResources');}
 
  if(world&&(!tutorialMobile()||plan.kind==='clearObstacle')&&!tutorialVisible(targetEl))tutorialPoint(world,worldLabel,height,world===plan.worker||world===S.trader);
- if(tutorialMobile()&&!right&&!left&&!build.classList.contains('mobile-open')&&!mode&&!expandMode){let action=find('#questGuide .quest-go,#questGuide .quest-summary');if(tutorialVisible(action))targetEl=action;}
- if(!tutorialVisible(targetEl)&&!['waitWorker','construction','arrival'].includes(plan.kind))targetEl=find('#questGuide .quest-go,#questGuide .quest-summary');
+ if(!tutorialVisible(targetEl))targetEl=null;
  tutorialMark(targetEl||null);
  // The tracker owns the tip wherever it is visible, including its compact form.
  // Avoid a second floating copy and keep the real highlighted control unobstructed.
@@ -5973,10 +6807,10 @@ function tutorialGuide(){
   const msg=el.querySelector('span');if(msg.textContent!==tip)msg.textContent=tip;
   let action=$('tutorialFallbackAction');
   if(!action){action=document.createElement('button');action.type='button';action.id='tutorialFallbackAction';action.onclick=()=>window.questQuickAction();el.querySelector('.guide-hint-row').after(action)}
-  if(action.textContent!==plan.label)action.textContent=plan.label;
+  if(action.textContent!=='Show me where')action.textContent='Show me where';
  }else el.style.removeProperty('display');
 }
-window.dismissTutorial=()=>{S.progression.tutorialDismissed=true;$('tutorialHint').hidden=true;$('tutorialHint').style.removeProperty('display');$('dialog').querySelector('.guide-modal-tip')?.remove();tutorialClear();saveGame(true);renderQuestGuide()};
+window.dismissTutorial=()=>{earlyQuestControls=null;S.progression.tutorialDismissed=true;$('tutorialHint').hidden=true;$('tutorialHint').style.removeProperty('display');$('dialog').querySelector('.guide-modal-tip')?.remove();tutorialClear();saveGame(true);renderQuestGuide()};
 window.restartTutorial=()=>{if(chapterIndex()>0){toast('Chapter I is complete. Use the quest journal for optional instructions.');return}S.progression.tutorialDismissed=false;S.progression.guideSeen={};questCollapsed=false;saveGame(true);renderQuestGuide();tutorialGuide()};
 
 let questRefreshAt=0,questCollapsed=false;try{let stored=localStorage.getItem(KEY+'-quest-compact');questCollapsed=stored===null?touchGame():stored==='1'}catch(_){}
@@ -5992,6 +6826,7 @@ function optionalQuestOffers(forNotice=true){const project=id=>VILLAGE_PRACTICE.
 {id:'fishing',title:'From river to table',ready:!!S.progression.goals?.farm&&ready('fishing'),open:()=>window.openVillagePractice('fishing')},
 {id:'family',title:START_FAMILY_TITLE,ready:startFamilyReady()&&!startFamilyDone(),open:()=>window.openStartFamilyQuest()},
 {id:'pen',title:'Raise farm animals',ready:chapterIndex()>=1&&ready('pen'),open:()=>window.openVillagePractice('pen')},
+{id:'boat',title:'Launch your first boat',ready:ready('boat'),open:()=>window.openVillagePractice('boat')},
 {id:'transport',title:'Equip your workers',ready:chapterIndex()>=2&&ready('transport'),open:()=>window.openVillagePractice('transport')},
 {id:'mineExpansion',title:MINER_EXPANSION.title,ready:chapterIndex()>=2&&ready('mineExpansion'),open:()=>window.openVillagePractice('mineExpansion')},
 {id:'mining',title:'Deep Mining',ready:chapterIndex()>=1&&!j.deepMineReward&&buildings().some(b=>b.type==='mine'&&complete(b)),open:()=>window.openDeepMining()},
@@ -6032,17 +6867,15 @@ window.toggleQuestTracker=()=>{
 };
 window.toggleQuestWidget=()=>{if(questShortViewport.matches)questShortExpanded=!questShortExpanded;else{questCollapsed=!questCollapsed;try{localStorage.setItem(KEY+'-quest-compact',questCollapsed?'1':'0')}catch(_){}}renderQuestGuide();tutorialGuide()};
 function touchQuestActionLabel(plan,q){
- if(plan?.kind==='role')return 'Choose job';
- if(plan?.kind==='build')return 'Blueprint';
- if(plan?.kind==='expand')return 'Claim land';
+ if(q?.original)return plan?.kind==='clearObstacle'?'Locate':'Show me';
  if(plan?.kind==='waitWorker'||plan?.kind==='construction')return 'Show me';
- return plan?.label||q?.label||'Kingdom';
+ return (q?.original?'Show me where':plan?.label||q?.label||'Kingdom');
 }
 function renderQuestGuide(){let el=$('questGuide');if(!el)return;el.hidden=questTrackerHidden;syncQuestTrackerButton();let q=activeQuest(),c=chapterIndex(),all=storyQuests(),current=all.filter(v=>v.chapter===c),done=current.filter(v=>v.done).length;
  const questActionClass=q?.action==='proclaimVillage'?'rank-ready-action':'gold',campaign=completedBlockshireCampaign();
  const short=questShortViewport.matches,collapsed=short?!questShortExpanded:questCollapsed;
  const optionalShortcut=!collapsed&&!questTrackerHidden&&availableOptionalQuests().length>0;
- el.classList.toggle('quest-short',short);el.classList.toggle('quest-collapsed',collapsed);let gather=q?.id==='resources'?firstGatherer():null,plan=onboardingPlan(q),html=collapsed&&short?'<div class="quest-short-summary"><button type="button" class="quest-summary" onclick="toggleQuestWidget()" aria-expanded="false" aria-label="Expand current quest" title="'+escapeText(q?.title||(campaign?'Campaign complete':'Kingdom established'))+'"><span class="quest-short-copy"><small>Chapter '+(c+1)+' · '+done+'/'+current.length+'</small><b>'+escapeText(q?.title||(campaign?'Campaign complete':'Kingdom established'))+'</b></span><span class="quest-expand" aria-hidden="true">＋</span></button><button type="button" class="' +questActionClass+ ' quest-go" onclick="questQuickAction()" title="'+escapeText(plan?.label||q?.label||'Kingdom')+'" aria-label="'+escapeText(plan?.label||q?.label||'Kingdom')+'"><span>'+escapeText(touchQuestActionLabel(plan,q))+'</span></button><button type="button" class="quest-journal" onclick="openObjectives()" aria-label="Open quest journal">Journal</button></div>':collapsed&&touchGame()?'<div class="touch-quest-summary"><button class="quest-summary" onclick="toggleQuestWidget()" aria-expanded="false" aria-label="Expand current quest" title="'+escapeText(q?.title||(campaign?'Campaign complete':'Kingdom established'))+'"><span><small>Chapter '+(c+1)+' · '+done+'/'+current.length+'</small><b>'+escapeText(q?.title||(campaign?'Campaign complete':'Kingdom established'))+'</b></span><span class="quest-expand" aria-hidden="true">＋</span></button><button class="' +questActionClass+ ' quest-go" onclick="questQuickAction()" aria-label="'+escapeText(plan?.label||q?.label||'Kingdom')+'">'+escapeText(touchQuestActionLabel(plan,q))+'</button></div>':collapsed?'<button class="quest-summary" onclick="toggleQuestWidget()" aria-expanded="false" aria-label="Expand current quest"><span class="quest-summary-icon">◆</span><span><small>Chapter '+(c+1)+' · '+done+'/'+current.length+'</small><b>'+escapeText(q?.title||(campaign?'Campaign complete':'Kingdom established'))+'</b></span><span class="quest-expand">＋</span></button>':'<div class="quest-topline'+(optionalShortcut?' quest-topline-optional':'')+'"><small>Chapter '+(c+1)+' <span>· '+done+'/'+current.length+'</span></small><button class="quest-journal" onclick="openObjectives()" aria-label="Open quest journal">Journal ›</button>'+ (optionalShortcut?'<button type="button" class="quest-journal quest-optional-link" onclick="openAvailableOptionalQuests()">Optional quests</button>':'')+'<button class="quest-minimize" onclick="toggleQuestWidget()" aria-label="Minimize current quest" aria-expanded="true">−</button></div><div class="quest-copy"><b>'+escapeText(q?.title||(campaign?'Campaign complete':'Your empire is established'))+'</b><span>'+escapeText(q?.detail||(campaign?'Keep building in free play':'Continue developing your kingdom'))+'</span><div class="quest-meter"><i style="width:'+(current.length?done/current.length*100:100)+'%"></i></div></div>'+onboardingCard(plan)+'<div class="quest-buttons"><button class="' +questActionClass+ ' quest-go" onclick="questQuickAction()">'+escapeText(plan?.label||(gather?'Focus '+gather.name:q?.label||'Kingdom'))+' <span aria-hidden="true">›</span></button><button class="quest-all" onclick="questGuideAction()" aria-label="Quest instructions">?</button></div>'+(gather?'<div class="quest-help-actions"><button onclick="openQuestHelp()">Why is this stalled?</button><button onclick="openDebugLogs(\'worker\')">Logs</button></div>':'');
+ el.classList.toggle('quest-short',short);el.classList.toggle('quest-collapsed',collapsed);let gather=q?.id==='resources'?firstGatherer():null,plan=onboardingPlan(q),html=collapsed&&short?'<div class="quest-short-summary"><button type="button" class="quest-summary" onclick="toggleQuestWidget()" aria-expanded="false" aria-label="Expand current quest" title="'+escapeText(q?.title||(campaign?'Campaign complete':'Kingdom established'))+'"><span class="quest-short-copy"><small>Chapter '+(c+1)+' · '+done+'/'+current.length+'</small><b>'+escapeText(q?.title||(campaign?'Campaign complete':'Kingdom established'))+'</b></span><span class="quest-expand" aria-hidden="true">＋</span></button><button type="button" class="' +questActionClass+ ' quest-go" onclick="questQuickAction()" title="'+escapeText((q?.original?'Show me where':plan?.label||q?.label||'Kingdom'))+'" aria-label="'+escapeText((q?.original?'Show me where':plan?.label||q?.label||'Kingdom'))+'"><span>'+escapeText(touchQuestActionLabel(plan,q))+'</span></button><button type="button" class="quest-journal" onclick="openObjectives()" aria-label="Open quest journal">Journal</button></div>':collapsed&&touchGame()?'<div class="touch-quest-summary"><button class="quest-summary" onclick="toggleQuestWidget()" aria-expanded="false" aria-label="Expand current quest" title="'+escapeText(q?.title||(campaign?'Campaign complete':'Kingdom established'))+'"><span><small>Chapter '+(c+1)+' · '+done+'/'+current.length+'</small><b>'+escapeText(q?.title||(campaign?'Campaign complete':'Kingdom established'))+'</b></span><span class="quest-expand" aria-hidden="true">＋</span></button><button class="' +questActionClass+ ' quest-go" onclick="questQuickAction()" aria-label="'+escapeText((q?.original?'Show me where':plan?.label||q?.label||'Kingdom'))+'">'+escapeText(touchQuestActionLabel(plan,q))+'</button></div>':collapsed?'<button class="quest-summary" onclick="toggleQuestWidget()" aria-expanded="false" aria-label="Expand current quest"><span class="quest-summary-icon">◆</span><span><small>Chapter '+(c+1)+' · '+done+'/'+current.length+'</small><b>'+escapeText(q?.title||(campaign?'Campaign complete':'Kingdom established'))+'</b></span><span class="quest-expand">＋</span></button>':'<div class="quest-topline'+(optionalShortcut?' quest-topline-optional':'')+'"><small>Chapter '+(c+1)+' <span>· '+done+'/'+current.length+'</span></small><button class="quest-journal" onclick="openObjectives()" aria-label="Open quest journal">Journal ›</button>'+ (optionalShortcut?'<button type="button" class="quest-journal quest-optional-link" onclick="openAvailableOptionalQuests()">Optional quests</button>':'')+'<button class="quest-minimize" onclick="toggleQuestWidget()" aria-label="Minimize current quest" aria-expanded="true">−</button></div><div class="quest-copy"><b>'+escapeText(q?.title||(campaign?'Campaign complete':'Your empire is established'))+'</b><span>'+escapeText(q?.detail||(campaign?'Keep building in free play':'Continue developing your kingdom'))+'</span><div class="quest-meter"><i style="width:'+(current.length?done/current.length*100:100)+'%"></i></div></div>'+onboardingCard(plan)+'<div class="quest-buttons"><button class="' +questActionClass+ ' quest-go" onclick="questQuickAction()">'+escapeText(q?.original?'Show me where':plan?.label||(gather?'Focus '+gather.name:q?.label||'Kingdom'))+' <span aria-hidden="true">›</span></button><button class="quest-all" onclick="questGuideAction()" aria-label="Quest instructions">?</button></div>'+(gather?'<div class="quest-help-actions"><button onclick="openQuestHelp()">Why is this stalled?</button><button onclick="openDebugLogs(\'worker\')">Logs</button></div>':'');
  if(plan&&(!short||!collapsed)){
   const skip='<button type="button" aria-label="Turn off guided tips" onclick="dismissTutorial()">Skip tips</button>';
   if(collapsed)html+='<div id="questInlineHint" class="onboard-next"><p>'+escapeText(plan.tip)+'</p>'+skip+'</div>';
@@ -6055,13 +6888,13 @@ function renderQuestGuide(){let el=$('questGuide');if(!el)return;el.hidden=quest
  let expand=$('expandTool');if(expand)expand.hidden=c===0&&!S.progression.goals.farm;
  let coverage=$('coverage');if(coverage)coverage.hidden=!!techLocked('barracks');
 }
-function renderGoals(){queueRiverSurvey();questRefreshAt=performance.now();syncStorageQuest();syncAssistantQuest();redstoneStory();renderQuestGuide();tutorialGuide();let c=chapterIndex(),all=storyQuests(),current=activeQuest(),limits=progressLimits(),rows=all.filter(q=>q.chapter<=c&&!q.done),past=all.filter(q=>q.done),row=q=>'<button class="goal-link '+(q.done?'goal-done':q.id===current?.id?'quest-current':'')+'" onclick="openStoryQuest(\''+q.id+'\')"><span class="goal-status">'+(q.done?'✓':'○')+'</span><span>'+escapeText(q.title)+'</span><span class="goal-arrow">›</span></button>';
+function renderGoals(){queueRiverSurvey();questRefreshAt=performance.now();syncStorageQuest();syncAssistantQuest();syncAssistantBackupQuest();redstoneStory();renderQuestGuide();tutorialGuide();let c=chapterIndex(),all=storyQuests(),current=activeQuest(),limits=progressLimits(),rows=all.filter(q=>q.chapter<=c&&!q.done),past=all.filter(q=>q.done),row=q=>'<button class="goal-link '+(q.done?'goal-done':q.id===current?.id?'quest-current':'')+'" onclick="openStoryQuest(\''+q.id+'\')"><span class="goal-status">'+(q.done?'✓':'○')+'</span><span>'+escapeText(q.title)+'</span><span class="goal-arrow">›</span></button>';
  let html=rows.map(row).join('')+(past.length?'<details class="quest-history"><summary>Completed quests · '+past.length+'</summary>'+past.map(row).join('')+'</details>':'')+'<p class="muted">Population limit '+limits.population+' · Territory limit '+limits.plots+'</p>';
  let el=$('goals');el.parentElement.querySelector('h3').textContent='CHAPTER '+limits.name.toUpperCase();if(renderGoals.last!==html){el.innerHTML=html;renderGoals.last=html}
 }
 function openGoal(id){let g=chapterGoals.find(g=>g.id===id);if(!g)return;let step=activeQuest()?.id===id?onboardingPlan(activeQuest()):null;let done=!!S.progression.goals[g.id]||g.done(),cost=done?{}:g.cost?.()||{},requirements=done?[]:g.requirements?.()||[];
  let rows=Object.entries(cost).map(([k,n])=>'<div class="goal-req '+((S.r[k]||0)>=n?'good':'')+'"><span>'+ (icons[k]||'')+' '+k+'</span><b>'+Math.floor(S.r[k]||0)+' / '+n+'</b></div>').join('')+requirements.map(r=>'<div class="goal-req '+(r.ok?'good':'')+'">'+(r.ok?'✓ ':'○ ')+r.text+'</div>').join('');
- modal('<div class="eyebrow">Chapter I · A new home</div><h1>'+g.title+'</h1><div class="goal-progress '+(done?'good':'')+'">'+(done?'✓ Completed':'In progress')+' · '+(done?'Recorded in journal':g.progress())+'</div><p>'+g.intro+'</p>'+(rows?'<h3>Requirements</h3><div class="goal-requirements">'+rows+'</div>':'')+(!done&&step?onboardingCard(step)+'<button class="gold" onclick="questQuickAction()">'+escapeText(step.label)+'</button>':'')+'<h3>How to complete it</h3><ol class="goal-steps">'+g.steps.map(x=>'<li>'+x+'</li>').join('')+'</ol><p class="goal-tip"><b>Tip:</b> '+g.tip+'</p><div class="goal-actions">'+(done?[]:g.actions).map(([label,action],i)=>'<button '+(i===0?'class="gold" ':'')+'onclick="goalAction(\''+action+'\')">'+label+'</button>').join('')+'<button onclick="closeModal()">Close guide</button></div>')}
+ modal('<div class="eyebrow">Chapter I · A new home</div><h1>'+g.title+'</h1><div class="goal-progress '+(done?'good':'')+'">'+(done?'✓ Completed':'In progress')+' · '+(done?'Recorded in journal':g.progress())+'</div><p>'+g.intro+'</p>'+(rows?'<h3>Requirements</h3><div class="goal-requirements">'+rows+'</div>':'')+(!done&&step?onboardingCard(step)+'<button class="gold" onclick="showEarlyQuestControls(\''+g.id+'\')">Show me where</button>':'')+'<h3>How to complete it</h3><ol class="goal-steps">'+g.steps.map(x=>'<li>'+x+'</li>').join('')+'</ol><p class="goal-tip"><b>Tip:</b> '+g.tip+'</p><div class="goal-actions">'+(!done&&!step?'<button class="gold" onclick="showEarlyQuestControls(\''+g.id+'\')">Show me where</button>':'')+'<button onclick="closeModal()">Close guide</button></div>')}
 window.openGoal=openGoal;
 window.goalAction=action=>{closeModal();if(['people','expand','defence'].includes(action)||Object.hasOwn(specs,action))returnToTownForQuest();if(expandMode)toggleExpansion(false);resetTools();if(action==='people'||action==='recruit'){$('left').classList.remove('folded');if(window.gameHUD)window.gameHUD.open('people');else{$('right').classList.remove('show');$('left').classList.add('show')}workforceFilter='All';renderUI();if(action==='people'){let w=workers().find(w=>!isChild(w)&&w.role==='Idle')||workers().find(w=>!isChild(w));if(w)window.inspectWorker(w.id)}else window.openFamilies();return}if(action==='expand'){toggleExpansion(true);return}if(action==='trade'){tradeUI();return}if(action==='defence'){window.changeTab('Defence');if(window.gameHUD)window.gameHUD.open('build');else $('buildDock').classList.add('mobile-open');return}if(specs[action]){window.changeTab(specs[action].cat);if(can(specs[action].cost)&&!techLocked(action)&&!buildLimit(action))window.choose(action);else{if(window.gameHUD)window.gameHUD.open('build');else $('buildDock').classList.add('mobile-open');toast('Review blueprint requirements: '+costText(specs[action].cost))}renderUI()}};
 function escapeText(s){return String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]))}
@@ -6117,7 +6950,7 @@ function renderPeople(){
   const p=document.createElement('p');p.className='people-empty muted line';p.textContent=rosterNameQuery?'No villagers match that name'+(workforceFilter==='All'?'.':' in this role.'):workforceFilter==='Idle'?'All adults here have a role.':'No villagers match this filter.';container.append(p)
  }
 }
-function renderUI(){const rates=$('farmEconomyRates');if(rates)rates.innerHTML=farmSettlementRates();flushStorageOverflow();syncJobs();renderNetherFireNotice();updateVillageAlerts();renderArrivalNotice();renderBuildRosterNotice();let store=$('hudStorage');if(store){let pressure=storagePressure();store.textContent=Math.floor(storageUsed()).toLocaleString()+' stored';store.parentElement.classList.toggle('storage-warning',pressure>=.9);store.parentElement.title='Wood '+storageQuantity('wood')+' · Stone '+storageQuantity('stone')+' · Food '+storageQuantity('food')}const base=storageCapacity();let resources=['wood','stone','food','ore','gold','emerald',...Object.keys(ADV_RES).filter(k=>(S.r[k]||0)>0),...(S.r.redstone>0||!techLocked('redwire')?['redstone']:[]),...(S.unlocks.length>1?['quartz','gems']:[])];updateMarkup($('resources'),resources.map(k=>`<div class="item resource-${k}${storedResource(k)&&(S.r[k]||0)>=storageMaterialCap(k,base)?' resource-at-cap':''}" title="${storedResource(k)?storageName(k)+' '+storageQuantity(k):storageName(k)}"><span class="resource-icon" aria-hidden="true">${icons[k]}</span><div><small>${k[0].toUpperCase()+k.slice(1)}</small><b>${Math.floor(S.r[k]||0).toLocaleString()}${storedResource(k)?`<span class="resource-cap">/<span>${storageMaterialCap(k,base).toLocaleString()}</span></span>`:''}</b></div></div>`).join(''));$('tier').textContent=playerTitle()+' · '+tier();let govButton=$('governanceMenu');if(govButton){govButton.querySelector('.gov-label').textContent=deputyTitle();govButton.hidden=!globalCivic()||!mayorTestMode()&&kingdomState().rank<1}$('kingdomRank').textContent='Rank: '+tier()+' · '+(kingdomState().rank===5?'Maximum rank':'Next: '+RANKS[kingdomState().rank+1].name);renderClock();$('pop').textContent=S.workers.length+' / '+populationCap()+' · '+vacantHouses().length+' vacant';let counts=roleCounts();counts.Idle=workers().filter(unassignedAdult).length;updateMarkup($('workforce'),['All','Children',...roles.filter(r=>counts[r]>0||r==='Idle'||JOB_RULES[r]&&jobCapacity(r)>0||workforceFilter===r)].map(r=>`<button class="role-chip ${workforceFilter===r?'active':''}" aria-pressed="${workforceFilter===r}" onclick="filterWorkforce('${r}')">${r==='Idle'?'Unassigned':professionLabel(r)} <b>${r==='All'?workers().length:r==='Children'?workers().filter(isChild).length:JOB_RULES[r]?jobStaff(r).length+'/'+jobCapacity(r):counts[r]}</b></button>`).join(''));renderPeople();$('recruit').disabled=false;$('recruit').textContent='Households & arrivals';$('arrivalStatus').textContent=immigrationStatus();renderTabs();$('realmInfo').textContent=`${S.owned[R()].length} territories · ${S.r.gear} armour · ${S.r.arrows} arrows`;let active=S.events.filter(e=>e.realm===R());$('event').innerHTML=active.length?`<b class="bad">${active[0].kind==='dragon'?'Dragon attack':active[0].mobType?'Hostile creatures nearby':'Raid in progress'}</b><div class="meter"><i style="background:#de805c;width:${active.reduce((a,b)=>a+b.hp,0)/active.reduce((a,b)=>a+b.maxhp,0)*100}%"></i></div><small>${active.length} hostile creature${active.length===1?'':'s'}</small>`:`<span class="good">● Peaceful</span><div class="muted">${R()!=='Overworld'?'Overworld threats paused':progressLock('barracks')?'Protected · unlock barracks to begin encounters':S.hostileSchedule?.nextMob>calendarNow()?'Next hostile encounter in about '+Math.max(1,Math.ceil(S.hostileSchedule.nextMob-calendarNow()))+' game day(s)':'No hostile activity detected'}</div>`;$('trade').innerHTML=`<span class="${traderHere()?'good':'muted'}">${traderHere()?'● ':''}${traderLabel()}</span>${traderVisible()?`<br><button class="tiny" onclick="focusTrader()">Locate trader</button>`:''}`;$('log').innerHTML=S.log.slice(0,6).map(s=>`<div>${s}</div>`).join('');$('landcount').textContent=S.owned[R()].length+' / '+progressLimits().plots;renderSelection();renderTiles();renderGoals();drawMap();uiDirty=false;window.gameHUD?.sync();renderCouncilNotice();refreshWorkerDiagnostics();refreshTradeOffers();onboardingComplete()}
+function renderUI(){const rates=$('farmEconomyRates');if(rates)rates.innerHTML=farmSettlementRates();flushStorageOverflow();syncJobs();renderNetherFireNotice();updateVillageAlerts();renderArrivalNotice();renderBuildRosterNotice();renderStorageCapacityNotice();renderGolemArrivalNotice();let store=$('hudStorage');if(store){let pressure=storagePressure();store.textContent=Math.floor(storageUsed()).toLocaleString()+' stored';store.parentElement.classList.toggle('storage-warning',pressure>=.9);store.parentElement.title='Wood '+storageQuantity('wood')+' · Stone '+storageQuantity('stone')+' · Food '+storageQuantity('food')}const base=storageCapacity();let resources=['wood','stone','food','ore','gold','emerald',...Object.keys(ADV_RES).filter(k=>(S.r[k]||0)>0),...(S.r.redstone>0||!techLocked('redwire')?['redstone']:[]),...(S.unlocks.length>1?['quartz','gems']:[])];updateMarkup($('resources'),resources.map(k=>`<div class="item resource-${k}${storedResource(k)&&(S.r[k]||0)>=storageMaterialCap(k,base)?' resource-at-cap':''}" title="${storedResource(k)?storageName(k)+' '+storageQuantity(k):storageName(k)}"><span class="resource-icon" aria-hidden="true">${icons[k]}</span><div><small>${k[0].toUpperCase()+k.slice(1)}</small><b>${Math.floor(S.r[k]||0).toLocaleString()}${storedResource(k)?`<span class="resource-cap">/<span>${storageMaterialCap(k,base).toLocaleString()}</span></span>`:''}</b></div></div>`).join(''));$('tier').textContent=playerTitle()+' · '+tier();let govButton=$('governanceMenu');if(govButton){govButton.querySelector('.gov-label').textContent=deputyTitle();govButton.hidden=!globalCivic()||!mayorTestMode()&&kingdomState().rank<1}$('kingdomRank').textContent='Rank: '+tier()+' · '+(kingdomState().rank===5?'Maximum rank':'Next: '+RANKS[kingdomState().rank+1].name);renderClock();$('pop').textContent=S.workers.length+' / '+populationCap()+' · '+vacantHouses().length+' vacant';let counts=roleCounts();counts.Idle=workers().filter(unassignedAdult).length;updateMarkup($('workforce'),['All','Children',...roles.filter(r=>counts[r]>0||r==='Idle'||JOB_RULES[r]&&jobCapacity(r)>0||workforceFilter===r)].map(r=>`<button class="role-chip ${workforceFilter===r?'active':''}" aria-pressed="${workforceFilter===r}" onclick="filterWorkforce('${r}')">${r==='Idle'?'Unassigned':professionLabel(r)} <b>${r==='All'?workers().length:r==='Children'?workers().filter(isChild).length:JOB_RULES[r]?jobStaff(r).length+'/'+jobCapacity(r):counts[r]}</b></button>`).join(''));renderPeople();$('recruit').disabled=false;$('recruit').textContent='Households & arrivals';$('arrivalStatus').textContent=immigrationStatus();renderTabs();$('realmInfo').textContent=`${S.owned[R()].length} territories · ${S.r.gear} armour · ${S.r.arrows} arrows`;let active=S.events.filter(e=>e.realm===R());$('event').innerHTML=active.length?`<b class="bad">${active[0].kind==='dragon'?'Dragon attack':active[0].mobType?'Hostile creatures nearby':'Raid in progress'}</b><div class="meter"><i style="background:#de805c;width:${active.reduce((a,b)=>a+b.hp,0)/active.reduce((a,b)=>a+b.maxhp,0)*100}%"></i></div><small>${active.length} hostile creature${active.length===1?'':'s'}</small>`:`<span class="good">● Peaceful</span><div class="muted">${R()!=='Overworld'?'Overworld threats paused':progressLock('barracks')?'Protected · unlock barracks to begin encounters':S.hostileSchedule?.nextMob>calendarNow()?'Next hostile encounter in about '+Math.max(1,Math.ceil(S.hostileSchedule.nextMob-calendarNow()))+' game day(s)':'No hostile activity detected'}</div>`;$('trade').innerHTML=`<span class="${traderHere()?'good':'muted'}">${traderHere()?'● ':''}${traderLabel()}</span>${traderVisible()?`<br><button class="tiny" onclick="focusTrader()">Locate trader</button>`:''}`;$('log').innerHTML=S.log.slice(0,6).map(s=>`<div>${s}</div>`).join('');$('landcount').textContent=S.owned[R()].length+' / '+progressLimits().plots;renderSelection();renderTiles();renderGoals();drawMap();uiDirty=false;window.gameHUD?.sync();renderCouncilNotice();refreshWorkerDiagnostics();refreshTradeOffers();onboardingComplete()}
 // Only the tutorial's first-job shortcut hands the player straight back to the quest.
 function guidingFirstJob(id){return touchGame()&&workerSheet==='profession'&&selected?.kind==='worker'&&selected.id===id&&selected.guideFirstJob===true&&!S.progression.tutorialDismissed&&!S.progression.goals.profession}
 function assignPrimaryRole(w,role){
@@ -6153,14 +6986,15 @@ window.inspectWorker=(id,section='details',guideFirstJob=false)=>{
  if(guideFirstJob&&workerSheet==='profession')selected.guideFirstJob=true;
  revealInspector();renderUI();
 };
-window.openWorkerProfession=(id,guideFirstJob=false)=>{const w=workers().find(w=>w.id===id);if(w)Object.assign(jobPickerFor(w),{kind:'main',query:'',page:0});window.inspectWorker(id,'profession',guideFirstJob);if(!touchGame())(document.querySelector('#selection [data-job-control=search]')||$('inspectorJob')?.querySelector('button:not([disabled])'))?.focus()};
+window.dismissProfessionLesson=()=>{earlyQuestControls=null;window.gameHUD?.dismiss()};
+window.openWorkerProfession=(id,guideFirstJob=false)=>{const guided=earlyQuestControls?.state===S&&earlyQuestControls.id==='profession'&&!S.progression?.goals?.profession;const w=workers().find(w=>w.id===id);if(w)Object.assign(jobPickerFor(w),{kind:'main',query:'',page:0});window.inspectWorker(id,'profession',guideFirstJob||guided);if(!touchGame())(document.querySelector('#selection [data-job-control=search]')||$('inspectorJob')?.querySelector('button:not([disabled])'))?.focus()};
 window.peekWorker=id=>{
  if(!touchGame())return window.focusWorker(id);
  let w=workers().find(w=>w.id===id);if(!w)return;
  stopFollowing();resetTools();target=workerCameraPoint(w);distance=12;selected={kind:'worker',id};
  window.gameHUD?.hidePanels();renderUI();toast(w.name+' · '+workerStatus(w));
 };
-window.worldFollowWorker=id=>{window.followWorker(id);if(touchGame())window.gameHUD?.hidePanels()};let workerSheet='details',followedWorkerId=null;function workerCameraPoint(w){const seat=cartDriverSeat(w);if(seat)return [seat.x,seat.y+.50,seat.z];if(w.sleepState==='camp'){const q=campSleepBounds(w);return [q.x,q.y+.30,q.z]}let b=w.insideMayorHall?S.buildings.find(b=>b.id===w.insideMayorHall):w.insideMineId?S.buildings.find(b=>b.id===w.insideMineId):w.sleepState==='indoors'?bedroom(w):null;let p=b||w;return [p.x,Math.max(0,ground(p.x,p.z))+.7,p.z]}function stopFollowing(){if(followedWorkerId===null)return;followedWorkerId=null;uiDirty=true}window.stopFollowingWorker=()=>{stopFollowing();renderUI();renderSelection(true);toast('Camera follow stopped')};window.focusWorker=id=>{let w=workers().find(w=>w.id===id);if(w){stopFollowing();resetTools();workerSheet='details';revealInspector();target=workerCameraPoint(w);distance=12;selected={kind:'worker',id};renderUI()}};window.followWorker=id=>{let w=workers().find(w=>w.id===id);if(!w)return;if(followedWorkerId===id)return window.stopFollowingWorker();window.focusWorker(id);followedWorkerId=id;renderUI();renderSelection(true);toast('Following '+w.name+' · Esc or pan to stop')};function updateFollowCamera(dt){if(followedWorkerId===null)return;let w=workers().find(w=>w.id===followedWorkerId);if(!w||mode||expandMode||flattenMode){stopFollowing();return}let p=workerCameraPoint(w),f=1-Math.exp(-Math.max(0,dt)*9);target=target.map((v,i)=>v+(p[i]-v)*f)}
+window.worldFollowWorker=id=>{window.followWorker(id);if(touchGame())window.gameHUD?.hidePanels()};let workerSheet='details',followedWorkerId=null;function workerCameraPoint(w){const workstation=openIndoorWorkPose(w);if(workstation)return [workstation.x,workstation.y+.7,workstation.z];const seat=cartDriverSeat(w);if(seat)return [seat.x,seat.y+.50,seat.z];if(w.sleepState==='camp'){const q=campSleepBounds(w);return [q.x,q.y+.30,q.z]}let b=w.insideMayorHall?S.buildings.find(b=>b.id===w.insideMayorHall):w.insideMineId?S.buildings.find(b=>b.id===w.insideMineId):w.sleepState==='indoors'?bedroom(w):currentIndoorWork(w);let p=b||w;return [p.x,Math.max(0,ground(p.x,p.z))+.7,p.z]}function stopFollowing(){if(followedWorkerId===null)return;followedWorkerId=null;uiDirty=true}window.stopFollowingWorker=()=>{stopFollowing();renderUI();renderSelection(true);toast('Camera follow stopped')};window.focusWorker=id=>{let w=workers().find(w=>w.id===id);if(w){stopFollowing();resetTools();workerSheet='details';revealInspector();target=workerCameraPoint(w);distance=12;selected={kind:'worker',id};renderUI()}};window.followWorker=id=>{let w=workers().find(w=>w.id===id);if(!w)return;if(followedWorkerId===id)return window.stopFollowingWorker();window.focusWorker(id);followedWorkerId=id;renderUI();renderSelection(true);toast('Following '+w.name+' · Esc or pan to stop')};function updateFollowCamera(dt){if(followedWorkerId===null)return;let w=workers().find(w=>w.id===followedWorkerId);if(!w||mode||expandMode||flattenMode){stopFollowing();return}let p=workerCameraPoint(w),f=1-Math.exp(-Math.max(0,dt)*9);target=target.map((v,i)=>v+(p[i]-v)*f)}
 let lineStyle='follow',lineDraw=null,lineVersion=0,removePathMode=false;function pathAt(x,z){return S.roads.find(r=>onrealm(r)&&r.x===x&&r.z===z)||buildings().find(b=>['road','cobble','quartz','bridge','cobblebridge','quartzbridge'].includes(b.type)&&b.x===x&&b.z===z)}function removePathTiles(cells){let keys=new Set(cells.map(p=>p.x+','+p.z));let match=r=>onrealm(r)&&keys.has(r.x+','+r.z);S.roads=S.roads.filter(r=>!match(r));S.buildings=S.buildings.filter(b=>!(['road','cobble','quartz','bridge','cobblebridge','quartzbridge'].includes(b.type)&&match(b)));navRevision++;terrainDirty=objectsDirty=true;selected=null;saveGame(true);renderUI();toast(cells.length+' path tiles removed')}window.togglePathRemoval=()=>{let was=removePathMode;resetTools();stopFollowing();if(expandMode)toggleExpansion(false);removePathMode=!was;mode=removePathMode?'road':null;selected=null;renderUI();toast(removePathMode?'Click or drag paths to remove · Esc cancels':'Path removal cancelled')};window.removeSinglePath=(x,z)=>{if(!pathAt(x,z))return;modal('<h1>Remove path?</h1><p>This removes the selected tile. No material refund.</p><button class="gold" onclick="confirmSinglePath('+x+','+z+')">Remove path</button> <button onclick="closeModal()">Cancel</button>')};window.confirmSinglePath=(x,z)=>{closeModal();if(pathAt(x,z))removePathTiles([{x,z}])};
 const NEXT_ROAD_MATERIAL={road:'cobble',cobble:'quartz'};
 let connectedRoadDraft=null,connectedRoadVersion=0,connectedRoadCache=null;
@@ -6249,10 +7083,88 @@ function drawConnectedRoadPreview(g,project){
 }
 function lineTool(type=mode){return moveId===null&&['road','cobble','quartz','wall','bridge','cobblebridge','quartzbridge','redwire'].includes(type)}
 // Roads share one draft across clicks, taps and desktop strokes.
-function roadBatch(type=mode){return sizedPath(type)&&!removePathMode}
+function roadBatch(type=mode){return (sizedPath(type)||isBridge(type)&&moveId===null)&&!removePathMode}
+const BRIDGE_DIRECTIONS=[[1,0],[-1,0],[0,1],[0,-1]];
+const BRIDGE_START_HINT='Select dry shore or a finished bridge, then choose an endpoint';
+let bridgeAnchorCache=null;
+function bridgeAnchor(p){
+ if(bridgeAnchorCache?.state!==S||bridgeAnchorCache.rev!==navRevision||bridgeAnchorCache.realm!==R())bridgeAnchorCache={state:S,rev:navRevision,realm:R(),items:new Map()};
+ const cache=bridgeAnchorCache.items,key=roadCellKey(p);
+ if(!cache.has(key)){if(cache.size>=96)cache.clear();cache.set(key,findBridgeAnchor(p))}
+ return cache.get(key)
+}
+function findBridgeAnchor(p){
+ if(!inside(p.x,p.z)||!own(p.x,p.z))return null;
+ const roads=roadLookup().roads,existing=roads.get(roadCellKey(p)),onDeck=isBridge(existing?.type);
+ if(!onDeck)return !wet(p.x,p.z)&&walkable(p.x,p.z)?{...p,y:ground(p.x,p.z)+.045}:null;
+ // A legacy floating platform is not a valid extension anchor. Prove a
+ // nearby approach through finished, passable tiles, never blueprints.
+ const queue=[p],seen=new Set([roadCellKey(p)]);
+ for(let i=0;i<queue.length&&i<256;i++){
+  const q=queue[i];
+  for(const [dx,dz] of BRIDGE_DIRECTIONS){
+   const x=q.x+dx,z=q.z+dz,k=roadCellKey({x,z});
+   if(seen.has(k)||!inside(x,z)||!segmentClear(q.x,q.z,x,z))continue;
+   seen.add(k);
+   if(isBridge(roads.get(k)?.type)){queue.push({x,z});continue}
+   if(!wet(x,z)&&own(x,z)&&Math.abs(bridgeDeckHeight(q.x,q.z)-ground(x,z))<=1.05){
+    return {...p,y:bridgeDeckHeight(p.x,p.z),axis:bridgeProfile(p.x,p.z)};
+   }
+  }
+ }
+ return null
+}
+function beginBridgeDraft(p){
+ const at={x:p.x,z:p.z},anchor=bridgeAnchor(at);
+ if(!anchor){toast(BRIDGE_START_HINT);return false}
+ lineDraw={type:mode,realm:R(),start:at,last:at,anchor,cells:new Map([[roadCellKey(at),at]])};
+ updateRoadBatch();return true
+}
+function bridgePointer(e){
+ const a=lineDraw?.anchor;
+ if(!a)return rayGround(e.clientX,e.clientY);
+ const plane=panPlane(e.clientX,e.clientY,a.y);
+ return plane?{x:Math.round(plane[0]),z:Math.round(plane[2])}:null
+}
+function extendBridgeDraft(p){
+ if(!p||!lineDraw?.anchor)return;
+ const d=lineDraw,a=d.anchor,dx=p.x-a.x,dz=p.z-a.z;
+ const axis=a.axis||(Math.abs(dx)>=Math.abs(dz)?{dx:1,dz:0}:{dx:0,dz:1});
+ const cells=lineSegment(a,{x:a.x+axis.dx*clamp(dx,-32,32),z:a.z+axis.dz*clamp(dz,-32,32)},true);
+ const end=cells.at(-1);
+ if(end.x===d.last.x&&end.z===d.last.z)return;
+ d.cells=new Map(cells.map(q=>[roadCellKey(q),q]));d.last=end;d.axis=axis;updateRoadBatch()
+}
+function bridgeDraftCheck(d){
+ const anchor=bridgeAnchor(d.start),cost={},cells=[],invalid=[];
+ if(!anchor||Math.abs(anchor.y-d.anchor.y)>.001)return {cells,invalid,cost,err:'The bridge anchor changed. Clear selection and start at the shore again.'};
+ const selected=[...d.cells.values()],roads=roadLookup().roads;
+ const add=(q,err)=>invalid.push({...q,err});
+ for(const q of selected){
+  const existing=roads.get(roadCellKey(q));
+  if(isBridge(existing?.type)){
+   if(Math.abs(bridgeDeckHeight(q.x,q.z)-anchor.y)>.26)add(q,'This bridge is on a different level');
+   continue;
+  }
+  if(q===selected[0]&&ROAD_TYPES.has(existing?.type))continue;
+  const water=wet(q.x,q.z),geometry=canBuild(d.type,q.x,q.z);
+  if(existing||geometry&&geometry!=='Not enough resources')add(q,existing?'Keep existing paths clear':geometry);
+  else if(!water&&Math.abs(ground(q.x,q.z)+.045-anchor.y)>.26)add(q,'The shore is at a different height · stop at the edge and add a landing');
+  cells.push(q);
+  for(const [k,v] of Object.entries(localConstructionQuote(d.type,q)))cost[k]=(cost[k]||0)+v;
+ }
+ const throughWater=selected.some(q=>wet(q.x,q.z));
+ const err=invalid[0]?.err||(!throughWater?BRIDGE_START_HINT:!cells.length?'No new tiles selected':buildLimit(d.type,cells.length)||(!can(cost)?'Not enough resources for entire selection':''));
+ return {cells,invalid,cost,err}
+}
 function roadCellKey({x,z}){return x+','+z}
 function updateRoadBatch(){lineVersion++;overlayKey='';touchBuildStatusKey='';renderTouchPlacement()}
 function toggleRoadCell(p){
+ if(isBridge(mode)){
+  if(lineDraw?.anchor){if(p.x===lineDraw.start.x&&p.z===lineDraw.start.z)clearLine();else extendBridgeDraft(p)}
+  else beginBridgeDraft(p);
+  updateRoadBatch();return
+ }
  const at={x:p.x,z:p.z},key=roadCellKey(at);
  if(!lineDraw||lineDraw.type!==mode||lineDraw.realm!==R())lineDraw={type:mode,realm:R(),start:at,last:at,cells:new Map()};
  if(lineDraw.cells.has(key))lineDraw.cells.delete(key);
@@ -6262,6 +7174,7 @@ function toggleRoadCell(p){
  updateRoadBatch()
 }
 function roadBatchSummary(check){
+ if(isBridge(mode)&&(!check?.cells.length||check.err===BRIDGE_START_HINT))return check?.err||BRIDGE_START_HINT;
  if(!check?.cells.length)return check?.err==='No new tiles selected'?check.err:'Select tiles to build. Tap or click again to deselect.';
  const valid=check.cells.length-(check.invalid?.length||0),count=valid+' '+(valid===1?'tile':'tiles');
  return count+(check.invalid?.length?' ready · '+check.invalid.length+' blocked':'')+' · '+(Object.entries(check.cost).map(([k,v])=>v+' '+k).join(' + ')||'No material cost')+(check.err?' · '+check.err:'')
@@ -6279,12 +7192,13 @@ function clearLine(){lineDraw=null;lineVersion++;overlayKey=''}
 window.setLineStyle=style=>{if(!['follow','straight'].includes(style))return;if(!roadBatch())clearLine();lineStyle=style;updatePlacementControls();toast(style==='follow'?'Drag to draw bends':'Drag to draw a straight line')};
 function lineSegment(a,b,straight=false){let x=a.x,z=a.z,dx=b.x-x,dz=b.z-z;if(straight){if(Math.abs(dx)>=Math.abs(dz))dz=0;else dx=0}let nx=Math.abs(dx),nz=Math.abs(dz),sx=Math.sign(dx),sz=Math.sign(dz),ix=0,iz=0,out=[{x,z}];while(ix<nx||iz<nz){if(ix<nx&&(iz>=nz||(ix+.5)/nx<=(iz+.5)/nz)){x+=sx;ix++}else{z+=sz;iz++}out.push({x,z})}return out}
 function extendLine(p){if(!lineDraw||!p)return;let at={x:Math.round(p.x),z:Math.round(p.z)},d=lineDraw;if(d.last.x===at.x&&d.last.z===at.z)return;let points=lineSegment(lineStyle==='straight'?d.start:d.last,at,lineStyle==='straight');if(lineStyle==='straight')d.cells=new Map();for(let q of points)d.cells.set(q.x+','+q.z,q);d.last=at;lineVersion++;overlayKey=''}
-function lineCheck(){if(!lineDraw)return {cells:[],cost:{},err:'No selection'};if(removePathMode){let cells=[...lineDraw.cells.values()].filter(p=>pathAt(p.x,p.z));return {cells,invalid:[],cost:{},err:cells.length?'':'No paths selected'}}let type=lineDraw.type,cells=[],invalid=[],cost={};for(let q of lineDraw.cells.values()){let same=S.roads.some(r=>onrealm(r)&&(r.type===type||isBridge(type)&&r.type==='bridge'&&(r.material||'bridge')===type)&&r.x===q.x&&r.z===q.z)||buildings().some(b=>b.hp>0&&b.type===type&&b.x===q.x&&b.z===q.z);if(same)continue;let err=canBuild(type,q.x,q.z);if(err&&(!roadBatch(type)||err!=='Not enough resources'))invalid.push({...q,err});cells.push(q);if(roadBatch(type)&&(!err||err==='Not enough resources'))for(const [k,v] of Object.entries(localConstructionQuote(type,q)))cost[k]=(cost[k]||0)+v}if(!roadBatch(type))for(let [k,v] of Object.entries(specs[type].cost))cost[k]=v*cells.length;return {cells,invalid,cost,err:invalid.length?invalid[0].err:buildLimit(type,cells.length)||(!cells.length?'No new tiles selected':!can(cost)?'Not enough resources for entire selection':'')}}
+function lineCheck(){if(!lineDraw)return {cells:[],cost:{},err:'No selection'};if(lineDraw.anchor&&!removePathMode)return bridgeDraftCheck(lineDraw);if(removePathMode){let cells=[...lineDraw.cells.values()].filter(p=>pathAt(p.x,p.z));return {cells,invalid:[],cost:{},err:cells.length?'':'No paths selected'}}let type=lineDraw.type,cells=[],invalid=[],cost={};for(let q of lineDraw.cells.values()){let same=S.roads.some(r=>onrealm(r)&&(r.type===type||isBridge(type)&&r.type==='bridge'&&(r.material||'bridge')===type)&&r.x===q.x&&r.z===q.z)||buildings().some(b=>b.hp>0&&b.type===type&&b.x===q.x&&b.z===q.z);if(same)continue;let err=canBuild(type,q.x,q.z);if(err&&(!roadBatch(type)||err!=='Not enough resources'))invalid.push({...q,err});cells.push(q);if(roadBatch(type)&&(!err||err==='Not enough resources'))for(const [k,v] of Object.entries(localConstructionQuote(type,q)))cost[k]=(cost[k]||0)+v}if(!roadBatch(type))for(let [k,v] of Object.entries(specs[type].cost))cost[k]=v*cells.length;return {cells,invalid,cost,err:invalid.length?invalid[0].err:buildLimit(type,cells.length)||(!cells.length?'No new tiles selected':!can(cost)?'Not enough resources for entire selection':'')}}
 function confirmLine(){if(!lineDraw)return;let check=lineCheck();if(removePathMode){modal('<div class="eyebrow">Demolition selection</div><h1>Remove '+check.cells.length+' path tiles?</h1><p>No material refund. Other buildings are unaffected.</p><button class="gold" '+(check.err?'disabled':'')+' onclick="confirmPathRemoval()">Remove selection</button> <button onclick="clearDrawnLine()">Clear selection</button>');return}modal('<div class="eyebrow">Construction selection</div><h1>'+specs[lineDraw.type].name+' · '+check.cells.length+' tiles</h1><p>Total cost: '+costText(check.cost)+'</p><p class="muted">Existing matching tiles are skipped. Builders construct the new tiles in order.</p>'+(check.err?'<p class="bad">'+escapeText(check.err)+'</p>':'')+'<button class="gold" '+(check.err?'disabled':'')+' onclick="buildDrawnLine()">Build selection</button> <button onclick="clearDrawnLine()">Clear selection</button>')}
 window.confirmPathRemoval=()=>{if(!removePathMode||!lineDraw||lineDraw.realm!==R())return;let check=lineCheck();if(check.err)return;clearLine();closeModal();removePathTiles(check.cells)};window.clearDrawnLine=()=>{clearLine();closeModal();renderUI()};
 window.buildDrawnLine=()=>{if(!lineDraw||lineDraw.type!==mode||lineDraw.realm!==R())return window.clearDrawnLine();let check=lineCheck();if(check.err){toast(check.err);return}let type=lineDraw.type;const start=lineDraw.start,last=[...lineDraw.cells.values()].at(-1)||start;
  const bridgeOrder=isBridge(type)?[S.seq,start.x,start.z,Math.sign(last.x-start.x),Math.sign(last.z-start.z)]:null;
- pay(check.cost);for(let p of check.cells)S.buildings.push({id:S.seq++,type,x:p.x,z:p.z,realm:R(),progress:0,hp:100,fire:0,level:1,rotation:0,...(bridgeOrder?{bridgeOrder}:null)});navRevision++;markDevelopment();terrainDirty=objectsDirty=true;worldSound('place',check.cells[0],.8);log(check.cells.length+' '+specs[type].name+' tiles queued.');clearLine();closeModal();saveGame(true);renderUI();if(localAdults().some(trainedBuilder))toast('Construction queued · '+check.cells.length+' tiles')};
+ const deckPlan=lineDraw.anchor&&lineDraw.axis?[lineDraw.axis.dx,lineDraw.axis.dz,lineDraw.anchor.y]:null;
+ pay(check.cost);for(let p of check.cells)S.buildings.push({id:S.seq++,type,x:p.x,z:p.z,realm:R(),progress:0,hp:100,fire:0,level:1,rotation:0,...(bridgeOrder?{bridgeOrder}:null),...(deckPlan?{deckPlan}:null)});navRevision++;markDevelopment();terrainDirty=objectsDirty=true;worldSound('place',check.cells[0],.8);log(check.cells.length+' '+specs[type].name+' tiles queued.');clearLine();closeModal();saveGame(true);renderUI();if(localAdults().some(trainedBuilder))toast('Construction queued · '+check.cells.length+' tiles')};
 let keepPlacing=false;
 const SINGLE_PLACEMENTS=new Set(['civic','hall','town','townmove','ruinmove','nether','end','castle','palace','ironfarm']);
 function canKeepPlacing(type=mode){const t=specs[type];return !!t&&moveId===null&&!removePathMode&&t.cat!=='Roads'&&!SINGLE_PLACEMENTS.has(type)&&!['wall','redwire'].includes(type)}
@@ -6300,7 +7214,7 @@ window.toggleKeepPlacing=()=>{
  keepPlacing=!keepPlacing;touchBuildStatusKey='';updatePlacementControls();renderTouchPlacement();return keepPlacing
 };
 let pathSize=1;function sizedPath(type){return ['road','cobble','quartz'].includes(type)&&moveId===null}function pathCells(x,z){let dx=Math.round(Math.sin(rotation*Math.PI/2)),dz=Math.round(Math.cos(rotation*Math.PI/2));return Array.from({length:pathSize},(_,i)=>({x:x+i*dx,z:z+i*dz}))}function pathCost(type){return Object.fromEntries(Object.entries(specs[type].cost).map(([k,v])=>[k,v*pathSize]))}function pathError(type,x,z){for(let p of pathCells(x,z)){let err=canBuild(type,p.x,p.z);if(err)return err}return can(pathCost(type))?'':'Not enough resources for entire path'}window.setPathSize=n=>{if(![1,2,3].includes(n))return;pathSize=n;overlayKey='';placementCache.key='';updatePlacementControls();renderSelection(true)};function canRotateBlueprint(type){return sizedPath(type)?pathSize>1:!!specs[type]&&!['road','cobble','quartz','bridge','cobblebridge','quartzbridge','redwire'].includes(type)}
-function updatePlacementControls(){let bar=$('placementControls'),active=!!(mode&&specs[mode]);if(!bar)return;let sizes=$('pathSizes');if(!sizes){sizes=document.createElement('span');sizes.id='pathSizes';sizes.style.cssText='display:flex;gap:4px;align-items:center';sizes.innerHTML='<span>Length:</span>'+[1,2,3].map(n=>`<button class="tiny" onclick="setPathSize(${n})" data-path-size="${n}">${n}×1</button>`).join('');bar.append(sizes)}sizes.hidden=!active||!sizedPath(mode)||removePathMode;sizes.style.display=sizes.hidden?'none':'flex';for(let b of sizes.querySelectorAll('button')){let on=+b.dataset.pathSize===pathSize;b.classList.toggle('active',on);b.setAttribute('aria-pressed',String(on));b.style.background=on?'#cbe2a4':'';b.style.color=on?'#21331d':''}let line=$('lineStyles');if(!line){line=document.createElement('span');line.id='lineStyles';line.style.cssText='display:flex;gap:4px;align-items:center';line.innerHTML='<button class="tiny" data-line="follow" onclick="setLineStyle(\'follow\')">Freehand</button><button class="tiny" data-line="straight" onclick="setLineStyle(\'straight\')">Straight line</button>';bar.append(line)}line.hidden=!active||!lineTool();line.style.display=line.hidden?'none':'flex';for(let b of line.querySelectorAll('button')){let on=b.dataset.line===lineStyle;b.setAttribute('aria-pressed',String(on));b.style.background=on?'#cbe2a4':'';b.style.color=on?'#21331d':''}let status=$('placementStatus');if(!status){status=document.createElement('span');status.id='placementStatus';status.style.cssText='font-size:11px;font-weight:600;white-space:normal';bar.append(status)}bar.hidden=!active;syncKeepPlacingControl('placementRepeat');renderRoadBatchActions(roadBatch()?lineDraw?lineCheck():null:null);if(!active){status.textContent='';return}let rotatable=!removePathMode&&canRotateBlueprint(mode);let grid=$('placementGrid'),snap=$('placementSnap');if(grid){grid.textContent='Grid: '+(placementGrid?'On':'Off');grid.setAttribute('aria-pressed',String(placementGrid))}if(snap){snap.textContent=tileStructure(mode)?'Snap: Tile':('Snap: '+(placementSnap?'On':'Off'));snap.disabled=tileStructure(mode);snap.setAttribute('aria-pressed',String(tileStructure(mode)||placementSnap));snap.title=tileStructure(mode)?'Single-tile structures must align to terrain squares':'Snap the building edges to terrain squares'}$('placementName').textContent=removePathMode?'Remove paths':(moveId!==null?'Move ':'Place ')+specs[mode].name;$('placementRotate').hidden=!rotatable;$('placementAngle').hidden=!rotatable;const mechanicalFacing=mode==='repeater'||mode==='piston'||mode==='stickypiston';$('placementAngle').textContent=mechanicalFacing?'Output: '+['East →','North ↑','West ←','South ↓'][rotation%4]:'Front: '+['South ↓','East →','North ↑','West ←'][rotation%4];$('placementRotate').setAttribute('aria-label','Rotate blueprint 90 degrees. Current orientation '+rotation*90+' degrees')}
+function updatePlacementControls(){let bar=$('placementControls'),active=!!(mode&&specs[mode]);if(!bar)return;let sizes=$('pathSizes');if(!sizes){sizes=document.createElement('span');sizes.id='pathSizes';sizes.style.cssText='display:flex;gap:4px;align-items:center';sizes.innerHTML='<span>Length:</span>'+[1,2,3].map(n=>`<button class="tiny" onclick="setPathSize(${n})" data-path-size="${n}">${n}×1</button>`).join('');bar.append(sizes)}sizes.hidden=!active||!sizedPath(mode)||removePathMode;sizes.style.display=sizes.hidden?'none':'flex';for(let b of sizes.querySelectorAll('button')){let on=+b.dataset.pathSize===pathSize;b.classList.toggle('active',on);b.setAttribute('aria-pressed',String(on));b.style.background=on?'#cbe2a4':'';b.style.color=on?'#21331d':''}let line=$('lineStyles');if(!line){line=document.createElement('span');line.id='lineStyles';line.style.cssText='display:flex;gap:4px;align-items:center';line.innerHTML='<button class="tiny" data-line="follow" onclick="setLineStyle(\'follow\')">Freehand</button><button class="tiny" data-line="straight" onclick="setLineStyle(\'straight\')">Straight line</button>';bar.append(line)}line.hidden=!active||!lineTool()||isBridge(mode)&&!removePathMode;line.style.display=line.hidden?'none':'flex';for(let b of line.querySelectorAll('button')){let on=b.dataset.line===lineStyle;b.setAttribute('aria-pressed',String(on));b.style.background=on?'#cbe2a4':'';b.style.color=on?'#21331d':''}let status=$('placementStatus');if(!status){status=document.createElement('span');status.id='placementStatus';status.style.cssText='font-size:11px;font-weight:600;white-space:normal';bar.append(status)}bar.hidden=!active;syncKeepPlacingControl('placementRepeat');renderRoadBatchActions(roadBatch()?lineDraw?lineCheck():null:null);if(!active){status.textContent='';return}let rotatable=!removePathMode&&canRotateBlueprint(mode);let grid=$('placementGrid'),snap=$('placementSnap');if(grid){grid.textContent='Grid: '+(placementGrid?'On':'Off');grid.setAttribute('aria-pressed',String(placementGrid))}if(snap){snap.textContent=tileStructure(mode)?'Snap: Tile':('Snap: '+(placementSnap?'On':'Off'));snap.disabled=tileStructure(mode);snap.setAttribute('aria-pressed',String(tileStructure(mode)||placementSnap));snap.title=tileStructure(mode)?'Single-tile structures must align to terrain squares':'Snap the building edges to terrain squares'}$('placementName').textContent=removePathMode?'Remove paths':(moveId!==null?'Move ':'Place ')+specs[mode].name;$('placementRotate').hidden=!rotatable;$('placementAngle').hidden=!rotatable;const mechanicalFacing=mode==='repeater'||mode==='piston'||mode==='stickypiston';$('placementAngle').textContent=mechanicalFacing?'Output: '+['East →','North ↑','West ←','South ↓'][rotation%4]:'Front: '+['South ↓','East →','North ↑','West ←'][rotation%4];$('placementRotate').setAttribute('aria-label','Rotate blueprint 90 degrees. Current orientation '+rotation*90+' degrees')}
 window.rotateBlueprint=()=>{if(!canRotateBlueprint(mode))return false;rotation=(rotation+1)%4;placementCache.key='';overlayKey='';updatePlacementControls();renderSelection();return true};window.moveBuilding=id=>{let b=buildings().find(b=>b.id===id);if(b?.linkedNetherOrigin!=null||b?.type==='nether'&&realmJournal().trips.Nether?.portal===id)return toast('Change this portal from the Overworld after villagers return.');if(!b||b.type==='civic'||!complete(b)||b.upgrade||b.fire)return;if(pistonHead(b))return toast('Cut power and retract the piston before moving it.');if(adviserSensorOrders(b).length)return toast('Finish or cancel the mounted sensor before moving this lantern.');if(expandMode)toggleExpansion(false);resetTools();moveId=id;objectsDirty=true;lastDynamic=0;hover={rawX:b.x,rawZ:b.z,x:b.x,z:b.z};rotation=b.rotation||0;mode=b.type;selected=null;if(touchPlacement()){window.gameHUD?.hidePanels();touchInitPreview()}else revealInspector();renderUI();if(!touchPlacement())toast('Choose a new location · R rotates · Esc cancels')};
 const BUILDING_FACINGS=['South','East','North','West'];
 const BUILDING_ROTATION_CHOICES=[1,2,3];
@@ -6406,12 +7320,12 @@ const JOB_PAGE_SIZE=8;
 // Preserve the original shortcuts, then the More Professions catalog order.
 const JOB_PICKER_ORDER=[...QUICK_ROLES.filter(r=>r!=='Idle'),...roles.filter(r=>!QUICK_ROLES.includes(r)),'Idle',''];
 let jobPickerState={id:null,kind:'main',query:'',page:0};
-function backupAllowed(w){return !isChild(w)&&!['Mayor','Guard'].includes(displayedRole(w))}
+function backupAllowed(w){return !isChild(w)&&!['Mayor','Guard','Archer'].includes(displayedRole(w))}
 function jobPickerFor(w){if(jobPickerState.id!==w.id)jobPickerState={id:w.id,kind:'main',query:'',page:0};if(!backupAllowed(w))jobPickerState.kind='main';return jobPickerState}
 function professionPicker(w,suggestion){
  const st=jobPickerFor(w),main=st.kind==='main',simple=!S.progression?.goals?.profession&&!S.progression?.tutorialDismissed&&(selected?.guideFirstJob===true||workerSheet!=='profession'&&displayedRole(w)==='Idle');
  const current=main?displayedRole(w):w.backupRole||'',backup=backupAllowed(w);
- const pool=main?(displayedRole(w)==='Mayor'?['Mayor']:roles.filter(r=>r!=='Mayor')):['',...roles.filter(r=>!['Idle','Guard','Mayor',displayedRole(w)].includes(r))];
+ const pool=main?(displayedRole(w)==='Mayor'?['Mayor']:roles.filter(r=>r!=='Mayor')):['',...roles.filter(r=>!['Idle','Mayor',displayedRole(w)].includes(r)&&(r!=='Guard'||reserveDefenceConsent(w)))];
  const reason=r=>!main&&!r?'':jobError(w,r);
  if(simple&&main&&displayedRole(w)!=='Mayor')return '<section class="profession-panel" data-inspector-part="profession"><div class="profession-heading"><b>Available jobs</b><small>Pick a gathering job</small></div><div id="inspectorJob" class="profession-grid" aria-label="Choose profession">'+QUICK_ROLES.filter(r=>r!=='Scout').map(r=>roleChoice(w,r,r===suggestion?.role,true)).join('')+'</div></section>';
  const q=st.query.trim().toLowerCase(),name=r=>r?professionLabel(r):'No backup';
@@ -6438,12 +7352,14 @@ function workerInspectorMarkup(w,child,suggestion){
  let t=workerTask(w),site=assignedWorkplace(w),recommended=suggestion&&!jobError(w,suggestion.role),identity='<div class="resident-title" data-inspector-part="identity"><div><b>'+escapeText(w.name)+'</b><small>'+(child?'Child':escapeText(professionLabel(displayedRole(w)))+' · Adult')+'</small><small class="resident-sex">Sex: '+sex+'</small></div><span class="resident-health">'+Math.ceil(w.hp)+'% HP</span></div>';
  let advise=recommended?'<div class="onboard-role-tip profession-advice" data-inspector-part="recommendation"><div><small>RECOMMENDED NEXT</small><b>'+escapeText(suggestion.role)+'</b><p>'+escapeText(suggestion.tip.split(/ Select | Tap below,/)[0])+'</p></div><button class="gold" data-recommended-role="'+suggestion.role+'" onclick="assign('+w.id+',\''+suggestion.role+'\')">Assign '+suggestion.role+'</button></div>':'';
  if(workerSheet==='profession'&&!child){
-  const current=displayedRole(w),footer='<div class="building-actions worker-footer profession-footer"><button onclick="gameHUD.open(\'people\')">Villagers</button><button onclick="inspectWorker('+w.id+')">Details</button><button class="gold" onclick="gameHUD.dismiss()">Done</button></div>';
+  const current=displayedRole(w),footer='<div class="building-actions worker-footer profession-footer"><button onclick="gameHUD.open(\'people\')">Villagers</button><button onclick="inspectWorker('+w.id+')">Details</button><button class="gold" onclick="dismissProfessionLesson()">Done</button></div>';
   const description='<p class="worker-identity-note" data-inspector-part="identity">Currently '+escapeText(professionLabel(current).toLowerCase())+(site?' · '+escapeText(specs[site.type].name):'')+'</p>';
   return '<div class="building-details worker-inspector">'+description+queuedWorkplaceMarkup(w)+professionPicker(w,suggestion)+backupControls(w)+'</div>'+footer
  }
  let why=t.blocked?(/no available/i.test(t.status)?'No eligible supplies in range. Try another profession, or wait for resources to regrow.':/storage route/i.test(t.status)?'Connect a path or bridge to a storage entrance. The villager keeps the load.':/no reachable storage/i.test(t.status)?'Build a reachable depot or connect the work area to existing storage.':/storage/i.test(t.status)?'Check storage space and access.':'The villager is retrying access. Check nearby terrain.'):'';
- const watchLabel=defenderShiftLabel(w);let activity='<section class="compact-activity '+(t.blocked?'activity-warning':'')+'" data-inspector-part="activity"><small>CURRENT ACTIVITY</small><b>'+escapeText(t.status)+'</b>'+(watchLabel?'<p>'+escapeText(watchLabel)+'</p>':'')+(why?'<p>'+escapeText(why)+'</p>':'')+timberWaitMarkup(w)+'<details data-inspector-section="task-details"><summary>Task details</summary><div class="task-grid"><span>Target</span><span>'+escapeText(t.name)+'</span><span>Carrying</span><span>'+escapeText(t.cargo)+'</span><span>Drop-off</span><span>'+escapeText(t.drop)+'</span></div></details></section>';
+ const waitAdvice=workStorageAdvice.get(w);if(waitAdvice?.status===t.status)why=waitAdvice.text;
+ const waiting=workStandby.get(w),standby=waiting&&!waiting.alternateReady&&!w.carry&&S.elapsed-waiting.seen<1?waiting.goal?'Walking near the town centre while waiting.':dist2(w,workStandbyCentre(w))<6.4?'Waiting near the town centre.':'':'';
+ const watchLabel=defenderShiftLabel(w);let activity='<section class="compact-activity '+(t.blocked?'activity-warning':'')+'" data-inspector-part="activity"><small>CURRENT ACTIVITY</small><b>'+escapeText(t.status)+'</b>'+(watchLabel?'<p>'+escapeText(watchLabel)+'</p>':'')+(why?'<p>'+escapeText(why)+'</p>':'')+(standby?'<p>'+standby+'</p>':'')+timberWaitMarkup(w)+'<details data-inspector-section="task-details"><summary>Task details</summary><div class="task-grid"><span>Target</span><span>'+escapeText(t.name)+'</span><span>Carrying</span><span>'+escapeText(t.cargo)+'</span><span>Drop-off</span><span>'+escapeText(t.drop)+'</span></div></details></section>';
  let extras='<div class="worker-advanced" data-inspector-part="advanced"><details class="inspector-extra" data-inspector-section="household"><summary>Household &amp; wellbeing</summary>'+familyInfo(w)+needsInspector(w)+'</details>'+'<details class="inspector-extra" data-inspector-section="orders"><summary>Work orders</summary>'+clearingControls(w)+clearingButtons(w)+'</details></div>';
  let footer='<div class="building-actions worker-footer"><button onclick="peekWorker('+w.id+')">Focus</button><button class="'+(followedWorkerId===w.id?'gold':'')+'" onclick="worldFollowWorker('+w.id+')" aria-pressed="'+(followedWorkerId===w.id)+'">'+(followedWorkerId===w.id?'Unfollow':'Follow')+'</button><button onclick="openWorkerHelp('+w.id+')">Help</button></div>';
  const roleAssigned=!unassignedAdult(w),scoutControl=child?'':scoutInspectorControls(w);
@@ -6467,7 +7383,7 @@ function patchInspectorParts(oldBody,newBody,opened){
  }
  for(let old of existing.values())old.remove()
 }
-function renderSelectionContent(el){if(removePathMode){el.innerHTML='<b>Remove paths</b><p>Click a path or drag over multiple tiles. Confirm before removing.</p>';return}if(mode&&specs[mode]){let t=specs[mode];el.innerHTML=`<b>${t.icon} ${moveId!==null?'Move ':''}${t.name}</b><p>${t.desc}</p><p class="muted">${moveId!==null?'No extra material cost':costText(sizedPath(mode)?pathCost(mode):localConstructionQuote(mode,placementPoint(mode,hover)||buildCataloguePoint()))}${mode==='ruinmove'?' · Relocates immediately':' · '+constructionTime(mode)*(sizedPath(mode)?pathSize:1)+'s builder work'}</p>${canRotateBlueprint(mode)?`<button onclick="rotateBlueprint()" aria-keyshortcuts="R">↻ Rotate 90° <kbd>R</kbd></button><p class="muted">Orientation: ${rotation*90}° · Rotate before placing</p>`:''}`;return}if(mode==='patrol'){el.innerHTML='Click owned land to place guard patrol waypoints. <button class="tiny" onclick="clearPatrol()">Clear route</button>';return}if(!selected){if(expandMode){el.innerHTML='<div class="inspect-kicker">EXPAND YOUR KINGDOM</div><b>Claim neighbouring land</b><p>Gold plots are available. Green is owned; grey is locked. Click a plot to inspect its price.</p>';return}if(flattenMode){el.innerHTML='<div class="inspect-kicker">TERRAIN TOOL</div><b>Flatten land</b><p>'+ (flattenLevel===null?'Select a reference tile to copy its height.':'Height '+flattenLevel+' · click to level a 3 × 3 area.')+'</p><p class="muted">Owned dry, clear land only. No cost.</p><button onclick="resetFlattenHeight()">Pick new height</button>';return}el.innerHTML=inspectTool?'Inspect mode: click a terrain block, tree, animal, chest or structure.':'Click a villager to change their job, or a building to manage it.';return}if(selected.kind==='discovery'){let d=discoveries().find(d=>d.id===selected.id&&d.realm===R()&&!d.dismantled&&(d.landmark||!d.claimed));el.innerHTML=d?.landmark?ruinInspect(d):d?'<div class="inspect-kicker">DISCOVERY</div><b>'+escapeText(d.name)+'</b><p>Found while expanding your territory.</p><p>'+costText(d.reward)+'</p><button class="gold" onclick="claimDiscovery(\''+escapeText(d.id)+'\')">Collect reward</button>':'Discovery collected.';return}if(selected.kind==='netherLoot'){let l=netherLootItems().find(x=>x.id===selected.id);el.innerHTML=l?netherLootMarkup(l):'Loot already recovered.';return}if(selected.kind==='netherFortress'){
+function renderSelectionContent(el){if(removePathMode){el.innerHTML='<b>Remove paths</b><p>Click a path or drag over multiple tiles. Confirm before removing.</p>';return}if(mode&&specs[mode]){let t=specs[mode];el.innerHTML=`<b>${inspectorBlueprintIcon(mode,t.icon)} ${moveId!==null?'Move ':''}${t.name}</b><p>${t.desc}</p><p class="muted">${moveId!==null?'No extra material cost':costText(sizedPath(mode)?pathCost(mode):localConstructionQuote(mode,placementPoint(mode,hover)||buildCataloguePoint()))}${mode==='ruinmove'?' · Relocates immediately':' · '+constructionTime(mode)*(sizedPath(mode)?pathSize:1)+'s builder work'}</p>${canRotateBlueprint(mode)?`<button onclick="rotateBlueprint()" aria-keyshortcuts="R">↻ Rotate 90° <kbd>R</kbd></button><p class="muted">Orientation: ${rotation*90}° · Rotate before placing</p>`:''}`;return}if(mode==='patrol'){el.innerHTML='Click owned land to place guard patrol waypoints. <button class="tiny" onclick="clearPatrol()">Clear route</button>';return}if(!selected){if(expandMode){el.innerHTML='<div class="inspect-kicker">EXPAND YOUR KINGDOM</div><b>Claim neighbouring land</b><p>Gold plots are available. Green is owned; grey is locked. Click a plot to inspect its price.</p>';return}if(flattenMode){el.innerHTML='<div class="inspect-kicker">TERRAIN TOOL</div><b>Flatten land</b><p>'+ (flattenLevel===null?'Select a reference tile to copy its height.':'Height '+flattenLevel+' · click to level a 3 × 3 area.')+'</p><p class="muted">Owned dry, clear land only. No cost.</p><button onclick="resetFlattenHeight()">Pick new height</button>';return}el.innerHTML=inspectTool?'Inspect mode: click a terrain block, tree, animal, chest or structure.':'Click a villager to change their job, or a building to manage it.';return}if(selected.kind==='discovery'){let d=discoveries().find(d=>d.id===selected.id&&d.realm===R()&&!d.dismantled&&(d.landmark||!d.claimed));el.innerHTML=d?.landmark?ruinInspect(d):d?'<div class="inspect-kicker">DISCOVERY</div><b>'+escapeText(d.name)+'</b><p>Found while expanding your territory.</p><p>'+costText(d.reward)+'</p><button class="gold" onclick="claimDiscovery(\''+escapeText(d.id)+'\')">Collect reward</button>':'Discovery collected.';return}if(selected.kind==='netherLoot'){let l=netherLootItems().find(x=>x.id===selected.id);el.innerHTML=l?netherLootMarkup(l):'Loot already recovered.';return}if(selected.kind==='netherFortress'){
  const f=netherFortresses().find(o=>o.id===selected.id);
  if(!f){el.innerHTML='Nether fortress';return}
  const claim=own(f.x,f.z);
@@ -6477,7 +7393,7 @@ function renderSelectionContent(el){if(removePathMode){el.innerHTML='<b>Remove p
  let w=S.workers.find(w=>w.id===selected.id);if(!w){el.innerHTML='No villager selected.';return}
  let child=isChild(w),step=onboardingPlan(activeQuest()),suggestion=step?.kind==='role'&&step.worker?.id===w.id?step:null;
  el.innerHTML=workerInspectorMarkup(w,child,suggestion);return
- }let b=S.buildings.find(b=>b.id===selected.id);if(!b){selected=null;return renderSelectionContent(el)}if(netherLegacyHall(b)){el.innerHTML='<div class="inspect-kicker">NETHER · LANDMARK</div><b>Old arrival hall</b><p>This hall is an old landmark, not a Town Hall or local depot. Build Storage or an outpost for villagers to unload supplies.</p>';return}if(b.type==='civic'){el.innerHTML=civicInspector();return}if(b.linkedNetherOrigin!=null){el.innerHTML='<div class="inspect-kicker">NETHER · LINKED</div><b>Nether portal</b><p>Linked to the same coordinates in the Overworld. Move or remove it there.</p>'+netherLinkMarkup(realmPortal('Nether',b.linkedNetherOrigin));return}let t=specs[b.type],lv=levelOf(b),up=b.upgrade,c=complete(b)&&!up&&lv<3&&upgradeInfo[b.type]?upgradeCost(b):null;el.innerHTML=`<div class="building-details">${assemblyKitStatus(b)}${archerPostStatus(b)}<div class="inspect-kicker">${b.hp<=0?'RUINS':complete(b)?'LEVEL '+lv:'CONSTRUCTION SITE'}</div><b>${t.icon} ${t.name}</b><p class="muted">${b.type==='grinder'&&structureSize(b)===4?'Legacy 4 × 4 grinder. Its production and redstone connections are unchanged.':t.desc}</p>${constructionCapacityText(b.type)?'<p class="muted">'+escapeText(constructionCapacityText(b.type))+'</p>':''}${farmBuildingRateText(b)}${cropField(b.type)&&complete(b)?farmCropStatus(b):''}<p>${b.hp<=0?'<span class="bad">Destroyed</span>':b.progress<1?'Building '+Math.floor(b.progress*100)+'%':'Condition '+Math.ceil(b.hp)+'%'} ${b.fire>0?'<span class="bad">🔥 On fire</span>':''}</p><div class="meter"><i style="width:${b.hp<=0?0:b.progress<1?b.progress*100:b.hp}%"></i></div>${b.hp>0&&(b.progress<1||up)?buildStaffHint():''}${buildingIncidentInfo(b)}${homeRepairMarkup(b)}${storageBuildingCapacity(b)&&b.hp>0?'<p>'+(b.relocating?'Storage retained while moving · ':complete(b)?'Storage capacity · ':'Adds when finished · ')+storageBasicBuildingDescription(b)+'</p>':''}${b.hp>0&&up?`<p>Upgrading to level ${up.to} · ${Math.floor(up.progress*100)}%</p><div class="meter"><i style="width:${up.progress*100}%"></i></div>`:''}${complete(b)&&b.type==='house'?houseOccupancyMarkup(b):''}${complete(b)?workplaceInfo(b):''}${complete(b)&&b.type==='treefarm'?`<p>${farmTreeStage(b)===3?'Timber ready for a woodcutter':'Growing · '+Math.ceil(((b.timberReady??0)-S.elapsed)/DAY_SECONDS)+' day(s) remaining'}</p>`:''}${c?`<div class="upgrade-box"><b>Upgrade to level ${lv+1}</b><p class="muted">${upgradeBenefit(b)}${jobSlots(b)?' · Worker capacity '+jobSlots(b)+' → '+jobSlots(b,lv+1):''}</p>${upgradeRequirements(b).map(r=>`<p class="${r.ok?'good':'muted'}">${r.ok?'✓':'○'} ${r.text}</p>`).join('')}<p class="muted">Requires 70% condition and no fire.</p><button class="gold" ${!can(c)||upgradeRequirements(b).some(r=>!r.ok)||b.hp<70||b.fire>0?'disabled':''} onclick="upgradeBuilding(${b.id})">Upgrade · ${costText(c)}</button></div>`:complete(b)&&lv>=3?'<p class="good">Maximum level reached</p>':''}${complete(b)&&electrical(b)?`${redstoneSignalInfo(b)}${b.type==='ironfarm'?ironFarmStatus(b):b.type==='autofarm'?autoFarmStatus(b):''}`:''}${complete(b)&&b.type==='sign'?`<p>Sign: ${escapeText(b.label||'Village')}</p>`:''}${complete(b)?`<p class="building-orientation">Orientation · ${((b.rotation||0)%4)*90}°</p>`:''}</div><div class="building-actions">${b.hp>0&&b.progress<1?`<button onclick="prioritizeBuild(${b.id})">${b.priority?'Normal priority':'Prioritize construction'}</button><button onclick="cancelBuildOrder(${b.id})">Cancel construction</button>`:''}${complete(b)&&b.type==='mine'?mineWorkerActions(b):''}${complete(b)&&b.type==='lever'?`<button onclick="toggleLever(${b.id})">Switch ${b.on?'off':'on'}</button>`:''}${complete(b)&&b.type==='sign'?`<button onclick="editRoadSign(${b.id})">Edit text</button>`:''}${complete(b)&&Object.values(PORTAL_REALMS).includes(b.type)?'<button onclick="realmUI()">Realm travel</button>':''}${complete(b)&&b.type==='nether'?netherLinkMarkup(b):''}${complete(b)&&b.type==='harbor'?`<button onclick="openHarbor(${b.id})">Boat travel</button>`:''}${complete(b)&&b.type==='outpost'?`<button onclick="openSettlement(${b.id})">Manage settlement</button>`:''}${complete(b)&&['castle','palace'].includes(b.type)?`<button onclick="openKingdom()">Royal government</button>`:''}${complete(b)&&!up&&!b.fire?`<button onclick="moveBuilding(${b.id})">Move</button><button onclick="rotateBuilding(${b.id})">Rotate</button>`:''}${b.hp>0&&b.hp<100?`<button class="repair-action" onclick="repairBuilding(${b.id})">Repair · 5🪵 3🪨</button>`:''}${ruinsRebuildMarkup(b)}<button class="demolish-action" onclick="removeBuilding(${b.id})">${b.hp<=0?'Clear ruins':'Demolish'}</button></div>`}
+ }let b=S.buildings.find(b=>b.id===selected.id);if(!b){selected=null;return renderSelectionContent(el)}if(netherLegacyHall(b)){el.innerHTML='<div class="inspect-kicker">NETHER · LANDMARK</div><b>Old arrival hall</b><p>This hall is an old landmark, not a Town Hall or local depot. Build Storage or an outpost for villagers to unload supplies.</p>';return}if(b.type==='civic'){el.innerHTML=civicInspector();return}if(b.linkedNetherOrigin!=null){el.innerHTML='<div class="inspect-kicker">NETHER · LINKED</div><b>Nether portal</b><p>Linked to the same coordinates in the Overworld. Move or remove it there.</p>'+netherLinkMarkup(realmPortal('Nether',b.linkedNetherOrigin));return}let t=specs[b.type],lv=levelOf(b),up=b.upgrade,c=complete(b)&&!up&&lv<3&&upgradeInfo[b.type]?upgradeCost(b):null;el.innerHTML=`<div class="building-details">${assemblyKitStatus(b)}${archerPostStatus(b)}<div class="inspect-kicker">${b.hp<=0?'RUINS':complete(b)?'LEVEL '+lv:'CONSTRUCTION SITE'}</div><b>${inspectorBlueprintIcon(b.type,t.icon)} ${t.name}</b><p class="muted">${b.type==='grinder'&&structureSize(b)===4?'Legacy 4 × 4 grinder. Its production and redstone connections are unchanged.':t.desc}</p>${constructionCapacityText(b.type)?'<p class="muted">'+escapeText(constructionCapacityText(b.type))+'</p>':''}${farmBuildingRateText(b)}${cropField(b.type)&&complete(b)?farmCropStatus(b):''}<p>${b.hp<=0?'<span class="bad">Destroyed</span>':b.progress<1?'Building '+Math.floor(b.progress*100)+'%':'Condition '+Math.ceil(b.hp)+'%'} ${b.fire>0?'<span class="bad">🔥 On fire</span>':''}</p><div class="meter"><i style="width:${b.hp<=0?0:b.progress<1?b.progress*100:b.hp}%"></i></div>${b.hp>0&&(b.progress<1||up)?buildStaffHint():''}${buildingIncidentInfo(b)}${homeRepairMarkup(b)}${storageBuildingCapacity(b)&&b.hp>0?'<p>'+(b.relocating?'Storage retained while moving · ':complete(b)?'Storage capacity · ':'Adds when finished · ')+storageBasicBuildingDescription(b)+'</p>':''}${b.hp>0&&up?`<p>Upgrading to level ${up.to} · ${Math.floor(up.progress*100)}%</p><div class="meter"><i style="width:${up.progress*100}%"></i></div>`:''}${complete(b)&&b.type==='house'?houseOccupancyMarkup(b):''}${complete(b)?workplaceInfo(b):''}${complete(b)&&b.type==='treefarm'?`<p>${farmTreeStage(b)===3?'Timber ready for a woodcutter':'Growing · '+Math.ceil(((b.timberReady??0)-S.elapsed)/DAY_SECONDS)+' day(s) remaining'}</p>`:''}${c?`<div class="upgrade-box"><b>Upgrade to level ${lv+1}</b><p class="muted">${upgradeBenefit(b)}${jobSlots(b)?' · Worker capacity '+jobSlots(b)+' → '+jobSlots(b,lv+1):''}</p>${upgradeRequirements(b).map(r=>`<p class="${r.ok?'good':'muted'}">${r.ok?'✓':'○'} ${r.text}</p>`).join('')}<p class="muted">Requires 70% condition and no fire.</p><button class="gold" ${!can(c)||upgradeRequirements(b).some(r=>!r.ok)||b.hp<70||b.fire>0?'disabled':''} onclick="upgradeBuilding(${b.id})">Upgrade · ${costText(c)}</button></div>`:complete(b)&&lv>=3?'<p class="good">Maximum level reached</p>':''}${complete(b)&&electrical(b)?`${redstoneSignalInfo(b)}${b.type==='ironfarm'?ironFarmStatus(b):b.type==='autofarm'?autoFarmStatus(b):''}`:''}${complete(b)&&b.type==='sign'?`<p>Sign: ${escapeText(b.label||'Village')}</p>`:''}${complete(b)?`<p class="building-orientation">Orientation · ${((b.rotation||0)%4)*90}°</p>`:''}</div><div class="building-actions">${b.hp>0&&b.progress<1?`<button onclick="prioritizeBuild(${b.id})">${b.priority?'Normal priority':'Prioritize construction'}</button><button onclick="cancelBuildOrder(${b.id})">Cancel construction</button>`:''}${complete(b)&&b.type==='mine'?mineWorkerActions(b):''}${complete(b)&&b.type==='lever'?`<button onclick="toggleLever(${b.id})">Switch ${b.on?'off':'on'}</button>`:''}${complete(b)&&b.type==='sign'?`<button onclick="editRoadSign(${b.id})">Edit text</button>`:''}${complete(b)&&Object.values(PORTAL_REALMS).includes(b.type)?'<button onclick="realmUI()">Realm travel</button>':''}${complete(b)&&b.type==='nether'?netherLinkMarkup(b):''}${complete(b)&&b.type==='harbor'?`<button onclick="openHarbor(${b.id})">Boat travel</button>`:''}${complete(b)&&b.type==='outpost'?`<button onclick="openSettlement(${b.id})">Manage settlement</button>`:''}${complete(b)&&['castle','palace'].includes(b.type)?`<button onclick="openKingdom()">Royal government</button>`:''}${complete(b)&&!up&&!b.fire?`<button onclick="moveBuilding(${b.id})">Move</button><button onclick="rotateBuilding(${b.id})">Rotate</button>`:''}${b.hp>0&&b.hp<100?`<button class="repair-action" onclick="repairBuilding(${b.id})">Repair · 5🪵 3🪨</button>`:''}${ruinsRebuildMarkup(b)}<button class="demolish-action" onclick="removeBuilding(${b.id})">${b.hp<=0?'Clear ruins':'Demolish'}</button></div>`}
 let inspectorLastMarkup='',inspectorLastKey='',inspectorActionMarkup='';
 function renderSelection(force=false){
  if(connectedRoadDraft&&(selected?.kind!=='block'||!connectedRoadPreview(selected.x,selected.z))){connectedRoadDraft=null;connectedRoadVersion++;overlayKey=''}
@@ -6510,14 +7426,40 @@ function renderTabs(){
  tabs.closest('.buildHead')?.classList.toggle('build-single-category',tabs.hidden);
  updateMarkup(tabs,tabs.hidden?'':categories.map(c=>'<button class="tiny '+(c===tab?'active':'')+'" aria-pressed="'+(c===tab)+'" onclick="changeTab('+"'"+c+"'"+')">'+c+'</button>').join(''))
 }
+// Ground plates and components share one voxel palette; the silhouettes remain
+// recognizable at tile size without relying on color or platform emoji.
+function blueprintFace(fill,d){return '<path fill="'+fill+'" d="'+d+'"/>'}
+function blueprintVoxel(x,y,w,d,h,top,left,right){return blueprintFace(top,`M${x} ${y}l${w} ${-d} ${w} ${d} ${-w} ${d}z`)+blueprintFace(left,`M${x} ${y}l${w} ${d}v${h}l${-w} ${-d}z`)+blueprintFace(right,`M${x+w} ${y+d}l${w} ${-d}v${h}l${-w} ${d}z`)}
+const redstoneBlueprintArt=(()=>{
+ const f=blueprintFace,v=blueprintVoxel,stone=(x,y,w,d,h)=>v(x,y,w,d,h,'#aab5a2','#73837a','#54665d');
+ const plate=stone(3,20,13,6,3),wood=(x,y,w,d,h)=>v(x,y,w,d,h,'#e2b27f','#af7b53','#815843');
+ const spark=(x,y)=>v(x,y,2,1,2,'#ffb07b','#ee7755','#bd473e');
+ const note=f('#7d5c48','M7 8h17v20H7z')+f('#ead29c','M6 5h14l5 5v15H6z')+f('#fff1bd','M20 5v5h5z')+f('#b64f43','M10 10h4v4h-2v3h7v-3h4v4h-3v1H10zm0 11h9v2h-9z');
+ const piston=stone(3,13,10,6,11)+spark(6,20),head=f('#c87751','m15 16 5-4 9 2v10l-8 5-6-3z');
+ return {
+  redstonePlans:note,
+  redstoneworkshop:plate+wood(7,15,9,4,6)+f('#6a4941','M7 14h18v12H7z')+f('#b26653','M3 14 13 5h6l10 9v3h-5l-8-7-8 7H3z')+f('#e8a073','m4 13 10-8h5l10 8h-5l-8-6-7 6z')+f('#e8b17e','M8 17h16v8H8z')+f('#4b4138','M13 18h7v9h-7z')+spark(8,19)+spark(21,19),
+  redwire:plate+f('#6b4741','m5 20 6-3 6 3 4-3 6 3-2 2-4-2-4 3-6-3-4 2z')+f('#f0795d','m5 19 6-3 6 3 4-3 6 3-2 1-4-2-4 3-6-3-4 2z')+spark(14,22),
+  lever:plate+stone(8,18,7,4,2)+f('#976445','m13 21-3-3 8-11 4 3-6 12z')+f('#efbe83','m15 8 4-4 5 4-3 4z')+spark(20,19),
+  redlamp:wood(7,27,9,3,1)+f('#a36b4d','M14 16h4v13h-4z')+v(7,8,9,5,10,'#fff2ad','#ffc667','#dc8a4d')+f('#7d5541','m7 8 9 5 9-5v2l-9 5-9-5zm0 9 9 5 9-5v2l-9 5-9-5z')+f('#fff0a3','m10 12 3 2v5l-3-2z'),
+  piston:piston+head+v(16,14,7,5,9,'#e7be82','#b68159','#916048')+f('#6f5448','m22 19 7-4v2l-7 4z'),
+  stickypiston:piston+head+v(16,14,7,5,9,'#d6e698','#8ab267','#638854')+f('#ccdfa2','m23 20 3-2v3l-3 2zm3 2 3-2v3l-3 2zm-3 3 3-2v3l-3 2z'),
+  pistonblock:stone(4,12,12,7,11)+f('#d2d7be','m4 12 12-7 4 2-12 7z')+f('#b5baa5','m6 16 5 3v3l-5-3z'),
+  pistonpanel:plate+f('#775843','m5 9 21-5v20L5 29z')+f('#c89362','m7 11 17-5v15L7 26z')+f('#8e5f45','m10 10 2-1v15l-2 1zm6-2 2-1v15l-2 1zm5-2 2-1v15l-2 1z')+f('#e2cf9c','m5 15 21-6v3L5 18zm0 8 21-6v3L5 26z')+spark(24,14),
+  spiketrap:wood(3,20,13,6,3)+f('#dde2d0','m6 19 4-11 4 10-4 3zm8-4 4-12 4 11-4 3zm5 7 4-11 4 10-4 4z')+f('#828e84','m10 8 4 10-4 3zm8-5 4 11-4 3zm5 8 4 10-4 4z')+spark(14,25),
+  repeater:stone(3,20,13,7,3)+f('#a9403b','m7 19 15-8 3 2-4 2 3 1-5 3v-3l-8 5z')+f('#895844','M9 13h3v7H9zm12-6h3v7h-3z')+spark(8,12)+spark(20,6),
+  redbutton:stone(5,17,11,6,6)+v(10,13,7,4,5,'#fa9172','#c75c4d','#9e4037')+f('#ffd08c','m13 13 4-2 4 2-4 2z'),
+  pressureplate:plate+stone(6,15,10,5,2)+f('#d1d1b3','m9 15 7-3 7 3-7 4z')+spark(14,26),
+  daylightsensor:wood(3,20,13,6,3)+v(6,18,10,5,2,'#466e73','#3e575e','#354c54')+f('#96bcb2','m8 17 2-1 10 5-2 1zm4-2 2-1 10 5-2 1z')+f('#f7dc91','M19 2h2v3h-2zm-6 6h3v2h-3zm11 0h4v2h-4zm-4-2 3 3-3 3-3-3z'),
+  autofarm:wood(2,20,14,8,4)+f('#5294a0','m6 20 14-8 3 2-14 8z')+f('#56714c','m10 23 14-8 4 4-14 7zM3 19l12-7 3 1-12 8z')+f('#9fc573','M9 14h2v5H9zm5-2h2v5h-2zm3 8h2v4h-2zm5-3h2v4h-2zm4-3h2v4h-2z')+f('#fcc985','M8 13h3v3H8zm5-2h3v3h-3zm4 8h3v3h-3zm5-3h3v3h-3z')+spark(3,23),
+  ironfarm:stone(3,20,13,7,3)+f('#55605a','M9 9h14v13H9z')+f('#a7af9d','M10 7h14v4H10zm8-4h4v6h-4z')+f('#f5a663','M12 14h8v7h-8z')+f('#ffe09c','M14 16h4v4h-4z')+v(18,24,4,2,2,'#d9e4ce','#a4b1a1','#73877a')+v(7,23,4,2,2,'#d9e4ce','#a4b1a1','#73877a')
+ };
+})();
 const blueprintArt={
  house:'<path fill="#7a6244" d="M7 15 16 8l9 7v11H7z"/><path fill="#e0be88" d="M8 16h16v9H8z"/><path fill="#a2543b" d="M3 15 14 4h4l11 11v3h-4L16 9l-9 9H3z"/><path fill="#cf7851" d="m5 15 11-9 11 9h-3l-8-7-8 7z"/><path fill="#66422f" d="M14 19h5v7h-5z"/><path fill="#c3d9b2" d="M9 18h4v4H9z"/><path fill="#756544" d="M6 26h20v2H6z"/>',
  styles:'<path fill="#5c6f59" d="M9 3h17v22H9z"/><path fill="#ccae7b" d="M6 7h17v23H6z"/><path fill="#e9d3a2" d="M8 8h14v20H8z"/><path fill="none" stroke="#83543d" stroke-width="1.7" d="m10 18 5-5 5 5m-8-1v5h6v-5m-8 8h10"/><path fill="#9e774e" d="M6 8h2v20H6z"/>',
  nether:'<path fill="#1d192b" d="M6 4h20v23H6z"/><path fill="#53436b" d="M7 5h18v3H10v18H7z"/><path fill="#8250af" d="M10 8h12v15H10z"/><path fill="#cd84f2" d="M12 9h2v5h-2zm3 5h3v3h-3zm3 4h3v2h-3z"/><path fill="#e1a4f6" d="M24 13h2v2h-2zM4 18h2v2H4zm23 4h2v2h-2z"/>',
  end:'<path fill="#b7b38b" d="M3 14 16 7l13 7v6l-13 7L3 20z"/><path fill="#6c8c7b" d="M3 14 16 7l13 7-13 8z"/><path fill="#141d32" d="m8 14 8-4 8 4-8 5z"/><path fill="#a9eadb" d="m14 13 2-1 2 1-2 1zM4 15l3 2v2l-3-2zm21 2 3-2v2l-3 2z"/>',
- redwire:'<path fill="#51514d" d="M3 19l13-7 13 7-13 7z"/><path fill="#a82e38" d="m6 18 3-2 7 4 7-4 3 2-10 6z"/><path fill="#fc7060" d="m8 18 2-1 6 3 6-3 2 1-8 5z"/><path fill="#e35143" d="m12 13 4-2 4 2-4 2z"/>',
- lever:'<path fill="#5c615c" d="M5 20l12-6 10 5v5l-12 6-10-5z"/><path fill="#a0a196" d="m5 20 12-6 10 5-12 6z"/><path fill="#764a32" d="m14 21-3-3 7-12 4 3-6 12z"/><path fill="#d9a269" d="m17 5 5 3-2 4-5-3z"/>',
- redlamp:'<path fill="#695340" d="M14 15h4v12h-4zM9 26h14v3H9z"/><path fill="#70442e" d="M8 6h16v12H8z"/><path fill="#ffbb62" d="M10 8h12v8H10z"/><path fill="#ffe2a0" d="M12 9h4v5h-4z"/><path fill="#88543a" d="M7 5h18v3H7zM7 16h18v3H7z"/>',
  town:'<path fill="#85774d" d="M4 23h24v5H4z"/><path fill="#d0b17b" d="M7 20h18v4H7z"/><path fill="#ccae78" d="M8 13h3v8H8zm7 0h3v8h-3zm7 0h3v8h-3z"/><path fill="#6e865f" d="m16 4 13 7v3H3v-3z"/><path fill="#b3bf8c" d="m16 6 10 5H6z"/>'
 };
 function endGatewayModel(x,z,stage){
@@ -6542,8 +7484,14 @@ function endGatewayModel(x,z,stage){
  }
 }
 function buildTileArt(type,icon){
- const art=blueprintArt[type];
- return '<span class="emoji build-plan-art" aria-hidden="true">'+(art?'<svg viewBox="0 0 32 32" focusable="false">'+art+'</svg>':icon)+'</span>'
+ return '<span class="emoji build-plan-art" aria-hidden="true">'+blueprintIcon(type,icon)+'</span>'
+}
+function blueprintIcon(type,fallback=''){
+ const art=redstoneBlueprintArt[type]||blueprintArt[type];
+ return art?'<svg class="blueprint-icon" viewBox="0 0 32 32" aria-hidden="true" focusable="false">'+art+'</svg>':fallback
+}
+function inspectorBlueprintIcon(type,fallback){
+ return redstoneBlueprintArt[type]?blueprintIcon(type):fallback
 }
 function buildTileCost(cost){
  return Object.entries(cost).map(([resource,amount])=>'<span class="plan-cost-item'+((S.r[resource]||0)<amount?' plan-cost-short':'')+'" title="'+escapeText(((S.r[resource]||0)<amount?'Not enough ':'')+resource)+'"><span aria-hidden="true">'+(icons[resource]||resource)+'</span> <span>'+amount+'</span></span>').join('')
@@ -6673,7 +7621,8 @@ $('map').onclick=e=>{revealInspector();let r=e.target.getBoundingClientRect(),x=
 let v=[], seed=2048;const rng=()=>((seed=Math.imul(seed,1664525)+1013904223|0)>>>0)/4294967296;const pick=a=>a[Math.floor(rng()*a.length)];const stableSeed=(x,z,salt=0)=>{seed=(hash(Math.round(x*100),Math.round(z*100),salt)*4294967296)|0};
 const colors={};function color(c){if(!colors[c]){let n=parseInt(c.replace('#',''),16);colors[c]=[(n>>16&255)/255,(n>>8&255)/255,(n&255)/255]}return colors[c]}
 const faces=[[[1,0,0],[[1,0,0],[1,1,0],[1,1,1],[1,0,1]]],[[-1,0,0],[[0,0,1],[0,1,1],[0,1,0],[0,0,0]]],[[0,1,0],[[0,1,1],[1,1,1],[1,1,0],[0,1,0]]],[[0,-1,0],[[0,0,0],[1,0,0],[1,0,1],[0,0,1]]],[[0,0,1],[[1,0,1],[1,1,1],[0,1,1],[0,0,1]]],[[0,0,-1],[[0,0,0],[0,1,0],[1,1,0],[1,0,0]]]];
-function cube(x,y,z,w,h,d,c,top=c){let shade=1;for(let [n,pts] of faces){let co=color(n[1]===1?top:c);for(let i of [0,1,2,0,2,3]){let p=pts[i];v.push(x+(p[0]-.5)*w,y+p[1]*h,z+(p[2]-.5)*d,...n,co[0]*shade,co[1]*shade,co[2]*shade)}}}
+let buildingDamageSurfaces=null;
+function cube(x,y,z,w,h,d,c,top=c){if(buildingDamageSurfaces&&h>=.13&&Math.max(w,d)>=.40)buildingDamageSurfaces.push({x,y,z,w,h,d});let shade=1;for(let [n,pts] of faces){let co=color(n[1]===1?top:c);for(let i of [0,1,2,0,2,3]){let p=pts[i];v.push(x+(p[0]-.5)*w,y+p[1]*h,z+(p[2]-.5)*d,...n,co[0]*shade,co[1]*shade,co[2]*shade)}}}
 const grass=['#779d43','#83aa48','#729b43','#8ab44c','#69913c'], dirt=['#8c6541','#926c48','#a07b50'], wood=['#aa713d','#bd8347','#986036','#cc9352'], roof=['#9a5f32','#b4783d','#be8648','#85502f'], stone=['#8c8f83','#a2a497','#7d8179','#969b91'];
 function house(x,z,w=5,d=5,h=3,kind='house',style=0,stage=12){const hw=w/2,hd=d/2,grand=kind==='hall',design=LIFE_STYLES[style]||LIFE_STYLES[0];if(stage<8){houseFrame(x,z,w,d,h,grand?'#d3c5a4':design[2],stage);return}cube(x,0,z,w+.18,.33,d+.18,'#85877f');cube(x,.33,z,w,h-.33,d,grand?'#d3c5a4':design[2]);for(let a of [-1,1])for(let b of [-1,1])cube(x+a*hw,.31,z+b*hd,.23,h-.30,.23,'#63452e');for(let a of [-1,1]){cube(x,h-.26,z+a*(hd+.045),w-.19,.22,.13,'#785032');cube(x+a*(hw+.045),h-.26,z,.13,.22,d-.19,'#785032');for(let p=-hw+.78;p<hw-.60;p+=1.5){if(a===1&&Math.abs(p)<.9)continue;windowAt(x+p,1.03,z+a*hd,false,a)}for(let p=-hd+.78;p<hd-.60;p+=1.5)windowAt(x+a*hw,1.03,z+p,true,a)}cube(x,.34,z+hd+.045,.93,1.77,.085,'#5a3927');for(let i=0;i<5;i++)cube(x-.35+i*.175,.39,z+hd+.10,.15,1.65,.022,i%2?'#8c5c37':'#95673e');cube(x+.30,1.12,z+hd+.142,.065,.065,.05,'#d0a64d');cube(x,.015,z+hd+.34,1.28,.19,.58,'#a3a396');for(let a of [-1,1])cube(x+a*.57,.34,z+hd+.075,.12,1.9,.16,'#62452f');cube(x,2.17,z+hd+.075,1.26,.16,.17,'#62452f');if(stage<12){houseRoofWork(x,z,w,d,h,style,grand,design,stage);return}let roofW=w+.70,roofD=d+.70,steps=Math.ceil(roofW/.83),rise=style===1?.40:style===3?.22:style===4?.36:style===5?.42:.28;let ridge=h+steps*rise;
  if(style===3&&!grand){
@@ -6919,10 +7868,10 @@ function transportCargo(w,cargo){
  return load;
 }
 function cartwrightInspector(b){
- return '<section class="upgrade-box transport-workshop"><b>Transport workshop</b><p class="muted">Workers collect available equipment automatically. Horse carts require a horse and bridges at least two tiles wide; workers continue on foot if a cart cannot get through.</p>'+Object.entries(TRANSPORT_ITEMS).map(([kind,item])=>{
+ return '<section class="upgrade-box panel-card transport-workshop"><b>Transport workshop</b><p class="muted">Workers collect available equipment automatically. Horse carts require a horse and bridges at least two tiles wide; workers continue on foot if a cart cannot get through.</p>'+Object.entries(TRANSPORT_ITEMS).map(([kind,item])=>{
   const total=transportCount(b,kind),used=transportInUse(b,kind),cap=transportCapacity(b,kind),available=Math.max(0,total-used),p=transportAutoPolicy(b,kind);
   return '<div class="transport-stock-item"><b>'+item.name+'</b><span class="muted">'+total+'/'+cap+' made · '+available+' available'+(used?' · '+used+' in use':'')+'</span><span class="muted">'+(p.min?'Auto-stock: below '+p.min+' → refill to '+p.max:'Auto-stock: Off')+'</span><button type="button" '+(total>=cap||!can(item.cost)?'disabled ':'')+'data-vehicle="'+kind+'" onclick="craftTransport('+b.id+',this.dataset.vehicle)">Make '+item.name.toLowerCase()+' · '+costText(item.cost)+'</button></div>';
- }).join('')+'<button type="button" onclick="openTransportStock('+b.id+')">Set stock limits</button><button type="button" onclick="toggleTransportDispatch('+b.id+')">Auto-dispatch: '+(b.transportDisabled?'Off':'On')+'</button></section>';
+ }).join('')+'<div class="panel-actions transport-workshop-actions"><button type="button" onclick="openTransportStock('+b.id+')">Set stock limits</button><button type="button" onclick="toggleTransportDispatch('+b.id+')">Auto-dispatch: '+(b.transportDisabled?'Off':'On')+'</button></div></section>';
 }
 function getTransportWorkshop(id){return buildings().find(b=>b.id===id&&b.type==='cartwright'&&complete(b))}
 window.openTransportStock=id=>{
@@ -7058,11 +8007,10 @@ function cartRod(from,to,width,color){
 }
 function transportHorseCart(w,rig){
  const {a,horse,horsePitch,body,bodyPitch,bodyRoll,wheels,onCart,onHorse,seat}=rig;
+ const moving=speed>0&&S.elapsed-(w.movedAt??-100)<.15, phase=(w.walkDistance||0)*7;
  let st=v.length;
- horseMesh({homeX:w.id,homeZ:17},speed>0&&S.elapsed-(w.movedAt??-100)<.15?Math.sin((w.walkDistance||0)*7)*.29:0);
- // A breast collar and bridle give the shafts and reins actual attachment points.
- cube(0,.78,.45,.48,.10,.085,'#75553b');cube(0,1.31,.85,.38,.057,.065,'#6e4d36');
- for(const side of [-1,1])cube(side*.199,1.40,.66,.046,.28,.062,'#6e4d36');
+ const bridle=horseMesh({id:w.transport?.horse?.id,homeX:w.id,homeZ:17},moving?Math.sin(phase)*.29:0,
+  {tack:'cart',head:moving?Math.sin(phase*2)*.034:0,tail:moving?Math.sin(phase)*.12:0});
  transformGeometry(st,horse.x,horse.y,horse.z,a,horsePitch);
  st=v.length;
  cube(0,.38,-.03,.91,.17,1.10,'#9e7047');cube(0,.54,-.55,.90,.16,.068,'#895a36');
@@ -7077,6 +8025,7 @@ function transportHorseCart(w,rig){
    cube(side*.157,.556,-.22,wood?.25:.27,.25,wood?.48:.31,tone[0]);
    cube(side*.157,.793,-.22,.20,.04,wood?.40:.24,tone[1]);
   }
+  cube(0,.822,-.176,.55,.033,.038,'#694d37');
  }
  transformGeometry(st,body.x,body.y,body.z,a,bodyPitch,0,0,bodyRoll);
  for(const [i,side] of [-1,1].entries()){
@@ -7087,9 +8036,13 @@ function transportHorseCart(w,rig){
   st=v.length;cube(side*.028,.242,0,.14,.135,.135,'#706b61');
   transformGeometry(st,wheel.x,wheel.y,wheel.z,a);
   cartRod(onCart(side*.35,.40,0),hub,.066,'#706b61');
-  cartRod(onCart(side*.32,.46,.42),onHorse(side*.405,.65,.43),.049,'#8f613c');
-  cartRod(onHorse(side*.40,.65,.43),onHorse(side*.21,.83,.48),.036,'#59402e');
-  cartRod(cartPoint(seat,a,side*.35,.43,.43),onHorse(side*.20,1.49,.69),.022,'#5e4431');
+  const {x,y,z}=HORSE_TRACE_POINT,ring=bridle[i],grip=horseGrip(side,HORSE_DRIVER_REACH,-.53);
+  const shaft=onHorse(side*.394,.631,.34),trace=onHorse(side*x,y,z),rear=onCart(side*.32,.46,.42);
+  cartRod(rear,shaft,.049,'#8f613c');
+  cartRod(shaft,trace,.031,HORSE_TACK.edge);
+  cartRod(onCart(side*.35,.481,.41),trace,.027,HORSE_TACK.leather);
+  // One continuous rein reaches from each articulated bit ring to the seated driver's grip.
+  cartRod(cartPoint(seat,a,grip.x,grip.y,grip.z),onHorse(ring.x,ring.y,ring.z),.022,HORSE_TACK.rein);
  }
 }
 function transportActorModel(w,now){
@@ -7354,30 +8307,148 @@ function renderedAnimalHeight(a){let b=a.pen==null?null:buildings().find(b=>b.id
 function renderedAnimalBounds(a){
  const ang=a.angle||0,c=Math.abs(Math.cos(ang)),s=Math.abs(Math.sin(ang));
  const cow=a.kind==='cow',sheep=a.kind==='sheep',chicken=a.kind==='chicken';
- const w=cow?.54:sheep?.365:chicken?.32:.40, d=cow?.91:sheep?.77:chicken?.42:.70;
- return [renderedAnimalHeight(a),c*w+s*d,s*w+c*d,cow?1.38:sheep?.93:chicken?.78:1.07];
+ const horse=a.kind==='horse',w=cow?.54:sheep?.365:chicken?.32:horse?.39:.40,d=cow?.91:sheep?.77:chicken?.42:horse?1.05:.70;
+ return [renderedAnimalHeight(a),c*w+s*d,s*w+c*d,cow?1.38:sheep?.93:chicken?.78:horse?1.89:1.07];
 }
-function horseMesh(a,leg){
- const coat=['#79462d','#966245','#57504e'][Math.floor(hash(a.homeX,a.homeZ,872)*3)%3],mane='#342e2a',hoof='#514840';
- cube(0,.61,-.12,.61,.61,1.14,coat);cube(0,.74,.36,.43,.67,.44,coat);
- cube(0,1.23,.50,.38,.47,.36,coat);cube(0,1.43,.71,.37,.31,.53,coat);
- cube(0,1.40,1.00,.31,.22,.23,'#c0a58b');cube(0,1.20,.347,.24,.57,.17,mane);cube(0,.63,-.78,.16,.52,.19,mane);
+// Horses share one authored silhouette across the pasture, Cartwright and mounted scouts.
+const HORSE_COATS=[
+ ['#805238','#a6744d','#613d2c','#342820','#b19781','#373437'],
+ ['#a56b42','#bd875b','#825037','#513425','#c6a281','#464040'],
+ ['#656066','#8a8183','#49444b','#302c32','#98918b','#343237'],
+ ['#b39973','#d0b68b','#8b704f','#664c38','#cebaa0','#4a4240'],
+ ['#594937','#7b6549','#40362f','#352d29','#a28d78','#363133']
+];
+const HORSE_TACK={leather:'#684735',edge:'#956f51',iron:'#bfb095',rein:'#614332',pad:'#775049'};
+const HORSE_DRIVER_REACH=-1.05,HORSE_RIDER_REACH=-.89;
+const horseBodyArt=new Map(),horseHeadArt=new Map();
+function horseCoatIndex(a){
+ // Preserve the coat of a named stable lease as it moves between pasture and duty.
+ const stableId=typeof a.id==='string'&&a.id.startsWith('horse:')?Number(a.id.slice(a.id.lastIndexOf(':')+1)):a.id;
+ const leased=Number.isSafeInteger(stableId)&&stableId>0;
+ return Math.floor(hash(leased?stableId:a.homeX||0,leased?17:a.homeZ||0,872)*HORSE_COATS.length);
+}
+function horseBody(index){
+ const cached=horseBodyArt.get(index);if(cached){v.push(...cached);return}
+ const start=v.length,[coat,top,dark,mane,muzzle]=HORSE_COATS[index];
+ // A deep single barrel and a square, pitched shoulder make a readable voxel silhouette.
+ cube(0,.598,-.084,.558,.552,1.295,coat,top);
+ const neck=v.length;
+ cube(0,1.033,.395,.296,.618,.292,coat,top);
+ cube(0,1.185,.262,.113,.490,.078,mane);
+ transformGeometry(neck,0,0,0,0,.46,1.146,.376);
+ // Flat rectangular coat patches like painted pixel markings, never silhouette bevels.
+ if(index===1||index===3)for(const side of [-1,1]){
+  const p=side<0?-.24:-.42,tone=index===3?muzzle:dark;
+  cube(side*.282,.748,p,.008,.153,.32,tone);
+  cube(side*.282,.800,p-.062,.009,.117,.155,tone);
+ }
+ horseBodyArt.set(index,v.slice(start));
+}
+function horseHeadPoint(x,y,z,pitch){
+ const c=Math.cos(pitch),s=Math.sin(pitch),dy=y-1.48,dz=z-.48;
+ return {x,y:1.48+dy*c-dz*s,z:.48+dy*s+dz*c};
+}
+function horseGrip(side,reach,seatY){
+ const c=Math.cos(reach),s=Math.sin(reach),dy=.61-1.04,dz=.105;
+ return {x:side*.35,y:seatY+1.04+dy*c-dz*s,z:dy*s+dz*c};
+}
+const HORSE_TRACE_POINT={x:.232,y:.895,z:.481};
+function horseSaddle(tack,detail){
+ const {leather,edge,iron,pad}=HORSE_TACK,mounted=tack==='rider',z=mounted?-.095:.04;
+ // Low padded seat/backband stays on top of the barrel, not floating above its shoulder.
+ cube(0,1.137,z,.569,.047,mounted?.58:.37,pad,'#a37860');
+ cube(0,1.178,z,.389,.075,mounted?.42:.26,leather,edge);
+ if(mounted)cube(0,1.244,z-.171,.423,.066,.127,leather,edge);
  for(const side of [-1,1]){
-  cube(side*.115,1.69,.57,.092,.19,.104,coat);cube(side*.192,1.57,.74,.028,.06,.061,'#211e1b');
-  for(const front of [-1,1]){
-   const x=side*.215,z=front*.45-.12,i=v.length;
-   cube(0,.05,0,.145,.64,.147,coat);cube(0,.005,.028,.162,.107,.196,hoof);
-   transformGeometry(i,x,0,z,0,side*front*leg,.64,0);
+  cube(side*.277,.973,z,.057,.208,mounted?.39:.23,leather);
+  cube(side*.312,.61,z+.052,.045,.561,.080,edge);
+  if(mounted){
+   cube(side*.353,.795,.227,.034,.224,.048,leather);
+   if(detail){cube(side*.353,.791,.272,.086,.035,.135,iron);cube(side*.388,.794,.272,.027,.090,.045,iron)}
+  }else if(detail)cube(side*.342,.86,z+.047,.035,.070,.092,iron);
+ }
+ if(tack==='cart'){
+  const {x,y,z}=HORSE_TRACE_POINT;
+  // Breast collar is wide enough to hug the chest and works with each loaded trace.
+  cube(0,y-.047,z+.045,.485,.106,.095,leather,edge);
+  for(const side of [-1,1]){
+   cartRod({x:side*x,y,z:z+.04},{x:side*.183,y:1.17,z:.387},.062,edge);
+   cube(side*x,y-.03,z,.055,.058,.099,iron);
   }
  }
 }
+function horseHead(index,tack,detail){
+ const key=index*4+(tack?2:0)+(detail?1:0),cached=horseHeadArt.get(key);
+ if(cached){v.push(...cached);return}
+ const start=v.length,[coat,top,dark,mane,muzzle]=HORSE_COATS[index];
+ cube(0,1.393,.651,.350,.306,.405,coat,top);
+ cube(0,1.293,.878,.302,.193,.291,muzzle);
+ // No bevels or angled ear tips: two strong perpendicular ears read at game scale.
+ for(const side of [-1,1]){
+  cube(side*.110,1.695,.563,.091,.164,.113,coat,top);
+  cube(side*.110,1.739,.625,.049,.084,.013,mane);
+  cube(side*.177,1.536,.706,.012,.057,.066,mane);
+  if(detail){
+   cube(side*.184,1.565,.720,.006,.015,.016,'#dfc8a7');
+   cube(side*.072,1.401,1.026,.043,.035,.009,dark);
+  }
+ }
+ cube(0,1.635,.631,.111,.073,.178,mane);
+ if(index===0||index===2||index===3){
+  cube(0,1.549,.857,.081,.108,.009,muzzle);
+  cube(-.024,1.507,.857,.034,.059,.009,muzzle);
+ }
+ if(tack){
+  const {leather,edge,iron}=HORSE_TACK;
+  cube(0,1.45,.884,.277,.055,.068,leather,edge);
+  cube(0,1.677,.565,.367,.047,.083,edge);
+  for(const side of [-1,1]){
+   cartRod({x:side*.175,y:1.686,z:.564},{x:side*.142,y:1.389,z:.871},.034,leather);
+   cube(side*.147,1.37,.871,.050,.056,.048,iron);
+  }
+ }
+ horseHeadArt.set(key,v.slice(start));
+}
+function horseMesh(a,leg,{tack=null,head=0,tail=0,lod=false,detail=qualityMode!=='Low'}={}){
+ const index=horseCoatIndex(a),[coat,top,dark,mane,muzzle,hoof]=HORSE_COATS[index];
+ if(lod){
+  // Read the same barrel, upright legs, pitched neck and blunt muzzle at distance.
+  cube(0,.598,-.084,.558,.552,1.295,coat,top);
+  let k=v.length;cube(0,1.031,.395,.294,.620,.294,coat,top);transformGeometry(k,0,0,0,0,.46,1.146,.376);
+  cube(0,1.393,.651,.350,.306,.405,coat,top);
+  cube(0,1.293,.878,.302,.193,.291,muzzle);
+  cube(0,.61,-.79,.154,.43,.167,mane);
+  for(const side of [-1,1]){
+   cube(side*.110,1.695,.563,.091,.164,.113,mane);
+   for(const z of [-.489,.373])cube(side*.183,0,z,.151,.651,.147,dark);
+  }
+  return;
+ }
+ horseBody(index);
+ for(const side of [-1,1])for(const front of [-1,1]){
+  const x=side*.183,z=front===1?.373:-.489,start=v.length;
+  cube(x,.095,z,.151,.571,.151,front===1?coat:dark,top);
+  const sock=(index===1&&side===front)||(index===3&&front===-1);
+  if(sock)cube(x,.100,z,.153,.165,.153,muzzle);
+  cube(x,.008,z+.009,.155,.096,.177,hoof);
+  // Alternating diagonal block legs pivot from the torso; attachment points are unchanged.
+  const step=side*front*leg;
+  if(step)transformGeometry(start,0,Math.max(0,step)*.087,0,0,step,.633,z);
+ }
+ const j=v.length;
+ cube(0,.626,-.784,.151,.418,.169,mane);
+ transformGeometry(j,0,0,0,0,-.22+tail*.56,1.012,-.723,tail*.58);
+ const h=v.length;horseHead(index,tack,detail);
+ if(head)transformGeometry(h,0,0,0,0,head,1.48,.48);
+ if(tack){horseSaddle(tack,detail);return [-1,1].map(side=>horseHeadPoint(side*.153,1.398,.872,head))}
+}
 function animalModel(a,now){let start=v.length;let kind=a.kind,phase=a.distance*9,walking=speed>0?(a.gait??(a.moving?1:0)):0,leg=Math.sin(phase)*.34*walking,headTilt=Math.sin(S.elapsed*.8+a.homeX)*.075*(1-walking);const pen=a.pen&&buildings().find(b=>b.id===a.pen),leader=workers().find(w=>w.herd?.animal===a.id);const y=pen?foundationHeight(pen.x,pen.z,specs.pen.size)+.025:leader?.herd?.animalY??supportHeight(a.x,a.z,.43);yOffset=0;let body=kind==='sheep'?'#e3dbc8':kind==='cow'?'#65483b':kind==='pig'?'#dc9a91':'#eee9d9',face=kind==='sheep'?'#827e73':kind==='cow'?'#875d4b':kind==='pig'?'#e7a49c':'#f1e8da',foot=kind==='chicken'?'#d7a749':'#51453c';
-if(kind==='horse'){horseMesh(a,leg)}else if(kind==='chicken'){cube(0,.20,0,.38,.38,.48,body);cube(0,.44,.13,.29,.33,.29,face);cube(0,.48,.32,.20,.105,.14,'#daa139');cube(0,.36,.29,.095,.15,.05,'#b34e43');for(let q of [-1,1]){cube(q*.09,.61,.288,.065,.064,.021,'#eee9d9');cube(q*.09,.622,.302,.035,.044,.015,'#332e2a');cube(q*.18,.29,-.02,.09,.23,.29,'#d9d4c6');let l=v.length;cube(q*.085,.035,0,.045,.20,.05,foot);cube(q*.085,0,.06,.09,.05,.15,foot);transformGeometry(l,0,0,0,0,q*leg,.23,0)}cube(0,.38,-.29,.19,.22,.15,body)}else if(kind==='cow'||kind==='sheep'){livestockMesh(a,leg,headTilt);
+if(kind==='horse'){horseMesh(a,leg,{head:speed>0?headTilt*.58+Math.sin(phase*2)*.043*walking:0,tail:speed>0?Math.sin(S.elapsed*1.72+a.homeX)*.21:0})}else if(kind==='chicken'){cube(0,.20,0,.38,.38,.48,body);cube(0,.44,.13,.29,.33,.29,face);cube(0,.48,.32,.20,.105,.14,'#daa139');cube(0,.36,.29,.095,.15,.05,'#b34e43');for(let q of [-1,1]){cube(q*.09,.61,.288,.065,.064,.021,'#eee9d9');cube(q*.09,.622,.302,.035,.044,.015,'#332e2a');cube(q*.18,.29,-.02,.09,.23,.29,'#d9d4c6');let l=v.length;cube(q*.085,.035,0,.045,.20,.05,foot);cube(q*.085,0,.06,.09,.05,.15,foot);transformGeometry(l,0,0,0,0,q*leg,.23,0)}cube(0,.38,-.29,.19,.22,.15,body)}else if(kind==='cow'||kind==='sheep'){livestockMesh(a,leg,headTilt);
 }else{const body='#dc9a91',face='#e7a49c',w=.57,d=.80,h=.54,lo=.31;
 cube(0,lo,0,w,h,d,body);let head=v.length;cube(0,lo+h*.52,d/2+.17,w*.72,h*.76,.43,face);cube(0,lo+h*.45,d/2+.39,w*.58,.17,.14,'#bb746e');for(let q of [-1,1]){cube(q*w*.235,lo+h*.94,d/2+.405,.088,.085,.024,'#eee9dd');cube(q*w*.235,lo+h*.951,d/2+.424,.047,.058,.018,'#312a29');cube(q*w*.40,lo+h*1.06,d/2+.12,.15,.115,.18,face);cube(q*.09,lo+h*.50,d/2+.47,.04,.04,.01,'#885650')}transformGeometry(head,0,0,0,0,headTilt,lo+h*.75,d/2);for(let q of [-1,1])for(let r of [-1,1]){let l=v.length;cube(q*w*.31,.04,r*d*.32,.13,lo+.07,.15,body);cube(q*w*.31,0,r*d*.32+.02,.15,.10,.18,foot);transformGeometry(l,0,0,0,0,q*r*leg,lo+.05,r*d*.32)}cube(0,lo+h*.65,-d/2-.05,.1,.13,.15,body)}
 scaleLivestockMesh(start,kind);transformGeometry(start,a.x,y,a.z,a.angle);raiseGeometry(start)}
 function raiseGeometry(start){let lift=0;for(let i=start;i<v.length;i+=9){let x=v[i],z=v[i+2],g=bridgeAt(x,z)?bridgeDeckHeight(x,z):ground(Math.round(x),Math.round(z));lift=Math.max(lift,g+.015-v[i+1])}if(lift>0)for(let i=start;i<v.length;i+=9)v[i+1]+=lift}
-let dynamicView=null,dynamicCounts={};function prepareDynamicView(){let eye=eyePosition(),f=norm(sub(target,eye)),r=norm(cross(f,[0,1,0])),u=cross(r,f);dynamicView={eye,f,r,u,aspect:Math.max(.4,canvas.clientWidth/Math.max(1,canvas.clientHeight)),tan:Math.tan(.73/2)};dynamicCounts={full:0,lod:0,culled:0}}function dynamicVisible(x,z,pad=8){let {eye,f,r,u,aspect,tan}=dynamicView,v=[x-eye[0],2-eye[1],z-eye[2]],d=dot(v,f);if(d< -pad)return false;return Math.abs(dot(v,r))<=Math.max(0,d)*tan*aspect+pad&&Math.abs(dot(v,u))<=Math.max(0,d)*tan+pad}function distantActor(x,z){let {eye,f}=dynamicView;return dot([x-eye[0],2-eye[1],z-eye[2]],f)>Math.min(42,canvas.clientHeight/18)||dynamicCounts.full>=adaptiveActorBudget}function animateAnimals(now){for(let a of visiblePenLivestock()){if(!dynamicVisible(a.x,a.z)){dynamicCounts.culled++;continue}if(distantActor(a.x,a.z)&&!a.pen){let y=supportHeight(a.x,a.z,.43),c=a.kind==='cow'?'#79523f':a.kind==='pig'?'#dc9a91':'#deddd1';yOffset=0;if(a.kind==='cow'||a.kind==='sheep'){let st=v.length;livestockMesh(a,0,0,true);scaleLivestockMesh(st,a.kind);transformGeometry(st,a.x,y,a.z,a.angle)}else{cube(a.x,y,a.z,.65,.42,.48,c);cube(a.x,y+.25,a.z+.32,.30,.30,.30,c)}dynamicCounts.lod++}else{animalModel(a,now);dynamicCounts.full++}}}
+let dynamicView=null,dynamicCounts={};function prepareDynamicView(){let eye=eyePosition(),f=norm(sub(target,eye)),r=norm(cross(f,[0,1,0])),u=cross(r,f);dynamicView={eye,f,r,u,aspect:Math.max(.4,canvas.clientWidth/Math.max(1,canvas.clientHeight)),tan:Math.tan(.73/2)};dynamicCounts={full:0,lod:0,culled:0};minerLightFrame={world:S,realm:R(),sources:[]}}function dynamicVisible(x,z,pad=8){let {eye,f,r,u,aspect,tan}=dynamicView,v=[x-eye[0],2-eye[1],z-eye[2]],d=dot(v,f);if(d< -pad)return false;return Math.abs(dot(v,r))<=Math.max(0,d)*tan*aspect+pad&&Math.abs(dot(v,u))<=Math.max(0,d)*tan+pad}function distantActor(x,z){let {eye,f}=dynamicView;return dot([x-eye[0],2-eye[1],z-eye[2]],f)>Math.min(42,canvas.clientHeight/18)||dynamicCounts.full>=adaptiveActorBudget}function animateAnimals(now){for(let a of visiblePenLivestock()){if(!dynamicVisible(a.x,a.z)){dynamicCounts.culled++;continue}if(distantActor(a.x,a.z)&&!a.pen){let y=supportHeight(a.x,a.z,.43),c=a.kind==='cow'?'#79523f':a.kind==='pig'?'#dc9a91':'#deddd1';yOffset=0;if(a.kind==='cow'||a.kind==='sheep'){let st=v.length;livestockMesh(a,0,0,true);scaleLivestockMesh(st,a.kind);transformGeometry(st,a.x,y,a.z,a.angle)}else if(a.kind==='horse'){const st=v.length;horseMesh(a,0,{lod:true});transformGeometry(st,a.x,y,a.z,a.angle)}else{cube(a.x,y,a.z,.65,.42,.48,c);cube(a.x,y+.25,a.z+.32,.30,.30,.30,c)}dynamicCounts.lod++}else{animalModel(a,now);dynamicCounts.full++}}}
 
 const sub=(a,b)=>a.map((x,i)=>x-b[i]),dot=(a,b)=>a.reduce((s,x,i)=>s+x*b[i],0),cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]],norm=a=>{let l=Math.hypot(...a);return a.map(x=>x/l)};
 function look(eye,at){let z=norm(sub(eye,at)),x=norm(cross([0,1,0],z)),y=cross(z,x);return [x[0],y[0],z[0],0,x[1],y[1],z[1],0,x[2],y[2],z[2],0,-dot(x,eye),-dot(y,eye),-dot(z,eye),1]}
@@ -7460,8 +8531,8 @@ function berryShrub(n,detailed=true){
 }
 function crystal(x,z,h,c){cube(x,0,z,.6,h,.6,c);cube(x+.35,0,z+.3,.35,h*.57,.38,c);cube(x-.4,0,z-.2,.3,h*.73,.3,c)}
 function batches(fn){v=[];seed=2048;yOffset=0;fn();let a=new Float32Array(v);v=[];yOffset=0;return a}
-function guardGround(x,z){const stair=mineStairSurface(x,z);if(stair!==null)return stair;let step=roadStepHeight(x,z);if(step!==null)return step;return bridgeAt(x,z)?bridgeDeckHeight(x,z):ground(Math.round(x),Math.round(z))+.025}
-function supportHeight(x,z,r=.32){const stair=mineStairSurface(x,z);if(stair!==null)return stair;let p=townPosition();if(R()==='Overworld'&&S.townPosition&&Math.abs(x-p.x)<2&&Math.abs(z-p.z)<2)return townHeight(p)+.075;let step=roadStepHeight(x,z);if(step!==null)return step;if(bridgeAt(x,z))return bridgeDeckHeight(x,z);let m=ground(Math.round(x),Math.round(z));for(let a of [-r,r])for(let b of [-r,r])m=Math.max(m,ground(Math.round(x+a),Math.round(z+b)));return m+.025}
+function guardGround(x,z){const pad=portalPadHeight(x,z);if(pad!==null)return pad;const stair=mineStairSurface(x,z);if(stair!==null)return stair;let step=roadStepHeight(x,z);if(step!==null)return step;return bridgeAt(x,z)?bridgeDeckHeight(x,z):ground(Math.round(x),Math.round(z))+.025}
+function supportHeight(x,z,r=.32){const pad=portalPadHeight(x,z);if(pad!==null)return pad;const stair=mineStairSurface(x,z);if(stair!==null)return stair;let p=townPosition();if(R()==='Overworld'&&S.townPosition&&Math.abs(x-p.x)<2&&Math.abs(z-p.z)<2)return townHeight(p)+.075;let step=roadStepHeight(x,z);if(step!==null)return step;if(bridgeAt(x,z))return bridgeDeckHeight(x,z);let m=ground(Math.round(x),Math.round(z));for(let a of [-r,r])for(let b of [-r,r])m=Math.max(m,ground(Math.round(x+a),Math.round(z+b)));return m+.025}
 function foundationHeight(x,z,size){return Math.max(...footprintCells(x,z,size).map(p=>ground(p.x,p.z)))}
 function groundBlock(x,z,y,side,top){for(let [n,pts] of faces){if(n[1]<0)continue;let ny=n[1]===0&&inside(x+n[0],z+n[2])?ground(x+n[0],z+n[2]):-1.8;if(n[1]===0&&ny>=y-.001)continue;let c=color(n[1]>0?top:side);for(let i of [0,1,2,0,2,3]){let p=pts[i];v.push(x+p[0]-.5,n[1]>0?y:p[1]?y:ny,z+p[2]-.5,...n,...c)}}}
 let detailOrigin=[0,0],treeView=null;let lastSceneryBuild=0,adaptiveActorBudget=36;
@@ -8066,8 +9137,112 @@ function ironFarmModel(b,stage=BUILD_ASSEMBLY_STEPS){
  }
  if(stage===12)cube(x+1.26,.93,z-.05,.17,.15,.12,live?'#6bef95':'#92665a');
 }
+const OPEN_SHOP_MODELS=new Set(['sawmill','forge','market']);
+function openShopModel(b,stage=BUILD_ASSEMBLY_STEPS){
+ const {x,z,type}=b,lv=levelOf(b),s=structureSize(b),frame='#64503b';
+ const a=(u,y,v,w,h,d,c,t=c)=>cube(x+u,y,z+v,w,h,d,c,t);
+ const peg=(u,v,top)=>{a(u,.18,v,.22,.17,.22,'#72776c');a(u,.35,v,.145,top-.35,.15,frame)};
+ const plankTop=(u,y,v,w,d)=>{
+  for(let i=0;i<3;i++)a(u,y,v+d*(i-1)/3,w,.095,d/3-.012,i===1?'#b58e5d':'#987047');
+ };
+ const bench=(u,v,w,d,y=.68)=>{
+  for(let i of [-1,1])a(u+i*(w*.37),.18,v,.115,y-.18,d*.78,frame);
+  plankTop(u,y,v,w,d);
+ };
+ const timber=(u,y,v,w,d)=>{
+  a(u,y+.033,v,w,.175,d,'#774d35','#96704b');
+  a(u,y,v,w-.038,.24,d*.70,'#82583a');
+  a(u+w*.5+.008,y+.028,v,.032,.185,d*.75,'#bd945e');
+  a(u+w*.5+.029,y+.076,v,.018,.092,d*.43,'#956a43');
+ };
+ const base=type==='market'?'#858376':type==='forge'?'#747770':'#898274';
+ a(0,0,0,s-.16,.135,s-.16,base);
+ // Low continuous accessible stage; model rotation follows the authored +Z entrance.
+ a(0,.135,0,s-.21,.045,s-.21,type==='sawmill'?'#a28a68':'#a6a394');
+ if(stage<3)return;
+ if(type==='sawmill'){
+  for(let i of [-1,1])for(let j of [-1,1])peg(i*1.26,j===-1?-1.22:-.42,2.14);
+  if(stage>=5){
+   a(0,2.08,-.42,2.71,.15,.14,frame);a(0,2.08,-1.22,2.71,.15,.14,frame);
+   // Back lean-to: stops before the clear front working apron, not at the footprint edge.
+   for(let i=0;i<4;i++)a(0,2.15+i*.12,-.31-i*.29,2.88,.143,.305,i%2?'#846648':'#987450');
+   a(0,2.11,-.141,2.94,.112,.08,'#664c36');
+  }
+  if(stage<7)return;
+  bench(0,-.22,2.23,.57);
+  a(0,.78,-.224,.22,.043,.48,'#474b45','#adb0a4');
+  a(0,.80,-.22,.069,.245,.295,'#80877d','#c3c4af');
+  for(let i=0;i<4;i++)a(0,.981+((i===1||i===2)?.050:.02),-.34+i*.08,.059,.072,.041,'#c2c7b6');
+  a(0,.42,-.523,1.68,.062,.09,'#785938');
+  for(let i=0;i<3;i++){
+   timber(-.51,.18+(.237*(i>=2)),-1.05+(i%2)*.30,1.1,.26);
+   a(.66,.20+i*.081,-.865,.93,.076,.39,i%2?'#b28a58':'#c79e65');
+  }
+  if(lv>1)for(let i=0;i<lv;i++)a(.70,.46+i*.073,-.865,1.02,.068,.43,i%2?'#bb9964':'#c9a56c');
+  if(lv>=3){a(-.89,.78,-.25,.37,.057,.065,'#a9ad9b');a(-1.02,.80,-.25,.045,.083,.078,'#5c4933')}
+ }else if(type==='forge'){
+  for(let i of [-1,1])for(let j of [-1,1])peg(i*1.61,j===-1?-1.62:-.53,2.27);
+  if(stage>=5){
+   a(0,2.19,-.53,3.49,.16,.15,'#5a4939');
+   for(let i=0;i<5;i++)a(0,2.27+i*.117,-.40-i*.315,3.66,.145,.33,i%2?'#776451':'#867362');
+   a(0,2.20,-.181,3.73,.112,.09,'#574b40');
+  }
+  if(stage<7)return;
+  // Open hearth built in courses, with an inset firebox rather than an orange solid block.
+  a(-.77,.18,-1.31,1.37,.34,1.05,'#66665c');
+  for(let i of [-1,1])a(-.77+i*.49,.48,-1.33,.34,.70,.92,'#6f6c61');
+  a(-.77,.48,-1.72,.72,.70,.17,'#4b463d');a(-.77,1.17,-1.31,1.34,.24,1.05,'#817c70');
+  a(-.77,1.41,-1.47,.84,.37,.73,'#69685d');a(-.77,1.78,-1.52,.53,1.37,.49,'#69645a');a(-.77,3.15,-1.52,.69,.13,.63,'#999181');
+  for(let i=0;i<3;i++){a(-1.05+i*.28,.53,-1.12,.20,.12,.33,i%2?'#d26331':'#ad4928');a(-1.03+i*.26,.65,-1.15,.108,(i===1?.22:.14),.133,i%2?'#ffe384':'#ed8d48')}
+  a(0,.18,-.14,.38,.44,.38,'#8c6950','#a58258');a(0,.60,-.14,.37,.095,.34,'#535855');
+  a(0,.68,-.14,.18,.135,.18,'#858983');a(0,.815,-.14,.58,.105,.28,'#5d6765','#b3b7a6');
+  a(.31,.84,-.14,.14,.077,.15,'#777e78','#aab19f');
+  bench(-.96,-.17,.65,.54,.70);bench(.96,-.17,.67,.54,.70);
+  for(let i of [-1,1])a(i*.96,.8,-.20,.34,.07,.15,'#a0a998');
+  a(.84,.18,-1.29,.68,.56,.75,'#7c7563');a(.84,.737,-1.29,.71,.09,.78,'#67533d');
+  a(.84,.825,-1.29,.57,.033,.66,'#548890');
+  if(lv>1)for(let i=0;i<lv;i++)a(1.30,.21+i*.12,-1.22,.32,.083,.31,i%2?'#969e92':'#747d72');
+  if(lv>=3)a(1.09,.80,-.32,.23,.12,.18,'#b5baa6');
+ }else{
+  const cloth=['#967044','#a25d56','#527973'],stripe='#e0c496';
+  // Separate canopies behind each counter, with a shared, doorless customer apron.
+  for(let i=-1;i<=1;i++){
+   const u=i*1.13,ink=cloth[i+1];
+   peg(u-.40,-1.39,2.32);peg(u+.40,-.42,2.01);
+   if(stage>=5){
+    a(u,1.92,-.45,1.11,.114,.085,frame);
+    for(let j=0;j<5;j++){
+     const off=u+(j-2)*.215,c=j%2?stripe:ink;
+     for(let k=0;k<2;k++)a(off,2.02+k*.20,-.54-k*.51,.215,.221,.54,c);
+     a(off,1.89,-.23,.204,.143,.076,c);
+    }
+   }
+   if(stage<7)continue;
+   bench(u,.79,1.00,.49,.67);
+   a(u,.23,.967,.91,.39,.076,i===0?'#885e44':'#74583e');
+   a(u,.18,-1.21,.58,.40,.41,'#886743');
+   // Silhouettes and colours distinguish produce, folded goods, and earthenware.
+   for(let j=0;j<3;j++){
+    const shift=u+(j-1)*.25;
+    if(i===-1){
+     a(shift,.768,.80,.199,.057,.22,'#775b3a');
+     a(shift,.823,.80,.153,.132,.15,j===1?'#b58b42':'#7e983f');
+    }else if(i===0){
+     a(shift,.768,.80,.20,.083,.21,j===1?'#708b85':'#bda177');
+     a(shift,.852,.80,.17,.044,.16,j===1?'#9fb4a2':'#d1b48f');
+    }else{
+     a(shift,.768,.80,.153,.13+.023*j,.155,'#a16a50');
+     a(shift,.90+.023*j,.80,.096,.059,.10,'#c18158');
+    }
+   }
+   if(lv>1)a(u+.31,.185,-.51,.31,.35,.39,'#a58152');
+   if(lv>=3){a(u,1.63,-.39,.31,.20,.056,ink);a(u,1.69,-.356,.166,.039,.018,stripe)}
+  }
+ }
+}
 function structureWork(b,stage){
  const {x,z,type}=b,s=specs[type].size,q=s/2;
+ if(OPEN_SHOP_MODELS.has(type)){openShopModel(b,stage);return;}
  if(advancedModel(b,stage))return;
  if(type==='civic'||type==='outpost'){
   if(type==='civic')house(x,z,2.08,1.55,2.3+levelOf(b)*.66,'hall',0,stage);
@@ -8170,6 +9345,7 @@ function structureWork(b,stage){
   return;
  }
  if(type==='repeater'){cube(x,.022,z,.73,.085,.61,'#72746d');if(stage>=5)cube(x,.105,z,.53,.035,.09,'#875544');return}
+ if(type==='redbutton'){cube(x,.035,z,.36,.07,.36,'#706960');if(stage>=5)cube(x,.11,z,.22,.075,.22,'#a34238');return}
  if(type==='pressureplate'){cube(x,.032,z,.68,.055,.68,'#696c63');if(stage>=5)cube(x,.09,z,.55,.04,.55,'#a5a293');return}
  if(type==='daylightsensor'){
   const lift=daylightRoof(b);cube(x,lift+.025,z,.56,.09,.56,'#666c60');
@@ -8324,7 +9500,7 @@ function constructionModel(b){
  if(type==='ironfarm'){ironFarmModel(b,stage);return}
  if(type==='barracks'){barracksModel(b,stage);return}
  if(['farm','melon','pen','treefarm'].includes(type)){farmWork(b,stage);return}
- if(['house','hall','storage','lumber','forge','market'].includes(type)){
+ if(['house','hall','storage','lumber'].includes(type)){
   house(x,z,s-.3,s-.3,(type==='hall'?3.9:2.7)+(levelOf(b)-1)*.65,type==='hall'?'hall':'house',type==='house'?b.style:0,stage);return
  }
  // More special-purpose footprints below use the same progress and keep their normal final state.
@@ -8380,7 +9556,48 @@ function drawBuildingFooting(b,sz,gy){
   modelStoneFooting(u,w,Math.min(f,cut.f),f,g,gy);
  }
 }
-function modelBuilding(b){let sz=structureSize(b),gy=foundationHeight(b.x,b.z,sz);yOffset=0;if(b.type!=='daylightsensor'||!daylightRoof(b))drawBuildingFooting(b,sz,gy);let start=v.length;modelBuildingRaw(b);let turn=(b.rotation||0)*Math.PI/2;if(turn&&!(b.progress<1&&(ROAD_TYPES.has(b.type)||isBridge(b.type)))){let c=Math.cos(turn),s=Math.sin(turn);for(let i=start;i<v.length;i+=9){let x=v[i]-b.x,z=v[i+2]-b.z,nx=v[i+3],nz=v[i+5];v[i]=b.x+x*c+z*s;v[i+2]=b.z-x*s+z*c;v[i+3]=nx*c+nz*s;v[i+5]=-nx*s+nz*c}}}
+const damagedStanding=b=>complete(b)&&b.hp<100;
+function drawBuildingCracks(b,surfaces,base){
+ const pale='#e3c8a1',dark='#34261f',scale=b.hp>65?.73:1;
+ // Let the actual model nominate its walls; works across styles and rotations without floating stickers.
+ const segments=[[0,.39],[.09,.26],[.01,.10],[.21,-.05],[.17,-.16],[.34,-.38]];
+ const branch=[[.21,-.05],[-.04,-.19],[-.24,-.20]];
+ const seen=new Set();yOffset=0;
+ for(const [axis,sign] of [['z',1],['x',1],['z',-1],['x',-1],['y',1]]){
+  if(axis==='y'&&seen.size)break;
+  let surface=null,best=-Infinity;
+  for(const p of surfaces){
+   const across=axis==='x'?p.d:p.w,deep=axis==='z'?p.d:p.w;
+   if(axis==='y'?(p.h>.73||p.y-base>1.1||p.d<.55||p.w<.55):p.h<.56||across<.60||p.y-base>1.25||p.y-base<-.18||p.h>3.25)continue;
+   const face=axis==='y'?p.y+p.h:p[axis]+sign*deep/2,along=axis==='x'?'z':'x';
+   const score=axis==='y'?p.w*p.d+face*.20:
+    Math.min(across,2.2)*Math.min(p.h,1.4)+sign*(face-b[axis])*.46-Math.abs(p[along]-b[along])*.28;
+   if(score>best){best=score;surface=p}
+  }
+  if(!surface)continue;seen.add(axis);
+  const p=surface,across=Math.min(.93,axis==='x'?p.d:p.w)*scale,span=Math.min(.94,axis==='y'?p.d:p.h)*scale,shift=sign*Math.min(.56,(axis==='x'?p.d:p.w)*.25);
+  const map=([u,v])=>{
+   const a=u*across+shift,y=p.y+p.h*.56+v*span;
+   return axis==='z'?[p.x+a,y,p.z+sign*(p.d/2+.008)]:axis==='x'?[p.x+sign*(p.w/2+.008),y,p.z+a]:[p.x+a,p.y+p.h+.008,p.z+v*span];
+  };
+  for(const trace of b.hp<=65?[segments,branch]:[segments])for(let i=1;i<trace.length;i++){
+   const a=trace[i-1],q1=trace[i],span=Math.hypot(a[0]-q1[0],a[1]-q1[1]),steps=Math.max(2,Math.ceil(span*14));
+   for(let j=0;j<=steps;j++){
+    const t=j/steps,q=map([a[0]+(q1[0]-a[0])*t,a[1]+(q1[1]-a[1])*t]);
+    // Two flat texels rather than miniature cubes; normals match the wall.
+    damageTexel(q,axis,sign,.067,.003,pale);
+    damageTexel(q,axis,sign,.042,.009,dark);
+   }
+  }
+ }
+}
+function damageTexel(q,axis,sign,scale,offset,tint){
+ const face=faces.find(([n])=>n[axis==='x'?0:axis==='y'?1:2]===sign),[n,points]=face,co=color(tint);
+ for(const i of [0,1,2,0,2,3]){
+  const p=points[i];v.push(q[0]+(n[0]?n[0]*offset:(p[0]-.5)*scale),q[1]+(n[1]?n[1]*offset:(p[1]-.5)*scale),q[2]+(n[2]?n[2]*offset:(p[2]-.5)*scale),...n,...co)
+ }
+}
+function modelBuilding(b){let sz=structureSize(b),gy=foundationHeight(b.x,b.z,sz);yOffset=0;if(b.type!=='daylightsensor'||!daylightRoof(b))drawBuildingFooting(b,sz,gy);let start=v.length;if(damagedStanding(b)){buildingDamageSurfaces=[];try{modelBuildingRaw(b);const surfaces=buildingDamageSurfaces;buildingDamageSurfaces=null;drawBuildingCracks(b,surfaces,gy)}finally{buildingDamageSurfaces=null}}else modelBuildingRaw(b);let turn=(b.rotation||0)*Math.PI/2;if(turn&&!(b.progress<1&&(ROAD_TYPES.has(b.type)||isBridge(b.type)))){let c=Math.cos(turn),s=Math.sin(turn);for(let i=start;i<v.length;i+=9){let x=v[i]-b.x,z=v[i+2]-b.z,nx=v[i+3],nz=v[i+5];v[i]=b.x+x*c+z*s;v[i+2]=b.z-x*s+z*c;v[i+3]=nx*c+nz*s;v[i+5]=-nx*s+nz*c}}}
 function redstoneLamp(b){return b.type==='lamp'||b.type==='redlamp'}
 function redstoneLampAt(x,z){
  return buildings().find(b=>redstoneLamp(b)&&b.x===x&&b.z===z&&complete(b)&&!b.relocating&&b.id!==moveId)
@@ -8426,7 +9643,7 @@ function pistonHead(b){
  const {x,z}=pistonStep(b);
  return b.pistonStroke.x===x&&b.pistonStroke.z===z&&inside(x,z)&&own(x,z)&&!wet(x,z)
 }
-function electrical(b){return ['redwire','lever','redlamp','lamp','daylightsensor','pressureplate','repeater','piston','stickypiston','spiketrap','grinder','ironfarm','autofarm'].includes(b.type)}
+function electrical(b){return ['redwire','lever','redbutton','redlamp','lamp','daylightsensor','pressureplate','repeater','piston','stickypiston','spiketrap','grinder','ironfarm','autofarm'].includes(b.type)}
 function pistonBlocker(p,ignored){
  if(!inside(p.x,p.z)||!own(p.x,p.z)||wet(p.x,p.z))return true;
  if(buildings().some(t=>t!==ignored&&t.hp>0&&doorPointInside(t,p,0)))return true;
@@ -8560,7 +9777,7 @@ function lockdownJournalLink(){
 window.openLockdown=()=>{
  const headline='<div class="eyebrow">Chapter III · Main quest</div><h1>Lockdown</h1>';
  if(R()!=='Overworld'){
-  modal(headline+"<p>Return to the Overworld to complete your village entrance.</p><button onclick=\"travel('Overworld')\">Back home</button>",{kind:'lockdown'});return true
+  modal(headline+"<p>Return to the Overworld to complete your village entrance.</p><button onclick=\"guideRealmQuest('Nether','return')\">Show me how to return</button>",{kind:'lockdown'});return true
  }
  if(!lockdownAvailable()){
   const before=(S.progression.chapter||0)<2;
@@ -8640,7 +9857,8 @@ function tickRedstoneHardware(){
   if(mob){mob.hp=Math.max(0,mob.hp-3);if(mob.hp===0&&mob.netherNative)recordNetherDrop(mob);b.spikeReadyAt=S.elapsed+1.35;objectsDirty=uiDirty=true}
  }
 }
-function circuitSource(b){return b.type==='lever'?!!b.on:b.type==='daylightsensor'?daylightSourceOn(b):b.type==='pressureplate'?plateFrame?.ids.has(b.id):b.type==='repeater'&&repeaterState(b).on}
+const redButtonPulse=new WeakMap();
+function circuitSource(b){return b.type==='lever'?!!b.on:b.type==='redbutton'?(redButtonPulse.get(b)??0)>performance.now():b.type==='daylightsensor'?daylightSourceOn(b):b.type==='pressureplate'?plateFrame?.ids.has(b.id):b.type==='repeater'&&repeaterState(b).on}
 const REDSTONE_AXES=[[1,0],[0,-1],[-1,0],[0,1]];
 const WIRE_LAYOUTS=[['Straight',5],['Corner',3],['T-junction',7],['Cross',15]];
 function wireLocalPorts(b){return Number.isInteger(b.wirePorts)&&b.wirePorts>0&&b.wirePorts<16?b.wirePorts:5}
@@ -8685,8 +9903,8 @@ function circuitPower(){
   const [b,n,source]=q[i];
   if((best.get(b.id)??-1)>=n)continue;
   best.set(b.id,n);sources.set(b.id,source);ids.add(b.id);
-  if(n<=0||!['lever','redwire','daylightsensor','pressureplate','repeater'].includes(b.type))continue;
-  for(const c of parts)if(c!==b&&!['lever','daylightsensor','pressureplate'].includes(c.type)&&redstoneJoined(b,c)){
+  if(n<=0||!['lever','redwire','daylightsensor','redbutton','pressureplate','repeater'].includes(b.type))continue;
+  for(const c of parts)if(c!==b&&!['lever','redbutton','daylightsensor','pressureplate'].includes(c.type)&&redstoneJoined(b,c)){
    if(c.type==='repeater')inputs.add(c.id);
    else q.push([c,b.type==='repeater'?15:n-1,source])
   }
@@ -8760,7 +9978,7 @@ window.openRedstoneStoryHelp=grinder=>{
 window.openRedstoneStoryPlans=()=>{
  if(R()!=='Overworld'||chapterIndex()<3||tab!=='Redstone'||document.body.dataset.hudPanel!=='build')return;
  const known=redstoneStory().plans;
- modal('<div class="eyebrow">Build · Redstone blueprint archive</div><h1>Redstone plans</h1><p>A lever is a power source. It powers a component it touches, or sends power to it through a connected line of Redstone wire.</p><p>Use the same circuit to run a Mob grinder from Build → Production. Build a Redstone Workshop in this tab first so the Builder can collect the grinder parts. Powered grinders produce gold, arrows and ore.</p>'+
+ modal('<div class="eyebrow">Build · Redstone blueprint archive</div><h1>'+blueprintIcon('redstonePlans')+' Redstone plans</h1><p>A lever is a power source. It powers a component it touches, or sends power to it through a connected line of Redstone wire.</p><p>Use the same circuit to run a Mob grinder from Build → Production. Build a Redstone Workshop in this tab first so the Builder can collect the grinder parts. Powered grinders produce gold, arrows and ore.</p>'+
    (known?'<p class="good">✓ Plans learned</p>':'<button class="gold" onclick="learnRedstoneStoryPlans()">Learn the plans</button>')+
    ' <button onclick="openRedstonePlans()">Back to Redstone</button>',{kind:'redstone-story-plans'});
 };
@@ -8775,14 +9993,17 @@ function redstoneSignalInfo(b){
  let readout=powered?(signal>0?'Powered · signal '+signal+'/15':'Powered · end of the line'):'Unpowered';
  const sourceType=powered&&source!==b.id?buildings().find(x=>x.id===source)?.type:null;
  let locate=sourceType?'<button onclick="focusRedstoneSource('+b.id+')">'+(sourceType==='lever'?'Find powering lever':'Find '+(sourceType==='daylightsensor'?'daylight sensor':specs[sourceType].name))+'</button>':'';
- const sensor=b.type==='daylightsensor'?'<p>'+(daylightRoof(b)?'Mounted on a lamp. ':'')+'Set when the sensor sends power.</p><div class="goal-actions">'+['day','night'].map(mode=>'<button class="'+((b.sensorMode||'day')===mode?'gold':'')+'" aria-pressed="'+((b.sensorMode||'day')===mode)+'" onclick="setDaylightMode('+b.id+',\''+mode+'\')">'+(mode==='day'?'Daylight mode':'Night mode')+'</button>').join('')+'</div>':'';
+ const sensor=b.type==='daylightsensor'?'<p>'+(daylightRoof(b)?'Mounted on a lamp. ':'')+'Set when the sensor sends power.</p><div class="panel-actions">'+['day','night'].map(mode=>'<button class="'+((b.sensorMode||'day')===mode?'gold':'')+'" aria-pressed="'+((b.sensorMode||'day')===mode)+'" onclick="setDaylightMode('+b.id+',\''+mode+'\')">'+(mode==='day'?'Daylight mode':'Night mode')+'</button>').join('')+'</div>':'';
  const mounted=redstoneLamp(b)?buildings().find(x=>x.type==='daylightsensor'&&x.x===b.x&&x.z===b.z&&x.hp>0):null;
  const inspect=mounted?'<button onclick="selectBuilding('+mounted.id+')">Inspect mounted sensor</button>':'';
- const repeater=b.type==='repeater'?'<p>Connect the input behind the arrow, then connect the output at its point. Both activation and release use the chosen delay.</p><p>'+(repeaterState(b).wants!==powered?'Waiting to change output.':'')+'</p><div class="goal-actions">'+REPEATER_DELAYS.map(n=>'<button class="'+(repeaterDelay(b)===n?'gold':'')+'" aria-pressed="'+(repeaterDelay(b)===n)+'" onclick="setRepeaterDelay('+b.id+','+n+')">'+n+' s delay</button>').join('')+'</div>':'';
+ const repeater=b.type==='repeater'?'<p>Connect the input behind the arrow, then connect the output at its point. Both activation and release use the chosen delay.</p>'+(repeaterState(b).wants!==powered?'<p>Waiting to change output.</p>':'')+'<div class="panel-actions">'+REPEATER_DELAYS.map(n=>'<button class="'+(repeaterDelay(b)===n?'gold':'')+'" aria-pressed="'+(repeaterDelay(b)===n)+'" onclick="setRepeaterDelay('+b.id+','+n+')">'+n+' s delay</button>').join('')+'</div>':'';
  const mechanism=isPiston(b)?'<p>'+(pistonHead(b)?'Extended.':'Retracted.')+' '+(mechanicalStatus.get(b)||'The light tip shows where it pushes.')+'</p>':b.type==='spiketrap'?'<p>'+(powered?'Spikes raised · hostile mobs only.':'Spikes retracted.')+'</p>':'';
+ const pulse=b.type==='redbutton'?'<button type="button" onclick="pressRedButton('+b.id+')">Press button</button>':'';
  const plate=b.type==='pressureplate'?'<p>'+(powered?'Pressed · sends power while occupied.':'Released · step onto its centre to send power.')+'</p>':'';
- const layout=b.type==='redwire'?'<div>Wire layout · use Rotate to line up the ends.</div><div class="goal-actions">'+WIRE_LAYOUTS.map(([name,mask])=>'<button class="'+(wireLocalPorts(b)===mask?'gold':'')+'" aria-pressed="'+(wireLocalPorts(b)===mask)+'" onclick="setRedstoneWireLayout('+b.id+','+mask+')">'+name+'</button>').join('')+'</div>':'';
- return '<div class="upgrade-box"><b>'+readout+'</b>' +locate+inspect+' <button onclick="openRedstoneWorkshop()">Redstone workshop</button>'+layout+sensor+plate+repeater+mechanism+'</div>'
+ const layout=b.type==='redwire'?'<p class="panel-help muted">Wire layout · use Rotate to line up the ends.</p><div class="panel-actions">'+WIRE_LAYOUTS.map(([name,mask])=>'<button class="'+(wireLocalPorts(b)===mask?'gold':'')+'" aria-pressed="'+(wireLocalPorts(b)===mask)+'" onclick="setRedstoneWireLayout('+b.id+','+mask+')">'+name+'</button>').join('')+'</div>':'';
+ const device=layout+sensor+(pulse?'<div class="panel-actions">'+pulse+'</div>':'')+plate+repeater+mechanism;
+ return '<section class="upgrade-box panel-card redstone-signal"><b>'+readout+'</b><div class="panel-actions redstone-links">'+locate+inspect+'<button type="button" onclick="openRedstoneWorkshop()">Redstone workshop</button></div>'+
+  (device?'<div class="panel-section redstone-device">'+device+'</div>':'')+'</section>'
 }
 window.focusRedstoneSource=id=>{
  circuitPower();
@@ -8824,6 +10045,14 @@ window.setDaylightMode=(id,mode)=>{
  const b=buildings().find(x=>x.id===id&&x.type==='daylightsensor'&&complete(x)&&!x.relocating);
  if(!b||!['day','night'].includes(mode))return false;
  b.sensorMode=mode;objectsDirty=uiDirty=true;checkDaylightLesson();saveGame(true);renderSelection(true);return true
+};
+window.pressRedButton=id=>{
+ const b=buildings().find(x=>x.id===id&&x.type==='redbutton'&&complete(x)&&!x.relocating);
+ if(!b)return false;
+ const until=performance.now()+1000;redButtonPulse.set(b,until);
+ objectsDirty=uiDirty=true;lastDynamic=0;worldSound('place',b,.32);renderSelection(true);
+ setTimeout(()=>{if(redButtonPulse.get(b)===until){redButtonPulse.delete(b);objectsDirty=uiDirty=true;lastDynamic=0}},1050);
+ return true
 };
 window.toggleLever=id=>{
  let b=buildings().find(b=>b.id===id&&b.type==='lever'&&complete(b));if(!b)return;
@@ -8926,10 +10155,6 @@ if(i===3)req.push(check(lockdownStorySatisfied(),'Complete Lockdown'),check(c&&l
 if(i===4)req.push(check(realmStorySatisfied('Nether'),'Complete Into the Nether'),check(redstoneStory().plans,'Study the Redstone plans'),check(grinderStoryComplete(),'Complete the first Mob grinder haul'),check(count('castle'),'Royal Castle'),check(inhabitedSettlements().length>=2,'2 inhabited settlements'),check(guards>=5,guards+' / 5 defenders'));
 if(i===5)req.push(check(count('palace'),'Royal Palace'),check(inhabitedSettlements().length>=4,'4 inhabited settlements'),check(S.workers.some(w=>w.realm==='Nether'&&!!houseFor(w)),'Inhabited Nether outpost'),check(royalMonarch(),'Crowned monarch'));return req}
 window.proclaimRank=(automatic=false)=>{let g=kingdomState(),n=g.rank+1;if(n>=RANKS.length||!rankRequirements(n).every(r=>r.ok))return false;g.rank=n;g.monarchId=n>=4?'player':null;if(n===5)reconcileBlockshireCampaign(true);log('Blockshire is now a '+RANKS[n].name+'! You are '+playerTitle(n)+'.');saveGame(true);renderUI();if(n===1&&!automatic){closeModal();window.gameHUD?.hidePanels();toast(villageMineRequired()?'Village proclaimed · build your first mine':'Village proclaimed · Across the River is ready');return true}if(!automatic)window.openKingdom();return true};
-window.proclaimVillageFromQuest=()=>{
- if(kingdomState().rank!==0||!rankRequirements(1).every(r=>r.ok))return window.openKingdom();
- return window.proclaimRank()
-};
 window.focusSettlement=id=>{let c=settlementCenters().find(c=>c.id===id);if(!c||R()!=='Overworld')return toast('Return to the Overworld first.');closeModal();if(expandMode)toggleExpansion(false);resetTools();target=[c.x,0,c.z];distance=24;selected=id===0?{kind:'town',id:'core'}:{kind:'building',id};revealInspector();renderUI()};
 window.kingdomBlueprint=type=>{closeModal();if(R()!=='Overworld')return toast('Return to the Overworld first.');window.changeTab('Kingdom');if(!techLocked(type)&&can(specs[type].cost))window.choose(type);else toast(techLocked(type)||'Collect '+costText(specs[type].cost))};
 window.openSettlement=id=>{let c=settlementCenters().find(c=>c.id===id&&!c.capital);if(!c)return;let g=settlementRecord(id),p=settlementResidents(id),bs=settlementBuildings(id);modal('<div class="eyebrow">Local settlement</div><h1>'+escapeText(c.name)+'</h1><p>'+p.length+' residents · '+bs.filter(b=>b.type==='house').length+' homes</p><label>Name</label><input id="settlementName" maxlength="28" value="'+escapeText(c.name)+'"><label>Specialisation</label><select id="settlementFocus">'+['General','Farming','Mining','Forestry','Fishing'].map(v=>'<option '+(g.focus===v?'selected':'')+'>'+v+'</option>').join('')+'</select><label>Local mayor</label><select id="localMayor"><option value="">None</option>'+p.filter(w=>!isChild(w)).map(w=>'<option value="'+w.id+'" '+(g.mayorId===w.id?'selected':'')+'>'+escapeText(w.name)+'</option>').join('')+'</select><button class="gold" onclick="saveSettlement('+id+')">Save settings</button><button onclick="toggleLocalJobs('+id+')" '+(!p.some(w=>w.id===g.mayorId&&!isChild(w))?'disabled':'')+'>Assign idle adults: '+(g.assignIdle?'On':'Off')+'</button><h3>Workforce</h3><p>'+roles.map(r=>r+': '+p.filter(w=>!isChild(w)&&w.role===r).length).join(' · ')+'</p><p class="muted">Homes and residents are assigned to the nearest completed settlement hall. Resources use the shared kingdom treasury.</p><button onclick="openKingdom()">Kingdom overview</button>')};
@@ -8996,7 +10221,11 @@ function scoutFinish(e,success){
 const SCOUT_HORSE_FACTOR=1.36;let scoutUseHorse=true;
 window.setScoutHorsePreference=box=>{scoutUseHorse=box.checked;updateRegionalScoutDraft()};
 function scoutMounted(e){return validStableHorse(e?.horse)}
-function mountedScout(w){return w.regionalDuty<0&&scoutMounted(regionalWorld().expeditions.find(e=>e.kind==='scout'&&e.units[0]===w.id&&e.id===-w.regionalDuty));}
+function mountedScout(w){
+ if(!(w.regionalDuty<0))return null;
+ const expedition=regionalWorld().expeditions.find(e=>e.kind==='scout'&&e.units[0]===w.id&&e.id===-w.regionalDuty);
+ return scoutMounted(expedition)?expedition.horse:null;
+}
 function scoutSurveyDuration(e){return DAY_SECONDS*(scoutMounted(e)?.42:.65)}
 function scoutWorkerTick(w,e,dt){if(e.phase==='survey')return;if(S.elapsed>e.deadline){scoutFinish(e,false);return}let p=e.phase==='return'?e.home:e.points[e.index];if(!p){scoutFinish(e,false);return}w.waitReason=e.phase==='return'?(e.recalled?'Returning after recall':'Returning with scout report'):'Scouting '+SCOUT_SECTORS[e.sector];if(walk(w,p,dt*(scoutMounted(e)?SCOUT_HORSE_FACTOR:1),false)&&dist2(w,p)<.5){if(e.phase==='return'){scoutFinish(e,true);return}e.phase='survey';e.arrive=S.elapsed+scoutSurveyDuration(e);e.exit={x:w.x,z:w.z};clearWorkerRoute(w);return}if(w.route===null&&S.elapsed>(e.retryAt||0)){e.retryAt=S.elapsed+3;if(e.phase==='depart'){e.index++;clearWorkerRoute(w)}}}
 function dispatchRegionalScout(sector){let world=regionalWorld();if(!explorationUnlocked()||!Number.isInteger(sector)||sector<0||sector>7||world.explored?.includes(sector)||world.expeditions.some(e=>e.kind==='scout'&&e.sector===sector)||R()!=='Overworld')return;let w=S.workers.find(q=>q.id===Number($('scoutCandidate')?.value)&&scoutAvailable(q));if(!w)return toast('Choose an available adult scout');let points=scoutExit(w,sector);if(!points.length)return toast('No safe land exit in this direction');let cost=regionalCost(null,'scout');if(!can(cost))return toast('Need '+costText(cost));if(w.transport)releaseTransport(w);const horse=scoutUseHorse?availableStableHorse(w):null;pay(cost);let e={id:world.seq++,kind:'scout',...(horse?{horse}:{}),sector,units:[w.id],phase:'depart',points,index:0,home:{x:w.x,z:w.z},deadline:S.elapsed+DAY_SECONDS*2};w.regionalDuty=-e.id;w.waitReason='Preparing to scout '+SCOUT_SECTORS[sector];clearWorkerRoute(w);world.expeditions.push(e);regionalLog(w.name+' departed to scout '+SCOUT_SECTORS[sector]+(horse?' on horseback':''));saveGame(true);openRegionalWorld(true);toast(w.name+' is scouting '+SCOUT_SECTORS[sector]+'.')}
@@ -9196,37 +10425,47 @@ function civicName(b=civicCore()){return !b?'Town Square':b.hp<=0?'Ruined Town H
 const mayorTestMode=()=>false;
 let delegationCache=null;
 function mayorDelegationUnlocked(){let rank=kingdomState().rank;if(rank>=4)return true;let stamp=Math.floor(S.elapsed/10);if(delegationCache?.state===S&&delegationCache.stamp===stamp&&delegationCache.rank===rank)return delegationCache.value;let value=rank>=3&&inhabitedSettlements().length>=2;delegationCache={state:S,stamp,rank,value};return value}
-function mayorPolicyAllowed(k){if(mayorTestMode())return true;return ['roles','backups','food','repairs','defence','paths','paving'].includes(k)||k==='lighting'&&(S.progression?.chapter||0)>=2||mayorDelegationUnlocked()&&['housing','storage','lighting','signs','wellbeing','upgrades','planningReview','zoning','industry'].includes(k)}
-function mayorDefaults(){return Object.fromEntries(MAYOR_POLICIES.map(([k])=>[k,MAYOR_PRESETS.normal.includes(k)]))}
+function mayorPolicyAllowed(k){if(k==='streetProposals')return kingdomState().rank>=1;if(mayorTestMode())return true;return ['roles','backups','food','repairs','defence','paths','paving'].includes(k)||k==='lighting'&&(S.progression?.chapter||0)>=2||mayorDelegationUnlocked()&&['housing','storage','lighting','signs','wellbeing','upgrades','planningReview','zoning','industry'].includes(k)}
+function mayorDefaults(){return Object.fromEntries(MAYOR_POLICIES.map(([k])=>[k,!['backups','streetProposals'].includes(k)&&mayorPolicyAllowed(k)]))}
+function mayorPolicyKeys(){return MAYOR_POLICIES.map(([k])=>k).filter(mayorPolicyAllowed)}
+const adviserDefaultChecks=new WeakMap();
+function addNewAdviserDefaults(g){
+ if(!Array.isArray(g.policyDefaultsSeen)||g.mayorId==null)return;
+ const stage=Number((S.progression?.chapter||0)>=2)+2*Number(mayorDelegationUnlocked());
+ if(adviserDefaultChecks.get(g)===stage)return;
+ adviserDefaultChecks.set(g,stage);
+ const known=g.policyDefaultsSeen;
+ for(const k of mayorPolicyKeys())if(!known.includes(k)){known.push(k);g.policies[k]=!['backups','streetProposals'].includes(k)}
+}
 function governance(){
  S.governance??={mayorId:null,policies:{},next:0,actions:[]};let g=S.governance;g.policies??={};g.actions??=[];
- if(g.policyVersion!==2){if(!mayorTestMode()||!g.preset){g.preset='normal';g.policies=mayorDefaults()}g.policyVersion=2}
- if(!g.pathPolicyMigrated){if(g.preset==='normal'&&g.mayorId!=null)g.policies.paths=true;g.pathPolicyMigrated=true}
- if(!mayorTestMode()){if(g.preset==='charge'){g.preset='normal';g.policies=mayorDefaults()}for(let k of Object.keys(g.policies))if(g.policies[k]&&!mayorPolicyAllowed(k))g.policies[k]=false}
- return g
+ if(g.policyVersion!==2){g.preset??='normal';if(!Object.keys(g.policies).length&&g.mayorId!=null)g.policies=mayorDefaults();g.policyVersion=2}
+ if(!g.pathPolicyMigrated){if(g.preset==='normal'&&g.mayorId!=null&&!Object.hasOwn(g.policies,'paths'))g.policies.paths=true;g.pathPolicyMigrated=true}
+ if(!mayorTestMode()){if(g.preset==='charge')g.preset='normal';for(let k of Object.keys(g.policies))if(g.policies[k]&&!mayorPolicyAllowed(k))g.policies[k]=false}
+ addNewAdviserDefaults(g);return g
 }
-const MAYOR_POLICIES=[['zoning','Plan town districts','Group homes, farms, markets, industry and civic facilities into coherent districts.'],['relocation','Reorganise existing buildings','Move poorly positioned buildings using builders and surplus materials.'],['planningReview','Review town layout','Identify blocked bridges, disconnected streets, overcrowding and redundant walls built through town planning.'],['expansion','Claim territory','Purchase adjacent buildable land for housing, districts, roads, relocation and objectives while protecting gold reserves.'],['realms','Develop other realms','Construct portals and establish a Nether colony.'],['research','Advance research','Staff libraries and unlock available technologies.'],['industry','Develop production','Construct and staff essential production chains.'],['royalty','Manage royal progression','Establish settlements and crown a monarch when eligible.'],['backups','Manage backup professions','Suggest and assign secondary jobs to villagers who allow it, without replacing their primary profession.'],['storage','Maintain storage capacity','Expand storage and send a spare villager to sell surplus goods when traders visit. Protect food and mission reserves.'],['lighting','Build street lighting','Queue spaced street lanterns beside connected paths, with a mounted daylight sensor in Night mode. Waits for unlocked sensors and spare materials.'],['missions','Advance chapter objectives','Plan towards current missions, reserve resources, construct required buildings and upgrades, and proclaim earned ranks. Expansion remains player-controlled.'],['wellbeing','Look after villager wellbeing','Monitor happiness, nutrition, energy and health. Arrange food, shelter, rest, healthcare and recreation using surplus resources.'],['clearing','Clear village land','Temporarily assign spare villagers to clear trees and rocks on owned land. Stop when other work is needed.'],['housing','Maintain housing','Queue a cottage when no vacant homes remain.'],['defence','Maintain defence','Fill shortfalls in guard coverage as settlements grow or face threats. Leaves assigned professions alone.'],['upgrades','Upgrade workplaces','Upgrade eligible production buildings using surplus resources.'],['roles','Assign idle villagers','Assign idle adults by resource needs and workplace capacity; rebalance surplus gatherers.'],['food','Balance food production','Temporarily sends willing idle adults or surplus gatherers to help when food is low. They return to their usual jobs after supplies recover by a day’s worth of food.'],['paths','Build roads and bridges','Connect existing buildings with two-block-wide paths where space allows. New automatic bridges still require advanced delegation.'],['paving','Upgrade road materials','Gradually improve existing streets as the kingdom grows, using surplus materials.'],['signs','Name streets and districts','Place occasional street names and district signs beside roads, not labels on individual buildings.'],['repairs','Arrange repairs','Repair damaged structures and rebuild ruins.']];
+const MAYOR_POLICIES=[['streetProposals','Suggest new streets','Occasionally propose a short named street and new buildings. Nothing is spent or queued without your approval.'],['zoning','Plan town districts','Group homes, farms, markets, industry and civic facilities into coherent districts.'],['relocation','Reorganise existing buildings','Move poorly positioned buildings using builders and surplus materials.'],['planningReview','Review town layout','Identify blocked bridges, disconnected streets, overcrowding and redundant walls built through town planning.'],['expansion','Claim territory','Purchase adjacent buildable land for housing, districts, roads, relocation and objectives while protecting gold reserves.'],['realms','Develop other realms','Construct portals and establish a Nether colony.'],['research','Advance research','Staff libraries and unlock available technologies.'],['industry','Develop production','Construct and staff essential production chains.'],['royalty','Manage royal progression','Establish settlements and crown a monarch when eligible.'],['backups','Manage backup professions','Suggest and assign secondary jobs to villagers who allow it, without replacing their primary profession.'],['storage','Maintain storage capacity','Expand storage and send a spare villager to sell surplus goods when traders visit. Protect food and mission reserves.'],['lighting','Build street lighting','Queue spaced street lanterns beside connected paths, with a mounted daylight sensor in Night mode. Waits for unlocked sensors and spare materials.'],['missions','Advance chapter objectives','Plan towards current missions, reserve resources, construct required buildings and upgrades, and proclaim earned ranks. Expansion remains player-controlled.'],['wellbeing','Look after villager wellbeing','Monitor happiness, nutrition, energy and health. Arrange food, shelter, rest, healthcare and recreation using surplus resources.'],['clearing','Clear village land','Temporarily assign spare villagers to clear trees and rocks on owned land. Stop when other work is needed.'],['housing','Maintain housing','Queue a cottage when no vacant homes remain.'],['defence','Maintain defence','Fill shortfalls in guard coverage as settlements grow or face threats. Leaves assigned professions alone.'],['upgrades','Upgrade workplaces','Upgrade eligible production buildings using surplus resources.'],['roles','Assign idle villagers','Assign idle adults by resource needs and workplace capacity; rebalance surplus gatherers.'],['food','Balance food production','Temporarily sends willing idle adults or surplus gatherers to help when food is low. They return to their usual jobs after supplies recover by a day’s worth of food.'],['paths','Build roads and bridges','Connect existing buildings with two-block-wide paths where space allows. New automatic bridges still require advanced delegation.'],['paving','Upgrade road materials','Gradually improve existing streets as the kingdom grows, using surplus materials.'],['signs','Name streets and districts','Place occasional street names and district signs beside roads, not labels on individual buildings.'],['repairs','Arrange repairs','Send Builders to damaged buildings in daylight after attacks. Rebuild ruins yourself.']];
 function electedMayor(){return adults().find(w=>w.id===governance().mayorId&&w.realm==='Overworld'&&w.hp>0)||null}
 function syncMayorProfession(){let m=S.workers.find(w=>w.id===governance().mayorId&&w.realm==='Overworld'&&!isChild(w));if(m&&m.role!=='Mayor'){m.mayorPrevious=jobRole(m);setRole(m,'Mayor');}for(let w of S.workers)if(w.role==='Mayor'&&w!==m){let prev=w.mayorPrevious||'Idle';delete w.mayorPrevious;if(!setRole(w,prev))setRole(w,'Idle')}}
 function mayorLog(msg){debugLog('mayor',msg);let g=governance();g.status=msg;g.lastDecision=S.elapsed;let entry=(electedMayor()?.name||deputyTitle())+': '+msg;g.actions.unshift(entry);g.actions=g.actions.slice(0,6);log(entry)}
-function civicRequirements(b=civicCore()){let lv=b?levelOf(b):0;const watch=lv===1?archerLesson():null;return [{ok:chapterIndex()>=Math.max(1,lv),text:lv===0?'Complete Chapter I objectives':'Reach the required chapter'},{ok:localAdults().length>=[4,8,16][lv],text:[4,8,16][lv]+' adult villagers'},{ok:familyHouses().length>=[1,4,8][lv],text:[1,4,8][lv]+' completed cottages'},...(lv===1?[{ok:assistantQuestSatisfied(b),text:'Appoint an Adviser'}]:[]),...(lv===2?[{ok:lockdownStorySatisfied(),text:'Complete Lockdown'}]:[]),...(watch&&!watch.grandfathered?[{ok:kingdomState().rank>=1,text:'Proclaim your Village'},{ok:watch.completed,text:'Prepare the village watch: staff an Archer Tower'}]:[])]}
+function civicRequirements(b=civicCore()){let lv=b?levelOf(b):0;const watch=lv===1?archerLesson():null;return [{ok:chapterIndex()>=Math.max(1,lv),text:lv===0?'Complete Chapter I objectives':'Reach the required chapter'},{ok:localAdults().length>=[4,8,16][lv],text:[4,8,16][lv]+' adult villagers'},{ok:familyHouses().length>=[1,4,8][lv],text:[1,4,8][lv]+' completed cottages'},...(lv===1?[{ok:assistantQuestSatisfied(b),text:'Appoint an Adviser'},{ok:assistantBackupSatisfied(b),text:'Learn how to manage backup professions'}]:[]),...(lv===2?[{ok:lockdownStorySatisfied(),text:'Complete Lockdown'}]:[]),...(watch&&!watch.grandfathered?[{ok:kingdomState().rank>=1,text:'Proclaim your Village'},{ok:watch.completed,text:'Prepare the village watch: staff an Archer Tower'}]:[])]}
 function civicCost(b=civicCore()){return !b?specs.civic.cost:b.hp<=0?{wood:20,stone:15}:levelOf(b)===1?{wood:45,stone:35,gold:30}:{wood:80,stone:65,gold:70}}
 window.selectTownCore=()=>{if(R()!=='Overworld')return toast('Return to the Overworld.');if(expandMode)toggleExpansion(false);resetTools();revealInspector();selected={kind:'town',id:'core'};renderUI()};
 window.upgradeTownCore=(automatic=false)=>{if(R()!=='Overworld')return false;let b=civicCore(),cost=civicCost(b);if(b&&b.hp>0&&(!complete(b)||b.upgrade||levelOf(b)>=3||b.fire>0||b.hp<70))return false;if((!b||b.hp>0)&&civicRequirements(b).some(r=>!r.ok))return toast('Meet the town upgrade requirements first.');if(!can(cost))return toast('Collect the required materials first.');if(!civicFrontStatus(b).ok){if(!automatic)toast('Town Hall front access blocked. Clear its entrance before upgrading.');return false}pay(cost);if(!b){b={id:S.seq++,type:'civic',...townLocal(0,-.35),realm:'Overworld',progress:0,hp:100,fire:0,level:1,rotation:townPosition().rotation||0};S.buildings.push(b)}else if(b.hp<=0){b.hp=100;b.fire=0;b.progress=0;delete b.upgrade;delete b.destroyedBy;delete b.lastIncident;delete b.fireOrigin}else b.upgrade={progress:0,to:levelOf(b)+1};navRevision++;objectsDirty=terrainDirty=true;if(!automatic)selected={kind:'town',id:'core'};log('Town centre construction queued.');renderUI();return true};
 let mayorTab='overview';
-const MAYOR_GROUPS=[['Workforce',['roles','backups','food']],['Infrastructure',['zoning','relocation','planningReview','paths','paving','housing','repairs','upgrades','clearing','lighting','signs','expansion']],['Economy & community',['storage','wellbeing','research','industry']],['Security & progression',['defence','missions','realms','royalty']]];
+const MAYOR_GROUPS=[['Workforce',['roles','backups','food']],['Infrastructure',['zoning','relocation','planningReview','streetProposals','paths','paving','housing','repairs','upgrades','clearing','lighting','signs','expansion']],['Economy & community',['storage','wellbeing','research','industry']],['Security & progression',['defence','missions','realms','royalty']]];
 window.setMayorTab=t=>{if(['overview','policies','planning','activity','requests'].includes(t)){mayorTab=t;window.openGovernance()}};
 window.openMayorAppointment=()=>{mayorTab='overview';window.openGovernance();const election=$('dialog').querySelector('.gov-election');if(election){election.open=true;election.querySelector('select')?.focus()}}
 window.openGovernance=()=>{let b=civicCore(),g=governance(),m=electedMayor();if(!b||!complete(b))return toast('Complete the Town Hall first.');if(!mayorTestMode()&&kingdomState().rank<1)return toast('Proclaim Village rank first.');let options=localAdults().map(w=>'<option value="'+w.id+'" '+(w.id===g.mayorId?'selected':'')+'>'+escapeText(w.name)+' · '+professionLabel(w.role)+'</option>').join(''),available=MAYOR_POLICIES.filter(([k])=>mayorPolicyAllowed(k)),availableKeys=new Set(available.map(([k])=>k)),enabled=m?available.filter(([k])=>g.policies[k]).length:0,policy=k=>{if(!availableKeys.has(k))return '';let [key,title,desc]=MAYOR_POLICIES.find(p=>p[0]===k);return '<div class="mayor-policy"><div><b>'+title+'</b><small>'+desc+'</small></div><button class="mayor-switch '+(g.policies[key]?'active':'')+'" role="switch" aria-checked="'+!!g.policies[key]+'" aria-label="'+escapeText(title)+'" onclick="toggleMayorPolicy(\''+key+'\')" '+(!m?'disabled':'')+'><i></i><span>'+(g.policies[key]?'On':'Off')+'</span></button></div>'},status='<div class="gov-status"><small>Current activity</small><b>'+escapeText(g.status||'Waiting for next review')+'</b><span>'+(g.lastReview!=null?'Reviewed '+Math.max(0,Math.floor(S.elapsed-g.lastReview))+' simulation seconds ago':'Not reviewed yet')+'</span></div>',recent=g.actions.length?g.actions.map(s=>'<div class="gov-decision"><span>·</span>'+escapeText(s)+'</div>').join(''):'<p class="muted">No recorded decisions yet.</p>',content='';
 if(mayorTab==='overview')content=mayorPresetControls(g,m)+status+adviserReviewMarkup(g)+'<div class="gov-metrics"><div><small>Available policies enabled</small><b>'+enabled+' of '+available.length+'</b></div><div><small>Residents</small><b>'+workers().length+'</b></div><div><small>Most-filled material</small><b>'+Math.round(storagePressure()*100)+'%</b></div></div>'+(g.policies.missions?mayorMissionSummary(g):'')+(g.policies.wellbeing?mayorWellbeingSummary(g):'')+'<button onclick="setMayorTab(\'requests\')">Resident requests · '+(g.requests?.length||0)+'</button><h3>Recent decisions</h3>'+recent.slice(0,recent.length);
 if(mayorTab==='policies')content='<p class="muted">'+(m?'Choose which tasks your '+deputyTitle().toLowerCase()+' may handle.':'Appoint a villager to delegate these tasks.')+' Work still needs supplies and workers.</p>'+MAYOR_GROUPS.map(([title,keys])=>{let shown=keys.filter(k=>availableKeys.has(k));return shown.length?'<section class="gov-group"><h3>'+title+' <span>'+(m?shown.filter(k=>g.policies[k]).length:0)+'/'+shown.length+'</span></h3>'+shown.map(policy).join('')+'</section>':''}).join('');
-if(mayorTab==='planning')content=mayorLayoutControls(g)+mayorPlanningPanel(g)+['zoning','planningReview','relocation'].map(policy).join('')+'<section class="gov-group"><h3>Road network</h3><div class="gov-metrics"><div><small>Path width</small><b>2 blocks</b></div><div><small>Bridge width</small><b>3 blocks</b></div></div>'+adviserMaterialMarkup(g,m)+'<p class="muted">'+escapeText(g.roadStatus||'Road planning ready')+'</p><p class="muted">'+escapeText(g.pavingStatus||'Road upgrades use surplus resources.')+'</p><p class="muted">'+escapeText(g.policies.lighting?g.lampStatus||'Street lights will be reviewed during daylight.':mayorPolicyAllowed('lighting')?'Street lighting is off. Enable it to delegate automatic night lights.':'Street lighting unlocks after you learn daylight sensors in Chapter III.')+'</p>'+['paths','paving','lighting','signs'].map(policy).join('')+'</section>';
+if(mayorTab==='planning')content=mayorLayoutControls(g)+streetProposalPanel(g)+mayorPlanningPanel(g)+['zoning','planningReview','relocation','streetProposals'].map(policy).join('')+'<section class="gov-group"><h3>Road network</h3><div class="gov-metrics"><div><small>Path width</small><b>2 blocks</b></div><div><small>Bridge width</small><b>3 blocks</b></div></div>'+adviserMaterialMarkup(g,m)+'<p class="muted">'+escapeText(g.roadStatus||'Road planning ready')+'</p><p class="muted">'+escapeText(g.pavingStatus||'Road upgrades use surplus resources.')+'</p><p class="muted">'+escapeText(g.policies.lighting?g.lampStatus||'Street lights will be reviewed during daylight.':mayorPolicyAllowed('lighting')?'Street lighting is off. Enable it to delegate automatic night lights.':'Street lighting unlocks after you learn daylight sensors in Chapter III.')+'</p>'+['paths','paving','lighting','signs'].map(policy).join('')+'</section>';
 if(mayorTab==='requests')content=mayorRequestsPanel(g);
 if(mayorTab==='activity')content=status+adviserReviewMarkup(g)+'<h3>Recent decisions</h3>'+recent+'<button onclick="openDebugLogs(\'mayor\')">Delegation logs</button>';
 modal('<div class="governance-window"><div class="gov-header"><div><div class="eyebrow">Town governance · '+escapeText(civicName(b))+'</div><h1>'+deputyTitle()+' &amp; policies</h1></div></div><div class="gov-profile"><div class="gov-avatar" aria-hidden="true">♜</div><div class="gov-identity"><b>'+(m?escapeText(m.name):'No '+deputyTitle().toLowerCase()+' appointed')+'</b><small>'+(m?deputyTitle()+' · '+enabled+' active policies':'You are '+playerTitle()+'. Appoint a villager to assist you.')+'</small></div></div><details class="gov-election" '+(!m?'open':'')+'><summary>'+(m?'Change '+deputyTitle().toLowerCase():'Appoint '+deputyTitle().toLowerCase())+'</summary><div class="mayor-election"><select id="mayorCandidate">'+options+'</select><button class="gold" onclick="electMayor()">Appoint</button>'+(m?'<button onclick="dismissMayor()">Dismiss</button>':'')+'</div></details><nav class="gov-tabs" aria-label="Governance sections">'+[['overview','Overview'],['policies','Policies'],['planning','Planning'],['requests','Requests'],['activity','Activity']].map(([k,label])=>'<button class="'+(mayorTab===k?'active':'')+'" onclick="setMayorTab(\''+k+'\')">'+label+'</button>').join('')+'</nav><div class="gov-content">'+content+'</div><footer class="gov-footer"><button onclick="openDebugLogs(\'mayor\')">Logs</button><button onclick="closeModal()">Close</button></footer></div>')};
-window.electMayor=()=>{if(!mayorTestMode()&&kingdomState().rank<1)return toast('Proclaim Village rank before appointing an adviser.');let b=civicCore(),w=localAdults().find(w=>w.id===Number($('mayorCandidate').value));if(!b||!complete(b)||!w)return;let g=governance();if(g.mayorId!==w.id){stopMayorClearing();g.mayorId=w.id;g.policies=mayorDefaults();g.preset='normal';g.policyVersion=2;syncMayorProfession();if(assistantQuestReady()&&electedMayor()?.id===w.id)markVillagePractice('assistantMayor');log(w.name+' was appointed '+deputyTitle()+'. Everyday village management enabled.')}saveGame(true);renderUI();window.openGovernance()};
-window.dismissMayor=()=>{let g=governance();stopMayorClearing();g.mayorId=null;g.policies={};syncMayorProfession();saveGame(true);renderUI();window.openGovernance()};
-window.toggleMayorPolicy=key=>{if(!mayorPolicyAllowed(key)||!MAYOR_POLICIES.some(p=>p[0]===key)||!electedMayor()||!complete(civicCore()||{hp:0}))return;let g=governance();g.policies[key]=!g.policies[key];g.preset='custom';if(key==='lighting'){g.next=0;g.nextLampReview=0}if(['paths','paving','repairs'].includes(key)){g.next=0;g.nextRoadPriority=0;g.nextPaving=0;for(const b of buildings())delete b.roadPlanRetry}if(key==='food'&&!g.policies.food)for(const w of S.workers)releaseFoodRelief(w);if(key==='clearing'&&!g.policies[key])stopMayorClearing();if(key==='wellbeing'&&!g.policies[key])for(let w of workers())delete w.mayorRestUntil;saveGame(true);renderUI();window.openGovernance()};
+window.electMayor=()=>{if(!mayorTestMode()&&kingdomState().rank<1)return toast('Proclaim Village rank before appointing an adviser.');let b=civicCore(),w=localAdults().find(w=>w.id===Number($('mayorCandidate').value));if(!b||!complete(b)||!w)return;let g=governance();if(g.mayorId!==w.id){stopMayorClearing();const first=!g.adviserPolicyInitialized&&g.mayorId==null&&!assistantQuestDone()&&S.progression?.journal?.mayor!==true;g.mayorId=w.id;if(first){g.policies=mayorDefaults();g.policyDefaultsSeen=mayorPolicyKeys();g.preset='normal'}g.adviserPolicyInitialized=true;g.policyVersion=2;syncMayorProfession();if(assistantQuestReady()&&electedMayor()?.id===w.id)markVillagePractice('assistantMayor');log(w.name+' was appointed '+deputyTitle()+'. Everyday village management enabled.')}saveGame(true);renderUI();window.openGovernance()};
+window.dismissMayor=()=>{let g=governance();stopMayorClearing();g.adviserPolicyInitialized=true;g.mayorId=null;syncMayorProfession();saveGame(true);renderUI();window.openGovernance()};
+window.toggleMayorPolicy=key=>{if(!mayorPolicyAllowed(key)||!MAYOR_POLICIES.some(p=>p[0]===key)||!electedMayor()||!complete(civicCore()||{hp:0}))return;let g=governance();g.policies[key]=!g.policies[key];g.preset='custom';if(key==='streetProposals'){delete g.streetProposal;g.nextStreetProposal=Math.max(S.elapsed+12,g.nextStreetProposal||0);}if(key==='backups'&&g.policies[key]&&assistantQuestReady())markVillagePractice('assistantBackups');if(key==='lighting'){g.next=0;g.nextLampReview=0}if(['paths','paving','repairs'].includes(key)){g.next=0;g.nextRoadPriority=0;g.nextPaving=0;for(const b of buildings())delete b.roadPlanRetry}if(key==='food'&&!g.policies.food)for(const w of S.workers)releaseFoodRelief(w);if(key==='clearing'&&!g.policies[key])stopMayorClearing();if(key==='wellbeing'&&!g.policies[key])for(let w of workers())delete w.mayorRestUntil;saveGame(true);renderUI();window.openGovernance()};
 function mayBuildForMayor(w){return builderFree(w)&&trainedBuilder(w)&&(workingBuilder(w)||w.backupRole==='Builder'&&!w.backupActive&&!professionReady(w,w.primaryRole||jobRole(w)))}
 function mayorBuilder(){const p=localAdults();return p.find(w=>workingBuilder(w)&&builderFree(w))||p.find(mayBuildForMayor)}
 
@@ -9297,7 +10536,7 @@ function mayorTimberRecovery(g,people){
  return false
 }
 
- function mayorTick(){if(!mayorRunsTownReview())return;let g=governance(),alert=activeHostiles();if(nightHours()&&!alert){g.status='Resting overnight';return}if(S.elapsed<(g.next||0))return;g.next=S.elapsed+2;g.lastReview=S.elapsed;g.status='Reviewing enabled policies';let people=localAdults(),available=w=>!w.huntOrder&&!w.regionalDuty&&!w.clearOrder&&!w.carry&&!w.manualOrder&&!w.autoBuild&&!w.boatTrip&&!w.ferryOrder&&!w.sleepState&&!w.backupActive&&!w.storageSale&&!w.mayorRestUntil&&S.elapsed>=(w.mayorRoleNext||0);if(mayorStaffDefence(g,people,available))return;if(alert){g.status='Paused other policies during hostile activity';return}if(mayorTimberRecovery(g,people))return;if(g.policies.backups)mayorBackupReview(g,people,available);if(mayorRequestTick(g,people,available))return;if(g.policies.paths&&(mayorDelegationUnlocked()||mayorTestMode())&&mayorWorkAccess(g))return;if(!g.policies.paths||!mayorDelegationUnlocked()&&!mayorTestMode())delete g.bridgeWoodReserve;if(g.policies.paths&&mayorResumeAccess(g))return;if(g.policies.repairs&&mayorRecovery(g))return;if(g.policies.storage&&mayorStorageTick(g))return;if(g.policies.planningReview||g.policies.relocation){if(mayorPlanningReview(g))return}if(g.policies.expansion&&mayorExpansionReview(g))return;if(g.policies.paths&&mayorRoadPriority(g))return;if(g.policies.paving&&mayorPavingReview(g))return;if(g.policies.lighting&&mayorLampTick(g,mayorBuilder()))return;if(mayorDevelopmentTick(g,people,available))return;if(mayorClearingTick(g,people,available))return;if(mayorWellbeing(g,people,available))return;if(mayorMissionTick(g,people,available))return;if(extendedMayor(g,people,available))return;let idle=people.find(w=>w.role==='Idle'&&available(w)),builder=mayorBuilder();
+ function mayorTick(){if(!mayorRunsTownReview())return;let g=governance(),alert=activeHostiles();if(nightHours()&&!alert){g.status='Resting overnight';return}if(S.elapsed<(g.next||0))return;g.next=S.elapsed+2;g.lastReview=S.elapsed;g.status='Reviewing enabled policies';let people=localAdults(),available=w=>!w.huntOrder&&!w.regionalDuty&&!w.clearOrder&&!w.carry&&!w.manualOrder&&!w.autoBuild&&!w.boatTrip&&!w.ferryOrder&&!w.sleepState&&!w.backupActive&&!w.storageSale&&!w.mayorRestUntil&&S.elapsed>=(w.mayorRoleNext||0);if(mayorStaffDefence(g,people,available))return;if(alert){g.status='Paused other policies during hostile activity';return}if(g.policies.streetProposals)reviewStreetProposal(g);if(mayorTimberRecovery(g,people))return;if(g.policies.backups)mayorBackupReview(g,people,available);if(mayorRequestTick(g,people,available))return;if(g.policies.paths&&(mayorDelegationUnlocked()||mayorTestMode())&&mayorWorkAccess(g))return;if(!g.policies.paths||!mayorDelegationUnlocked()&&!mayorTestMode())delete g.bridgeWoodReserve;if(g.policies.paths&&mayorResumeAccess(g))return;if(g.policies.repairs&&mayorRecovery(g))return;if(adviserIdleWorkforce(g,people))return;if(g.policies.storage&&mayorStorageTick(g))return;if(g.policies.planningReview||g.policies.relocation){if(mayorPlanningReview(g))return}if(g.policies.expansion&&mayorExpansionReview(g))return;if(g.policies.paths&&mayorRoadPriority(g))return;if(g.policies.paving&&mayorPavingReview(g))return;if(g.policies.lighting&&mayorLampTick(g,mayorBuilder()))return;if(mayorDevelopmentTick(g,people,available))return;if(mayorClearingTick(g,people,available))return;if(mayorWellbeing(g,people,available))return;if(mayorMissionTick(g,people,available))return;if(extendedMayor(g,people,available))return;let idle=people.find(w=>w.role==='Idle'&&available(w)),builder=mayorBuilder();
  
  if(builder&&!buildings().some(b=>b.hp>0&&(b.progress<1||b.upgrade))&&S.r.wood>=12){let targets=buildings().filter(b=>complete(b)&&structureSize(b)>=3&&b.type!=='civic'&&specs[b.type].cat!=='Defence').sort((a,b)=>dist2(a,townPosition())-dist2(b,townPosition()));
  if(g.policies.signs&&storagePressure()<.85&&mayorDistrictSigns(g,builder))return;}
@@ -9360,7 +10599,7 @@ window.locateCivicFront=()=>{
  const p=a.blocker||a.point;stopFollowing();target=[p.x,ground(p.x,p.z)+(a.blocker ? .9 : 0),p.z];distance=14;
  if(a.blocker){selectBuilding(a.blocker.id);return true}toast('Clear the ground in front of the Hall.');return true
 };
-function civicInspector(){let b=civicCore(),cost=civicCost(b),m=electedMayor(),lv=b?levelOf(b):0,req=civicRequirements(b),canUpgrade=(!b||b.hp<=0||complete(b)&&!b.upgrade&&b.hp>=70&&!b.fire&&lv<3),reqOK=b?.hp<=0||req.every(r=>r.ok),affordable=can(cost),front=(canUpgrade||b?.progress<1||b?.upgrade)?civicFrontStatus(b):null,frontNotice=civicFrontNotice(front,!!(b?.progress<1||b?.upgrade)),shortage=canUpgrade&&reqOK&&!affordable?civicUpgradeShortage(cost):'';return '<div class="inspect-kicker">SETTLEMENT CENTRE · LEVEL '+lv+'</div><b>'+civicName(b)+'</b><p>Population '+S.workers.length+' / '+populationCap()+'</p><p>'+localAdults().length+' adults · '+workers().filter(isChild).length+' children</p><p>'+familyHouses().length+' homes · '+vacantHouses().length+' vacant</p><p>'+immigrationStatus()+'</p>'+(b?buildingIncidentInfo(b):'')+(b&&complete(b)?civicRankCard():'')+(b&&b.hp>0&&b.progress<1?'<p>Construction '+Math.floor(b.progress*100)+'%</p>':b?.upgrade?'<p>Upgrade '+Math.floor(b.upgrade.progress*100)+'%</p>':'')+(b&&b.hp>0&&(b.progress<1||b.upgrade)?buildStaffHint():'')+(canUpgrade?'<div class="upgrade-box"><b>'+(b?.hp<=0?'Rebuild Town Hall':['Upgrade to Town Hall','Upgrade to Grand Town Hall','Upgrade to Civic Palace'][lv])+'</b><p class="muted">'+(b?.hp<=0?'Restore governance.':'Population limit '+[6,16,32][lv]+' → '+[16,32,64][lv]+(lv===0?' · Unlocks local administration and advanced technology.':' · Higher daily income.'))+'</p>'+(b?.hp<=0?'':req.map(r=>'<p class="'+(r.ok?'good':'muted')+'">'+(r.ok?'✓ ':'○ ')+r.text+'</p>').join(''))+'<button class="gold" '+(!reqOK||!affordable||front?.ok===false?'disabled':'')+(front?.ok===false?' aria-describedby="civicFrontBlocked"':shortage?' aria-describedby="civicUpgradeShortage"':'')+' onclick="upgradeTownCore()">'+costText(cost)+'</button>'+shortage+'</div>':'')+frontNotice+(b&&complete(b)?'<p>'+(m?deputyTitle()+': '+escapeText(m.name)+(m.insideMayorHall===b.id?' · Inside office':' · '+escapeText(workerStatus(m))):'You are '+playerTitle())+'</p>'+civicGovernanceActions(m)+(b.hp<100?'<button onclick="repairBuilding('+b.id+')">Repair hall</button>':''):'')+'<div class="civic-actions">'+(!b||complete(b)&&!b.upgrade&&!b.fire?'<button onclick="moveTownCore()">Move '+escapeText(civicName(b))+'</button>':'')+'<button onclick="openFamilies()">Households</button><button onclick="openTownStorage()">Storage</button></div>'}
+function civicInspector(){let b=civicCore(),cost=civicCost(b),m=electedMayor(),lv=b?levelOf(b):0,req=civicRequirements(b),canUpgrade=(!b||b.hp<=0||complete(b)&&!b.upgrade&&b.hp>=70&&!b.fire&&lv<3),reqOK=b?.hp<=0||req.every(r=>r.ok),affordable=can(cost),front=(canUpgrade||b?.progress<1||b?.upgrade)?civicFrontStatus(b):null,frontNotice=civicFrontNotice(front,!!(b?.progress<1||b?.upgrade)),shortage=canUpgrade&&reqOK&&!affordable?civicUpgradeShortage(cost):'';return '<div class="inspect-kicker">SETTLEMENT CENTRE · LEVEL '+lv+'</div><b>'+civicName(b)+'</b><p>Population '+S.workers.length+' / '+populationCap()+'</p><p>'+localAdults().length+' adults · '+workers().filter(isChild).length+' children</p><p>'+familyHouses().length+' homes · '+vacantHouses().length+' vacant</p><p>'+immigrationStatus()+'</p>'+(b?buildingIncidentInfo(b):'')+(b&&complete(b)?civicRankCard():'')+(b&&b.hp>0&&b.progress<1?'<p>Construction '+Math.floor(b.progress*100)+'%</p>':b?.upgrade?'<p>Upgrade '+Math.floor(b.upgrade.progress*100)+'%</p>':'')+(b&&b.hp>0&&(b.progress<1||b.upgrade)?buildStaffHint():'')+(canUpgrade?'<div class="upgrade-box"><b>'+(b?.hp<=0?'Rebuild Town Hall':['Upgrade to Town Hall','Upgrade to Grand Town Hall','Upgrade to Civic Palace'][lv])+'</b><p class="muted">'+(b?.hp<=0?'Restore governance.':'Population limit '+[6,16,32][lv]+' → '+[16,32,64][lv]+(lv===0?' · Unlocks local administration and advanced technology.':' · Higher daily income.'))+'</p>'+(b?.hp<=0?'':req.map(r=>'<p class="'+(r.ok?'good':'muted')+'">'+(r.ok?'✓ ':'○ ')+r.text+'</p>').join(''))+'<button class="gold" '+(!reqOK||!affordable||front?.ok===false?'disabled':'')+(front?.ok===false?' aria-describedby="civicFrontBlocked"':shortage?' aria-describedby="civicUpgradeShortage"':'')+' onclick="upgradeTownCore()">'+costText(cost)+'</button>'+shortage+'</div>':'')+frontNotice+(b&&complete(b)?'<p>'+(m?deputyTitle()+': '+escapeText(m.name)+(m.insideMayorHall===b.id?' · Inside office':' · '+escapeText(workerStatus(m))):'You are '+playerTitle())+'</p>'+civicGovernanceActions(m)+(b.hp<100?'<button onclick="repairBuilding('+b.id+')">Repair hall</button>':''):'')+indoorWorkerList(b)+'<div class="civic-actions">'+(!b||complete(b)&&!b.upgrade&&!b.fire?'<button onclick="moveTownCore()">Move '+escapeText(civicName(b))+'</button>':'')+'<button onclick="openFamilies()">Households</button><button onclick="openTownStorage()">Storage</button></div>'}
 window.openTownStorage=()=>{revealInspector();selected={kind:'chest',id:'camp'};renderUI()};
 // Static closed chest for the depot: the camp chest's proportions, lid, and
 // brass catch without duplicating the hollow interior or moving hinge geometry.
@@ -9375,7 +10614,7 @@ function storageDisplayChest(beam,side,y,z,wood){
  wallChest(0,y+.300,.290,.076,.091,.021,'#e6bc6d');
 }
 function storageDepotModel(b){
- const {x,z}=b,lv=levelOf(b),wood='#806040',dark='#513b2c',trim='#ac895d',stone='#80827a';
+ const {x,z}=b,lv=levelOf(b),wood='#806040',dark='#513b2c',trim='#ac895d',stone='#80827a',tall=lv>=3?.57:0;
  const beam=(a,y,c,w,h,d,color,top=color)=>cube(x+a,y,z+c,w,h,d,color,top);
  // +Z is the loading face, matching buildingEntrance before model rotation.
  // Leave the middle clear for carts and both lateral hand-off positions.
@@ -9383,22 +10622,22 @@ function storageDepotModel(b){
  beam(0,.015,1.64,2.60,.11,.59,'#939388');
  beam(0,.11,1.35,2.32,.06,.69,'#ab946e');
  for(const q of [-1,1]){
-  beam(q*1.58,.15,-.38,.24,1.86,2.65,wood);
-  beam(q*1.20,.15,1.04,.70,1.72,.22,wood);
+  beam(q*1.58,.15,-.38,.24,1.86+tall,2.65,wood);
+  beam(q*(lv>=3?1.46:1.20),.15,1.04,lv>=3?.33:.70,1.72+tall,.22,wood);
   for(let j=0;j<4;j++)beam(q*1.709,.29+j*.37,-.40,.024,.050,2.47,dark);
-  beam(q*.99,.15,1.151,.117,1.78,.15,dark);
-  beam(q*1.60,.13,1.69,.15,1.80,.16,dark);
+  beam(q*(lv>=3?1.28:.99),.15,1.151,.117,1.78+tall,.15,dark);
+  beam(q*1.60,.13,1.69,.15,1.80+tall,.16,dark);
   beam(q*1.60,.11,1.69,.23,.17,.23,stone);
  }
- beam(0,.15,-1.62,3.27,1.90,.22,'#71563b');
- beam(0,1.80,1.12,3.40,.21,.26,dark);
+ beam(0,.15,-1.62,3.27,1.90+tall,.22,'#71563b');
+ beam(0,1.80+tall,1.12,3.40,.21,.26,dark);
  // Darker rear wall makes the recessed opening read as a proper bay, not a painted door.
- beam(0,.17,-1.492,3.11,1.67,.040,'#554334');
+ beam(0,.17,-1.492,3.11,1.67+tall,.040,'#554334');
  for(let j=0;j<5;j++){
-  beam(0,2.06+(4-j)*.077,-1.44+j*.76,3.72,.108,.80,lv===1?'#69604b':'#626965');
+  beam(0,2.06+tall+(4-j)*.077,-1.44+j*.76,3.72,.108,.80,lv===1?'#69604b':'#626965');
  }
- beam(0,2.055,1.943,3.72,.105,.09,trim);
- beam(0,1.908,1.199,.65,.125,.080,trim);
+ beam(0,2.055+tall,1.943,3.72,.105,.09,trim);
+ beam(0,1.908+tall,1.199,.65,.125,.080,trim);
  // Three non-overlapping bays per wall leave space over every lid.
  // The upper-tier platform is backed by the wall, not stacked on another chest.
  for(const side of [-1,1]){
@@ -9407,11 +10646,17 @@ function storageDepotModel(b){
   if(lv>=3){
    beam(side*1.194,.39,-1.108,.548,.114,.742,dark);
    storageDisplayChest(beam,side,.504,-1.108,'#98663b');
+   // Visible mezzanine bins are braced to the outer wall, clear of the loading lane.
+   beam(side*1.226,.81,.39,.57,.105,.76,dark);
+   storageDisplayChest(beam,side,.916,.39,'#a07445');
   }
  }
  if(lv===3){
-  for(const q of [-1,1])beam(q*1.668,.18,-.20,.108,1.77,.11,'#aaa798');
-  beam(0,1.66,1.07,1.73,.09,.122,'#aca898');
+  for(const q of [-1,1])beam(q*1.668,.18,-.20,.108,1.77+tall,.11,'#aaa798');
+  beam(0,2.30,1.248,1.52,.085,.110,'#aaa99a');
+  // A rectangular stock brand stamped above the open bay.
+  beam(0,2.36,1.273,.64,.132,.063,'#564835');
+  beam(0,2.414,1.310,.402,.052,.015,'#bba97e');
  }
 }
 // A mine complex shares only the stonework where two completed mine
@@ -9470,6 +10715,10 @@ function drawMineStairs(b){
    const z=MINE_FRONT_OUTER-(i+.5)*run/stair.steps,top=mineStairTread(stair,z)-grade;
    const bottom=Math.min(stair.bottom,stair.top)-grade-.05;
    cube(b.x+across,bottom,b.z+z,width,top-bottom,run/stair.steps,i%2?'#7b8278':'#737b73','#a0a597');
+   // Joint lines on a joined entrance read as one wide flight, not one
+   // oversized monolith or several overlapping stairs.
+   const pieces=Math.ceil(width/.57);
+   for(let j=0;j<pieces;j++)cube(b.x+stair.lo+(j+.5)*width/pieces,top,b.z+z,width/pieces-.014,.009,run/stair.steps-.016,j%2?'#959e92':'#a3a99d');
   }
  }
 }
@@ -9520,7 +10769,15 @@ function treeOrchardModel(b,grade){
   for(const q of [-1,1])cube(x-1.68+q*.12,.86,z+1.75,.17,.16,.30,'#a98250');
  }
 }
-function modelBuildingRaw(b){let t=b.type,x=b.x,z=b.z,sz=structureSize(b);stableSeed(x,z,100+b.id);let gy=t==='civic'?(b.previewTown?townHeight(b.previewTown):townHeight()):foundationHeight(x,z,sz);yOffset=gy;if(b.hp<=0){for(let i=0;i<15;i++){let a=(rng()-.5)*sz,d=(rng()-.5)*sz,u=.3+rng()*.65,h=.15+rng()*.55,v=.35+rng()*.5;if(cottageRubble(b)){const half=cottageRubbleHalf(b);a=clamp(a,-half+u*.5,half-u*.5);d=clamp(d,-half+v*.5,half-v*.5)}cube(x+a,0,z+d,u,h,v,pick(['#514b40','#75675a','#60534a']))}yOffset=0;return}if(b.progress<1){if(adviserSensorReady(b)){constructionModel(b);yOffset=gy;constructionTape(b)}yOffset=0;return}if(advancedModel(b)){yOffset=0;return}
+function modelBuildingRaw(b){let t=b.type,x=b.x,z=b.z,sz=structureSize(b);stableSeed(x,z,100+b.id);let gy=t==='civic'?(b.previewTown?townHeight(b.previewTown):townHeight()):ROAD_MOUNT_TYPES.has(t)?roadMountHeight(b)??foundationHeight(x,z,sz):foundationHeight(x,z,sz);yOffset=gy;if(b.hp<=0){for(let i=0;i<15;i++){let a=(rng()-.5)*sz,d=(rng()-.5)*sz,u=.3+rng()*.65,h=.15+rng()*.55,v=.35+rng()*.5;if(cottageRubble(b)){const half=cottageRubbleHalf(b);a=clamp(a,-half+u*.5,half-u*.5);d=clamp(d,-half+v*.5,half-v*.5)}cube(x+a,0,z+d,u,h,v,pick(['#514b40','#75675a','#60534a']))}yOffset=0;return}if(b.progress<1){if(adviserSensorReady(b)){constructionModel(b);yOffset=gy;constructionTape(b)}yOffset=0;return}if(OPEN_SHOP_MODELS.has(t)){openShopModel(b);yOffset=0;return}if(advancedModel(b)){yOffset=0;return}
+if(ROAD_MOUNT_TYPES.has(t)&&t!=='redwire'){
+ const base=ground(x,z),r=roadLookup().roads.get(x+','+z);
+ if(gy-base>.08&&r){
+  const st=stairDirection(r),w=t==='redwire'?.18:t==='spiketrap'?.74:.58;
+  const at=st?roadStepHeight(x-st.dx*w*.44,z-st.dz*w*.44):null;
+  if(at!==null&&gy-at>.025)cube(x,at-gy,z,w,gy-at,w,'#7e8379','#9ca194');
+ }
+}
 if(t==='bench'){for(let a of [-1,1]){cube(x+a*.32,.03,z,.10,.39,.32,'#64665c');cube(x+a*.36,.39,z-.18,.09,.39,.09,'#795335')}for(let i=0;i<3;i++)cube(x,.40,z+(i-1)*.13,.91,.085,.12,'#a47a4b');for(let i=0;i<2;i++)cube(x,.61+i*.15,z-.20,.91,.12,.09,'#a47a4b')}
 else if(t==='flowerbed'){cube(x,0,z,.97,.15,.97,'#886443');cube(x,.15,z,.79,.035,.79,'#594a37');for(let i=0;i<7;i++){let a=(rng()-.5)*.64,c=(rng()-.5)*.64;cube(x+a,.18,z+c,.045,.20,.045,'#568a3f');cube(x+a,.36,z+c,.13,.08,.13,pick(['#dd7896','#eec66b','#f2eee0','#9475c9']))}}
 else if(t==='park'){cube(x,.01,z,4.86,.07,4.86,'#688d47');for(let a of [-1,1]){cube(x+a*1.9,.08,z,.18,.17,4.75,'#a3a499');cube(x,.08,z+a*2.36,4.75,.17,.18,'#a3a499')}cube(x,.08,z,1.04,.045,4.64,'#a58c62');for(let a of [-1,1])for(let c of [-1,1]){let xx=x+a*1.42,zz=z+c*1.42;if(a===c){treeModel(xx,zz,gy+.08,false,3);yOffset=gy}else{for(let j=0;j<6;j++){let u=(rng()-.5)*.85,vv=(rng()-.5)*.85;cube(xx+u,.08,zz+vv,.05,.22,.05,'#51813a');cube(xx+u,.30,zz+vv,.14,.10,.14,pick(['#d78a9a','#f1d16a','#eae8d8']))}}}for(let a of [-1,1]){cube(x+a*1.30,.08,z,.10,.35,.48,'#6f6556');cube(x+a*1.30,.43,z,.55,.10,1.20,'#a77a4a');cube(x+a*1.53,.53,z,.09,.35,1.2,'#93673e')}}
@@ -9552,7 +10809,7 @@ else if(t==='autofarm'){
 }
 else if(t==='storage'){storageDepotModel(b)}
 else if(t==='barracks'){barracksModel(b)}
-else if(t==='outpost'){house(x,z,2.55,2.55,3.1,'hall');cube(x,3.9,z,.12,1.2,.12,'#775439');cube(x+.35,4.6,z,.65,.36,.08,'#44877e')}else if(t==='castle'||t==='palace'){let royal=t==='palace',q=sz/2-.75;cube(x,0,z,sz-.2,.35,sz-.2,'#8c9690');for(let a of [-1,1])for(let c of [-1,1]){let top=royal?5.95:4.95;cube(x+a*q,.35,z+c*q,1.15,top-.35,1.15,'#a6ada4');cube(x+a*q,top,z+c*q,1.4,.25,1.4,'#727d76');for(let u of [-1,1])for(let j of [-1,1])cube(x+a*q+u*.52,top+.25,z+c*q+j*.52,.25,.42,.25,'#d4d0b7')}cube(x,.35,z,4.25,royal?4.8:3.9,3.8,'#c0b9a4');cube(x,royal?5.15:4.25,z,4.55,.32,4.1,royal?'#b49a58':'#737f76');cube(x,.36,z+1.92,1.2,2.1,.12,'#654b3d');for(let a of [-1,1]){cube(x+a*1.5,2.5,z+1.94,.48,.9,.08,'#455a61');cube(x+a*1.5,3.6,z+1.96,.4,.55,.08,'#946447')}cube(x,4.5,z,.14,2.7,.14,'#775439');cube(x+.65,6.4,z,1.2,.65,.1,royal?'#8063a0':'#b14943')}else if(t==='civic'){let l=levelOf(b);house(x,z,2.08,1.55,2.3+l*.66,'hall');cube(x,3.1+l*.66,z,.12,1.1,.12,'#72533a');cube(x+.33,3.8+l*.66,z,.61,.32,.055,'#718b78');if(l>=2)for(let a of [-1,1])cube(x+a*.96,.3,z,.24,2.8,.25,'#a6a99d');if(l>=3){cube(x,4.5,z,.95,.7,.95,'#8f988c');cube(x,5.2,z,1.15,.2,1.15,'#c6a86c')}}else if(['house','hall','storage','lumber','forge','market','barracks'].includes(t)){house(x,z,sz-.3,sz-.3,(t==='hall'?3.9:2.7)+(levelOf(b)-1)*.65,t==='hall'||t==='barracks'?'hall':'house',t==='house'?b.style:0);if(t==='forge'){cube(x+sz*.25,0,z+sz*.55,1,.95,1,'#66655e');cube(x+sz*.25,.4,z+sz*.56,1,.25,.96,'#ff9c37')}if(t==='lumber'||t==='storage')for(let i=0;i<3;i++)cube(x-sz*.3+i*.46,0,z+sz*.6,.42,.4,.65,t==='lumber'?'#ad7849':'#8e968a');if(t==='market'){for(let i=-2;i<=2;i++)cube(x+i*.45,2.1,z+sz*.65,.45,.14,1.3,i%2?'#e2d2a6':'#9e5368');for(let a of [-1,1])cube(x+a*.95,0,z+sz*.95,.12,2.1,.12,'#795131')}}
+else if(t==='outpost'){house(x,z,2.55,2.55,3.1,'hall');cube(x,3.9,z,.12,1.2,.12,'#775439');cube(x+.35,4.6,z,.65,.36,.08,'#44877e')}else if(t==='castle'||t==='palace'){let royal=t==='palace',q=sz/2-.75;cube(x,0,z,sz-.2,.35,sz-.2,'#8c9690');for(let a of [-1,1])for(let c of [-1,1]){let top=royal?5.95:4.95;cube(x+a*q,.35,z+c*q,1.15,top-.35,1.15,'#a6ada4');cube(x+a*q,top,z+c*q,1.4,.25,1.4,'#727d76');for(let u of [-1,1])for(let j of [-1,1])cube(x+a*q+u*.52,top+.25,z+c*q+j*.52,.25,.42,.25,'#d4d0b7')}cube(x,.35,z,4.25,royal?4.8:3.9,3.8,'#c0b9a4');cube(x,royal?5.15:4.25,z,4.55,.32,4.1,royal?'#b49a58':'#737f76');cube(x,.36,z+1.92,1.2,2.1,.12,'#654b3d');for(let a of [-1,1]){cube(x+a*1.5,2.5,z+1.94,.48,.9,.08,'#455a61');cube(x+a*1.5,3.6,z+1.96,.4,.55,.08,'#946447')}cube(x,4.5,z,.14,2.7,.14,'#775439');cube(x+.65,6.4,z,1.2,.65,.1,royal?'#8063a0':'#b14943')}else if(t==='civic'){let l=levelOf(b);house(x,z,2.08,1.55,2.3+l*.66,'hall');cube(x,3.1+l*.66,z,.12,1.1,.12,'#72533a');cube(x+.33,3.8+l*.66,z,.61,.32,.055,'#718b78');if(l>=2)for(let a of [-1,1])cube(x+a*.96,.3,z,.24,2.8,.25,'#a6a99d');if(l>=3){cube(x,4.5,z,.95,.7,.95,'#8f988c');cube(x,5.2,z,1.15,.2,1.15,'#c6a86c')}}else if(['house','hall','storage','lumber','barracks'].includes(t)){house(x,z,sz-.3,sz-.3,(t==='hall'?3.9:2.7)+(levelOf(b)-1)*.65,t==='hall'||t==='barracks'?'hall':'house',t==='house'?b.style:0);if(t==='lumber'||t==='storage')for(let i=0;i<3;i++)cube(x-sz*.3+i*.46,0,z+sz*.6,.42,.4,.65,t==='lumber'?'#ad7849':'#8e968a');}
 else if(t==='treefarm'){treeOrchardModel(b,gy)}
 else if(t==='farm')farm(x,z,sz-.3,sz-.3,'wheat',wheatStage(b),b);
 else if(t==='melon')marketGardenModel(b);
@@ -9560,10 +10817,22 @@ else if(t==='pen'){fence(x,z,sz-.4,sz-.4,true);cube(x,0,z-sz*.3,2,.12,.7,'#bc994
 else if(t==='mine'){let lv=levelOf(b);for(let a of [-1,1]){cube(x+a*1.44,0,z,.94,2.35,3.72,pick(stone));for(let j=0;j<3;j++)cube(x+a*(1.45+rng()*.12),2.30,z+(j-1)*1.1,.82,.20+rng()*.28,.95,pick(stone))}cube(x,0,z-1.53,2.0,2.30,.72,'#747d74');cube(x,2.04,z,2.0,.62,3.7,'#91988b');cube(x,0,z-.77,1.94,2.02,.08,'#171e1b');cube(x,0,z+.52,1.94,.055,2.45,'#514a3c');for(let a of [-1,1])cube(x+a*1.04,0,z+1.68,.24,2.22,.26,lv>=3?'#697773':'#805839');cube(x,2.0,z+1.68,2.30,.28,.32,lv>=3?'#8d9b92':'#96693d');if(lv>=2){for(let j=0;j<7;j++)cube(x,.06,z-.48+j*.35,1.14,.07,.13,'#7b573b');for(let a of [-1,1])cube(x+a*.37,.13,z+.58,.07,.065,2.7,'#a3adb0');for(let a of [-1,1])cube(x+a*1.35,2.67,z-.45,.46,lv>=3?.72:.38,.53,'#89938a');cube(x,1.72,z+1.87,.25,.27,.10,'#cfab56');if(lv>=3){cube(x,2.65,z,1.45,.32,2.7,'#7e8984');for(let a of [-1,1])cube(x+a*1.05,1.20,z+1.82,.22,.12,.18,'#b9bcb1');if(b.realm==='Overworld'){cube(x+.66,.67,z-.71,.50,.49,.14,'#455454');for(let [dx,dy,sz] of [[-.12,.07,.12],[.10,-.10,.14],[.13,.13,.085]])cube(x+.66+dx,.67+dy,z-.626,sz,sz,.024,'#5dcac5')}}}drawMineJunctions(b);drawMineStairs(b);drawMineLevelBadge(b);}
 else if(t==='redwire'){
  const lit=isPowered(b),col=lit?'#ee5139':'#662a28',top=lit?'#ff895b':'#a74638',mask=wireLocalPorts(b);
- const draw=(x,z,w,d)=>cube(x,.034,z,w,.047,d,col,top);
+ const road=roadLookup().roads.get(x+','+z),st=road&&stairDirection(road);
+ const flat=st?fieldLocalPoint(b,x+st.dx,z+st.dz):null;
+ const draw=(u,k,w,d,glow=false)=>{
+  if(!st){cube(u,glow?.081:.034,k,w,glow?.016:.047,d,glow?'#ffae75':col,glow?'#ffae75':top);return}
+  const alongX=!!flat.x,center=alongX?x:z,at=alongX?u:k,half=(alongX?w:d)/2;
+  for(let i=0;i<4;i++){
+   const l=Math.max(at-half,center-.5+i*.25),h=Math.min(at+half,center-.25+i*.25);
+   if(h-l<.003)continue;
+   const xx=alongX?(l+h)*.5:u,zz=alongX?k:(l+h)*.5,p=fieldWorldPoint(b,xx-x,zz-z);
+   const deck=roadStepHeight(p.x,p.z)??ground(x,z);
+   cube(xx,deck-yOffset+(glow?.056:.009),zz,alongX?h-l:w,glow?.016:.047,alongX?d:h-l,glow?'#ffae75':col,glow?'#ffae75':top);
+  }
+ };
  draw(x,z,.28,.28);
  for(const [i,[dx,dz]] of REDSTONE_AXES.entries())if(mask&(1<<i))draw(x+dx*.30,z+dz*.30,dx?.40:.115,dz?.40:.115);
- if(lit)cube(x,.081,z,.14,.016,.14,'#ffae75')
+ if(lit)draw(x,z,.14,.14,true)
 }
 else if(t==='lever'){cube(x,.02,z,.64,.15,.64,'#83847c');let st=v.length;cube(x,.17,z,.13,.54,.13,'#ac8254');transformGeometry(st,0,0,0,0,b.on?-.6:.6,.17,z);cube(x,.18,z+.23,.14,.06,.14,b.on?'#f34332':'#622e29')}
 else if(t==='pistonblock'){cube(x,.02,z,.9,.92,.9,'#8f8d83','#acaa9b')}
@@ -9590,6 +10859,7 @@ else if(t==='repeater'){
  cube(x-.24,.111,z-.17,.063,.16,.063,r.wants?'#fb8e60':'#743f37');
  cube(x+.13-repeaterDelay(b)*.11,.11,z+.17,.063,.17,.063,lit?'#ffae72':'#743f37');
 }
+else if(t==='redbutton'){const lit=isPowered(b);cube(x,.035,z,.38,.072,.38,'#746d63');cube(x,.107,z,.23,lit?.025:.086,.23,lit?'#ff8c5f':'#963d35')}
 else if(t==='pressureplate'){
  const lit=isPowered(b),top=lit?.086:.121;
  cube(x,.033,z,.68,.045,.68,'#696c63');cube(x,top,z,.59,.045,.59,lit?'#b49777':'#a7a28d');
@@ -9620,19 +10890,52 @@ if(levelOf(b)>1){let l=levelOf(b),q=sz*.5-.18;
  else if(['tower','ballista','wall','gate'].includes(t)){let y=t==='wall'?2.15:t==='gate'?2.8:4.15;for(let a of [-1,1]){cube(x+a*q*.75,y,z,.28,.32+l*.12,.28,'#a3a69c');if(l===3)cube(x+a*q*.75,y+.55,z,.32,.13,.32,'#6a7773')}}
  else if(t==='lamp'){cube(x,2.4,z,.55,.12,.55,'#a8a18b');if(l===3){cube(x,.2,z,.45,.24,.45,'#80877e');cube(x,1.6,z,.24,.12,.24,'#b9a16e')}}
  else if(t!=='civic'&&t!=='storage'&&t!=='barracks'){for(let a of [-1,1]){cube(x+a*q,.05,z+q,.36,.35*l,.36,'#8f958c');if(l===3)cube(x+a*q,.35*l,z+q,.43,.13,.43,'#baad91')}}
- }if(b.upgrade)constructionTape(b);if(b.hp<70){for(let i=0;i<6;i++)cube(x+(rng()-.5)*sz,0,z+(rng()-.5)*sz,.35,.22,.4,'#544e45')}yOffset=0}
+ }if(b.upgrade)constructionTape(b);yOffset=0}
 const ROAD_TYPES=new Set(['road','cobble','quartz']);
-let roadLookupCache=null;function roadLookup(){if(roadLookupCache?.state===S&&roadLookupCache.rev===navRevision&&roadLookupCache.realm===R())return roadLookupCache;const roads=new Map(),pending=new Map(),doors=new Map();for(const r of S.roads)if(onrealm(r))roads.set(r.x+','+r.z,r);for(const b of buildings()){
+let roadLookupCache=null;function roadLookup(){if(roadLookupCache?.state===S&&roadLookupCache.rev===navRevision&&roadLookupCache.realm===R()&&roadLookupCache.move===moveId)return roadLookupCache;const roads=new Map(),pending=new Map(),doors=new Map();for(const r of S.roads)if(onrealm(r))roads.set(r.x+','+r.z,r);for(const b of buildings()){
  if(b.hp>0&&ROAD_TYPES.has(b.type)){pending.set(b.x+','+b.z,b);continue}
  if(!complete(b)||specs[b.type]?.cat==='Roads'||['pen','farm','melon','orchard','wall','gate'].includes(b.type))continue;
  const a=(b.rotation||0)*Math.PI/2,dx=Math.round(Math.sin(a)),dz=Math.round(Math.cos(a)),q=structureSize(b)/2;
  for(const p of entranceRoadTiles(b)){const key=p.x+','+p.z,r=roads.get(key);
   if(!r||!ROAD_TYPES.has(r.type))continue;
   const length=dx?(p.x-b.x)*dx-q:(p.z-b.z)*dz-q;
-  if(length>=.44&&length<=1.12)doors.set(key,{dx,dz,length,cx:b.x,cz:b.z});
+  if(length>=.44&&length<=1.12)doors.set(key,{dx,dz,length,cx:b.x,cz:b.z,mine:b.type==='mine'});
  }
-}return roadLookupCache={state:S,rev:navRevision,realm:R(),roads,pending,doors}}function roadNeighbor(x,z){let m=roadLookup(),k=x+','+z,r=m.roads.get(k);return r&&ROAD_TYPES.has(r.type)?r:m.pending.get(k)}
-function stairDirection(r){if(!ROAD_TYPES.has(r.type))return null;let y=ground(r.x,r.z),options=[];for(let [dx,dz] of [[0,1],[1,0],[0,-1],[-1,0]]){let x=r.x+dx,z=r.z+dz,rise=ground(x,z)-y;if(!inside(x,z)||!own(x,z)||wet(x,z)||rise<.24||rise>1.05||!roadNeighbor(x,z))continue;options.push({dx,dz,rise})}return options.sort((a,b)=>b.rise-a.rise)[0]||null}
+}return roadLookupCache={state:S,rev:navRevision,realm:R(),move:moveId,roads,pending,doors}}
+function stairDirection(r){
+ if(!ROAD_TYPES.has(r.type))return null;
+ const m=roadLookup(),k=r.x+','+r.z,cache=m.stairs??=new Map();
+ if(cache.has(k))return cache.get(k);
+ // A queued project does not put steps under a walking villager.
+ const {x,z}=r,y=ground(x,z),options=[];
+ if(m.roads.get(k)===r)for(const [dx,dz] of [[0,1],[1,0],[0,-1],[-1,0]]){
+  const a=x+dx,b=z+dz,rise=ground(a,b)-y;
+  if(!inside(a,b)||!own(a,b)||wet(a,b)||rise<.24||rise>1.05||!ROAD_TYPES.has(m.roads.get(a+','+b)?.type))continue;
+  const continuation=(X,Z,height)=>ROAD_TYPES.has(m.roads.get(X+','+Z)?.type)&&Math.abs(ground(X,Z)-height)<.06;
+  const score=2*Number(continuation(x-dx,z-dz,y))+Number(continuation(a+dx,b+dz,y+rise));
+  // Leave one coherent stair under the entrance. The Mine's own model
+  // and walking surface control this part of the approach.
+  if(mineStairSurface(x,z)!==null||mineStairSurface(x+dx*.32,z+dz*.32)!==null)continue;
+  options.push({dx,dz,rise,score});
+ }
+ // A finished bridge approach is a single flight, not a collection of
+ // corners. Only prefer the axis when a real longitudinal stair exists.
+ const axis=options.length>1&&adviserBridgeMouths().approachAxes.get(k);
+ const aligned=v=>axis&&Math.abs(v.dx)===Math.abs(axis.dx)?1:0;
+ const best=options.sort((a,b)=>aligned(b)-aligned(a)||b.score-a.score||a.rise-b.rise)[0]||null;
+ cache.set(k,best);return best
+}
+function roadStairBounds(r,st){
+ if(st.bounds)return st.bounds;
+ const {x,z}=r,{dx,dz,rise}=st,y=ground(x,z),roads=roadLookup().roads;
+ const lane=s=>{
+  const a=x+dz*s,b=z-dx*s,c=a+dx,d=b+dz;
+  return ROAD_TYPES.has(roads.get(a+','+b)?.type)&&ROAD_TYPES.has(roads.get(c+','+d)?.type)&&
+   Math.abs(ground(a,b)-y)<.06&&Math.abs(ground(c,d)-y-rise)<.06&&
+   stairDirection(roads.get(a+','+b))?.dx===dx&&stairDirection(roads.get(a+','+b))?.dz===dz;
+ };
+ return st.bounds={lo:lane(-1)?-.5:-ROAD_SHOULDER,hi:lane(1)?.5:ROAD_SHOULDER}
+}
 const ROAD_GROUND_ART={
  road:['#8e7654','#978161','#8a7355','#a28b69','#9a8160'],
  cobble:['#586261','#82928e','#929f9a','#74847f','#a5b0a6'],
@@ -9651,12 +10954,14 @@ function roadPavingShape(r,y){
   const bridge=bridgeProfile(q.x,q.z);
   return !bridge||((dx&&bridge.dx)||(dz&&bridge.dz));
  };
- const flat=(dx,dz)=>{
-  const q=cell(dx,dz);
-  return !!q&&(ROAD_TYPES.has(q.type)&&Math.abs(ground(q.x,q.z)-y)<.06||isBridge(q.type)&&Math.abs(bridgeDeckHeight(q.x,q.z)-(y+.045))<.06)
- };
  const west=edge(-1,0),east=edge(1,0),north=edge(0,-1),south=edge(0,1),bands=[];
- const corner=(dx,dz)=>flat(dx,0)&&flat(0,dz)&&flat(dx,dz);
+ const corner=(dx,dz)=>{
+  const a=cell(dx,0),b=cell(0,dz),d=cell(dx,dz);
+  if(![a,b,d].every(q=>q&&(ROAD_TYPES.has(q.type)||isBridge(q.type))))return false;
+  const height=q=>ROAD_TYPES.has(q.type)?ground(q.x,q.z):bridgeDeckHeight(q.x,q.z)-.045;
+  const h1=height(a),h2=height(b),h3=height(d);
+  return [h1-y,h2-y,h3-h1,h3-h2].every(rise=>Math.abs(rise)<=1.05)
+ };
  const add=(left,right,near,far)=>{
   const prev=bands.at(-1);
   if(prev&&prev[0]===left&&prev[1]===right&&prev[3]===near)prev[3]=far;
@@ -9699,6 +11004,7 @@ function roadDoorstep(r,y,shape=roadPavingShape(r,y)){
  const door=roadLookup().doors.get(r.x+','+r.z);
  if(!door)return;
  const {dx,dz,length,cx,cz}=door,start=shape.edge(-dx,-dz)?.5:ROAD_SHOULDER,col=ROAD_GROUND_ART[r.type];
+ if(door.mine&&mineStairSurface(r.x-dx*start,r.z-dz*start)!==null)return;
  const lane=length-start;if(lane<=.006)return;
  const mid=(start+length)*.5,x=r.x-dx*mid+(dx?0:clamp(cx-r.x,-.11,.11)),z=r.z-dz*mid+(dz?0:clamp(cz-r.z,-.11,.11));
  // The apron starts where the paving ends; no stacked stone at the same height.
@@ -9706,10 +11012,45 @@ function roadDoorstep(r,y,shape=roadPavingShape(r,y)){
  if(lane>.024)cube(x,y+.032,z,dx?lane-.016:.534,.011,dz?lane-.016:.534,col[1]);
 }
 function roadSurface(r){let x=r.x,z=r.z,y=ground(x,z),st=stairDirection(r),colors=r.type==='road'?['#a88754','#b39565','#ae8e58','#9d7e4e']:r.type==='cobble'?['#82877d','#9da096','#737b73','#a9aaa0']:['#dfdbcd','#f0ede2','#c9c7bf','#e7e2d6'];stableSeed(x,z,72);yOffset=0;
- if(st){let {dx,dz,rise}=st;for(let i=0;i<4;i++){let p=(i+.5)/4-.5,top=rise*(i+1)/4;cube(x+dx*p,y-.012,z+dz*p,dx?.25:1,top+.034,dz?.25:1,pick(colors));for(let j=0;j<3;j++){let u=(j-1)/3;cube(x+dx*p+dz*u,y+top+.023,z+dz*p+dx*u,dx?.245:.32,.012,dz?.245:.32,pick(colors))}}}
+ if(st){
+  const {dx,dz,rise}=st,{lo,hi}=roadStairBounds(r,st),width=hi-lo,mid=(lo+hi)*.5;
+  // A same-level side approach meets a small flat apron; it does not
+  // force the upper treads to spill wider than the path they reach.
+  for(const side of [-1,1]){
+   if(side<0?lo===-.5:hi===.5)continue;
+   const sx=x+dz*side,sz=z-dx*side,neighbor=roadLookup().roads.get(sx+','+sz);
+   if(!ROAD_TYPES.has(neighbor?.type)||Math.abs(ground(sx,sz)-y)>.06)continue;
+   const u=side*(.5+ROAD_SHOULDER)*.5,w=.5-ROAD_SHOULDER;
+   cube(x+dz*u,y+.006,z-dx*u,dx?.786:w,.026,dz?.786:w,ROAD_GROUND_ART[r.type][0]);
+   cube(x+dz*u,y+.032,z-dx*u,dx?.774:w-.008,.011,dz?.774:w-.008,ROAD_GROUND_ART[r.type][1]);
+  }
+  for(let i=0;i<4;i++){
+   const p=(i+.5)/4-.5,top=rise*(i+1)/4;
+   cube(x+dx*p+dz*mid,y-.012,z+dz*p-dx*mid,dx?.25:width,top+.034,dz?.25:width,pick(colors));
+   for(let j=0;j<3;j++){
+    const u=lo+(j+.5)*width/3;
+    cube(x+dx*p+dz*u,y+top+.023,z+dz*p-dx*u,dx?.241:width/3-.012,.012,dz?.241:width/3-.012,pick(colors));
+   }
+  }
+ }
  else {const shape=roadPavingShape(r,y);roadLanding(r,y,shape);roadDoorstep(r,y,shape);}
  yOffset=0}
-function roadStepHeight(x,z){let X=Math.round(x),Z=Math.round(z),r=roadLookup().roads.get(X+','+Z);if(!r||!ROAD_TYPES.has(r.type))return null;let st=stairDirection(r);return st?ground(X,Z)+st.rise*Math.min(1,Math.max(0,Math.floor(((x-X)*st.dx+(z-Z)*st.dz+.5)*4)+1)/4)+.045:null}
+function roadStepHeight(x,z){
+ const X=Math.round(x),Z=Math.round(z),r=roadLookup().roads.get(X+','+Z),st=r&&stairDirection(r);
+ if(!st)return null;
+ const side=(x-X)*st.dz-(z-Z)*st.dx,{lo,hi}=roadStairBounds(r,st);
+ return side<lo||side>hi?null:ground(X,Z)+st.rise*Math.min(1,Math.max(0,Math.floor(((x-X)*st.dx+(z-Z)*st.dz+.5)*4)+1)/4)+.035
+}
+function roadMountHeight(b){
+ const r=roadLookup().roads.get(b.x+','+b.z);
+ if(!r||!roadMountPair(b.type,r,b.x,b.z))return null;
+ const step=stairDirection(r);
+ if(!step)return ground(b.x,b.z)+.043;
+ // Level controls rest on their highest occupied tread; the bracket
+ // below closes the visible gap, rather than embedding the device.
+ const offset=b.type==='redwire'?.49:b.type==='spiketrap'?.42:.38;
+ return roadStepHeight(b.x+step.dx*offset,b.z+step.dz*offset)
+}
 const SCENERY_KEYS=Array.from({length:16},(_,i)=>'scenery'+i),SCENE_SLOTS=['terrain','objects',...SCENERY_KEYS,'water','dynamic','placement','bridgeGhost'];
 let sceneryState=null,sceneryRevision=-1,sceneryDetail='',sceneryRealm='',scenerySignatures=[],sceneryRenderer=null;
 let sceneryTreeLOD=new Map();
@@ -9755,7 +11096,7 @@ function updateScenery(next,force=false){
  sceneryTreeLOD=nextLOD;sceneryRenderer=next;sceneryState=S;sceneryRevision=navRevision;sceneryDetail=detail;sceneryRealm=realm
 }
 
-let buildingMeshCache=new Map(),buildingMeshState=null,buildingMeshTerrain=null;function cachedBuilding(b){let safe=['house','hall','storage','lumber','forge','market','barracks','wall','tower','ballista','well','grinder'].includes(b.type)&&complete(b)&&!b.upgrade&&!b.fire;if(!safe){modelBuilding(b);return}let key=[b.type,b.x,b.z,b.rotation,levelOf(b),b.hp,b.realm,b.style].join('|')+(b.type==='grinder'?(isPowered(b)?'|powered':'|unpowered'):''),old=buildingMeshCache.get(b.id);if(old?.key===key){for(let i=0;i<old.data.length;i++)v.push(old.data[i]);return}let start=v.length;modelBuilding(b);buildingMeshCache.set(b.id,{key,data:new Float32Array(v.slice(start))})}
+let buildingMeshCache=new Map(),buildingMeshState=null,buildingMeshTerrain=null;function cachedBuilding(b){let safe=['house','hall','storage','lumber','sawmill','forge','market','barracks','wall','tower','ballista','well','grinder'].includes(b.type)&&complete(b)&&!b.upgrade&&!b.fire;if(!safe){modelBuilding(b);return}let key=[b.type,b.x,b.z,b.rotation,levelOf(b),b.hp<100?(b.hp<=65?1:2):3,b.realm,b.style].join('|')+(b.type==='grinder'?(isPowered(b)?'|powered':'|unpowered'):''),old=buildingMeshCache.get(b.id);if(old?.key===key){for(let i=0;i<old.data.length;i++)v.push(old.data[i]);return}let start=v.length;modelBuilding(b);buildingMeshCache.set(b.id,{key,data:new Float32Array(v.slice(start))})}
 function drawNetherFortresses(){
  if(R()!=='Nether')return;
  for(const f of netherFortresses()){
@@ -9787,7 +11128,7 @@ function drawNetherFortresses(){
 }
 // Selection shares the exact uploaded mesh; per-building ranges don't duplicate geometry.
 let buildingPickGeometry=null;
-function worldObjects(){const pickRanges=[];let terrain=JSON.stringify(S.terrainEdits||{});if(buildingMeshState!==S||buildingMeshTerrain!==terrain){buildingMeshCache.clear();buildingMeshState=S;buildingMeshTerrain=terrain}let ids=new Set(S.buildings.map(b=>b.id));for(let id of buildingMeshCache.keys())if(!ids.has(id))buildingMeshCache.delete(id);const mesh=batches(()=>{drawDiscoveries();drawNetherFortresses();drawNetherLoot();drawPathWorkTape();drawBridgeWorkTape();stableSeed(0,0,105);if(moveId!=='town')camp();for(let r of S.roads.filter(onrealm)){stableSeed(r.x,r.z,72);yOffset=r.type==='bridge'?Math.max(0,ground(r.x,r.z)):ground(r.x,r.z);if(isBridge(r.type)){bridgeSurface(r);continue}roadSurface(r)}for(let b of buildings())if(b.id!==moveId&&!(moveId==='town'&&b.type==='civic')){const start=v.length;cachedBuilding(b);if(v.length>start)pickRanges.push({start,end:v.length,kind:b.type==='civic'?'town':'building',id:b.type==='civic'?'core':b.id})}if(S.merchant>S.elapsed){yOffset=ground(2,0);cube(2,0,0,1.4,.9,.85,'#91704c');cube(2,1.65,0,1.65,.15,1.05,'#6f94a3');for(let a of [-1,1])for(let b of [-1,1])cube(2+a*.6,.8,b*.35,.09,.9,.09,'#755538');yOffset=0}});buildingPickGeometry={world:S,realm:R(),mesh,ranges:pickRanges};return mesh}
+function worldObjects(){const pickRanges=[];let terrain=JSON.stringify(S.terrainEdits||{});if(buildingMeshState!==S||buildingMeshTerrain!==terrain){buildingMeshCache.clear();buildingMeshState=S;buildingMeshTerrain=terrain}let ids=new Set(S.buildings.map(b=>b.id));for(let id of buildingMeshCache.keys())if(!ids.has(id))buildingMeshCache.delete(id);const mesh=batches(()=>{drawDiscoveries();drawNetherFortresses();drawNetherLoot();drawPathWorkTape();drawBridgeWorkTape();stableSeed(0,0,105);if(moveId!=='town')camp();for(let r of S.roads.filter(onrealm)){stableSeed(r.x,r.z,72);yOffset=r.type==='bridge'?Math.max(0,ground(r.x,r.z)):ground(r.x,r.z);if(isBridge(r.type)){bridgeSurface(r);continue}roadSurface(r)}for(let b of buildings())if(b.id!==moveId&&!(moveId==='town'&&b.type==='civic')){const start=v.length;cachedBuilding(b);if(v.length>start)pickRanges.push({start,end:v.length,kind:b.type==='civic'?'town':'building',id:b.type==='civic'?'core':b.id,damage:damagedStanding(b)?b:null})}if(S.merchant>S.elapsed){yOffset=ground(2,0);cube(2,0,0,1.4,.9,.85,'#91704c');cube(2,1.65,0,1.65,.15,1.05,'#6f94a3');for(let a of [-1,1])for(let b of [-1,1])cube(2+a*.6,.8,b*.35,.09,.9,.09,'#755538');yOffset=0}});buildingPickGeometry={world:S,realm:R(),mesh,ranges:pickRanges,damageRanges:pickRanges.filter(r=>r.damage)};return mesh}
 // Articulated voxel characters: local-space limbs rotate about joints; heading follows movement.
 const actorUniforms={Woodcutter:'#98704b',Miner:'#647e94',Hauler:'#8b7656',Farmer:'#bea065',Fisher:'#4c8691',Builder:'#b87748',Forager:'#71954a',Herder:'#8c6c94',Smith:'#696967',Firefighter:'#b7553b',Mayor:'#354f80','Market Seller':'#51715d'};
 const actorSkins=['#edc6a1','#d6a17b','#a66e4e','#865539','#c58b64'],actorHair=['#60422c','#342a26','#b18a4f','#855038','#a69a87'];
@@ -9852,16 +11193,27 @@ function fishingVisual(w,x,base,z,yaw,shoulder){
   }
  }
 }
-const MINER_LENS_LIMIT=6,MINER_LENS_RANGE_SQ=14*14;
-function minerLensColor(w,rest,x,y,z){
+const MINER_LENS_LIMIT=6,MINER_LENS_RANGE_SQ=14*14,MINER_LOCAL_LIGHTS=3;
+// Sample bounded light positions from the same detailed poses used to draw the lamps.
+let minerLightFrame=null;
+function minerHeadlightLimit(){return qualityMode==='Low'||qualityMode==='Auto'&&adaptiveActorBudget<=18?1:MINER_LOCAL_LIGHTS}
+function minerHeadlights(){
+ const f=minerLightFrame;
+ return lampsOn()&&f?.world===S&&f.realm===R()?f.sources:[]
+}
+function minerLensColor(w,rest,x,y,z,heading=0){
  const eye=dynamicView?.eye;
  if(!eye||rest||w.sleepState||w.insideMineId||w.insideMayorHall||w.regionalDuty||w.kind||w.hp<=0||
-    !graphics.bloom||qualityMode==='Low'||!lampsOn()||((dynamicCounts.minerLenses||0)>=MINER_LENS_LIMIT)||
+    !lampsOn()||((dynamicCounts.minerLenses||0)>=MINER_LENS_LIMIT)||
     !(w.phase==='work'||w.phase==='return'||w.target||w.mineEntry))return '#fff3be';
  const dx=x-eye[0],dy=y+1.69-eye[1],dz=z-eye[2];
  if(dx*dx+dy*dy+dz*dz>MINER_LENS_RANGE_SQ||!dynamicVisible(x,z,0))return '#fff3be';
  dynamicCounts.minerLenses=(dynamicCounts.minerLenses||0)+1;
- // Recolour the existing lens for the shared warm-emission material. No point light or extra geometry.
+ // Bias the illumination ahead, while using the same fixed-size light budget as street lamps.
+ const sources=minerLightFrame.sources,limit=minerHeadlightLimit(),l={x:x+1.34*Math.sin(heading),z:z+1.34*Math.cos(heading),y:y+.78,power:.62,rangeSq:dx*dx+dy*dy+dz*dz};
+ const at=sources.findIndex(q=>q.rangeSq>l.rangeSq);
+ if(at>=0)sources.splice(at,0,l);else if(sources.length<limit)sources.push(l);
+ if(sources.length>limit)sources.length=limit;
  return '#f7ca7b';
 }
 const RAIN_CAPE_LIMIT=8,FOG_LENS_LIMIT=4;
@@ -9902,12 +11254,17 @@ function noteActorOverlay(w,start){
  if(Number.isFinite(lo[0]))frame.bounds.set(w,{lo,hi})
 }
 function actorOverlayBounds(w){
- if(actorOverlayFrame?.state!==S||actorOverlayFrame.realm!==R()||w.sleepState==='indoors'||w.insideMineId||w.insideMayorHall)return null;
+ if(actorOverlayFrame?.state!==S||actorOverlayFrame.realm!==R()||w.sleepState==='indoors'||w.insideMineId||w.insideMayorHall||workerHiddenAtWork(w))return null;
  return actorOverlayFrame.bounds.get(w)||null
 }
-const poseCache=new Map();function actor(w,now,station=null,rest=0,driver=null){if(w.kind!=='raid')ensureIdentity(w);let actorStart=v.length,key=(w.kind||'worker')+w.id,old=poseCache.get(key),mounted=!rest&&mountedScout(w),moving=!rest&&!driver&&(w.kind==='visitor'?w.moving:speed>0&&S.elapsed-(w.movedAt??-100)<.14&&!station),working=!rest&&!driver&&speed>0&&!moving&&(w.phase==='work'||w.role==='Builder'&&S.elapsed-(w.workingAt??-99)<.16||w.role==='Smith'&&w.route?.length===0||w.role==='Firefighter'&&w.route?.length===0),heading=w.angle||0,attacking=S.elapsed-(w.attackAt??-99)<.5;if(attacking&&Number.isFinite(w.attackAngle))heading=w.attackAngle;if(working&&w.role!=='Builder'&&w.target)heading=Math.atan2(w.target.x-w.x,w.target.z-w.z);if(station){let e=nearest(station,S.events.filter(e=>e.realm===R()&&e.hp>0));if(e)heading=Math.atan2(e.x-station.x,e.z-station.z)}let x=driver?driver.seat.x:rest?0:station?station.x:w.x,z=driver?driver.seat.z:rest?0:station?station.z:w.z,entry=!rest&&w.mineEntry&&buildings().find(b=>b.id===w.mineEntry.id&&complete(b));if(entry){const start=fieldLocalPoint(entry,x,z),f=clamp(w.mineEntry.progress||0,0,1),front=start.z+(1.15-start.z)*f,merge=clamp((MINE_FRONT_INNER-front)/.64,0,1),p=fieldWorldPoint(entry,start.x*(1-merge),front);x=p.x;z=p.z}let gy=driver?driver.seat.y-.53:rest?0:station?ground(x,z)+3.9:entry?(mineStairSurface(x,z)??(foundationHeight(entry.x,entry.z,structureSize(entry))+.055)):w.herd?herderHeight(w):['Guard','Archer'].includes(w.role)?guardGround(x,z):supportHeight(x,z,.33);let dt=old?clamp(now-old.t,0,.12):.04,a=driver?driver.a:rest?0:old?old.a+Math.atan2(Math.sin(heading-old.a),Math.cos(heading-old.a))*Math.min(1,dt*15):heading,base=w.kind==='visitor'?w.y:gy+(mounted?.70:0);if(!rest)poseCache.set(key,{a,y:base,t:now,x,z});let phase=(w.walkDistance||0)*6.8, swing=moving&&!mounted?Math.sin(phase)*.59:0, bob=moving?Math.abs(Math.cos(phase))*.035:0, work=working?(w.role==='Fisher'?(w.fishStage==='reeling'?-0.65-1.15*Math.sin(Math.PI*clamp(w.timer/1.05,0,1)):-.65):-.65-.72*Math.sin(S.elapsed*7)):0;let military=['Guard','Archer'].includes(w.role),shirt=w.kind==='trader'?'#345e91':w.kind==='raid'?(w.mobType==='zombie'?'#497d64':w.mobType==='skeleton'?'#c9c5b3':'#824b43'):military?w.equip?'#a4b5bf':'#68796b':actorUniforms[fireDuty.has(w)?'Firefighter':w.role]||'#b7a27d',skin=w.mobType==='zombie'?'#79965d':w.mobType==='skeleton'?'#ddd8c5':actorSkins[w.skinTone??w.id%5],hair=actorHair[w.hairColor??w.id%5];let co=Math.cos(a),si=Math.sin(a);yOffset=0;
+const poseCache=new Map();function actor(w,now,station=null,rest=0,driver=null,workstation=null){if(w.kind!=='raid')ensureIdentity(w);let actorStart=v.length,key=(w.kind||'worker')+w.id,old=poseCache.get(key),mounted=!rest&&mountedScout(w),moving=!rest&&!driver&&!workstation&&(w.kind==='visitor'?w.moving:speed>0&&S.elapsed-(w.movedAt??-100)<.14&&!station),working=!rest&&!driver&&speed>0&&!moving&&(workstation||w.phase==='work'||w.role==='Builder'&&S.elapsed-(w.workingAt??-99)<.16||w.role==='Smith'&&w.route?.length===0||w.role==='Firefighter'&&w.route?.length===0),heading=w.angle||0,attacking=S.elapsed-(w.attackAt??-99)<.5;if(attacking&&Number.isFinite(w.attackAngle))heading=w.attackAngle;if(working&&w.role!=='Builder'&&w.target)heading=Math.atan2(w.target.x-w.x,w.target.z-w.z);if(station){let e=nearest(station,S.events.filter(e=>e.realm===R()&&e.hp>0));if(e)heading=Math.atan2(e.x-station.x,e.z-station.z)}let x=workstation?workstation.x:driver?driver.seat.x:rest?0:station?station.x:w.x,z=workstation?workstation.z:driver?driver.seat.z:rest?0:station?station.z:w.z,entry=!rest&&w.mineEntry&&buildings().find(b=>b.id===w.mineEntry.id&&complete(b));if(entry){const start=fieldLocalPoint(entry,x,z),f=clamp(w.mineEntry.progress||0,0,1),front=start.z+(1.15-start.z)*f,merge=clamp((MINE_FRONT_INNER-front)/.64,0,1),p=fieldWorldPoint(entry,start.x*(1-merge),front);x=p.x;z=p.z}let gy=workstation?workstation.y:driver?driver.seat.y-.53:rest?0:station?ground(x,z)+3.9:entry?(mineStairSurface(x,z)??(foundationHeight(entry.x,entry.z,structureSize(entry))+.055)):w.herd?herderHeight(w):['Guard','Archer'].includes(w.role)?guardGround(x,z):supportHeight(x,z,.33);let dt=old?clamp(now-old.t,0,.12):.04,a=workstation?workstation.a:driver?driver.a:rest?0:old?old.a+Math.atan2(Math.sin(heading-old.a),Math.cos(heading-old.a))*Math.min(1,dt*15):heading,base=w.kind==='visitor'?w.y:gy+(mounted?.70:0);if(!rest)poseCache.set(key,{a,y:base,t:now,x,z});let phase=(w.walkDistance||0)*6.8, swing=moving&&!mounted?Math.sin(phase)*.59:0, bob=moving?Math.abs(Math.cos(phase))*.035:0, work=working?(w.role==='Fisher'?(w.fishStage==='reeling'?-0.65-1.15*Math.sin(Math.PI*clamp(w.timer/1.05,0,1)):-.65):-.65-.72*Math.sin(S.elapsed*7)):0;let military=['Guard','Archer'].includes(w.role),shirt=w.kind==='trader'?'#345e91':w.kind==='raid'?(w.mobType==='zombie'?'#497d64':w.mobType==='skeleton'?'#c9c5b3':'#824b43'):military?w.equip?'#a4b5bf':'#68796b':actorUniforms[fireDuty.has(w)?'Firefighter':w.role]||'#b7a27d',skin=w.mobType==='zombie'?'#79965d':w.mobType==='skeleton'?'#ddd8c5':actorSkins[w.skinTone??w.id%5],hair=actorHair[w.hairColor??w.id%5];let co=Math.cos(a),si=Math.sin(a);yOffset=0;
 function part(X,Y,Z,W,H,D,C,pivot=null,rot=0){let start=v.length;cube(X,Y,Z,W,H,D,C);let cr=Math.cos(rot),sr=Math.sin(rot);for(let i=start;i<v.length;i+=9){let lx=v[i],ly=v[i+1],lz=v[i+2],nx=v[i+3],ny=v[i+4],nz=v[i+5];if(pivot){let yy=ly-pivot[0],zz=lz-pivot[1];ly=pivot[0]+yy*cr-zz*sr;lz=pivot[1]+yy*sr+zz*cr;let nY=ny*cr-nz*sr;nz=ny*sr+nz*cr;ny=nY}v[i]=x+lx*co+lz*si;v[i+1]=base+ly+bob;v[i+2]=z-lx*si+lz*co;v[i+3]=nx*co+nz*si;v[i+4]=ny;v[i+5]=-nx*si+nz*co}}
-if(mounted){let first=v.length;horseMesh({homeX:w.id,homeZ:17},moving?Math.sin(phase)*.44:0);cube(0,1.19,-.21,.70,.096,.76,'#76543e');transformGeometry(first,x,gy,z,a);}
+if(mounted){
+ const first=v.length,bridle=horseMesh({id:mounted.id,homeX:w.id,homeZ:17},moving?Math.sin(phase)*.31:0,
+  {tack:'rider',head:moving?Math.sin(phase*2)*.037:0,tail:moving?Math.sin(phase)*.14:0});
+ for(const [i,side] of [-1,1].entries())cartRod(horseGrip(side,HORSE_RIDER_REACH,base-gy+bob),bridle[i],.021,HORSE_TACK.rein);
+ transformGeometry(first,x,gy,z,a);
+}
 // Leave real depth between the animated boot and trouser faces, and between the belt and torso.
 for(let side of [-1,1]){let p=[.55,0],r=mounted?-.47:rest?(side===1?.09:.05)*rest:side*swing,legX=side*(mounted?.33:.135);if(driver){part(legX,.38,.15,.23,.18,.48,'#474e4e');part(legX,.20,.34,.22,.25,.24,'#474e4e');part(legX,.164,.39,.25,.14,.31,'#624b36')}else{part(legX,.10,0,.23,.45,.26,'#474e4e',p,r);part(legX,.015,.025,.25,.15,.365,'#624b36',p,r)}if(military&&w.equip)part(side*.135,.18,.08,.25,.27,.19,'#a2aeb5',p,r)}part(0,.53,0,.53,.59,.32,shirt);
 const adultVillager=w.kind!=='raid'&&w.kind!=='trader'&&w.kind!=='visitor'&&!isChild(w),
@@ -9993,7 +11350,7 @@ part(0,1.28,.224,.095,.12,.09,skin);part(0,1.225,.209,sculpted?.096:.12,sculpted
 if(rest)for(let i=headStart;i<v.length;i+=9)v[i+2]+=.125*rest;
 if(!rest){
 if(military&&w.equip){part(0,.73,.17,.48,.33,.08,'#c1c9cb');part(0,1.49,.11,.49,.13,.39,'#aab6bb');part(0,1.31,-.18,.47,.19,.085,'#8798a2')}if(w.role==='Farmer'){part(0,1.55,0,.75,.065,.69,'#bda15e');part(0,1.62,0,.43,.15,.42,'#d8bd79');part(0,1.62,.214,.44,.045,.025,'#876c3e')}else if(w.role==='Herder'){part(0,1.55,0,.61,.08,.60,'#745941');part(0,1.63,0,.43,.18,.43,'#9a7957');part(0,.65,fittedTunic?front+.012:.19,.43,.34,.06,'#c1b199');part(.25,.59,.12,.15,.18,.17,'#a7895d')}else if(w.role==='Forager'){part(0,1.51,0,.48,.18,.48,'#6b8949');part(0,1.49,.24,.45,.06,.25,'#8da864');part(0,.62,-.23,.34,.32,.21,'#a68a52')}
-if(w.role==='Miner'){part(0,1.55,0,.57,.075,.55,'#e4b82e');part(0,1.625,-.015,.49,.16,.47,'#f2c533');part(0,1.785,-.015,.37,.045,.34,'#ffda54');part(0,1.67,.253,.18,.15,.085,'#586264');part(0,1.69,.305,.115,.105,.045,minerLensColor(w,rest,x,base+bob,z))}
+if(w.role==='Miner'){part(0,1.55,0,.57,.075,.55,'#d8c094');part(0,1.625,-.015,.49,.16,.47,'#f2dca7');part(0,1.785,-.015,.37,.045,.34,'#ffebb3');part(0,1.67,.253,.18,.15,.085,'#586264');part(0,1.69,.305,.115,.105,.045,minerLensColor(w,rest,x,base+bob,z,a))}
 if(w.role==='Builder'){
  const cap=w.gender==='female'&&fittedTunic;
  part(0,1.56,cap?-.026:0,cap?.523:.59,.08,cap?.478:.54,'#a96b37');
@@ -10024,8 +11381,8 @@ if(w.kind==='trader'){part(0,1.53,0,.53,.16,.5,'#345e91');part(0,1.30,-.23,.5,.3
 const cargo=!rest&&!driver&&carriedKind(w);
 let role=fireDuty.has(w)?'Firefighter':w.role,huntSword=!rest&&role!=='Firefighter'&&!!w.huntOrder,arch=!huntSword&&role==='Archer',tool=huntSword||['Woodcutter','Miner','Builder','Guard','Archer','Farmer','Smith','Firefighter','Herder','Fisher'].includes(role);
 for(let side of [-1,1]){
- let armed=!rest&&!driver&&tool&&!cargo&&(arch?side===-1:side===1),swinging=armed&&(working||attacking);
- let r=driver?-1.05:rest?-(side===1?.51:.28)*rest:cargo?-1.08:arch&&attacking?(side===-1?-1.35:-1.05):swinging?(attacking?-1.45+.65*Math.sin((S.elapsed-w.attackAt)*8):work):armed?-.34-side*swing*.36:-side*swing*.8,p=[1.04,0],X=side*.35;
+ let armed=!rest&&!driver&&!mounted&&tool&&!cargo&&(arch?side===-1:side===1),swinging=armed&&(working||attacking);
+ let r=driver?HORSE_DRIVER_REACH:mounted?HORSE_RIDER_REACH:rest?-(side===1?.51:.28)*rest:cargo?-1.08:arch&&attacking?(side===-1?-1.35:-1.05):swinging?(attacking?-1.45+.65*Math.sin((S.elapsed-w.attackAt)*8):work):working&&workstation?.kind==='sawmill'?-.9+Math.sin(S.elapsed*8+side*.6)*.19:working&&workstation?.kind==='market'?-.63+Math.sin(S.elapsed*9+side*.5)*.22:armed?-.34-side*swing*.36:-side*swing*.8,p=[1.04,0],X=side*.35;
  const joint=(xx,yy,zz,ww,hh,dd,col)=>part(X+xx,yy,zz,ww,hh,dd,col,p,r);
  joint(0,.79,0,.20,.28,.23,shirt);joint(0,.66,.025,.175,.16,.19,skin);joint(0,.53,.085,.19,.16,.21,skin);
  if(!rest&&military&&w.equip){joint(0,.91,0,.25,.18,.27,'#9eafb8');joint(0,.67,.015,.19,.19,.21,'#8799a6');joint(0,.53,.05,.19,.10,.20,'#6c7c86')}
@@ -10411,26 +11768,127 @@ function netherPortalEffects(now){
   if(++portals>=(reduced?2:4))break
  }
 }
-function ironGolemModel(g){
- const start=v.length,phase=(g.walkDistance||0)*4.8,moving=S.elapsed-(g.movedAt??-99)<.14;
- const stride=moving?Math.sin(phase)*.14:0,hit=Math.max(0,1-(S.elapsed-(g.attackAt??-99))*2.7),iron='#aeb3a8',ivory='#c8c9b5',rust='#946f52';
- for(const side of [-1,1]){
-  cube(side*.235,.02,side*stride,.36,.22,.56,'#666e64');
-  cube(side*.235,.20,side*stride,.34,.67,.38,iron);
-  cube(side*.60,.91+hit*.30,-side*stride,.33,.96,.40,iron);
-  cube(side*.60,.85+hit*.30,.102-side*stride,.38,.34,.43,ivory);
-  cube(side*.54,1.78,0,.39,.18,.52,'#858e7f');
+// Low, faceted castings keep the weathered material readable at game scale.
+function golemArtFace(a,b,c,d,tint){
+ const n=norm(cross(sub(b,a),sub(c,a))),co=color(tint);
+ for(const p of d?[a,b,c,a,c,d]:[a,b,c])v.push(...p,...n,...co)
+}
+function golemCasting(x,y,z,w,h,d,body,edge,bevel=.07){
+ const ring=(yy,scale)=>{
+  const l=x-w*.5*scale,r=x+w*.5*scale,n=z-d*.5*scale,f=z+d*.5*scale,c=bevel*.9;
+  return [[l+c,yy,f],[l,yy,f-c],[l,yy,n+c],[l+c,yy,n],[r-c,yy,n],[r,yy,n+c],[r,yy,f-c],[r-c,yy,f]]
+ };
+ const lip=Math.min(bevel,h*.23),rings=[ring(y,1),ring(y+h-lip,1),ring(y+h,.86)];
+ for(let j=0;j<2;j++)for(let i=0;i<8;i++){
+  const k=(i+1)%8;golemArtFace(rings[j][i],rings[j+1][i],rings[j+1][k],rings[j][k],j===1?edge:body)
  }
- cube(0,.83,0,.65,.31,.49,'#7f897e');
- cube(0,1.13,0,1.00,.72,.54,ivory);
- cube(.19,1.19,.283,.17,.41,.03,'#78896f');
- cube(.29,1.36,.293,.12,.27,.035,'#6e805e');
- cube(-.20,1.39,.287,.22,.10,.03,rust);
- cube(0,1.85,0,.53,.55,.48,iron);
- cube(0,1.91,.22,.45,.17,.10,'#626a64');
- for(const x of [-.121,.121])cube(x,2.041,.277,.088,.057,.022,'#d07956');
- cube(0,1.95,.271,.109,.23,.107,'#8a9283');
+ // The XZ ring runs toward a downward normal. Reverse it at the
+ // crown; use its original winding underneath to close each casting.
+ const bottom=rings[0],crown=rings.at(-1);
+ for(let i=1;i<crown.length-1;i++){
+  golemArtFace(crown[0],crown[i+1],crown[i],null,edge);
+  golemArtFace(bottom[0],bottom[i],bottom[i+1],null,body)
+ }
+}
+function golemPatina(mark,normal,z){
+ const [x,y,w,h,tint]=mark,offset=.002*normal;
+ let a=[x+w/2,y-h/2,z+offset],b=[x+w/2,y+h/2,z+offset],c=[x-w/2,y+h/2,z+offset],d=[x-w/2,y-h/2,z+offset];
+ if(normal<0)[a,b,c,d]=[d,c,b,a];
+ golemArtFace(a,b,c,d,tint)
+}
+const GOLEM_IRON='#b6b2a1',GOLEM_BLEACHED='#c7c0ac',GOLEM_SHADOW='#919083',GOLEM_SOOT='#6f6d60',
+ GOLEM_AGE='#9f9a87',GOLEM_STAIN='#a69e84',GOLEM_RUST='#796450',GOLEM_MOSS='#535e3c',GOLEM_OLIVE='#718053',GOLEM_LEAF='#839263';
+const GOLEM_FRONT_PATINA=[
+ [-.41,1.62,.22,.047,GOLEM_STAIN],[-.31,1.571,.15,.052,GOLEM_STAIN],[-.24,1.532,.12,.036,GOLEM_AGE],[-.184,1.495,.07,.042,GOLEM_AGE],
+ [-.404,1.603,.071,.034,GOLEM_RUST],[-.342,1.585,.045,.026,GOLEM_RUST],
+ [-.485,1.123,.09,.05,GOLEM_SHADOW],[-.403,1.139,.08,.024,GOLEM_AGE],[-.346,1.159,.053,.027,GOLEM_AGE],
+ [.474,1.333,.11,.055,GOLEM_STAIN],[.449,1.28,.084,.054,GOLEM_AGE],[.407,1.244,.058,.043,GOLEM_SHADOW],
+ [.125,1.772,.27,.024,GOLEM_BLEACHED],[.218,1.755,.127,.023,GOLEM_BLEACHED]
+];
+const GOLEM_BACK_PATINA=[
+ [-.39,1.70,.28,.086,GOLEM_STAIN],[-.435,1.62,.163,.077,GOLEM_AGE],[-.38,1.552,.20,.062,GOLEM_AGE],
+ [-.330,1.504,.18,.054,GOLEM_STAIN],[-.274,1.450,.118,.041,GOLEM_AGE],[-.238,1.408,.066,.049,GOLEM_AGE],
+ [-.443,1.628,.082,.031,GOLEM_RUST],[-.380,1.601,.059,.027,GOLEM_RUST],[-.334,1.579,.044,.022,GOLEM_RUST],
+ [-.426,1.18,.126,.044,GOLEM_SHADOW],[-.352,1.214,.084,.028,GOLEM_AGE],[-.283,1.245,.06,.025,GOLEM_AGE],
+ [.492,1.343,.101,.049,GOLEM_STAIN],[.444,1.307,.077,.036,GOLEM_AGE],[.371,1.289,.058,.029,GOLEM_AGE]
+];
+// Pixel-stepped stems and leaves are rooted to each casting, never fluorescent.
+function golemVine(steps,sign,front){
+ for(const [x,y,w,h,tint] of steps)golemPatina([x,y,w,h,tint],sign,front+.007*sign);
+}
+function ironGolemModel(g){
+ const start=v.length,phase=(g.walkDistance||0)*4.7,moving=S.elapsed-(g.movedAt??-99)<.19,
+  stride=moving?Math.sin(phase)*.15:0,impact=Math.max(0,1-(S.elapsed-(g.attackAt??-99))*2.7);
+ const iron=GOLEM_IRON,top=GOLEM_BLEACHED,shadow=GOLEM_SHADOW,soot=GOLEM_SOOT;
+ // The figure is a weathered town sentinel, not a suit of riveted armour.
+ for(const side of [-1,1]){
+  const x=side*.275,foot=side*stride;
+  golemCasting(x,.018,foot+.057,.48,.238,.627,shadow,iron,.065);
+  cube(x,.192,foot-.01,.386,.433,.402,iron,top);
+  cube(x,.574,foot*.69-.038,.372,.377,.416,shadow,iron);
+  cube(x+side*.094,.181,foot+.244,.119,.048,.14,GOLEM_STAIN,GOLEM_AGE);
+  if(side<0){
+   cube(x-.151,.064,foot+.235,.111,.038,.154,GOLEM_MOSS,GOLEM_OLIVE);
+   cube(x-.121,.047,foot+.300,.16,.029,.088,GOLEM_OLIVE,GOLEM_OLIVE)
+  }
+ }
+ golemCasting(0,.78,-.008,.854,.386,.56,shadow,iron,.065);
+ golemCasting(0,1.065,0,1.224,.813,.704,iron,top,.092);
+ for(const mark of GOLEM_FRONT_PATINA)golemPatina(mark,1,.352);
+ for(const mark of GOLEM_BACK_PATINA)golemPatina(mark,-1,-.352);
+ golemVine([
+  [.485,1.768,.144,.082,GOLEM_MOSS],[.449,1.704,.106,.084,GOLEM_OLIVE],[.405,1.653,.094,.065,GOLEM_MOSS],
+  [.379,1.595,.105,.072,GOLEM_MOSS],[.355,1.532,.048,.081,GOLEM_OLIVE],[.326,1.476,.059,.064,GOLEM_MOSS],
+  [.282,1.450,.100,.033,GOLEM_OLIVE],[.247,1.429,.066,.022,GOLEM_LEAF],[.369,1.572,.047,.034,GOLEM_LEAF]
+ ],1,.352);
+ golemVine([
+  [.51,1.749,.136,.095,GOLEM_MOSS],[.452,1.704,.126,.077,GOLEM_OLIVE],[.41,1.658,.110,.072,GOLEM_MOSS],
+  [.365,1.608,.095,.069,GOLEM_MOSS],[.334,1.541,.051,.080,GOLEM_OLIVE],[.303,1.476,.055,.073,GOLEM_MOSS],
+  [.267,1.421,.06,.063,GOLEM_MOSS],[.264,1.358,.046,.075,GOLEM_OLIVE],[.22,1.318,.101,.031,GOLEM_MOSS],
+  [.18,1.293,.074,.027,GOLEM_OLIVE],[.414,1.598,.088,.034,GOLEM_LEAF],[.381,1.575,.061,.027,GOLEM_OLIVE],
+  [.302,1.434,.101,.031,GOLEM_OLIVE],[.346,1.456,.067,.037,GOLEM_LEAF],[-.474,1.222,.10,.037,GOLEM_MOSS],[-.42,1.19,.09,.041,GOLEM_OLIVE]
+ ],-1,-.352);
+ for(const side of [-1,1]){
+  const left=side===-1,shoulder=side*.642;
+  const armStart=v.length;
+  // Shoulder mass grows out of the body, with a drooping bevel and no discrete joint hardware.
+  golemCasting(shoulder-.058*side,1.438,-.018,.462,left?.406:.382,.563,iron,iron,.068);
+  cube(side*.742,1.145,.0,.326,.50,.361,left?iron:GOLEM_AGE,iron);
+  golemCasting(side*.77,.605,.026,.484,.655,.48,iron,top,.071);
+  cube(side*.688,.610,.192,.18,.279,.191,shadow,iron);
+  cube(side*.956,.747,.168,.112,.229,.172,shadow,iron);
+  cube(side*.802,.614,.257,.028,.144,.017,soot,shadow);
+  cube(side*.875,.635,.259,.021,.102,.017,GOLEM_AGE);
+  cube(side*.794,.924,.273,.169,.019,.012,GOLEM_STAIN);
+  if(left){
+   cube(shoulder-.035,1.787,.253,.26,.052,.069,GOLEM_MOSS,GOLEM_OLIVE);
+   cube(shoulder-.062,1.831,.231,.177,.045,.106,GOLEM_OLIVE,GOLEM_OLIVE);
+   cube(shoulder-.101,1.755,.282,.102,.036,.015,GOLEM_OLIVE);
+   cube(shoulder-.055,1.761,-.306,.13,.039,.036,GOLEM_OLIVE);
+   cube(shoulder-.093,1.718,-.285,.09,.053,.016,GOLEM_MOSS)
+  }else{
+   cube(shoulder+.119,1.668,-.294,.08,.057,.025,GOLEM_STAIN);
+   cube(shoulder+.142,1.632,-.293,.058,.03,.019,GOLEM_RUST)
+  }
+  transformGeometry(armStart,0,0,0,0,side*stride*.65-impact*.45,1.70,0,side*.026,shoulder)
+ }
+ // A broad lintel-like brow and a short inset head suggest calm attention.
+ golemCasting(0,1.728,.127,.63,.236,.533,shadow,iron,.055);
+ golemCasting(-.013,1.841,.166,.629,.463,.556,iron,top,.072);
+ cube(-.023,1.902,.429,.469,.126,.056,shadow,iron);
+ cube(-.025,2.121,.432,.542,.096,.133,top,top);
+ for(const x of [-.153,.117]){
+  cube(x,2.068,.455,.146,.057,.037,soot,soot);
+  cube(x+(x<0?.016:-.016),2.087,.478,.071,.021,.008,'#b7a16e');
+ }
+ cube(-.022,2.023,.455,.104,.082,.061,iron,top);
+ cube(-.11,1.973,.462,.17,.027,.014,soot,shadow);
+ cube(.033,1.979,.461,.116,.022,.014,shadow,shadow);
+ cube(-.211,2.216,-.106,.099,.041,.035,GOLEM_AGE,GOLEM_STAIN);
  transformGeometry(start,g.x,guardGround(g.x,g.z),g.z,g.angle||0)
+}
+function ironGolemBounds(g,mesh=batches(()=>ironGolemModel(g))){
+ return meshBounds(mesh,0,mesh.length)
 }
 function drawNetherNative(e,now){
  if(!dynamicVisible(e.x,e.z,3))return;
@@ -10457,7 +11915,7 @@ function drawNetherNative(e,now){
  }
  transformGeometry(start,e.x,y,e.z,e.angle||0)
 }
-function dynamicGeometry(now){const gateCrew=workers(),cropGateCrew=gateCrew.filter(w=>w.route?.length);actorOverlayFrame={state:S,realm:R(),bounds:new Map()};prepareDynamicView();weatherProps=sampleWeatherProps();return batches(()=>{drawFogLanternGlass();drawSnowTraces();drawMerchantTent();campFlame(now);drawWalkTorches(now);netherPortalEffects(now);drawNetherBridgeWarnings(now);for(let b of buildings())if(b.id!==moveId&&b.type==='mine'&&complete(b)&&levelOf(b)>=2)mineCartModel(b);drawJumpingFish();drawJumpingDolphin(now);for(let b of buildings())if(b.id!==moveId&&complete(b)&&['pen','farm','melon','treefarm'].includes(b.type)){let o=b.type==='pen'?gateCrew.find(w=>w.herd?.pen===b.id&&['enter','exit'].includes(w.herd.stage))?.herd:null,open=farmEnclosure(b.type)?fieldGateOpenness(b,cropGateCrew):o?(o.stage==='enter'?Math.min(1,o.progress*5):Math.min(1,(1-o.progress)*4)):0;gateLeaves(b,open)}if(player&&!player.firstPerson)actor(player,now);if(R()==='Overworld'&&S.incoming)actor(S.incoming,now);if(traderVisible()&&S.trader.phase!=='camping')actor(S.trader,now);for(let w of workers()){if(w.regionalDuty&&!portalDuty(w)&&!regionalWorld().expeditions.some(e=>e.kind==='scout'&&e.units.includes(w.id)&&e.phase!=='survey'))continue;if(w.boatTrip){boatModel(w);continue}if(w.sleepState==='indoors'||w.insideMineId||w.insideMayorHall){campRestCache.delete(w);continue}if(!w.station&&!w.herd&&!dynamicVisible(w.x,w.z)){dynamicCounts.culled++;continue}const rest=campRestPose(w,now);if(rest){const lod=rest.p>.99&&selected?.id!==w.id&&distantWorker(w);campSleeper(w,now,rest,lod);dynamicCounts[lod?'lod':'full']++;continue}let t=w.role==='Archer'&&assignedWorkplace(w);if(!t&&!w.herd&&!w.huntOrder&&!mountedScout(w)&&w.transport?.stage!=='ready'&&selected?.id!==w.id&&distantWorker(w)){farWorker(w);dynamicCounts.lod++}else{const rig=transportActorModel(w,now);actor(w,now,t&&w.station===t.id?t:null,0,rig);dynamicCounts.full++}if(w.herd)leashModel(w)}for(const g of localIronGolems())if(dynamicVisible(g.x,g.z))ironGolemModel(g);animateAnimals(now);for(let e of S.events.filter(onrealm)){if(e.kind==='dragon')dragonModel(e,now);else if(netherSpecies(e))drawNetherNative(e,now);else if(e.mobType==='spider')spiderModel(e,now);else actor({...e,role:e.mobType==='skeleton'?'Archer':'Guard',equip:false,id:e.id},now)}for(let b of buildings())if(b.fire>0&&b.hp>0){yOffset=ground(b.x,b.z);for(let i=0;i<7;i++){let a=hash(i,b.id,1)*2-1,c=hash(i,b.id,2)*2-1,h=.5+Math.sin(now*9+i)*.25;cube(b.x+a*structureSize(b)*.35,.8+hash(i,b.id,3)*2.6,b.z+c*structureSize(b)*.35,.24,h,.23,i%2?'#ffb534':'#ed6332');cube(b.x+a*.6+Math.sin(now+i)*.3,2.8+(now*.7+i*.7)%3,b.z+c*.6,.37,.32,.38,'#89857c')}yOffset=0}for(let f of fx){let a=1-f.ttl/f.max,x=f.x+(f.tx-f.x)*a,z=f.z+(f.tz-f.z)*a,y=f.y+(f.ty-f.y)*a;cube(x,y,z,f.kind==='fire'?.6:.10,f.kind==='fire'?.5:.1,f.kind==='fire'?.6:.35,f.kind==='fire'?'#ff9033':'#e6d5a1')}if(cover){for(let b of buildings().filter(b=>complete(b)&&specs[b.type].range)){let range=defenceRange(b);for(let i=0;i<64;i++){let a=i*Math.PI/32,x=b.x+Math.cos(a)*range,z=b.z+Math.sin(a)*range;if(inside(x,z))cube(x,ground(x,z)+.05,z,.27,.045,.27,'#bce789')}}for(let p of S.patrol.filter(onrealm))cube(p.x,ground(p.x,p.z)+.09,p.z,.4,.09,.4,'#e6cc6b')}})}
+function dynamicGeometry(now){const gateCrew=workers(),cropGateCrew=gateCrew.filter(w=>w.route?.length);actorOverlayFrame={state:S,realm:R(),bounds:new Map()};prepareDynamicView();weatherProps=sampleWeatherProps();return batches(()=>{drawFogLanternGlass();drawSnowTraces();drawMerchantTent();campFlame(now);drawWalkTorches(now);netherPortalEffects(now);drawNetherBridgeWarnings(now);for(let b of buildings())if(b.id!==moveId&&b.type==='mine'&&complete(b)&&levelOf(b)>=2)mineCartModel(b);drawJumpingFish();drawJumpingDolphin(now);for(let b of buildings())if(b.id!==moveId&&complete(b)&&['pen','farm','melon','treefarm'].includes(b.type)){let o=b.type==='pen'?gateCrew.find(w=>w.herd?.pen===b.id&&['enter','exit'].includes(w.herd.stage))?.herd:null,open=farmEnclosure(b.type)?fieldGateOpenness(b,cropGateCrew):o?(o.stage==='enter'?Math.min(1,o.progress*5):Math.min(1,(1-o.progress)*4)):0;gateLeaves(b,open)}if(player&&!player.firstPerson)actor(player,now);if(R()==='Overworld'&&S.incoming)actor(S.incoming,now);if(traderVisible()&&S.trader.phase!=='camping')actor(S.trader,now);for(let w of workers()){if(w.regionalDuty&&!portalDuty(w)&&!regionalWorld().expeditions.some(e=>e.kind==='scout'&&e.units.includes(w.id)&&e.phase!=='survey'))continue;if(w.boatTrip){boatModel(w);continue}if(w.sleepState==='indoors'||w.insideMineId||w.insideMayorHall||workerHiddenAtWork(w)){campRestCache.delete(w);continue}const workstation=openIndoorWorkPose(w);if(!w.station&&!w.herd&&!dynamicVisible(workstation?.x??w.x,workstation?.z??w.z)){dynamicCounts.culled++;continue}const rest=campRestPose(w,now);if(rest){const lod=rest.p>.99&&selected?.id!==w.id&&distantWorker(w);campSleeper(w,now,rest,lod);dynamicCounts[lod?'lod':'full']++;continue}let t=w.role==='Archer'&&assignedWorkplace(w);if(!workstation&&!t&&!w.herd&&!w.huntOrder&&!mountedScout(w)&&w.transport?.stage!=='ready'&&selected?.id!==w.id&&distantWorker(w)){farWorker(w);dynamicCounts.lod++}else{const rig=workstation?null:transportActorModel(w,now);actor(w,now,t&&w.station===t.id?t:null,0,rig,workstation);dynamicCounts.full++}if(w.herd)leashModel(w)}for(const g of localIronGolems())if(dynamicVisible(g.x,g.z))ironGolemModel(g);animateAnimals(now);for(let e of S.events.filter(onrealm)){if(e.kind==='dragon')dragonModel(e,now);else if(netherSpecies(e))drawNetherNative(e,now);else if(e.mobType==='spider')spiderModel(e,now);else actor({...e,role:e.mobType==='skeleton'?'Archer':'Guard',equip:false,id:e.id},now)}for(let b of buildings())if(b.fire>0&&b.hp>0){yOffset=ground(b.x,b.z);for(let i=0;i<7;i++){let a=hash(i,b.id,1)*2-1,c=hash(i,b.id,2)*2-1,h=.5+Math.sin(now*9+i)*.25;cube(b.x+a*structureSize(b)*.35,.8+hash(i,b.id,3)*2.6,b.z+c*structureSize(b)*.35,.24,h,.23,i%2?'#ffb534':'#ed6332');cube(b.x+a*.6+Math.sin(now+i)*.3,2.8+(now*.7+i*.7)%3,b.z+c*.6,.37,.32,.38,'#89857c')}yOffset=0}for(let f of fx){let a=1-f.ttl/f.max,x=f.x+(f.tx-f.x)*a,z=f.z+(f.tz-f.z)*a,y=f.y+(f.ty-f.y)*a;cube(x,y,z,f.kind==='fire'?.6:.10,f.kind==='fire'?.5:.1,f.kind==='fire'?.6:.35,f.kind==='fire'?'#ff9033':'#e6d5a1')}if(cover){for(let b of buildings().filter(b=>complete(b)&&specs[b.type].range)){let range=defenceRange(b);for(let i=0;i<64;i++){let a=i*Math.PI/32,x=b.x+Math.cos(a)*range,z=b.z+Math.sin(a)*range;if(inside(x,z))cube(x,ground(x,z)+.05,z,.27,.045,.27,'#bce789')}}for(let p of S.patrol.filter(onrealm))cube(p.x,ground(p.x,p.z)+.09,p.z,.4,.09,.4,'#e6cc6b')}})}
 // Shared geometry is rendered by Three.js where available, with an offline WebGL2 renderer.
 const DEFAULT_CAMERA_PITCH=.86;
 let touchTiltUsed=false;
@@ -10470,7 +11928,7 @@ function guardTorchVisible(w){
  return w.role==='Guard'&&w.kind!=='raid'&&lampsOn()&&!w.sleepState&&!w.carry&&!w.station&&w.hp>0&&!activeHostiles(w.realm)&&
   (guardShift(w)?.name==='Night'&&nightHours()||S.time>=SUNSET&&S.time<BEDTIME&&guardDuty(w)==='patrol')
 }
-function activeLights(){let list=R()!=='Nether'&&lampsOn()&&moveId!=='town'?(civicCore()?[{...townLocal(1.38,1.32),y:townHeight()+2.12,power:.58}]:[{...townLocal(-1.5,.8),y:townHeight()+2.12,power:.58},{...townLocal(0,STARTER_CAMP_FIRE_Z),y:townHeight()+.65,power:.40}]):[];for(let b of buildings()){if(b.id===moveId||moveId==='town'&&b.type==='civic'||!complete(b))continue;let gy=ground(b.x,b.z);if(b.type==='redlamp'&&isPowered(b))list.push({x:b.x,y:gy+2,z:b.z,power:.9});else if(b.type==='lamp'&&isPowered(b))list.push({x:b.x,y:gy+2.12,z:b.z,power:.64+.15*(levelOf(b)-1)});else if(lampsOn()&&['house','hall','civic','market','forge','barracks','storage','lumber'].includes(b.type))list.push({x:b.x,y:gy+1.5,z:b.z+structureSize(b)/2+.3,power:.24});if(b.fire>0)list.push({x:b.x,y:gy+2,z:b.z,power:1.1*b.fire})}if(lampsOn())for(const w of workers().filter(guardTorchVisible).sort((a,b)=>Math.hypot(a.x-target[0],a.z-target[2])-Math.hypot(b.x-target[0],b.z-target[2])).slice(0,3))list.push({x:w.x-.33*Math.cos(w.angle||0),z:w.z+.33*Math.sin(w.angle||0),y:guardGround(w.x,w.z)+1.05,power:.44});if(player?.kit?.torch.size)for(const q of walkTorchVisuals())list.push({...q,y:ground(q.x,q.z)+.87,power:lampsOn()?.72:.33});return list.sort((a,b)=>Math.hypot(a.x-target[0],a.z-target[2])-Math.hypot(b.x-target[0],b.z-target[2])).slice(0,MAX_LAMPS)}
+function activeLights(){let list=R()!=='Nether'&&lampsOn()&&moveId!=='town'?(civicCore()?[{...townLocal(1.38,1.32),y:townHeight()+2.12,power:.58}]:[{...townLocal(-1.5,.8),y:townHeight()+2.12,power:.58},{...townLocal(0,STARTER_CAMP_FIRE_Z),y:townHeight()+.65,power:.40}]):[];for(let b of buildings()){if(b.id===moveId||moveId==='town'&&b.type==='civic'||!complete(b))continue;let gy=ground(b.x,b.z);if(b.type==='redlamp'&&isPowered(b))list.push({x:b.x,y:gy+2,z:b.z,power:.9});else if(b.type==='lamp'&&isPowered(b))list.push({x:b.x,y:gy+2.12,z:b.z,power:.64+.15*(levelOf(b)-1)});else if(lampsOn()&&['house','hall','civic','market','forge','barracks','storage','lumber'].includes(b.type))list.push({x:b.x,y:gy+1.5,z:b.z+structureSize(b)/2+.3,power:.24});if(b.fire>0)list.push({x:b.x,y:gy+2,z:b.z,power:1.1*b.fire})}if(lampsOn())for(const w of workers().filter(guardTorchVisible).sort((a,b)=>Math.hypot(a.x-target[0],a.z-target[2])-Math.hypot(b.x-target[0],b.z-target[2])).slice(0,3))list.push({x:w.x-.33*Math.cos(w.angle||0),z:w.z+.33*Math.sin(w.angle||0),y:guardGround(w.x,w.z)+1.05,power:.44});if(player?.kit?.torch.size)for(const q of walkTorchVisuals())list.push({...q,y:ground(q.x,q.z)+.87,power:lampsOn()?.72:.33});if(player?.kit?.open&&player.kit.tool==='torch'){const phase=performance.now()*.008;list.unshift({x:player.x-.21*Math.sin(az)+.23*Math.cos(az),z:player.z-.21*Math.cos(az)-.23*Math.sin(az),y:player.y+1.21,power:.91+.055*Math.sin(phase)+.025*Math.sin(phase*2.37)})}list.push(...minerHeadlights());return list.sort((a,b)=>Math.hypot(a.x-target[0],a.z-target[2])-Math.hypot(b.x-target[0],b.z-target[2])).slice(0,MAX_LAMPS)}
 function lightArray(){let a=new Float32Array(MAX_LAMPS*4);activeLights().forEach((l,i)=>a.set([l.x,l.y,l.z,l.power],i*4));return a}
 // Nearby lanterns illuminate the actual material instead of painting an amber
 // overlay. Both renderers leave the ambient/daylight curve unchanged.
@@ -10649,7 +12107,7 @@ let groups=[];let tan=Math.tan(.73/2),tanX=tan*w/h;for(let k of SCENE_SLOTS)for(
   return [dot(a,right),dot(a,up),dot(a,forward),u,v,glow]
  });if(poly.every(p=>p[2]<.2))continue;if(poly.some(p=>p[2]<.2))poly=clipNear(poly);let pp=poly.map(p=>{let iz=1/p[2];return [w/2+p[0]*sc*iz,h/2-p[1]*sc*iz,iz,p[3]*iz,p[4]*iz,p[5]*iz]});if(pp.every(p=>p[0]<0)||pp.every(p=>p[0]>w)||pp.every(p=>p[1]<0)||pp.every(p=>p[1]>h))continue;for(let j=1;j<pp.length-1;j++)raster(pp[0],pp[j],pp[j+1],w,h,rgb,mat,mat===4&&weatherMotion.matches?0:now,lr,lg,lb,emit,k==='bridgeGhost'?BRIDGE_GHOST_OPACITY:1)}ctx.putImageData(image,0,0);dirty=false;renderedFrames++;lastCost=performance.now()-started;if(resolution==='Auto'&&renderedFrames%6===0){if(lastCost>32){cpuScale=Math.max(.3,cpuScale-.05);settledFrames=0}else if(lastCost<17&&!cameraMoving){if(++settledFrames>=3){cpuScale=Math.min(1,cpuScale+.05);settledFrames=0}}else settledFrames=0}},stats(){return {renderedFrames,visibleFaces,scale:cpuScale,lastCost,width:out.width,height:out.height,fps:drawFPS}}}
 }
-function rayGround(clientX,clientY){let rect=canvas.getBoundingClientRect(),u=(clientX-rect.left)/rect.width*2-1,vs=1-(clientY-rect.top)/rect.height*2,eye=eyePosition(),forward=norm(sub(target,eye)),right=norm(cross(forward,[0,1,0])),up=cross(right,forward),f=Math.tan(.73/2),ray=norm(forward.map((a,i)=>a+right[i]*u*f*rect.width/rect.height+up[i]*vs*f));if(ray[1]>=-.005)return null;for(let t=0;t<360;t+=.25){let p=eye.map((v,i)=>v+t*ray[i]),x=Math.round(p[0]),z=Math.round(p[2]);if(!inside(x,z))continue;if(p[1]<=(wet(x,z)?-.49:ground(x,z))+.045)return {x,z,rawX:p[0],rawZ:p[2]}}return null}
+function rayGround(clientX,clientY){let rect=canvas.getBoundingClientRect(),u=(clientX-rect.left)/rect.width*2-1,vs=1-(clientY-rect.top)/rect.height*2,eye=eyePosition(),forward=norm(sub(target,eye)),right=norm(cross(forward,[0,1,0])),up=cross(right,forward),f=Math.tan(.73/2),ray=norm(forward.map((a,i)=>a+right[i]*u*f*rect.width/rect.height+up[i]*vs*f));if(ray[1]>=-.005)return null;for(let t=0;t<360;t+=.25){let p=eye.map((v,i)=>v+t*ray[i]),x=Math.round(p[0]),z=Math.round(p[2]);if(!inside(x,z))continue;if(p[1]<=(isBridge(mode)&&!removePathMode&&bridgeAt(x,z)?bridgeDeckHeight(p[0],p[2]):wet(x,z)?-.49:ground(x,z))+.045)return {x,z,rawX:p[0],rawZ:p[2]}}return null}
 function rayBox(ray,lo,hi){let near=0,far=360;for(let i=0;i<3;i++){let d=ray.dir[i],o=ray.eye[i];if(Math.abs(d)<1e-7){if(o<lo[i]||o>hi[i])return Infinity;continue}let a=(lo[i]-o)/d,b=(hi[i]-o)/d;near=Math.max(near,Math.min(a,b));far=Math.min(far,Math.max(a,b));if(near>far)return Infinity}return near}
 let expandMode=false,previousCamera=null,moveId=null,rotation=0,flattenMode=false,flattenLevel=null,flattenBrush=3,flattenTarget=null;
 function resetTools(){keepPlacing=false;pendingCottageStyle=null;touchBuildDrawing=false;touchBuildStatusKey='';removePathMode=false;clearLine();pathSize=1;if(moveId!==null){objectsDirty=true;lastDynamic=0;placementCache.key='';overlayKey=''}mode=null;moveId=null;flattenMode=false;flattenLevel=null;flattenTarget=null;rotation=0;hover=null;$('flattenTool').classList.remove('active')}
@@ -10657,8 +12115,13 @@ function toggleExpansion(force){let next=typeof force==='boolean'?force:!expandM
 function toggleFlatten(){stopFollowing();if(expandMode)toggleExpansion(false);let next=!flattenMode;resetTools();flattenMode=next;inspectTool=false;$('inspectTool').classList.remove('active');$('flattenTool').classList.toggle('active',next);$('inspectTool').setAttribute('aria-pressed','false');selected=null;window.gameHUD?.hidePanels();renderUI();if(next)toast('Pick a reference tile, select an area, then Apply.')}window.toggleFlatten=toggleFlatten;
 let inspectTool=false;function toggleInspect(){if(expandMode)toggleExpansion(false);resetTools();inspectTool=!inspectTool;mode=null;hover=null;selected=null;window.gameHUD?.hidePanels();$('inspectTool').classList.toggle('active',inspectTool);$('inspectTool').setAttribute('aria-pressed',String(inspectTool));renderUI();toast(inspectTool?'Inspect mode · click any block, resource or creature':'Inspect mode off')}window.toggleInspect=toggleInspect;
 function pickWorld(cx,cy,reach=Infinity){let ray=screenRay(cx,cy),hits=[];function test(kind,id,x,z,y,rx,rz,height){if(Math.abs(x-ray.eye[0])>reach+rx||Math.abs(z-ray.eye[2])>reach+rz)return;let d=rayBox(ray,[x-rx,y,z-rz],[x+rx,y+height,z+rz]);if(Number.isFinite(d)&&d<=reach)hits.push({kind,id,d})}
-for(let d of discoveries().filter(d=>d.realm===R()&&!d.dismantled&&(d.landmark||!d.claimed)))test('discovery',d.id,d.x,d.z,ground(d.x,d.z),d.landmark===3?.82:.65,d.landmark===3?.82:.65,d.landmark===3?3.6:.9);if(R()==='Nether')for(const l of netherLootItems())test('netherLoot',l.id,l.x,l.z,ground(l.x,l.z),.37,.37,.52);if(R()==='Nether')for(const f of netherFortresses())test('netherFortress',f.id,f.x-4.35,f.z+4.15,ground(Math.round(f.x-4.35),Math.round(f.z+4.15)),.92,.92,3.65);for(let e of S.events.filter(e=>onrealm(e)&&e.hp>0))test('hostile',e.id,e.x,e.z,e.kind==='dragon'?5:ground(Math.round(e.x),Math.round(e.z)),e.kind==='dragon'?2:.5,e.kind==='dragon'?2:.5,e.kind==='dragon'?3:e.netherNative==='enderman'?2.9:1.9);for(let w of workers()){if(w.sleepState==='indoors'||w.insideMineId||w.insideMayorHall)continue;if(w.sleepState==='camp'){const b=campSleepBounds(w);test('worker',w.id,b.x,b.z,b.y,b.rx,b.rz,b.h);continue}const seat=cartDriverSeat(w);if(seat){test('worker',w.id,seat.x,seat.z,seat.y-.48,.47,.51,1.69);continue}let tower=w.station&&buildings().find(b=>b.id===w.station&&complete(b));let x=tower?tower.x:w.x,z=tower?tower.z:w.z,y=tower?ground(x,z)+3.9:bridgeAt(x,z)?bridgeDeckHeight(x,z):Math.max(-.35,ground(Math.round(x),Math.round(z)));test('worker',w.id,x,z,y,isChild(w)?.30:.45,isChild(w)?.28:.4,isChild(w)?1.15:1.85)}
-for(const g of localIronGolems())test('golem',g.id,g.x,g.z,guardGround(g.x,g.z),.78,.50,2.45);
+for(let d of discoveries().filter(d=>d.realm===R()&&!d.dismantled&&(d.landmark||!d.claimed)))test('discovery',d.id,d.x,d.z,ground(d.x,d.z),d.landmark===3?.82:.65,d.landmark===3?.82:.65,d.landmark===3?3.6:.9);if(R()==='Nether')for(const l of netherLootItems())test('netherLoot',l.id,l.x,l.z,ground(l.x,l.z),.37,.37,.52);if(R()==='Nether')for(const f of netherFortresses())test('netherFortress',f.id,f.x-4.35,f.z+4.15,ground(Math.round(f.x-4.35),Math.round(f.z+4.15)),.92,.92,3.65);for(let e of S.events.filter(e=>onrealm(e)&&e.hp>0))test('hostile',e.id,e.x,e.z,e.kind==='dragon'?5:ground(Math.round(e.x),Math.round(e.z)),e.kind==='dragon'?2:.5,e.kind==='dragon'?2:.5,e.kind==='dragon'?3:e.netherNative==='enderman'?2.9:1.9);for(let w of workers()){if(w.sleepState==='indoors'||w.insideMineId||w.insideMayorHall||workerHiddenAtWork(w))continue;const workstation=openIndoorWorkPose(w);if(workstation){test('worker',w.id,workstation.x,workstation.z,workstation.y,.45,.40,1.85);continue}if(w.sleepState==='camp'){const b=campSleepBounds(w);test('worker',w.id,b.x,b.z,b.y,b.rx,b.rz,b.h);continue}const seat=cartDriverSeat(w);if(seat){test('worker',w.id,seat.x,seat.z,seat.y-.48,.47,.51,1.69);continue}let tower=w.station&&buildings().find(b=>b.id===w.station&&complete(b));let x=tower?tower.x:w.x,z=tower?tower.z:w.z,y=tower?ground(x,z)+3.9:bridgeAt(x,z)?bridgeDeckHeight(x,z):Math.max(-.35,ground(Math.round(x),Math.round(z)));test('worker',w.id,x,z,y,isChild(w)?.30:.45,isChild(w)?.28:.4,isChild(w)?1.15:1.85)}
+for(const g of localIronGolems()){
+ const y=guardGround(g.x,g.z),r=1.20;
+ if(rayBox(ray,[g.x-r,y,g.z-r],[g.x+r,y+2.55,g.z+r])>reach)continue;
+ const mesh=batches(()=>ironGolemModel(g)),{lo,hi}=ironGolemBounds(g,mesh);
+ if(Number.isFinite(rayBox(ray,lo,hi))){const d=rayMeshDepth(ray,mesh,0,mesh.length,reach);if(Number.isFinite(d))hits.push({kind:'golem',id:g.id,d})}
+}
 if(traderVisible()){let t=S.trader;test('trader',t.id,t.x,t.z,Math.max(-.35,ground(Math.round(t.x),Math.round(t.z))),.43,.38,1.85)}
 {if(R()!=='Nether'){let p=campChest();test('chest','camp',p.x,p.z,townHeight(),.51,.51,.72)}if(R()==='Overworld'){let c=townPosition(),y=townHeight(),q=S.townPosition?2:1.48;test('town','core',c.x,c.z,y,q,q,.20);if(!civicCore()){for(let [x,z,rx,height] of [[0,.24,.36,.65],[.7,-.7,.36,.6],[-1.5,.8,.19,2.5]]){let p=townLocal(x,z);test('town','core',p.x,p.z,y,rx,rx,height)}}}for(let a of visiblePenLivestock())test('animal',a.id,a.x,a.z,...renderedAnimalBounds(a));for(let n of makeNodes(R())){if(resourceHidden(n)||blocked(n.x,n.z)||n.type==='animals'||S.depleted[n.id]&&n.type!=='wood'||n.type==='wood'&&growStage(n)===0)continue;let tree=n.type==='wood';test('resource',n.id,n.x,n.z,ground(n.x,n.z),tree?.85:.48,tree?.85:.48,tree?3.8:.9)}}
 let best=null;
@@ -10709,7 +12172,7 @@ function touchPlacement(){return touchGame()&&!!mode&&!!specs[mode]&&!removePath
 function touchPlacementCheck(){
  if(!touchPlacement())return {err:'No blueprint selected',cost:{}};
  if(lineDraw){let check=lineCheck();return {...check,line:true}}
- if(roadBatch())return {cells:[],err:'Select tiles to build',cost:{},line:true};
+ if(roadBatch())return {cells:[],err:isBridge(mode)?BRIDGE_START_HINT:'Select tiles to build',cost:{},line:true};
  let cost=moveId!==null?{}:sizedPath(mode)?pathCost(mode):localConstructionQuote(mode,placementPoint(mode,hover)||buildCataloguePoint());
  if(!hover)return {err:'Tap clear ground to position the preview',cost};
  let p=placementPoint(mode,hover),ignore=moveId===null?null:buildings().find(b=>b.id===moveId);
@@ -10842,7 +12305,7 @@ function renderTouchPlacement(){
  let key=[R(),mode,moveId,rotation,pathSize,placementSnap,placementGrid,touchBuildDrawing,keepPlacing,visible,interacting,lineVersion,hover?.rawX,hover?.rawZ,hover?.x,hover?.z,navRevision,kingdomState().rank,...Object.values(S.r)].join('|');
  if(touchBuildStatusKey===key)return;touchBuildStatusKey=key;
  let check=touchPlacementCheck(),name=(moveId!==null?'Move ':'')+(mode==='house'?LIFE_STYLES[cottagePlacementStyle()]?.[0]||specs[mode].name:specs[mode].name),status=$('touchBuildStatus'),confirm=$('touchBuildConfirm');
- $('touchBuildName').textContent=name;$('touchBuildIcon').textContent=specs[mode].icon||'▧';$('touchBuildCost').textContent=moveId!==null?'No material cost':(costText(check.cost)||'No material cost')+(check.p?growthPriceLabel(mode,check.p):'');
+ $('touchBuildName').textContent=name;updateMarkup($('touchBuildIcon'),inspectorBlueprintIcon(mode,specs[mode].icon||'▧'));$('touchBuildCost').textContent=moveId!==null?'No material cost':(costText(check.cost)||'No material cost')+(check.p?growthPriceLabel(mode,check.p):'');
  const batch=roadBatch(),offscreen=!batch&&!!(here||lineDraw)&&!visible;
  syncKeepPlacingControl('touchBuildRepeat');
  const feedback=keepPlacing&&canKeepPlacing()&&!hover?'Tap new ground to position the next one':batch?roadBatchSummary(check):offscreen?'Preview is offscreen · tap Find':check.err||(check.line?check.cells.length+' tiles ready · tap Build':touchCanGrabPreview()?(drag?.ghost?'Drag to position · release to preview':'Drag preview or tap ground'):'Tap ground to adjust, or Build here');
@@ -10850,7 +12313,7 @@ function renderTouchPlacement(){
  confirm.disabled=interacting||!!check.err||offscreen;
  confirm.textContent=moveId!==null?'Move here':check.line?(check.cells.length?'Build '+check.cells.length:'Build'):'Build here';
  $('touchBuildRotate').hidden=!canRotateBlueprint(mode);$('touchBuildLength').hidden=!sizedPath(mode);$('touchBuildLength').textContent='Length '+pathSize;$('touchBuildDraw').hidden=!lineTool()||batch;$('touchBuildClear').hidden=!batch;$('touchBuildClear').disabled=!lineDraw||interacting;$('touchBuildDraw').textContent=touchBuildDrawing?'Drawing on':'Draw line';$('touchBuildDraw').classList.toggle('draw-active',touchBuildDrawing);$('touchBuildDraw').setAttribute('aria-pressed',String(touchBuildDrawing));$('touchBuildGrid').textContent=placementGrid?'Grid on':'Grid off';$('touchBuildSnap').textContent=tileStructure(mode)?'Tile snap':placementSnap?'Snap on':'Snap off';$('touchBuildSnap').disabled=tileStructure(mode);
- $('touchBuildHint').textContent=batch?'Tap tiles to select or deselect. Drag to pan; pinch to zoom.':touchBuildDrawing?'Drag to draw. Pinch to move the camera.':touchCanGrabPreview()?'Drag the preview to move it. Drag elsewhere to pan or pinch to zoom.':'Tap ground to move preview. Drag to pan; pinch to zoom.';
+ $('touchBuildHint').textContent=batch?(isBridge(mode)?'Tap shore, then tap the endpoint. Drag to pan; pinch to zoom.':'Tap tiles to select or deselect. Drag to pan; pinch to zoom.'):touchBuildDrawing?'Drag to draw. Pinch to move the camera.':touchCanGrabPreview()?'Drag the preview to move it. Drag elsewhere to pan or pinch to zoom.':'Tap ground to move preview. Drag to pan; pinch to zoom.';
 }
 $('touchBuildDock').querySelector('details').addEventListener('toggle',()=>{if(touchPlacement())renderTouchPlacement()});
 window.touchBuildConfirm=()=>{if(!touchPlacement()||drag||touchPoints.size)return;let check=touchPlacementCheck();if(check.err){toast(check.err);return}if(!roadBatch()&&!placementVisible(check.p,lineDraw)){toast('Tap Find to see the preview before building.');return}if(check.line){window.buildDrawnLine();hover=null;if(roadBatch())renderTouchPlacement();else touchInitPreview();return}let type=mode,p=check.p;if(sizedPath(type)&&pathSize>1){let cells=pathCells(p.x,p.z);for(let cell of cells)if(!build(type,cell.x,cell.z))break}else if(!build(type,p.x,p.z))return;
@@ -10867,7 +12330,7 @@ window.touchBuildCenter=()=>{
  }else if(hover){refocusPlacement(placementPoint(mode,hover));renderTouchPlacement()}
  else touchInitPreview()
 };
-function clickWorld(e){if(window.gameHUD?.worldTap())return;let p=rayGround(e.clientX,e.clientY);if(militaryState().placing){if(p&&own(p.x,p.z)&&walkable(p.x,p.z)){militaryState().placing=false;militaryState().rally={...p,realm:R()};saveGame(true);window.gameHUD?.sync();toast('Guard rally point set')}else toast('Choose clear owned land');return}if(expandMode){if(p&&validPlot(tile(p.x,p.z))){selected={kind:'territory',key:tile(p.x,p.z)};revealInspector();renderUI()}return}if(flattenMode){if(p)flattenClick(p);return}if(!mode){let hit=pickWorld(e.clientX,e.clientY);if(hit){workerSheet='details';selected={kind:hit.kind,id:hit.id};revealInspector();renderUI();return}}if(!p)return;if(removePathMode){window.removeSinglePath(p.x,p.z);return}if(mode==='patrol'){if(!own(p.x,p.z))return toast('Patrols must be inside owned territory.');S.patrol.push({x:p.x,z:p.z,realm:R()});cover=true;toast('Patrol waypoint added.');return}if(mode){if(roadBatch()){toggleRoadCell(p);return}if(touchPlacement()){touchPreviewAt(p);return}let at=placementPoint(mode,p);if(sizedPath(mode)&&pathSize>1){let err=pathError(mode,at.x,at.z);if(err){toast(err);return}for(let p of pathCells(at.x,at.z))build(mode,p.x,p.z)}else build(mode,at.x,at.z);return}if(e.pointerType==='touch'&&!inspectTool&&!pathAt(p.x,p.z)){selected=null;window.gameHUD?.hidePanels();return}revealInspector();selected=inspectTool||pathAt(p.x,p.z)?{kind:'block',x:p.x,z:p.z}:{kind:'territory',key:tile(p.x,p.z)};renderUI()}
+function clickWorld(e){if(window.gameHUD?.worldTap())return;let p=isBridge(mode)&&!removePathMode?bridgePointer(e):rayGround(e.clientX,e.clientY);if(militaryState().placing){if(p&&own(p.x,p.z)&&walkable(p.x,p.z)){militaryState().placing=false;militaryState().rally={...p,realm:R()};saveGame(true);window.gameHUD?.sync();toast('Guard rally point set')}else toast('Choose clear owned land');return}if(expandMode){if(p&&validPlot(tile(p.x,p.z))){selected={kind:'territory',key:tile(p.x,p.z)};revealInspector();renderUI()}return}if(flattenMode){if(p)flattenClick(p);return}if(!mode){let hit=pickWorld(e.clientX,e.clientY);if(hit){workerSheet='details';selected={kind:hit.kind,id:hit.id};revealInspector();renderUI();return}}if(!p)return;if(removePathMode){window.removeSinglePath(p.x,p.z);return}if(mode==='patrol'){if(!own(p.x,p.z))return toast('Patrols must be inside owned territory.');S.patrol.push({x:p.x,z:p.z,realm:R()});cover=true;toast('Patrol waypoint added.');return}if(mode){if(roadBatch()){toggleRoadCell(p);return}if(touchPlacement()){touchPreviewAt(p);return}let at=placementPoint(mode,p);if(sizedPath(mode)&&pathSize>1){let err=pathError(mode,at.x,at.z);if(err){toast(err);return}for(let p of pathCells(at.x,at.z))build(mode,p.x,p.z)}else build(mode,at.x,at.z);return}if(e.pointerType==='touch'&&!inspectTool&&!pathAt(p.x,p.z)){selected=null;window.gameHUD?.hidePanels();return}revealInspector();selected=inspectTool||pathAt(p.x,p.z)?{kind:'block',x:p.x,z:p.z}:{kind:'territory',key:tile(p.x,p.z)};renderUI()}
 
 function screenRay(cx,cy){let rect=canvas.getBoundingClientRect(),eye=eyePosition(),forward=norm(sub(target,eye)),right=norm(cross(forward,[0,1,0])),up=cross(right,forward),f=Math.tan(.73/2),u=(cx-rect.left)/rect.width*2-1,v=1-(cy-rect.top)/rect.height*2;return {eye,dir:norm(forward.map((a,i)=>a+right[i]*u*f*rect.width/rect.height+up[i]*v*f))}}
 function panPlane(cx,cy,y){let {eye,dir}=screenRay(cx,cy);if(dir[1]>-.065)return null;let t=(y-eye[1])/dir[1];if(t<0||t>distance*6)return null;return [eye[0]+dir[0]*t,y,eye[2]+dir[2]*t]}
@@ -11071,7 +12534,7 @@ const blockingWorldInput=()=>$('modal').classList.contains('show');
 function cancelWorldInputForModal(){
  finishWorldTap();abandonPlacementGesture(drag);drag=null;
  stopTouchCameraGesture();touchPoints.clear();touchMulti=false;
- endPlayerLook();endPlayerStick();playerKeys.clear();
+ endWalkHold();endPlayerLook();endPlayerStick();playerKeys.clear();
  canvas.style.cursor='grab';
  if(document.pointerLockElement===canvas)document.exitPointerLock?.()
 }
@@ -11081,7 +12544,7 @@ document.addEventListener('contextmenu',e=>{
 });
 canvas.onpointerdown=e=>{
  if(blockingWorldInput())return;
- if(player){beginPlayerLook(e);return}
+ if(player){beginPlayerLook(e);beginWalkHold(e);return}
  const touching=e.pointerType==='touch';
  let zoom=false;
  if(touching){
@@ -11121,6 +12584,7 @@ canvas.onpointerdown=e=>{
 canvas.onpointermove=e=>{
  if(blockingWorldInput())return;
  if(player){
+  trackWalkHold(e);
   if(document.pointerLockElement===canvas&&player.firstPerson){az-=e.movementX*.003;el=clamp(el+e.movementY*.003,-1.35,1.35);playerViewTarget();return}
   if(playerLook?.id===e.pointerId&&e.pointerType==='mouse'&&!e.buttons){endPlayerLook(e.pointerId);return}
   if(playerLook?.id===e.pointerId){az-=(e.clientX-playerLook.x)*.005;el=clamp(el+(e.clientY-playerLook.y)*.005,player.firstPerson?-1.35:.22,player.firstPerson?1.35:1.2);playerViewTarget();playerLook.x=e.clientX;playerLook.y=e.clientY}
@@ -11142,17 +12606,22 @@ canvas.onpointermove=e=>{
   if(drag.ghost){moveTouchGhost(e,drag.ghost);return}
   if(drag.roadStart&&!drag.line){
    const p=drag.roadStart;
+   if(isBridge(mode)){
+    if(!lineDraw?.anchor&&!beginBridgeDraft(p))return;
+    drag.line=true;
+   }else{
    lineDraw={type:mode,realm:R(),start:p,last:p,cells:new Map([[roadCellKey(p),p]])};
    drag.line=true;lineVersion++;overlayKey=''
+   }
   }
-  if(drag.line){extendLine(rayGround(e.clientX,e.clientY));return}
+  if(drag.line){if(isBridge(mode)&&!removePathMode)extendBridgeDraft(bridgePointer(e));else extendLine(rayGround(e.clientX,e.clientY));return}
   if(drag.pan)panCamera(drag.x,drag.y,e.clientX,e.clientY);
   else{stopFollowing();const sensitivity=e.pointerType==='touch'?.006:.005;az+=(e.pointerType==='touch'?dx:-dx)*sensitivity;el=clamp(el+dy*sensitivity,.23,1.52)}
   drag.x=e.clientX;drag.y=e.clientY
  }else if(!drag&&(mode||expandMode||flattenMode)&&!touchPlacement())hover=rayGround(e.clientX,e.clientY)
 };
 function endDrag(e,click=false){
- if(player){endPlayerLook(e.pointerId);return}
+ if(player){endWalkHold(e.pointerId,click);endPlayerLook(e.pointerId);return}
  const touching=e.pointerType==='touch';
  if(touching&&touchEnd(e,click)){
   if(canvas.hasPointerCapture(e.pointerId))canvas.releasePointerCapture(e.pointerId);
@@ -11180,6 +12649,7 @@ function endDrag(e,click=false){
  }
  if(d.line){
   if(d.moved){
+   if(isBridge(mode)&&!removePathMode){extendBridgeDraft(bridgePointer(e));updateRoadBatch();return}
    extendLine(rayGround(e.clientX,e.clientY));
    if(roadBatch()&&d.roadStart&&lineDraw){
     const prior=d.beforeLine?.line;if(prior?.type===mode&&prior.realm===R())lineDraw={...prior,cells:new Map([...prior.cells,...lineDraw.cells])};
@@ -11307,7 +12777,7 @@ function selectionBounds(){
  const box=(x,z,y,rx,rz,h)=>({lo:[x-rx,y,z-rz],hi:[x+rx,y+h,z+rz]});
  if(selected.kind==='building'){
   let b=buildings().find(b=>b.id===selected.id);if(!b)return null;
-  let key=[R(),b.id,b.x,b.z,b.rotation,b.level,Math.floor(b.progress*12),b.hp<=0,Math.floor(b.hp/10),!!b.upgrade,Math.floor((b.fire||0)*4),navRevision].join('|');
+  let key=[R(),b.id,b.x,b.z,b.rotation,b.level,Math.floor(b.progress*12),b.hp<=0,(b.hp<100?(b.hp<=65?1:2):3),!!b.upgrade,Math.floor((b.fire||0)*4),navRevision].join('|');
   if(selectionGeometryCache?.state===S&&selectionGeometryCache.key===key)return selectionGeometryCache.bounds;
   let data=batches(()=>modelBuilding(b)),lo=[Infinity,Infinity,Infinity],hi=[-Infinity,-Infinity,-Infinity];
   for(let i=0;i<data.length;i+=9)for(let j=0;j<3;j++){lo[j]=Math.min(lo[j],data[i+j]);hi[j]=Math.max(hi[j],data[i+j])}
@@ -11319,7 +12789,7 @@ function selectionBounds(){
   const bounds=w&&actorOverlayBounds(w);
   return bounds?{lo:bounds.lo.map(v=>v-.10),hi:bounds.hi.map(v=>v+.10)}:null;
  }
- if(selected.kind==='golem'){const g=localIronGolems().find(q=>q.id===selected.id);return g?box(g.x,g.z,guardGround(g.x,g.z)-.03,.76,.50,2.46):null}
+ if(selected.kind==='golem'){const g=localIronGolems().find(q=>q.id===selected.id);return g?ironGolemBounds(g):null}
  if(selected.kind==='animal'){let a=visiblePenLivestock().find(a=>a.id===selected.id);if(!a)return null;let [y,w,d,h]=renderedAnimalBounds(a);return box(a.x,a.z,y-.025,w,d,h)}
  if(selected.kind==='resource'){let n=makeNodes(R()).find(n=>n.id===selected.id);if(!n||resourceHidden(n)||blocked(n.x,n.z)||S.depleted[n.id]&&growStage(n)===0)return null;return resourceHighlightBounds(n)}
  if(selected.kind==='town'){let b=civicCore(),p=townPosition(),q=S.townPosition?2.05:1.72;return box(p.x,p.z,townHeight(),q,q,b?(b.progress<1?.85:4.8+levelOf(b)*.66):2.5)}if(selected.kind==='chest'&&R()!=='Nether'){let p=campChest();return box(p.x,p.z,townHeight(),.57,.57,.85)}
@@ -11336,6 +12806,30 @@ function drawSelectionBox(g,p,bounds){
  g.beginPath();for(let [a,b] of edges){for(let [u,v] of [[a,b],[b,a]]){g.moveTo(u[0],u[1]);g.lineTo(u[0]+(v[0]-u[0])*.18,u[1]+(v[1]-u[1])*.18)}}g.lineWidth=3;g.strokeStyle='#f3ffd8';g.stroke();g.restore()
 }
 let overlayKey='';function drawSignLabels(g,p,w,h){if(expandMode||distance>48)return;for(let b of buildings().filter(b=>b.id!==moveId&&b.type==='sign'&&complete(b))){let a=p([b.x,foundationHeight(b.x,b.z,1)+1.6,b.z]);if(!a||a[0]<0||a[0]>w||a[1]<0||a[1]>h)continue;let label=b.label||'Village';g.save();g.font='600 11px system-ui';let ww=g.measureText(label).width+12;g.fillStyle='#392b1edb';g.fillRect(a[0]-ww/2,a[1]-14,ww,18);g.fillStyle='#f4dfb2';g.textAlign='center';g.fillText(label,a[0],a[1]-1);g.restore()}}
+function buildingConditionBars(){
+ const g=buildingPickGeometry;if(!g||g.world!==S||g.realm!==R()||distance>52||expandMode)return [];
+ return g.damageRanges
+}
+function drawConditionBars(g,p,w,h,bars){
+ const geometry=buildingPickGeometry,shown=[];
+ // Sort by projected visibility priority and trim the count on busy maps.
+ for(const r of bars){
+  const b=r.damage;if(!damagedStanding(b))continue;const bounds=r.bounds??=meshBounds(geometry.mesh,r.start,r.end);
+  const aim=[b.x,bounds.hi[1]+.34,b.z],a=p(aim);
+  if(!a||a[0]<22||a[1]<10||a[0]>w-22||a[1]>h-10)continue;
+  shown.push({a,b});
+ }
+ shown.sort((a,b)=>Number(selected?.id===b.b.id)-Number(selected?.id===a.b.id)||a.a[1]-b.a[1]);
+ const placed=[];
+ for(const {a:[x,y],b} of shown.slice(0,12)){
+  if(placed.some(([u,v])=>Math.abs(u-x)<41&&Math.abs(v-y)<13))continue;
+  placed.push([x,y]);
+  const width=34,hp=clamp(Math.ceil(b.hp),1,99);
+  g.fillStyle='#231e19';g.fillRect(Math.round(x-width/2)-1,Math.round(y)-1,width+2,7);
+  g.fillStyle='#65574a';g.fillRect(Math.round(x-width/2),Math.round(y),width,5);
+  g.fillStyle=hp<=35?'#f98870':'#efca79';g.fillRect(Math.round(x-width/2),Math.round(y),Math.max(1,Math.round(width*hp/100)),5);
+ }
+}
 function drawBuildGrid(g,p,x,z){let rad=9,loX=Math.max(MIN,Math.floor(x)-rad),hiX=Math.min(MAX-1,Math.floor(x)+rad),loZ=Math.max(MIN,Math.floor(z)-rad),hiZ=Math.min(MAX-1,Math.floor(z)+rad);g.lineWidth=.8;for(let a=loX;a<=hiX;a++)for(let b=loZ;b<=hiZ;b++){let y=Math.max(-.49,ground(a,b))+.025,pts=[[-.5,-.5],[.5,-.5],[.5,.5],[-.5,.5]].map(([u,v])=>p([a+u,y,b+v]));if(pts.some(v=>!v))continue;g.beginPath();pts.forEach((v,i)=>i?g.lineTo(v[0],v[1]):g.moveTo(v[0],v[1]));g.closePath();g.strokeStyle=own(a,b)?'#d6f1c54a':'#ff968a2e';g.stroke()}}
 // A small, depth-checked canvas accent, not a world light. It casts no light or shadows.
 function drawTraderGlow(g,p,w,h,t){
@@ -11358,7 +12852,7 @@ function drawTraderGlow(g,p,w,h,t){
  gold.addColorStop(.62,'rgba(245,191,75,'+strength+')');gold.addColorStop(1,'rgba(245,191,75,0)');
  g.fillStyle=gold;g.fillRect(-1,-1,2,2);g.restore()
 }
-function drawPlacementOverlay(){let out=$('placementOverlay');if(!out)return;let w=canvas.clientWidth,h=canvas.clientHeight;if(!w||!h)return;let d=Math.min(window.devicePixelRatio||1,2);let bounds=selectionBounds(),guest=traderGlowGuest(),guestBounds=guest&&actorOverlayBounds(guest);let overlaySignature=[w,h,d,az,el,distance,guest?.id,guest?.x,guest?.z,guestBounds?.lo[1],guestBounds?.hi[1],graphics.bloom,...target,navRevision,kingdomState().rank,R(),S.owned[R()].join(';'),expandMode,flattenMode,flattenLevel,flattenBrush,flattenTarget?.x,flattenTarget?.z,mode,moveId,rotation,pathSize,lineVersion,roadBatch()&&!!drag,removePathMode,placementGrid,placementSnap,hover?.x,hover?.z,mode&&specs[mode]?placementPoint(mode,hover)?.x:null,mode&&specs[mode]?placementPoint(mode,hover)?.z:null,selected?.kind,selected?.id,selected?.key,selected?.x,selected?.z,connectedRoadVersion,...(bounds?[...bounds.lo,...bounds.hi].map(v=>v.toFixed(3)):[]),mode?Object.values(S.r).join(','):''].join('|');if(overlaySignature===overlayKey)return;overlayKey=overlaySignature;if(out.width!==Math.round(w*d)||out.height!==Math.round(h*d)){out.width=Math.round(w*d);out.height=Math.round(h*d)}let g=out.getContext('2d');g.setTransform(d,0,0,d,0,0);g.clearRect(0,0,w,h);if(roadBatch()&&!lineDraw)renderRoadBatchActions(null);if(player?.firstPerson){if(player.kit?.open)drawWalkKitAim(g,projectionOverlay(w,h));return}if(placementGrid&&mode&&specs[mode]&&hover){let a=placementPoint(mode,hover);drawBuildGrid(g,projectionOverlay(w,h),a.x,a.z)}drawTerritories(g,projectionOverlay(w,h),w,h);drawSelectionBox(g,projectionOverlay(w,h),bounds);if(guest&&guestBounds)drawTraderGlow(g,projectionOverlay(w,h),w,h,guest);drawConnectedRoadPreview(g,projectionOverlay(w,h));drawSignLabels(g,projectionOverlay(w,h),w,h);if(lineDraw&&lineDraw.type===mode){let p=projectionOverlay(w,h),check=lineCheck(),bad=new Set(check.invalid?.map(q=>q.x+','+q.z)||[]),fresh=new Set(check.cells.map(q=>q.x+','+q.z));for(let q of lineDraw.cells.values()){let y=ground(q.x,q.z)+.12,pts=[[-.48,-.48],[.48,-.48],[.48,.48],[-.48,.48]].map(([a,b])=>p([q.x+a,y,q.z+b]));if(pts.some(v=>!v))continue;let k=q.x+','+q.z,invalid=removePathMode?fresh.has(k):bad.has(k)||!can(check.cost);g.beginPath();pts.forEach((v,i)=>i?g.lineTo(v[0],v[1]):g.moveTo(v[0],v[1]));g.closePath();g.fillStyle=invalid?'#ff766966':fresh.has(k)?'#a8db7977':'#ffffff33';g.strokeStyle=invalid?'#ff9389':'#d1eab2';g.lineWidth=2;g.fill();g.stroke()}if(roadBatch())renderRoadBatchActions(check);let status=$('placementStatus');if(status&&!roadBatch())status.textContent=removePathMode?check.cells.length+' path tiles to remove':check.cells.length+' tiles · '+costText(check.cost)+(check.err?' · '+check.err:'');return}if(removePathMode&&hover){let p=projectionOverlay(w,h),x=hover.x,z=hover.z,y=ground(x,z)+.14,pts=[[-.48,-.48],[.48,-.48],[.48,.48],[-.48,.48]].map(([a,b])=>p([x+a,y,z+b]));if(pts.every(Boolean)){g.beginPath();pts.forEach((v,i)=>i?g.lineTo(v[0],v[1]):g.moveTo(v[0],v[1]));g.closePath();g.fillStyle='#ff766966';g.strokeStyle='#ff9389';g.lineWidth=2;g.fill();g.stroke()}let status=$('placementStatus');if(status)status.textContent='Click or drag paths to remove';return}if(expandMode)return;if(flattenMode){drawFlattenPreview(g,projectionOverlay(w,h));return}if(!mode||mode==='patrol'||!hover||!specs[mode]){let status=$('placementStatus');if(status&&!roadBatch())status.textContent=mode&&specs[mode]?'Point at terrain':'';return;}let p=projectionOverlay(w,h),{x,z}=placementPoint(mode,hover),q=previewFootprint(mode)/2,y=foundationHeight(x,z,previewFootprint(mode)),err=sizedPath(mode)?pathError(mode,x,z):canBuild(mode,x,z,moveId===null?null:buildings().find(b=>b.id===moveId),null,rotation),ok=!err,col=ok?'#d1eab2':'#ff9389',corners=[[-q,-q],[q,-q],[q,q],[-q,q]].map(([a,b])=>p([x+a,y+.055,z+b]));if(corners.some(a=>!a))return;function poly(a){g.beginPath();g.moveTo(a[0][0],a[0][1]);a.slice(1).forEach(v=>g.lineTo(v[0],v[1]));g.closePath()}poly(corners);g.fillStyle=ok?'#a8d8793d':'#f16d603d';g.fill();g.lineWidth=touchPlacement()?5:2;g.strokeStyle=touchPlacement()?'#12251de8':col;g.stroke();
+function drawPlacementOverlay(){let out=$('placementOverlay');if(!out)return;let w=canvas.clientWidth,h=canvas.clientHeight;if(!w||!h)return;let d=Math.min(window.devicePixelRatio||1,2);let bounds=selectionBounds(),guest=traderGlowGuest(),guestBounds=guest&&actorOverlayBounds(guest),damageBars=player?.firstPerson?[]:buildingConditionBars();let overlaySignature=[w,h,d,damageBars.map(r=>r.damage.id+':'+Math.ceil(r.damage.hp)).join(','),az,el,distance,guest?.id,guest?.x,guest?.z,guestBounds?.lo[1],guestBounds?.hi[1],graphics.bloom,...target,navRevision,kingdomState().rank,R(),S.owned[R()].join(';'),expandMode,flattenMode,flattenLevel,flattenBrush,flattenTarget?.x,flattenTarget?.z,mode,moveId,rotation,pathSize,lineVersion,roadBatch()&&!!drag,removePathMode,placementGrid,placementSnap,hover?.x,hover?.z,mode&&specs[mode]?placementPoint(mode,hover)?.x:null,mode&&specs[mode]?placementPoint(mode,hover)?.z:null,selected?.kind,selected?.id,selected?.key,selected?.x,selected?.z,connectedRoadVersion,...(bounds?[...bounds.lo,...bounds.hi].map(v=>v.toFixed(3)):[]),mode?Object.values(S.r).join(','):''].join('|');if(overlaySignature===overlayKey)return;overlayKey=overlaySignature;if(out.width!==Math.round(w*d)||out.height!==Math.round(h*d)){out.width=Math.round(w*d);out.height=Math.round(h*d)}let g=out.getContext('2d');g.setTransform(d,0,0,d,0,0);g.clearRect(0,0,w,h);if(roadBatch()&&!lineDraw)renderRoadBatchActions(null);if(player?.firstPerson){if(player.kit?.open)drawWalkKitAim(g,projectionOverlay(w,h));return}if(placementGrid&&mode&&specs[mode]&&hover){let a=placementPoint(mode,hover);drawBuildGrid(g,projectionOverlay(w,h),a.x,a.z)}drawTerritories(g,projectionOverlay(w,h),w,h);drawSelectionBox(g,projectionOverlay(w,h),bounds);if(guest&&guestBounds)drawTraderGlow(g,projectionOverlay(w,h),w,h,guest);drawConnectedRoadPreview(g,projectionOverlay(w,h));drawSignLabels(g,projectionOverlay(w,h),w,h);if(damageBars.length)drawConditionBars(g,projectionOverlay(w,h),w,h,damageBars);if(lineDraw&&lineDraw.type===mode){let p=projectionOverlay(w,h),check=lineCheck(),bad=new Set(check.invalid?.map(q=>q.x+','+q.z)||[]),fresh=new Set(check.cells.map(q=>q.x+','+q.z));for(let q of lineDraw.cells.values()){let y=lineDraw.anchor?lineDraw.anchor.y+.08:ground(q.x,q.z)+.12,pts=[[-.48,-.48],[.48,-.48],[.48,.48],[-.48,.48]].map(([a,b])=>p([q.x+a,y,q.z+b]));if(pts.some(v=>!v))continue;let k=q.x+','+q.z,invalid=removePathMode?fresh.has(k):bad.has(k)||!can(check.cost);g.beginPath();pts.forEach((v,i)=>i?g.lineTo(v[0],v[1]):g.moveTo(v[0],v[1]));g.closePath();g.fillStyle=invalid?'#ff766966':fresh.has(k)?'#a8db7977':'#ffffff33';g.strokeStyle=invalid?'#ff9389':'#d1eab2';g.lineWidth=2;g.fill();g.stroke()}if(roadBatch())renderRoadBatchActions(check);let status=$('placementStatus');if(status&&!roadBatch())status.textContent=removePathMode?check.cells.length+' path tiles to remove':check.cells.length+' tiles · '+costText(check.cost)+(check.err?' · '+check.err:'');return}if(removePathMode&&hover){let p=projectionOverlay(w,h),x=hover.x,z=hover.z,y=ground(x,z)+.14,pts=[[-.48,-.48],[.48,-.48],[.48,.48],[-.48,.48]].map(([a,b])=>p([x+a,y,z+b]));if(pts.every(Boolean)){g.beginPath();pts.forEach((v,i)=>i?g.lineTo(v[0],v[1]):g.moveTo(v[0],v[1]));g.closePath();g.fillStyle='#ff766966';g.strokeStyle='#ff9389';g.lineWidth=2;g.fill();g.stroke()}let status=$('placementStatus');if(status)status.textContent='Click or drag paths to remove';return}if(expandMode)return;if(flattenMode){drawFlattenPreview(g,projectionOverlay(w,h));return}if(!mode||mode==='patrol'||!hover||!specs[mode]){let status=$('placementStatus');if(status&&!roadBatch())status.textContent=mode&&specs[mode]?'Point at terrain':'';return;}let p=projectionOverlay(w,h),{x,z}=placementPoint(mode,hover),q=previewFootprint(mode)/2,y=foundationHeight(x,z,previewFootprint(mode)),err=sizedPath(mode)?pathError(mode,x,z):canBuild(mode,x,z,moveId===null?null:buildings().find(b=>b.id===moveId),null,rotation),ok=!err,col=ok?'#d1eab2':'#ff9389',corners=[[-q,-q],[q,-q],[q,q],[-q,q]].map(([a,b])=>p([x+a,y+.055,z+b]));if(corners.some(a=>!a))return;function poly(a){g.beginPath();g.moveTo(a[0][0],a[0][1]);a.slice(1).forEach(v=>g.lineTo(v[0],v[1]));g.closePath()}poly(corners);g.fillStyle=ok?'#a8d8793d':'#f16d603d';g.fill();g.lineWidth=touchPlacement()?5:2;g.strokeStyle=touchPlacement()?'#12251de8':col;g.stroke();
  if(touchPlacement()){g.lineWidth=2.2;g.strokeStyle=col;g.stroke();const centre=p([x,y+.11,z]);if(centre){g.save();g.lineWidth=4;g.strokeStyle='#13261d';g.beginPath();g.arc(centre[0],centre[1],8,0,Math.PI*2);g.stroke();g.lineWidth=2;g.strokeStyle=col;g.stroke();g.fillStyle=col;g.beginPath();g.arc(centre[0],centre[1],2.1,0,Math.PI*2);g.fill();g.restore()}}
  if(sizedPath(mode)&&pathSize>1){for(let cell of pathCells(x,z).slice(1)){let Y=foundationHeight(cell.x,cell.z,1),pts=[[-.5,-.5],[.5,-.5],[.5,.5],[-.5,.5]].map(([a,b])=>p([cell.x+a,Y+.055,cell.z+b]));if(pts.every(Boolean)){poly(pts);g.fill();g.stroke()}}}
 
@@ -11470,7 +12964,7 @@ function settleOffline(now=Date.now()){
  if(seconds<120)return null;
  let reason=!backgroundEnabled?'Offline progress is disabled.':!eligible?'The game was paused when you left.':S.events.some(e=>e.hp>0)||S.buildings.some(b=>b.hp>0&&b.fire>0)?OFFLINE_THREAT_REASON:'';
  let report=reason?{seconds:Math.floor(seconds),workSeconds:0,resources:{},buildings:[],orders:[],construction:0,deliveries:0,reason}:offlineWork(seconds);
- backgroundSimulatedSeconds+=report.workSeconds;S.lastOfflineReport=report;let l=life();l.reports.unshift(report);l.reports=l.reports.slice(0,12);lifeLog('Returned after '+offlineDuration(seconds)+' · '+report.deliveries+' deliveries.');return report
+ renderStorageCapacityNotice(true);backgroundSimulatedSeconds+=report.workSeconds;S.lastOfflineReport=report;let l=life();l.reports.unshift(report);l.reports=l.reports.slice(0,12);lifeLog('Returned after '+offlineDuration(seconds)+' · '+report.deliveries+' deliveries.');return report
 }
 function beginAway(){
  if(loadingReplacementSave||cloud.user)return;
@@ -11482,7 +12976,7 @@ function resumeBackground(){backgroundFrozen=false;last=performance.now();visibi
 document.addEventListener('visibilitychange',visibilityChanged);document.addEventListener('freeze',suspendBackground);document.addEventListener('resume',resumeBackground);window.addEventListener('pagehide',suspendBackground);window.addEventListener('pageshow',e=>{if(e.persisted)resumeBackground()});
 window.openOfflineSettings=()=>{let report=S.lastOfflineReport;modal('<div class="eyebrow">Game settings</div><h1>Offline progress</h1><p>Assigned builders can advance or finish construction already in the queue, if they can reach it. The first two hours away count at one second of work per two minutes away (up to 60 seconds per eligible villager). Each return is capped at two construction orders and twelve deliveries. The game must be running when you leave. No raids, food consumption, population changes or mayor spending are simulated.</p><button class="gold" aria-pressed="'+backgroundEnabled+'" onclick="toggleBackgroundSimulation()">Offline progress: '+(backgroundEnabled?'On':'Off')+'</button>'+(report?menuRow('↶','View last return','Deliveries and existing construction','openLifeReturn()'):'')+'<button onclick="gameMenu()">‹ Settings</button>')};
 window.toggleBackgroundSimulation=()=>{backgroundEnabled=!backgroundEnabled;try{localStorage.setItem(KEY+'-background',backgroundEnabled?'on':'off')}catch(e){}saveGame(true);window.openOfflineSettings()};
-const frameProfile={simulation:0,geometry:0,render:0,ui:0},frameSamples=[],geometrySamples=[],geometryTotals={};let geometryCurrent=null;function measureGeometry(k,fn){let start=performance.now();try{return fn()}finally{let ms=performance.now()-start;if(geometryCurrent)geometryCurrent[k]=(geometryCurrent[k]||0)+ms;let p=geometryTotals[k]??={calls:0,totalMs:0,maxMs:0};p.calls++;p.totalMs+=ms;p.maxMs=Math.max(p.maxMs,ms)}}function frameSummary(){let result={};for(let k of Object.keys(frameProfile)){let a=frameSamples.map(p=>p[k]);result[k]={averageMs:a.length?a.reduce((n,v)=>n+v,0)/a.length:0,maxMs:a.length?Math.max(...a):0}}return result}function frame(t){if(!renderer)return;if(document.hidden){last=t;requestAnimationFrame(frame);return}try{cameraActivity(t);updateDetailOrigin();let frameStart=performance.now();let wallSeconds=Math.max(0,(t-last)/1000),dt=Math.min(.10,wallSeconds);optionalRoadBudget=2;last=t;let phase=performance.now();if(simulationAllowed())runSimulation(dt*speed,wallSeconds<=2?wallSeconds:dt);frameProfile.simulation=performance.now()-phase;phase=performance.now();updateFollowCamera(dt);playerTick(dt);geometryCurrent={frame:frameCount,navRevision,cameraMoving,terrainDirty,objectsDirty,sceneryDirty,speed};if(terrainDirty){terrainDirty=false;terrainData=measureGeometry('terrainGenerate',terrainGeometry);waterData=measureGeometry('waterGenerate',waterGeometry);measureGeometry('terrainUpload',()=>renderer.update('terrain',terrainData));measureGeometry('waterUpload',()=>renderer.update('water',waterData));terrainData=waterData=null}if((objectsDirty||sceneryDirty)&&!cameraMoving&&t-lastSceneryBuild>1000&&!geometryCurrent.terrainDirty){lastSceneryBuild=t;sceneryDirty=false;measureGeometry('scenery',()=>updateScenery(renderer))}else if(objectsDirty)sceneryDirty=true;if(objectsDirty){objectsDirty=false;objectData=measureGeometry('objectsGenerate',worldObjects);measureGeometry('objectsUpload',()=>renderer.update('objects',objectData));syncBridgeGhost(renderer);objectData=null}if(t-lastDynamic>(renderer.name==='Canvas 3D fallback'?80:cameraMoving?80:perfFPS<25?100:50)){lastDynamic=t;dynamicData=measureGeometry('dynamicGenerate',()=>dynamicGeometry(t/1000));measureGeometry('dynamicUpload',()=>renderer.update('dynamic',dynamicData))}measureGeometry('placement',()=>updatePlacementMesh(renderer));geometryCurrent.actors={...dynamicCounts};geometrySamples.push(geometryCurrent);if(geometrySamples.length>120)geometrySamples.shift();geometryCurrent=null;frameProfile.geometry=performance.now()-phase;phase=performance.now();renderer.render(t/1000);drawAtmosphere(t);drawBloom();frameProfile.render=performance.now()-phase;phase=performance.now();updateWorldAudio(t);drawPlacementOverlay();renderTouchPlacement();tutorialFrame(t);if(t-uiAt>(cameraMoving?1200:750)){uiAt=t;renderUI()}else if(uiDirty&&t-questRefreshAt>=250){questRefreshAt=t;renderGoals();if($('right').classList.contains('show'))renderSelection()}if(toastUntil&&t>toastUntil){toastUntil=0;$('toast').hidden=true;$('toast').textContent=''}frameProfile.ui=performance.now()-phase;frameSamples.push({...frameProfile});if(frameSamples.length>60)frameSamples.shift();frameCount++;perfMS=performance.now()-frameStart;perfFrame(t);}catch(e){console.error('Frame failed',e);if(renderer?.name!=='Canvas 3D fallback'){recoverRenderer(e)}else{speed=0;showRenderNotice('World paused: '+e.message+' · save is unchanged');return}}requestAnimationFrame(frame)}
+const frameProfile={simulation:0,geometry:0,render:0,ui:0},frameSamples=[],geometrySamples=[],geometryTotals={};let geometryCurrent=null;function measureGeometry(k,fn){let start=performance.now();try{return fn()}finally{let ms=performance.now()-start;if(geometryCurrent)geometryCurrent[k]=(geometryCurrent[k]||0)+ms;let p=geometryTotals[k]??={calls:0,totalMs:0,maxMs:0};p.calls++;p.totalMs+=ms;p.maxMs=Math.max(p.maxMs,ms)}}function frameSummary(){let result={};for(let k of Object.keys(frameProfile)){let a=frameSamples.map(p=>p[k]);result[k]={averageMs:a.length?a.reduce((n,v)=>n+v,0)/a.length:0,maxMs:a.length?Math.max(...a):0}}return result}function frame(t){if(!renderer)return;if(document.hidden){last=t;requestAnimationFrame(frame);return}try{cameraActivity(t);updateDetailOrigin();let frameStart=performance.now();let wallSeconds=Math.max(0,(t-last)/1000),dt=Math.min(.10,wallSeconds);optionalRoadBudget=2;last=t;let phase=performance.now();if(simulationAllowed())runSimulation(dt*speed,wallSeconds<=2?wallSeconds:dt);frameProfile.simulation=performance.now()-phase;phase=performance.now();updateFollowCamera(dt);playerTick(dt);geometryCurrent={frame:frameCount,navRevision,cameraMoving,terrainDirty,objectsDirty,sceneryDirty,speed};if(terrainDirty){terrainDirty=false;terrainData=measureGeometry('terrainGenerate',terrainGeometry);waterData=measureGeometry('waterGenerate',waterGeometry);measureGeometry('terrainUpload',()=>renderer.update('terrain',terrainData));measureGeometry('waterUpload',()=>renderer.update('water',waterData));terrainData=waterData=null}if((objectsDirty||sceneryDirty)&&!cameraMoving&&t-lastSceneryBuild>1000&&!geometryCurrent.terrainDirty){lastSceneryBuild=t;sceneryDirty=false;measureGeometry('scenery',()=>updateScenery(renderer))}else if(objectsDirty)sceneryDirty=true;if(objectsDirty){objectsDirty=false;objectData=measureGeometry('objectsGenerate',worldObjects);measureGeometry('objectsUpload',()=>renderer.update('objects',objectData));syncBridgeGhost(renderer);objectData=null}if(t-lastDynamic>(renderer.name==='Canvas 3D fallback'?80:cameraMoving?80:perfFPS<25?100:50)){lastDynamic=t;dynamicData=measureGeometry('dynamicGenerate',()=>dynamicGeometry(t/1000));measureGeometry('dynamicUpload',()=>renderer.update('dynamic',dynamicData))}measureGeometry('placement',()=>updatePlacementMesh(renderer));geometryCurrent.actors={...dynamicCounts};geometrySamples.push(geometryCurrent);if(geometrySamples.length>120)geometrySamples.shift();geometryCurrent=null;frameProfile.geometry=performance.now()-phase;phase=performance.now();renderer.render(t/1000);drawAtmosphere(t);drawBloom();frameProfile.render=performance.now()-phase;phase=performance.now();updateWorldAudio(t);drawPlacementOverlay();renderTouchPlacement();tutorialFrame(t);if(t-uiAt>(cameraMoving?1200:750)){uiAt=t;renderUI()}else if(uiDirty&&t-questRefreshAt>=250){questRefreshAt=t;renderGoals();if($('right').classList.contains('show'))renderSelection()}if(toastUntil&&t>toastUntil){toastUntil=0;$('toast').hidden=true;$('toast').textContent='';renderGolemArrivalNotice()}frameProfile.ui=performance.now()-phase;frameSamples.push({...frameProfile});if(frameSamples.length>60)frameSamples.shift();frameCount++;perfMS=performance.now()-frameStart;perfFrame(t);}catch(e){console.error('Frame failed',e);if(renderer?.name!=='Canvas 3D fallback'){recoverRenderer(e)}else{speed=0;showRenderNotice('World paused: '+e.message+' · save is unchanged');return}}requestAnimationFrame(frame)}
 let upgrading=false,noticeTimer,gpuErrors=[],gpuInfo=null;function recordGpuError(stage,e){let message=String(e?.message||e);debugLog('error',stage,{message});gpuErrors.push({stage,message});gpuErrors=gpuErrors.slice(-8);console.warn('Blockshire '+stage+':',message)}function captureGPU(gl){let ext=gl.getExtension('WEBGL_debug_renderer_info');gpuInfo={renderer:String(gl.getParameter(ext?ext.UNMASKED_RENDERER_WEBGL:gl.RENDERER)),vendor:String(gl.getParameter(ext?ext.UNMASKED_VENDOR_WEBGL:gl.VENDOR))};gpuInfo.software=/swiftshader|llvmpipe|software|lavapipe|basic render/i.test(gpuInfo.renderer);return gpuInfo}function showRenderNotice(msg){$('renderNotice').textContent=msg;$('renderNotice').classList.add('show');clearTimeout(noticeTimer);noticeTimer=setTimeout(()=>$('renderNotice').classList.remove('show'),6500)}
 function primeRenderer(next){next.update('terrain',terrainGeometry());next.update('water',waterGeometry());next.update('objects',worldObjects());syncBridgeGhost(next);updateScenery(next,true);next.update('dynamic',dynamicGeometry(performance.now()/1000));updatePlacementMesh(next);next.render(performance.now()/1000);if(next.contextLost?.())throw Error('Renderer lost its context before the first frame')}
 function switchRenderer(next){let old=renderer;renderer=next;terrainDirty=objectsDirty=true;lastDynamic=0;$('engine').textContent=next.name;if(old&&old!==next){old.dispose?.();old.surface?.remove()}if(next.surface)next.surface.style.visibility='visible';$('loading').classList.add('hidden')}
@@ -11560,32 +13054,71 @@ function hideWeatherOverlay(){
  // Free the pixel backing on inactive scenes instead of retaining a screen-size transparent surface.
  weatherCanvas.width=weatherCanvas.height=1;
 }
-// Clouds are keyed to world coordinates, never viewport percentages.
+// Project small, layered 3D voxel clouds at altitude into the existing atmosphere
+// canvas. They never add to terrain draw calls, lights, or shadow casters.
+const CLOUD_PUFFS=[
+ [0,0,0,1,.72,.49],[-.46,.05,.04,.42,.53,.40],[.46,.13,-.02,.43,.55,.44],
+ [-.17,.48,-.04,.53,.58,.49],[.20,.38,.09,.46,.49,.49],
+ [-.41,.28,.025,.35,.37,.38],[.59,.015,.025,.28,.25,.30],[.10,.70,-.10,.31,.36,.34]
+];
+const CLOUD_SIMPLE=[0,1,2,3,4],CLOUD_DETAIL=[0,1,2,3,4,5,6,7];
+const CLOUD_DAY_PALETTE=[[246,246,235],[217,230,238],[187,203,222],[163,184,207]];
+const CLOUD_NIGHT_PALETTE=[[156,173,201],[123,142,173],[101,122,154],[89,110,146]];
 function worldClouds(w,h,t,cap){
- const zoom=weatherEase(20,32,distance);
+ const zoom=weatherEase(20,30,distance);
  if(player||!zoom||!cap)return [];
- const project=projectionOverlay(w,h),step=32,wind=t*.28;
- const gx=Math.floor((target[0]-wind)/step),gz=Math.floor(target[2]/step),clouds=[];
+ const project=projectionOverlay(w,h),eye=eyePosition(),step=32,wind=t*.28;
+ const gx=Math.floor((target[0]-wind)/step),gz=Math.floor(target[2]/step),near=[];
  for(let i=gx-2;i<=gx+2;i++)for(let j=gz-2;j<=gz+2;j++){
-  if(hash(i,j,861)<.28)continue;
-  const x=i*step+hash(i,j,862)*step+wind,z=j*step+hash(i,j,863)*step;
-  const y=12+hash(i,j,864)*6,size=5+hash(i,j,865)*8;
-  const p=project([x,y,z]);
-  if(!p||p[2]<17||p[2]>115)continue;
-  const scale=h/(2*Math.tan(.73/2)*p[2]),r=size*scale;
-  if(p[0]+r<0||p[0]-r>w||p[1]+r*.28<0||p[1]-r*.28>h)continue;
-  const fade=zoom*weatherEase(17,32,p[2])*(1-weatherEase(92,115,p[2]));
-  clouds.push({i,j,x:p[0],y:p[1],r,fade,depth:p[2]});
+  if(hash(i,j,861)<.25)continue;
+  const x=i*step+hash(i,j,862)*step+wind,z=j*step+hash(i,j,863)*step,
+   y=13+hash(i,j,864)*8,size=6+hash(i,j,865)*8;
+  const p=project([x,y,z]);if(!p||p[2]<18||p[2]>116)continue;
+  const r=size*h/(2*Math.tan(.73/2)*p[2]);
+  if(p[0]+r<0||p[0]-r>w||p[1]+r*.46<0||p[1]-r*.37>h*.46)continue;
+  const above=1-weatherEase(h*.32,h*.47,p[1]+r*.24);
+  const fade=zoom*weatherEase(18,29,p[2])*(1-weatherEase(90,116,p[2]))*above;
+  if(fade>.018)near.push({i,j,x,y,z,size,fade,depth:p[2]});
  }
- return clouds.sort((a,b)=>a.depth-b.depth).slice(0,cap).reverse();
+ const indices=cap>2?CLOUD_DETAIL:CLOUD_SIMPLE;
+ return near.sort((a,b)=>a.depth-b.depth).slice(0,cap).reverse().map(q=>{
+  const yaw=(hash(q.i,q.j,873)-.50)*.58,cs=Math.cos(yaw),sn=Math.sin(yaw),
+   aspect=.92+hash(q.i,q.j,874)*.16,rise=.92+hash(q.i,q.j,875)*.27,
+   here=(a,b,c)=>[q.x+(a*cs+c*sn)*q.size,q.y+b*q.size*.39*rise,q.z+(c*cs-a*sn)*q.size*aspect];
+  const polygons=[];
+  for(const id of indices){
+   const [dx,dy,dz,sx,sy,sz]=CLOUD_PUFFS[id];
+   // Puffs share space, rather than stacking semi-transparent disconnected bars.
+   for(const [normal,verts] of faces){
+    const nx=normal[0]*cs+normal[2]*sn,ny=normal[1],nz=normal[2]*cs-normal[0]*sn;
+    const center=here(dx+normal[0]*sx/2,dy+normal[1]*sy/2,dz+normal[2]*sz/2);
+    if((eye[0]-center[0])*nx+(eye[1]-center[1])*ny+(eye[2]-center[2])*nz<=0)continue;
+    const points=verts.map(([a,b,c])=>project(here(dx+(a-.5)*sx,dy+(b-.5)*sy,dz+(c-.5)*sz)));
+    if(points.some(p=>!p))continue;
+    const tone=ny>0?0:ny<0?3:nx+nz*.65>.02?1:2;
+    polygons.push({points,tone,depth:points.reduce((n,p)=>n+p[2],0)*.25})
+   }
+  }
+  return {...q,polygons:polygons.sort((a,b)=>b.depth-a.depth)}
+ })
 }
-function paintWorldClouds(ctx,visibleClouds,cloud,daylight){
- for(const {x,y,r,fade} of visibleClouds){
-  ctx.fillStyle='rgba(219,230,238,'+cloud*(.065+daylight*.19)*fade+')';
-  ctx.beginPath();ctx.rect(x-r*.66,y+r*.07,r*1.30,r*.20);
-  ctx.rect(x-r*.39,y-r*.06,r*.78,r*.20);
-  ctx.rect(x-r*.15,y-r*.14,r*.43,r*.18);ctx.fill();
+function paintWorldClouds(ctx,visibleClouds,cloud,daylight,w,h){
+ if(!visibleClouds.length)return;
+ const gray=(cloud-.55)*36;
+ const palette=CLOUD_DAY_PALETTE.map((a,i)=>'rgb('+a.map((n,k)=>Math.round(CLOUD_NIGHT_PALETTE[i][k]+(n-CLOUD_NIGHT_PALETTE[i][k])*daylight-gray)).join(',')+')');
+ ctx.save();
+ // Fade into a high sky band, never over the settlement at screen centre.
+ ctx.beginPath();ctx.rect(0,0,w,h*.48);ctx.clip();
+ for(const {fade,polygons} of visibleClouds){
+  ctx.globalAlpha=(.70+.25*daylight)*fade;
+  for(const {points,tone} of polygons){
+   ctx.fillStyle=palette[tone];ctx.beginPath();
+   ctx.moveTo(points[0][0],points[0][1]);
+   for(let i=1;i<points.length;i++)ctx.lineTo(points[i][0],points[i][1]);
+   ctx.closePath();ctx.fill();
+  }
  }
+ ctx.restore();
 }
 function drawAtmosphere(t){
  if(R()!=='Overworld'){hideWeatherOverlay();return}
@@ -11619,7 +13152,7 @@ function drawAtmosphere(t){
  const ctx=weatherCtx;
  ctx.setTransform(cw/w,0,0,ch/h,0,0);ctx.clearRect(0,0,w,h);
  const daylight=worldLighting().day,drift=still?0:t/1000;
- paintWorldClouds(ctx,worldClouds(w,h,drift,cloudCount),a.cloud,daylight);
+ paintWorldClouds(ctx,worldClouds(w,h,drift,cloudCount),a.cloud,daylight,w,h);
  const mist=density*(.38+.62*daylight);
  if(mist>.003){
   const g=ctx.createRadialGradient(w*.5,h*.54,h*.17,w*.5,h*.54,Math.max(w,h)*.67);
@@ -11716,17 +13249,23 @@ function refinerBuilding(id){return S.buildings.find(b=>b.id===id&&b.realm===R()
 window.openRefinerLimits=id=>{
  const b=refinerBuilding(id);if(!b)return;
  refinerDialog={state:S,id};
- const recipes=refinerRecipes(b),inputs=[...new Set(recipes.flatMap(r=>Object.keys(r.input)))];
+ const recipes=refinerRecipes(b),inputs=[...new Set(recipes.flatMap(r=>Object.keys(r.input)))],defaults={...b,refining:null};
+ const field=(id,label,control,help='')=>'<div class="panel-field"><label for="'+id+'">'+label+'</label>'+control+(help?'<small class="muted" id="'+id+'-help">'+help+'</small>':'')+'</div>';
  modal('<div class="eyebrow">Production</div><h1>'+escapeText(specs[b.type].name)+' limits</h1>'+
- '<p>Stop automatic work at your stock target. Percentages use the material’s storage limit. Stock includes batches already made or being delivered.</p>'+
- recipes.map(r=>{const k=r.key,p=b.refining?.target?.[k],mode=['amount','percent'].includes(p?.mode)?p.mode:'default';
- return '<div class="upgrade-box"><b>'+escapeText(storageName(k))+'</b><p class="muted">Stock '+refinerStock(k)+' · target '+refinerTarget(b,k)+' · capacity '+storageMaterialCap(k)+'. '+escapeText(refinerDecision(b,r).reason||'Ready to produce')+'</p>'+
- '<label for="refiner-mode-'+k+'">Target type</label><select id="refiner-mode-'+k+'" onchange="changeRefinerMode(&quot;'+k+'&quot;)"><option value="default">Default</option><option value="amount" '+(mode==='amount'?'selected':'')+'>Amount</option><option value="percent" '+(mode==='percent'?'selected':'')+'>Percent of storage</option></select>'+
- '<label for="refiner-target-'+k+'">Target value</label><input id="refiner-target-'+k+'" type="number" min="0" max="'+(mode==='percent'?100:999999)+'" step="1" value="'+(refinerCount(p?.value)??refinerTarget(b,k))+'" '+(mode==='default'?'disabled':'')+'>'+
- '<label for="refiner-order-'+k+'">Extra batches queued (0–20)</label><input id="refiner-order-'+k+'" type="number" min="0" max="20" step="1" value="'+refinerOrders(b,k)+'"></div>'
+ '<div class="refiner-form"><p class="refiner-intro">Set a maximum for finished stock and a minimum raw reserve. Stock includes batches being delivered; percentages use the finished material’s storage capacity.</p>'+
+ recipes.map(r=>{const k=r.key,p=b.refining?.target?.[k],mode=['amount','percent'].includes(p?.mode)?p.mode:'default',fallback=refinerTarget(defaults,k);
+ const m='refiner-mode-'+k,t='refiner-target-'+k,o='refiner-order-'+k;
+ return '<section class="upgrade-box panel-card refiner-card"><b>'+escapeText(storageName(k))+'</b><p class="muted">Stock '+refinerStock(k)+' · maximum '+refinerTarget(b,k)+' · capacity '+storageMaterialCap(k)+'. '+escapeText(refinerDecision(b,r).reason||'Ready to produce')+'</p>'+
+ '<div class="panel-field-grid">'+field(m,'Target type','<select id="'+m+'" onchange="changeRefinerMode(&quot;'+k+'&quot;)"><option value="default">Default ('+fallback+')</option><option value="amount" '+(mode==='amount'?'selected':'')+'>Amount</option><option value="percent" '+(mode==='percent'?'selected':'')+'>Percent of storage</option></select>')+
+ field(t,'Target value','<input id="'+t+'" type="number" inputmode="numeric" min="0" max="'+(mode==='percent'?100:999999)+'" step="1" value="'+(refinerCount(p?.value)??fallback)+'" '+(mode==='default'?'disabled':'')+'>')+
+ field(o,'Extra batches (0–20)','<input id="'+o+'" type="number" inputmode="numeric" min="0" max="20" step="1" value="'+refinerOrders(b,k)+'">')+
+ '</div></section>'
  }).join('')+
- '<p>Extra batches ignore the automatic target and reserves. They still need inputs and storage space; set 0 to cancel.</p><h2>Raw stock to keep</h2>'+
- inputs.map(k=>'<p><label for="refiner-reserve-'+k+'">'+escapeText(storageName(k))+' reserve (blank for default '+refinerReserve({...b,refining:null},k)+')</label><input id="refiner-reserve-'+k+'" type="number" min="0" max="999999" step="1" value="'+(refinerCount(b.refining?.reserve?.[k])??'')+'"></p>').join('')+
+ '<p class="refiner-help muted">Extra batches bypass the automatic maximum and reserves, but still need inputs and storage space. Set 0 to cancel.</p>'+
+ '<section class="upgrade-box panel-card refiner-card"><h2>Raw stock to keep</h2><div class="panel-field-grid">'+inputs.map(k=>{
+  const f='refiner-reserve-'+k,n=refinerReserve(defaults,k);
+  return field(f,escapeText(storageName(k))+' reserve','<input id="'+f+'" type="number" inputmode="numeric" min="0" max="999999" step="1" value="'+(refinerCount(b.refining?.reserve?.[k])??'')+'" placeholder="'+n+'" aria-describedby="'+f+'-help">','Leave blank to keep the default of '+n+'.')
+ }).join('')+'</div></section></div>'+
  '<div class="window-actions"><button type="button" class="gold" onclick="saveRefinerLimits()">Save limits</button><button type="button" onclick="saveRefinerLimits(true)">Reset defaults</button><button type="button" onclick="closeModal()">Cancel</button></div>',{kind:'refiner-limits'})
 };
 window.changeRefinerMode=k=>{
@@ -11750,19 +13289,107 @@ window.saveRefinerLimits=(reset=false)=>{
  }
  refinerDialog=null;saveGame(true);closeModal();selectBuilding(b.id);toast(reset?'Default production limits restored.':'Production limits saved.')
 };
+// Worker positions remain on the navigable outside doorstep. This transient
+// occupancy is earned only after a successful approach and an active job tick.
+const indoorWork=new WeakMap();
+const INDOOR_WORK_BUILDINGS=new Set(['sawmill','windmill','bakery','smelter','weaver','tailor','library','clinic','school','forge','market']);
+// Local positions coordinated with the open-workshop models; simulation stays at the doorway.
+const OPEN_WORKSTATIONS={sawmill:{spread:.72,z:.39,facing:Math.PI},forge:{spread:.91,z:.48,facing:Math.PI},market:{spread:1.13,z:.12,facing:0}};
+function workerHiddenAtWork(w){const b=currentIndoorWork(w);return !!b&&!OPEN_WORKSTATIONS[b.type]}
+function openIndoorWorkPose(w){
+ const b=currentIndoorWork(w),layout=b&&OPEN_WORKSTATIONS[b.type];if(!layout)return null;
+ // Assign a stable lane using occupants’ workplace assignments, not arrival order.
+ let lane=0;for(const q of S.workers)if(q.id<w.id&&q.hp>0&&q.realm===b.realm&&q.workplaceId===b.id&&q.role===w.role)lane++;
+ const x=[0,-layout.spread,layout.spread][Math.min(lane,2)];
+ return {...fieldWorldPoint(b,x,layout.z),y:foundationHeight(b.x,b.z,structureSize(b))+.18,a:(b.rotation||0)*Math.PI/2+layout.facing,kind:b.type};
+}
+function indoorWorksiteAvailable(b){return !!b&&complete(b)&&!b.fire&&!b.relocating&&b.id!==moveId}
+function currentIndoorWork(w){
+ const at=indoorWork.get(w);
+ if(!at||at.world!==S||w.hp<=0||w.carry||w.phase==='return'||w.sleepState||w.clearOrder||w.manualOrder||
+    w.regionalDuty||w.boatTrip||w.ferryOrder||w.herd||w.huntOrder||w.role!==at.role)return null;
+ const b=at.building;
+ if(w.realm!==b.realm||w.workplaceId!==b.id||b.x!==at.x||b.z!==at.z||b.rotation!==at.rotation||
+    !indoorWorksiteAvailable(b)||!S.buildings.includes(b))return null;
+ return b
+}
+function workplaceDoorReached(w,p,dt){
+ // Finishing a distant job may invalidate the shared path cache. A worker
+ // already at this unchanged safe doorway should not flicker outdoors.
+ return dist2(w,p)<.18&&walkable(w.x,w.z)&&walkable(p.x,p.z)&&segmentClear(w.x,w.z,p.x,p.z)||walk(w,p,dt)
+}
+function markIndoorWork(w,b,p){
+ if(!INDOOR_WORK_BUILDINGS.has(b.type)||w.role==='Carrier'||!indoorWorksiteAvailable(b)||dist2(w,p)>.35||
+    !walkable(p.x,p.z)||!walkable(w.x,w.z))return;
+ let at=indoorWork.get(w);
+ if(at?.building!==b||!currentIndoorWork(w)){
+  at={world:S,building:b,x:b.x,z:b.z,rotation:b.rotation,role:w.role};indoorWork.set(w,at);
+  uiDirty=true;lastDynamic=0
+ }
+ at.active=true
+}
+function indoorWorkerList(b){
+ if(!indoorWorksiteAvailable(b)||!INDOOR_WORK_BUILDINGS.has(b.type)&&b.type!=='civic')return '';
+ const people=S.workers.filter(w=>w.realm===b.realm&&w.hp>0&&
+  (b.type==='civic'?w.insideMayorHall===b.id:currentIndoorWork(w)===b));
+ const open=!!OPEN_WORKSTATIONS[b.type];
+ return '<section class="upgrade-box indoor-worker-list" aria-label="'+(open?'Current workers':'Current indoor occupants')+'"><b>'+(open?'Working now':'Inside now')+' · '+people.length+'</b>'+
+  (people.length?people.map(w=>'<button type="button" class="mine-worker" data-indoor-occupant="'+w.id+'" onclick="inspectWorker('+w.id+')"><b>'+
+   escapeText(w.name)+'</b><small>'+escapeText(professionLabel(w.role))+' · Manage villager ›</small></button>').join(''):
+   '<p class="muted">'+(open?'No one is working here right now.':'No one is working inside right now.')+'</p>')+'</section>'
+}
 function smithRefinerTick(w,b,dt){
+ if(!indoorWorksiteAvailable(b)){w.waitReason='Blacksmith unavailable · workplace closed';return}
  const recipes=refinerRecipes(b).sort((a,c)=>Number(refinerOrders(b,c.key)>0)-Number(refinerOrders(b,a.key)>0));
  const current=recipes.find(r=>r.key===w.refiningRecipe),recipe=current&&!refinerDecision(b,current).reason?current:recipes.find(r=>!refinerDecision(b,r).reason);
  if(!recipe){w.waitReason=refinerDecision(b,recipes[0]).reason;return}
- if(!walk(w,buildingEntrance(b,.7),dt)){w.waitReason='Walking to Blacksmith';return}
+ const p=buildingEntrance(b,.7);if(!workplaceDoorReached(w,p,dt)){w.waitReason=w.route===null?'Blacksmith access blocked · clear the entrance':'Walking to Blacksmith';return}
  const decision=refinerDecision(b,recipe);
  if(decision.reason){w.waitReason=decision.reason;return}
  if(w.refiningRecipe!=null&&w.refiningRecipe!==recipe.key)w.timer=0;w.refiningRecipe=recipe.key;
- w.waitReason='Producing '+storageName(recipe.key);w.timer+=dt;
+ w.waitReason='Producing '+storageName(recipe.key);w.timer+=dt;markIndoorWork(w,b,p);
  if(w.timer>7){w.timer=0;delete w.refiningRecipe;refinerFinish(b,recipe,decision.manual);add(recipe.key,recipe.output[recipe.key]);log('Blacksmith crafted '+(recipe.key==='gear'?'armour':'arrows')+'.')}
 }
 
-function advancedWorker(w,dt){if(w.role==='Carrier'&&w.phase!=='return'&&carrierTick(w,dt))return true;let recipe=RECIPES[w.role],service=['Medic','Teacher','Carrier'].includes(w.role);if(!recipe&&!service||w.phase==='return')return false;let b=assignedWorkplace(w);if(!b){idleWander(w,dt,'Needs workplace');return true}let p=buildingEntrance(b,.7);if(!walk(w,p,dt)){w.waitReason='Walking to '+specs[b.type].name;return true}if(service){w.waitReason=w.role==='Medic'?'Treating villagers':w.role==='Teacher'?'Teaching children':'Managing warehouse';w.phase='work';return true}b.inventory??={};let n=needs(w),cap=12*levelOf(b),amount=Object.values(b.inventory).reduce((a,b)=>a+b,0);if(amount>=cap){const cargo=takeRoomyCargo(b.inventory);if(!Object.keys(cargo).length){w.waitReason='Workshop supplies waiting for storage space';return true}w.carry=cargo;w.phase='return';w.timer=0;clearWorkerRoute(w);return true}const refining=refinerRecipes(b)[0],decision=refining?refinerDecision(b,refining):{reason:can(recipe.input)?'':'Waiting for '+costText(recipe.input),manual:false};if(decision.reason){if(amount&&Object.keys(b.inventory).length){const cargo=takeRoomyCargo(b.inventory);if(Object.keys(cargo).length){w.carry=cargo;w.phase='return';w.timer=0;clearWorkerRoute(w);return true}}w.waitReason=decision.reason;w.phase='seek';return true}w.phase='work';w.waitReason='Producing '+Object.keys(recipe.output).join(', ');w.timer+=dt*(.65+.35*n.happiness/100)*(1+Math.min(.35,n.xp/1000));if(w.timer>=5/levelOf(b)){w.timer=0;if(refining)refinerFinish(b,refining,decision.manual);else pay(recipe.input);for(let [k,v] of Object.entries(recipe.output))b.inventory[k]=(b.inventory[k]||0)+v;let total=Object.values(b.inventory).reduce((a,b)=>a+b,0);if(total>=cap||w.role==='Scholar'||!can(recipe.input)){w.carry={...b.inventory};b.inventory={};w.phase='return';clearWorkerRoute(w)}}return true}
+function advancedWorker(w,dt){
+ if(w.role==='Carrier'&&w.phase!=='return'&&carrierTick(w,dt))return true;
+ const recipe=RECIPES[w.role],service=['Medic','Teacher','Carrier'].includes(w.role);
+ if(!recipe&&!service||w.phase==='return')return false;
+ const b=assignedWorkplace(w);
+ if(!b){idleWander(w,dt,'Needs workplace');return true}
+ if(!indoorWorksiteAvailable(b)){w.waitReason='Workplace closed · clear the building';return true}
+ const p=buildingEntrance(b,.7);
+ if(!workplaceDoorReached(w,p,dt)){w.waitReason=w.route===null?'Workplace access blocked · clear the entrance':'Walking to '+specs[b.type].name;return true}
+ if(service){
+  w.waitReason=w.role==='Medic'?'Treating villagers':w.role==='Teacher'?'Teaching children':'Managing warehouse';
+  w.phase='work';markIndoorWork(w,b,p);return true
+ }
+ b.inventory??={};
+ const n=needs(w),cap=12*levelOf(b),amount=Object.values(b.inventory).reduce((a,v)=>a+v,0);
+ if(amount>=cap){
+  const cargo=takeRoomyCargo(b.inventory);
+  if(!Object.keys(cargo).length){w.waitReason='Workshop supplies waiting for storage space';return true}
+  w.carry=cargo;w.phase='return';w.timer=0;clearWorkerRoute(w);return true
+ }
+ const refining=refinerRecipes(b)[0],decision=refining?refinerDecision(b,refining):{reason:can(recipe.input)?'':'Waiting for '+costText(recipe.input),manual:false};
+ if(decision.reason){
+  if(amount&&Object.keys(b.inventory).length){
+   const cargo=takeRoomyCargo(b.inventory);
+   if(Object.keys(cargo).length){w.carry=cargo;w.phase='return';w.timer=0;clearWorkerRoute(w);return true}
+  }
+  w.waitReason=decision.reason;w.phase='seek';return true
+ }
+ w.phase='work';w.waitReason='Producing '+Object.keys(recipe.output).join(', ');
+ w.timer+=dt*(.65+.35*n.happiness/100)*(1+Math.min(.35,n.xp/1000));
+ if(w.timer>=5/levelOf(b)){
+  w.timer=0;if(refining)refinerFinish(b,refining,decision.manual);else pay(recipe.input);
+  for(const [k,v] of Object.entries(recipe.output))b.inventory[k]=(b.inventory[k]||0)+v;
+  const total=Object.values(b.inventory).reduce((a,v)=>a+v,0);
+  if(total>=cap||w.role==='Scholar'||!can(recipe.input)){w.carry={...b.inventory};b.inventory={};w.phase='return';clearWorkerRoute(w)}
+ }
+ if(w.phase==='work')markIndoorWork(w,b,p);
+ return true
+}
 window.prioritizeBuild=id=>{let b=buildings().find(b=>b.id===id&&b.progress<1);if(b){b.priority=b.priority?0:1;renderUI();saveGame(true)}};window.cancelBuildOrder=id=>{let b=buildings().find(b=>b.id===id&&b.progress<1&&!b.relocating&&b.type!=='civic');if(!b)return toast('This construction cannot be cancelled here');if(storageBuildingCapacity(b)>0)return openStorageRemoval(b,true);if(!confirm('Cancel construction and recover unused materials?'))return;cancelConstructionImmediately(b,constructionRefund(b))};function extendedMayor(g,people,available){let idle=people.find(w=>w.role==='Idle'&&available(w)),reserve={wood:30,stone:20,food:people.length*6,gold:30};if(g.policies.housing&&mayorCanSpend(specs.house.cost)&&(!vacantHouses().length||people.some(w=>!houseFor(w))&&vacantHouses().length<people.filter(w=>!houseFor(w)).length)&&(S.workers.length<populationCap()||people.some(w=>!houseFor(w)))&&!buildings().some(b=>b.type==='house'&&b.progress<1)&&!buildLimit('house')&&!techLocked('house')&&S.r.wood>=20&&S.r.stone>=8&&mayorBuilder()){let p=mayorLayout('house');if(p&&mayorQueue('house',p,mayorBuilder(),null,'housing'))return true;g.layoutStatus='Housing needs a clear, well-spaced plot';}if(g.policies.upgrades&&S.r.food>=reserve.food){let b=buildings().find(b=>complete(b)&&specs[b.type].cat==='Production'&&upgradeInfo[b.type]&&!b.upgrade&&levelOf(b)<3&&b.hp>=70&&!b.fire&&upgradeRequirements(b).every(q=>q.ok)&&mayorCanSpend(upgradeCost(b))&&Object.entries(upgradeCost(b)).every(([k,v])=>(S.r[k]||0)>=v+(reserve[k]||0)));if(b){requestUpgrade(b.id);mayorLog('Queued upgrade for '+specs[b.type].name);return true}}return false}
 function advancedInspector(b){if(!ADV_BUILD[b.type])return refinerControls(b);if(b.type==='cartwright')return cartwrightInspector(b);return '<div class="upgrade-box"><b>Local inventory</b><p>'+ (Object.keys(b.inventory||{}).length?costText(b.inventory):'Empty')+'</p><p class="muted">Workers deliver finished goods in batches.</p></div>'+refinerControls(b)}
 window.openEconomy=()=>{let n=S.workers.map(needs),avg=k=>Math.round(n.reduce((a,b)=>a+b[k],0)/Math.max(1,n.length));modal('<div class="eyebrow">Kingdom</div><h1>Economy</h1><h3>Resident wellbeing</h3><div class="game-metrics">'+[['Happiness','happiness'],['Nutrition','nutrition'],['Energy','energy']].map(([label,k])=>'<div><small>'+label+'</small><b>'+avg(k)+'%</b><div class="meter"><i style="width:'+avg(k)+'%"></i></div></div>').join('')+'</div><div id="farmEconomyRates">'+farmSettlementRates()+'</div><h3>Production inventory</h3><div class="inventory-grid">'+Object.keys(ADV_RES).filter(k=>(S.r[k]||0)>0).map(k=>'<div><span>'+icons[k]+' '+k+'</span><b>'+Math.floor(S.r[k]||0)+'</b></div>').join('')+'</div>'+menuRow('▤','All resources','Inspect shared inventory','openResourceLedger()')+menuRow('✧','Research','Unlock new technology','openResearch()'))};
@@ -11804,17 +13431,67 @@ function drawRestoredWatchtower(d){
  const r=d.rotation||0,cos=Math.round(Math.cos(r*Math.PI/2)),sin=Math.round(Math.sin(r*Math.PI/2));
  yOffset=ground(d.x,d.z);
  const part=(x,z,width,height,depth,y,color)=>cube(d.x+x*cos+z*sin,y,d.z+z*cos-x*sin,r%2?depth:width,height,r%2?width:depth,color);
- part(0,0,1.58,.16,1.39,.01,'#7a847a');
- for(const a of [-1,1])for(const b of [-1,1]){part(a*.55,b*.49,.28,2.4,.28,.16,'#8e968c');part(a*.55,b*.49,.28,.47,.28,2.47,'#69513d')}
+ part(0,0,1.58,.16,1.39,.01,'#747b70');
+ for(const a of [-1,1])for(const b of [-1,1]){
+  for(let i=0;i<8;i++)part(a*.55,b*.49,.28,.296,.28,.16+.3*i,['#7f887d','#989b89','#8b8e82'][(i+2+(a===b?1:0))%3]);
+  part(a*.55,b*.49,.28,.47,.28,2.47,'#69513d')
+ }
+ // Uneven patches stay flush against the old stone, including in move previews.
+ for(const [x,z,w,h,dep,y,tone] of [
+  [-.60,.635,.16,.25,.018,.17,'#4f6248'],[-.49,.635,.11,.11,.02,.17,'#64714e'],
+  [-.62,.636,.10,.13,.02,.41,'#667954'],[.58,-.633,.15,.17,.02,.18,'#4c6147'],
+  [.696,.51,.02,.21,.14,.19,'#596e48'],[-.70,-.48,.018,.24,.15,.24,'#596a50']
+ ])part(x,z,w,h,dep,y,tone);
+ part(.62,.44,.25,.026,.29,.17,'#667653');part(-.56,-.32,.32,.022,.17,.17,'#536947');
  part(0,0,1.61,.17,1.46,2.38,'#8a6c4b');part(0,0,1.63,.18,1.39,2.92,'#5f6250');
  part(.52,.58,.23,.46,.033,2.65,'#8a4b41');
  yOffset=0;
 }
-function drawDiscoveries(){for(let d of discoveries())if(d.realm===R()&&d.landmark&&!d.restored&&!d.dismantled&&!blocked(d.x,d.z))drawRuinedLandmark(d);for(let d of discoveries().filter(d=>d.realm===R()&&d.restored&&!d.dismantled&&watchtowerMoveKey(d)!==moveId)){yOffset=ground(d.x,d.z);if(d.landmark===2){for(let a of [-1,1]){cube(d.x+a*.65,0,d.z,.28,.65,1.5,'#8a9387');cube(d.x,0,d.z+a*.65,1.5,.65,.28,'#8a9387')}cube(d.x,.1,d.z,.95,.15,.95,'#5c9ea8')}else if(d.landmark===3){drawRestoredWatchtower(d)}else{for(let a of [-1,1])cube(d.x+a*.6,0,d.z,.45,1.8,.6,'#92978c');cube(d.x,1.8,d.z,1.7,.4,.75,'#a5a79c')}yOffset=0}for(let d of discoveries().filter(d=>d.realm===R()&&!d.claimed&&!d.dismantled&&watchtowerMoveKey(d)!==moveId)){yOffset=ground(d.x,d.z);cube(d.x,0,d.z,.75,.48,.54,'#93673e');cube(d.x,.48,d.z,.80,.13,.58,'#b39159');for(let q of [-1,1])cube(d.x+q*.23,.15,d.z+.28,.07,.4,.035,'#777e79');cube(d.x,.35,d.z+.30,.12,.13,.045,'#f2ca65');yOffset=0}}
+function drawRestoredStoneLandmark(d){
+ const {x,z}=d;yOffset=ground(x,z);
+ if(d.landmark===2){
+  for(const a of [-1,1]){
+   cube(x+a*.65,0,z,.28,.52,1.5,a<0?'#7b8779':'#929888');
+   cube(x,0,z+a*.65,1.5,.52,.28,a<0?'#8d9282':'#798373');
+   cube(x+a*.64,.52,z-.25,.34,.10,.82,'#9d9f8e');
+  }
+  cube(x,.13,z,.95,.11,.95,'#5e9093');
+  cube(x-.62,.621,z-.51,.41,.024,.37,'#697a52');
+  cube(x+.34,.52,z+.62,.36,.024,.21,'#51694a');
+  cube(x-.797,.06,z+.43,.02,.26,.37,'#5e7052');
+  cube(x-.797,.05,z+.68,.02,.17,.17,'#536748');
+ }else{
+  for(const a of [-1,1])for(let i=0;i<6;i++){
+   cube(x+a*.6,i*.3,z,.45,.291,.60,['#828b7f','#9b9e8c','#8e9384'][(i+(a>0?1:0))%3])
+  }
+  cube(x,1.80,z,1.72,.26,.75,'#a0a28f');
+  cube(x-.31,2.06,z+.04,.53,.09,.67,'#8c947f');
+  cube(x-.61,.01,z+.309,.25,.41,.021,'#556b4d');
+  cube(x-.71,.29,z+.312,.17,.16,.026,'#6d7c57');
+  cube(x+.82,.04,z-.10,.025,.30,.28,'#53674a');
+  cube(x+.50,2.062,z-.19,.40,.025,.35,'#637650');
+ }
+ yOffset=0
+}
+function drawDiscoveries(){
+ for(const d of discoveries()){
+  if(d.realm!==R()||!d.landmark||d.dismantled||watchtowerMoveKey(d)===moveId)continue;
+  if(d.restored){if(d.landmark===3)drawRestoredWatchtower(d);else drawRestoredStoneLandmark(d)}
+  else if(!blocked(d.x,d.z))drawRuinedLandmark(d)
+ }
+ for(let d of discoveries().filter(d=>d.realm===R()&&!d.claimed&&!d.dismantled&&watchtowerMoveKey(d)!==moveId)){yOffset=ground(d.x,d.z);cube(d.x,0,d.z,.75,.48,.54,'#93673e');cube(d.x,.48,d.z,.80,.13,.58,'#b39159');for(let q of [-1,1])cube(d.x+q*.23,.15,d.z+.28,.07,.4,.035,'#777e79');cube(d.x,.35,d.z+.30,.12,.13,.045,'#f2ca65');yOffset=0}}
+
 window.claimDiscovery=id=>{let d=discoveries().find(q=>q.id===id&&!q.claimed&&q.realm===R());if(!d||!own(d.x,d.z))return;if(!storageFits(d.reward))return toast('Make room in storage before collecting this discovery.');d.claimed=true;for(let [k,v] of Object.entries(d.reward))add(k,v);let blueprint=lifeChest();if(blueprint)log('Blueprint recovered: '+blueprint);if(d.landmark)lifeLog(lifeLandmark(d)+' discovered.');objectsDirty=true;selected=null;log('Recovered '+d.name.toLowerCase()+'.');saveGame(true);renderUI();toast('Recovered '+costText(d.reward)+(blueprint?' · '+blueprint+' blueprint':''))};
 window.focusDiscovery=id=>{let d=discoveries().find(q=>q.id===id&&!q.dismantled&&(q.landmark||!q.claimed)&&q.realm===R());if(!d)return;closeModal();resetTools();stopFollowing();target=[d.x,ground(d.x,d.z),d.z];distance=14;selected={kind:'discovery',id};revealInspector();renderUI()};
-function villageAlerts(){let out=[],p=S.workers.length,local=workers();if(!activeHostiles()&&(scheduledRaidNotice()||townThreatType()))out.push(['Raid warning','Lookouts reported an approaching threat. Ready your defenders.','defence']);if(R()==='Nether'&&local.some(w=>w.carry)&&!buildings().some(b=>complete(b)&&['storage','warehouse','outpost'].includes(b.type)))out.push(['Nether deliveries need a depot','Build Storage or an outpost so villagers can unload supplies.','storage']);if(storagePressure()>=.9)out.push([storagePressure()>=1?'A material store is full':'A material store is nearly full','Check material limits, or build or upgrade storage.','storage']);if(S.r.food<p*4)out.push(['Food supplies low','Assign a Farmer, Fisher or Forager.','people']);if(local.some(w=>!isChild(w)&&!houseFor(w)))out.push(['Villagers need homes','Build cottages for homeless villagers.','house']);if(buildings().some(b=>b.fire>0&&b.hp>0))out.push(['Building fire','Build wells and assign firefighters.','well']);if(activeHostiles())out.push(['Hostiles nearby','Your defenders are responding.','defence']);if(buildings().some(buildJob)&&!local.some(w=>w.role==='Builder'&&!w.clearOrder))out.push(['Construction needs a builder','Assign a Builder to finish queued work.','people']);if(local.some(w=>w.route===null&&w.waitReason?.includes('blocked')))out.push(['Access blocked','Check paths and clear obstructions.','people']);return out}
-function updateVillageAlerts(){let el=$('villageAlerts');if(!el){el=document.createElement('div');el.id='villageAlerts';el.style.cssText='margin:6px 0;font-size:12px';$('goals').insertAdjacentElement('beforebegin',el)}let a=villageAlerts();let html=a.length?'<button class="tiny" onclick="openVillageOverview()" title="View village needs">'+a.length+' village '+(a.length===1?'alert':'alerts')+' · '+a[0][0]+'</button>':'<span class="muted">Village running smoothly</span>';let shortcut=$('managementAlert');if(shortcut){shortcut.textContent=a.length?String(a.length):'';shortcut.hidden=!a.length;shortcut.parentElement.title=a.length?a.map(q=>q[0]).join(' · '):'Village overview'}if(el.innerHTML!==html)el.innerHTML=html}
+function renderHostileArrival(){
+ const arrival=hostileArrival();let el=$('townHallAlarm');
+ if(!el&&!arrival)return;
+ if(!el){el=document.createElement('button');el.id='townHallAlarm';el.className='ui town-hall-alarm';el.type='button';el.onclick=()=>window.openMilitary();el.setAttribute('aria-live','assertive');document.body.append(el)}
+ el.hidden=!arrival;
+ if(arrival){const text='Town Hall bell · '+arrival.text;if(el.textContent!==text)el.textContent=text}
+}
+function villageAlerts(){let out=[],p=S.workers.length,local=workers();const arrival=hostileArrival();if(arrival)out.push(['Town Hall alarm',arrival.text+' · defenders are responding.','defence']);if(!activeHostiles()&&(scheduledRaidNotice()||townThreatType()))out.push(['Raid warning','Lookouts reported an approaching threat. Ready your defenders.','defence']);if(R()==='Nether'&&local.some(w=>w.carry)&&!buildings().some(b=>complete(b)&&['storage','warehouse','outpost'].includes(b.type)))out.push(['Nether deliveries need a depot','Build Storage or an outpost so villagers can unload supplies.','storage']);if(storagePressure()>=.9)out.push([storagePressure()>=1?'A material store is full':'A material store is nearly full','Check material limits, or build or upgrade storage.','storage']);if(S.r.food<p*4)out.push(['Food supplies low','Assign a Farmer, Fisher or Forager.','people']);if(local.some(w=>!isChild(w)&&!houseFor(w)))out.push(['Villagers need homes','Build cottages for homeless villagers.','house']);if(buildings().some(b=>b.fire>0&&b.hp>0))out.push(['Building fire','Build wells and assign firefighters.','well']);if(activeHostiles())out.push(['Hostiles nearby','Your defenders are responding.','defence']);if(buildings().some(buildJob)&&!local.some(w=>w.role==='Builder'&&!w.clearOrder))out.push(['Construction needs a builder','Assign a Builder to finish queued work.','people']);if(local.some(w=>w.route===null&&w.waitReason?.includes('blocked')))out.push(['Access blocked','Check paths and clear obstructions.','people']);return out}
+function updateVillageAlerts(){renderHostileArrival();let el=$('villageAlerts');if(!el){el=document.createElement('div');el.id='villageAlerts';el.style.cssText='margin:6px 0;font-size:12px';$('goals').insertAdjacentElement('beforebegin',el)}let a=villageAlerts();let html=a.length?'<button class="tiny" onclick="openVillageOverview()" title="View village needs">'+a.length+' village '+(a.length===1?'alert':'alerts')+' · '+a[0][0]+'</button>':'<span class="muted">Village running smoothly</span>';let shortcut=$('managementAlert');if(shortcut){shortcut.textContent=a.length?String(a.length):'';shortcut.hidden=!a.length;shortcut.parentElement.title=a.length?a.map(q=>q[0]).join(' · '):'Village overview'}if(el.innerHTML!==html)el.innerHTML=html}
 let villageOverviewTab='summary';
 window.setOverviewTab=t=>{if(['summary','construction','discoveries'].includes(t)){villageOverviewTab=t;window.openVillageOverview()}};
 window.openVillageOverview=()=>{let alerts=villageAlerts(),jobs=buildings().filter(buildJob),found=discoveries().filter(d=>d.realm===R()&&!d.claimed),content='';
@@ -11926,6 +13603,10 @@ function mayorRoadTick(g,targets,builder){
   // shorter batch drops only optional shoulder tiles along the land path.
   const batch=preferred||(minimum.length<plan.length?adviserRoadGrade(minimum,g):null);
   if(batch&&mayorQueueRoadBatch(batch,builder,b.id)){
+   if(!preferred&&minimum.length<plan.length){
+    const spine=new Set(minimum.map(adviserRoadKey));
+    b.adviserRoadShoulder=plan.filter(q=>!spine.has(adviserRoadKey(q))).map(({x,z})=>({x,z}));
+   }else delete b.adviserRoadShoulder;
    const width=preferred&&minimum.length<plan.length?'two-wide where clear':preferred?'using the clear approach':'one-wide to keep the village reserve';
    g.roadStatus='Connecting '+specs[b.type].name+' with '+specs[batch[0].type].name+' · '+width+(landing?', keeping the aligned bridge landing':'');return true
   }
@@ -11934,8 +13615,26 @@ function mayorRoadTick(g,targets,builder){
  if(bridgeSavings){g.roadStatus='Saving surplus materials for the aligned bridge landing and path';return false}
  if(adviserCompleteBridgeLanding(roads,connected,builder,g))return true;
  if(mayorRepairRoadGap(roads,builder)){g.roadStatus='Repairing a missing tile in the aligned path';return true}
+ if(adviserResumeRoadShoulder(roads,builder,g)){g.roadStatus='Widening an adviser path to two tiles where clear';return true}
  if(candidates.length&&candidates.every(b=>b.roadPlanRetry>S.elapsed)&&!geometry&&g.roadStatus?.startsWith('Saving'))return false;
  g.roadStatus=candidates.length?(geometry?'Saving surplus materials for the approved path':(report.bridgeBlocked?'Bridge landing blocked · clear or level the aligned approach':'No clear owned route to the entrance · clear a path or add a crossing')):'Existing buildings connected';return false
+}
+// A temporary budget fallback needn't permanently leave an adviser route
+// narrow. Only revisit the exact shoulders the original plan validated;
+// never widen arbitrary player-painted roads or the bridge envelope.
+function adviserResumeRoadShoulder(roads,builder,g){
+ const paved=new Set(roads.map(adviserRoadKey)),grades=adviserPathGrades(g);
+ if(!grades.length)return false;
+ for(const b of buildings().filter(b=>complete(b)&&Array.isArray(b.adviserRoadShoulder)&&b.adviserRoadShoulder.length)){
+  const missing=b.adviserRoadShoulder.filter(q=>Number.isInteger(q?.x)&&Number.isInteger(q?.z)&&!paved.has(adviserRoadKey(q)));
+  if(!missing.length){delete b.adviserRoadShoulder;continue}
+  b.adviserRoadShoulder=missing;
+  const fill=missing.filter(q=>!wet(q.x,q.z)&&grades.some(t=>adviserPathGeometry(t,q,true))).map(q=>({...q,type:'road'}));
+  if(!fill.length)continue;
+  const batch=adviserRoadGrade(fill,g);
+  if(batch&&mayorQueueRoadBatch(batch,builder,'road-shoulder'))return true
+ }
+ return false
 }
 function mayorStatus(g,builder){if(g.policies.missions&&g.missionPlan?.status)return g.missionPlan.title+' · '+g.missionPlan.status;let pending=buildings().filter(b=>b.hp>0&&(b.progress<1||b.upgrade));if(!Object.values(g.policies).some(Boolean))return 'No delegated policies enabled';if(pending.length)return 'Waiting for '+pending.length+' construction or upgrade order(s)';if(g.policies.housing&&!vacantHouses().length){if(S.workers.length>=populationCap()&&!localAdults().some(w=>!houseFor(w)))return 'Housing paused: population limit reached';if(buildLimit('house'))return 'Housing paused: chapter cottage limit';if(S.r.wood<20||S.r.stone<8)return 'Housing paused: needs 20 wood and 8 stone';if(!builder)return 'Housing paused: no spare builder';return 'Housing: looking for clear owned land'}if(g.policies.paths||g.policies.signs||g.policies.lighting){if(!builder)return 'Roads and signs paused: no spare builder';if(g.policies.paths&&g.roadStatus)return g.roadStatus;if(S.r.wood<12)return 'Roads and signs paused: timber reserve below 12';if(g.policies.lighting&&g.lampStatus&&!g.policies.paths)return g.lampStatus;if(g.policies.paths&&g.roadStatus)return g.roadStatus}return 'Monitoring village · no action needed'}
 
@@ -12037,6 +13736,94 @@ function mayorMasterPlan(g=governance()){let center=townPosition(),bs=buildings(
 function mayorZonePenalty(type,p,bs,plan){let d=mayorDistrict(type),zone=plan.zones[d];if(!zone)return 0;let outer=['farming','industrial'].includes(d)&&!['fishdock','mine','lumber'].includes(type),n=Math.max(0,dist2(p,zone)-zone.radius)*1.5;for(let q of bs){let other=mayorDistrict(q.type);if(!other||other===d)continue;let gap=dist2(p,q)-(specs[type].size+structureSize(q))/2;if(gap<5&&((outer&&['residential','market','civic'].includes(other))||(d==='residential'&&['industrial','farming'].includes(other))))n+=Math.max(0,5-gap)*2}if(outer&&dist2(p,townPosition())<plan.urban)n+=20;return n}
 function mayorZoneConflict(b,sites,plan){if(!mayorDistrict(b.type)||['fishdock','mine','lumber','tower','ballista','barracks'].includes(b.type))return false;return mayorFarmConflict(b,sites)||mayorZonePenalty(b.type,b,sites.filter(q=>q!==b),plan)>=22}
 function mayorDistrictAnchor(k,center=townPosition(),ignore=null){if(governance().policies.zoning&&R()==='Overworld'&&dist2(center,townPosition())<2){let z=mayorMasterPlan().zones[k];if(z)return z}let peers=buildings().filter(b=>b!==ignore&&b.hp>0&&mayorDistrict(b.type)===k&&dist2(b,center)<45&&(k!=='farming'||mayorFarmSite(b)));if(peers.length)return {x:peers.reduce((n,b)=>n+b.x,0)/peers.length,z:peers.reduce((n,b)=>n+b.z,0)/peers.length};let offsets={residential:[-10,0],farming:[-25,22],market:[0,7],industrial:[16,-10],civic:[0,-8],military:[13,12]},p=offsets[k]||[0,0];return {x:center.x+p[0],z:center.z+p[1]}}
+
+const STREET_DIRECTIONS=[[0,1],[1,0],[0,-1],[-1,0]];
+const STREET_COOLDOWN=240;
+function streetNeed(){
+ const bs=buildings().filter(b=>b.hp>0);
+ if(!vacantHouses().length&&!bs.some(b=>b.type==='house'&&!complete(b)))return {type:'house',zone:'Residential',reason:'There are no vacant homes.'};
+ if(storagePressure()>=.85&&!bs.some(b=>b.type==='storage'&&!complete(b)))return {type:'storage',zone:'Services',reason:'The village is running out of storage space.'};
+ return null;
+}
+function streetKey(p){return p.x+','+p.z}
+function streetSitesMix(plan,occupied){
+ const d=mayorDistrict(plan.site.type),near=occupied.filter(complete);
+ return d==='residential'&&near.some(b=>mayorDistrict(b.type)==='industrial'&&dist2(b,plan.site)<8);
+}
+function streetProposalQuote(plan,g,net){
+ if(!mayorRunsTownReview()||!g.policies.streetProposals||activeHostiles()||!mayorBuilder())return null;
+ if(streetNeed()?.type!==plan.site.type||techLocked(plan.site.type)||buildLimit(plan.site.type)||techLocked(plan.grade)||!adviserPathGrades(g).includes(plan.grade))return null;
+ const bs=buildings().filter(b=>b.hp>0),tiles=new Set(plan.roads.map(streetKey));
+ if(streetSitesMix(plan,bs)||canBuild(plan.site.type,plan.site.x,plan.site.z,null,null,plan.site.rotation))return null;
+ const occupied=new Set(footprintCells(plan.site.x,plan.site.z,structureSize(plan.site)).map(streetKey));
+ if(!entranceRoadTiles(plan.site).some(p=>tiles.has(streetKey(p))))return null;
+ const height=ground(plan.a.x,plan.a.z);
+ for(const a of [plan.a,plan.b])if(!net.has(streetKey(a))||!own(a.x,a.z)||wet(a.x,a.z)||ground(a.x,a.z)!==height)return null;
+ for(const r of plan.roads)if(tiles.size!==plan.roads.length||!own(r.x,r.z)||wet(r.x,r.z)||ground(r.x,r.z)!==height||net.has(streetKey(r))||canBuild(plan.grade,r.x,r.z)||occupied.has(streetKey(r)))return null;
+ if(ground(plan.site.x,plan.site.z)!==height)return null;
+ if(plan.sign&&(techLocked('sign')||canBuild('sign',plan.sign.x,plan.sign.z,null,null,plan.sign.rotation)||tiles.has(streetKey(plan.sign))||occupied.has(streetKey(plan.sign))||!own(plan.sign.x,plan.sign.z)||ground(plan.sign.x,plan.sign.z)!==height))return null;
+ const cost={...localConstructionQuote(plan.site.type,plan.site)},add=c=>Object.entries(c).forEach(([k,v])=>cost[k]=(cost[k]||0)+v);
+ for(const r of plan.roads)add(specs[plan.grade].cost);
+ if(plan.sign)add(localConstructionQuote('sign',plan.sign));
+ return adviserCanSpend(cost)?cost:null;
+}
+function findStreetProposal(g){
+ const need=streetNeed(),grades=adviserPathGrades(g);if(!need||!grades.length||!mayorBuilder()||techLocked(need.type)||buildLimit(need.type))return null;
+ const roads=mayorRoads().filter(p=>ROAD_TYPES.has(p.type)),net=mayorConnectedRoads(roads),core=townPosition(),near=roads.filter(a=>net.has(streetKey(a))&&dist2(a,core)<=26).sort((a,b)=>dist2(a,core)-dist2(b,core)).slice(0,32);
+ for(const a of near)for(const [dx,dz] of STREET_DIRECTIONS)for(const side of [-1,1]){
+  const lx=-dz*side,lz=dx*side,at=(step,lane)=>({x:a.x+dx*step+lx*lane,z:a.z+dz*step+lz*lane}),b=at(0,1);
+  if(!net.has(streetKey(b)))continue;
+  const tiles=[];for(let step=1;step<=4;step++)tiles.push(at(step,0),at(step,1));
+  const rotation=STREET_DIRECTIONS.findIndex(([x,z])=>x===lx&&z===lz),extra=Math.floor(specs[need.type].size/2)+1;
+  const site={...at(3,-extra),type:need.type,rotation};
+  const name=(need.type==='house'?'Hearth':'Storehouse')+' Lane '+(g.streetProposalCount||1);
+  for(const grade of grades){
+   const basic={a:{x:a.x,z:a.z},b,roads:tiles,grade,site,name,zone:need.zone,reason:need.reason};
+   for(const sign of [{...at(1,2),rotation:(rotation+2)%4},null]){
+    const plan={...basic,sign},cost=streetProposalQuote(plan,g,net);
+    if(cost)return {...plan,cost,adviserId:g.mayorId};
+   }
+  }
+ }
+ return null;
+}
+function reviewStreetProposal(g){
+ if(g.streetProposal||S.elapsed<(g.nextStreetProposal||0))return;
+ g.nextStreetProposal=S.elapsed+STREET_COOLDOWN;
+ const plan=findStreetProposal(g);if(!plan)return;
+ g.streetProposal=plan;g.streetProposalCount=(g.streetProposalCount||1)+1;
+ mayorLog('Proposed '+plan.name+' for your approval.');
+ saveGame(true);toast('Your adviser proposed '+plan.name+'. Review it under Adviser → Planning.');
+}
+function streetProposalDiagram(p){
+ const site=footprintCells(p.site.x,p.site.z,structureSize(p.site)),roads=p.roads,anchors=[p.a,p.b],sign=p.sign?[p.sign]:[];
+ const parts=[...site,...roads,...anchors,...sign],minX=Math.min(...parts.map(q=>q.x)),minZ=Math.min(...parts.map(q=>q.z)),w=Math.max(...parts.map(q=>q.x))-minX+1,h=Math.max(...parts.map(q=>q.z))-minZ+1;
+ const cells=(ps,color)=>ps.map(q=>'<rect x="'+(q.x-minX)*12+'" y="'+(q.z-minZ)*12+'" width="11" height="11" rx="1" fill="'+color+'"/>').join('');
+ return '<svg role="img" aria-label="Layout: grey existing road, tan new road, green new building, yellow entrance sign when available" viewBox="0 0 '+w*12+' '+h*12+'" width="150" height="110">'+cells(anchors,'#89938e')+cells(roads,'#c3a978')+cells(site,'#8ca763')+cells(sign,'#f2d56f')+'</svg>';
+}
+function streetProposalPanel(g){
+ if(!g.policies.streetProposals)return '';
+ const p=g.streetProposal;if(!p)return '<div class="upgrade-box"><b>Street proposals</b><p class="muted">No proposal is waiting. New streets always need your approval.</p></div>';
+ return '<div class="upgrade-box"><b>'+escapeText(p.name)+'</b><div>'+streetProposalDiagram(p)+'</div><p>'+escapeText(p.zone+' · '+p.reason)+'</p><p class="muted">Connects to the road at '+p.a.x+', '+p.a.z+'; runs four blocks, two tiles wide using '+escapeText(specs[p.grade].name)+'. '+escapeText(specs[p.site.type].name)+' at '+p.site.x+', '+p.site.z+' faces the new road.'+(p.sign?' A sign marks the entrance.':'')+'</p><p><b>Estimated cost:</b> '+costText(p.cost)+'</p><p class="muted">Nothing has been spent or queued.</p><button class="gold" onclick="decideStreetProposal(true)">Approve construction</button> <button onclick="decideStreetProposal(false)">Decline</button></div>'
+}
+window.decideStreetProposal=approve=>{
+ const g=governance(),p=g.streetProposal;if(!p||!g.policies.streetProposals||!mayorRunsTownReview())return;
+ const cost=approve===true&&p.adviserId===g.mayorId?streetProposalQuote(p,g,mayorConnectedRoads(mayorRoads().filter(q=>ROAD_TYPES.has(q.type)))):null;
+ delete g.streetProposal;g.nextStreetProposal=S.elapsed+STREET_COOLDOWN;
+ if(approve===true&&cost&&Object.keys(cost).length===Object.keys(p.cost).length&&Object.entries(cost).every(([k,v])=>p.cost[k]===v)){
+  const order=(q,type,paidCost,props={})=>({id:S.seq++,type,x:q.x,z:q.z,realm:R(),progress:0,hp:100,fire:0,level:1,rotation:q.rotation||0,paidCost,...props});
+  const b=order(p.site,p.site.type,localConstructionQuote(p.site.type,p.site),{priority:2});
+  if(b.type==='house')b.style=delegatedCottageStyle(b.realm);
+  b.accessRoad=p.roads.map(q=>({...q,type:p.grade}));
+  const batch=p.roads.map(q=>order(q,p.grade,{...specs[p.grade].cost},{priority:3,mayorTag:b.id}));
+  if(p.sign)batch.push(order(p.sign,'sign',localConstructionQuote('sign',p.sign),{label:p.name,priority:1}));
+  pay(cost);S.buildings.push(...batch,b);navRevision++;markDevelopment();objectsDirty=terrainDirty=uiDirty=true;
+  mayorLog('Approved '+p.name+'; queued its road and new buildings.');
+  toast(p.name+' queued.');
+ }else if(approve===true)toast('Proposal expired: resources, permissions or the site changed. Nothing was spent.');
+ else mayorLog('Declined '+p.name+'. Nothing was spent.');
+ saveGame(true);renderUI();window.openGovernance();
+};
 function mayorPlanningPanel(g){let report=g.planningReport||{},master=g.policies.zoning?mayorMasterPlan(g):null,rows=Object.keys(MAYOR_DISTRICTS).map(k=>'<p><b>'+k[0].toUpperCase()+k.slice(1)+'</b> · '+buildings().filter(b=>b.hp>0&&mayorDistrict(b.type)===k).length+' buildings'+(master?.zones[k]?' · planned centre '+master.zones[k].x+', '+master.zones[k].z+' · radius '+master.zones[k].radius:'')+'</p>').join('');return '<div class="upgrade-box"><b>Town master plan</b><p class="muted">'+(master?'Growth stage '+(master.stage+1)+' · district reserves adapt as population grows':'Zoning disabled')+'</p>'+rows+'<p class="muted">'+escapeText(report.summary||'Town review pending')+'</p><p class="muted">'+escapeText(report.action||'No relocation queued')+'</p></div>'}
 function mayorPlanningReview(g){if(S.elapsed<(g.nextPlanningReview||0))return false;g.nextPlanningReview=S.elapsed+45;let bs=buildings().filter(complete),roads=mayorRoads(),connected=mayorConnectedRoads(roads),sites=bs.filter(b=>mayorDistrict(b.type)),master=g.policies.zoning?mayorMasterPlan(g):null,zoneConflicts=master?sites.filter(b=>mayorZoneConflict(b,sites,master)):[],farmConflicts=g.policies.zoning?sites.filter(b=>mayorFarmConflict(b,sites)):[],bridge=sites.filter(b=>!mayorBridgeClear(b.type,b)),disconnected=sites.filter(b=>structureSize(b)>=3&&!entranceRoadTiles(b).some(p=>connected.has(p.x+','+p.z))),crowded=sites.filter(b=>sites.some(q=>q!==b&&Math.abs(q.x-b.x)<(structureSize(q)+structureSize(b))/2+.6&&Math.abs(q.z-b.z)<(structureSize(q)+structureSize(b))/2+.6)),walls=bs.filter(b=>b.type==='wall'&&b.mayorTag&&sites.some(q=>dist2(q,b)<structureSize(q)/2+2)),mixed=sites.filter(b=>{let d=mayorDistrict(b.type);return ['residential','industrial'].includes(d)&&sites.some(q=>mayorDistrict(q.type)===(d==='residential'?'industrial':'residential')&&dist2(q,b)<(structureSize(q)+structureSize(b))/2+2)});g.planningReport={day:S.day,summary:bridge.length+' blocked bridge approaches · '+disconnected.length+' disconnected buildings · '+crowded.length+' crowded buildings · '+walls.length+' interior mayor walls · '+mixed.length+' mixed-use conflicts · '+farmConflicts.length+' farms occupying urban land · '+zoneConflicts.length+' district conflicts',action:'Monitoring layout'};if(!g.policies.relocation){g.planningReport.action='Enable relocation (Take Charge or Custom) to reorganise existing buildings';return false}if(bs.some(b=>b.upgrade)||buildings().some(b=>b.hp>0&&b.progress<1)){g.planningReport.action='Completing current construction before redevelopment';return false}if(!mayorBuilder()){g.planningReport.action='Redevelopment needs an available builder';return false}let w=mayorBuilder();let checkedLayouts=0;for(let b of [...new Set([...bridge,...farmConflicts,...zoneConflicts,...mixed.filter(b=>mayorDistrict(b.type)==='industrial'),...crowded])]){if(!['house','farm','melon','pen','treefarm','market','forge','sawmill','storage','warehouse','weaver','tailor','bakery','windmill'].includes(b.type)||(S.elapsed<(b.mayorMovedAt||-1000)+180||S.elapsed<(b.mayorPlanRetry||0))||b.fire||b.hp<90||(b.type==='house'&&residents(b).some(q=>q.sleepState||q.boatTrip)||b.type==='house'&&residents(b).length&&vacantHouses().length===0||workers().some(q=>q.workplaceId===b.id&&(q.carry||q.herd||q.insideMineId||q.boatTrip))))continue;let cost={wood:Math.ceil((specs[b.type].cost.wood||0)*.2)+2,stone:Math.ceil((specs[b.type].cost.stone||0)*.2)};if(!mayorCanSpend(cost)||S.r.wood<cost.wood+30||S.r.stone<cost.stone+20){g.planningReport.action='Relocation of '+specs[b.type].name+' awaiting timber and stone';continue}if(checkedLayouts++>=1)break;b.mayorPlanRetry=S.elapsed+120;let p=mayorLayout(b.type,townPosition(),b);if(!p||canBuild(b.type,p.x,p.z,b)){g.planningReport.action='District needs clear accessible land for '+specs[b.type].name;g.districtLandNeed={type:b.type,id:b.id,at:S.elapsed};continue}let plan=mayorAccessPlan(b.type,p);if(plan===null)continue;let total={...cost};for(let q of plan)for(let [k,v] of Object.entries(specs[q.type].cost))total[k]=(total[k]||0)+v;if(!mayorCanSpend(total)||S.r.wood<(total.wood||0)+30||S.r.stone<(total.stone||0)+20)continue;delete g.districtLandNeed;pay(total);for(let q of plan)S.buildings.push({id:S.seq++,type:q.type,x:q.x,z:q.z,realm:R(),progress:0,hp:100,fire:0,level:1,priority:3,mayorTag:b.id});if(plan.length)b.accessRoad=plan.map(q=>({...q}));for(let q of workers()){if(q.herd?.pen===b.id)cancelHerd(q);if(q.workplaceId===b.id){clearWorkerRoute(q);q.target=null;q.phase='seek';q.timer=0}if(q.homeId===b.id){clearWorkerRoute(q);delete q.sleepFallback}if(q.homeId===b.id&&q.sleepState){delete q.sleepState;delete q.sleepHome;clearWorkerRoute(q)}}for(let k of animalStates.keys())if(k.startsWith('pen:'+b.id+':'))animalStates.delete(k);Object.assign(b,{x:p.x,z:p.z,rotation:p.rotation,progress:0,relocating:true,mayorMovedAt:S.elapsed});navRevision++;markDevelopment();terrainDirty=objectsDirty=uiDirty=true;if(w)g.planningReport.action='Relocating '+specs[b.type].name+(farmConflicts.includes(b)?' to agricultural outskirts':'');mayorLog(g.planningReport.action+' to improve town layout');saveGame(true);return true}if(walls.length){let b=walls.find(b=>!mayorBridgeClear('wall',b)||sites.some(q=>entranceRoadTiles(q).some(p=>dist2(p,b)<1.2)));if(b&&bs.filter(q=>['wall','gate'].includes(q.type)&&q!==b).length>=8){S.buildings=S.buildings.filter(q=>q!==b);navRevision++;terrainDirty=objectsDirty=uiDirty=true;g.planningReport.action='Removed obstructive interior wall';mayorLog(g.planningReport.action);saveGame(true);return true}}return false}
 
@@ -12082,8 +13869,18 @@ function mayorLayoutControls(g){let style=g.layoutStyle||'spacious';return '<div
 window.setMayorLayout=k=>{if(!['compact','balanced','spacious'].includes(k)||!electedMayor())return;governance().layoutStyle=k;mayorLayoutCache=null;saveGame(true);window.openGovernance()};
 
 
-function rebuildCost(b){return Object.fromEntries(Object.entries(baseConstructionCost(b.type)).map(([k,v])=>[k,Math.ceil(v*(1+.5*(levelOf(b)-1)))]))}
-function startRuinRebuild(b,paidCost){
+function rebuildCost(b){
+ const expected=Object.fromEntries(Object.entries(baseConstructionCost(b.type)).map(([k,v])=>[k,Math.ceil(v*(1+.5*(levelOf(b)-1)))]));
+ const quoted=b.rebuildRequest?.cost;
+ return quoted&&Object.keys(quoted).length===Object.keys(expected).length&&Object.keys(expected).every(k=>quoted[k]===expected[k])?quoted:expected
+}
+function rebuildSafetyHold(b){
+ if(activeHostiles(b.realm))return 'Rebuilding waits until the attack ends.';
+ if(b.realm==='Overworld'&&(S.time<SUNRISE||S.time>=SUNSET))return 'Rebuilding resumes in daylight.';
+ return ''
+}
+function startRuinRebuild(b,paidCost,playerOrdered=false){
+ if(playerOrdered)b.playerRebuildOrder=true;else delete b.playerRebuildOrder;
  pay(paidCost);b.paidCost=paidCost;delete b.completedUpgradeCost;b.previousIncident=b.destroyedBy||b.lastIncident;
  b.hp=100;b.progress=0;b.fire=0;b.priority=2;
  if(b.type==='house')b.homeRebuildOrder=true;
@@ -12121,17 +13918,35 @@ function ruinRebuildError(b,cost=rebuildCost(b)){
  return rebuildShortage(cost)
 }
 const playerRebuildWalks=new WeakMap(),playerRebuildChecks=new WeakMap(),playerRebuildScan=new WeakMap(),playerRebuildFailures=new WeakMap();
+function rebuildBuilderQualified(w){
+ return trainedBuilder(w)&&w.hp>0&&!primaryGuard(w)&&w.role!=='Mayor'
+}
 function rebuildBuilderFree(w){
- return (mayBuildForMayor(w)||builderFree(w)&&primaryBuilder(w)&&w.backupActive)&&!w.fishCargo&&!w.foodRelief&&!w.insideMayorHall&&!w.station&&!w.resting&&w.defenceTarget==null&&!assignedRuin(w)&&
-  !(w.phase==='work'&&w.target)&&!(w.buildSite!=null&&buildings().some(b=>b.id===w.buildSite&&buildJob(b)))
+ // A player order is already authorised. Do not reuse the Adviser's
+ // discretionary-role limits or let an unverified wild-resource probe veto it.
+ return rebuildBuilderQualified(w)&&builderFree(w)&&(workingBuilder(w)||primaryBuilder(w)&&w.backupActive||w.backupRole==='Builder'&&!w.backupActive)&&
+  !w.fishCargo&&!w.foodRelief&&!w.insideMayorHall&&!w.station&&!w.resting&&w.defenceTarget==null&&!assignedRuin(w)&&
+  !w.target&&!(w.buildSite!=null&&buildings().some(b=>b.id===w.buildSite&&buildJob(b)))
 }
 function pendingRebuildStatus(b){
- const w=workers().find(w=>playerRebuildWalks.get(w)?.site===b&&rebuildBuilderFree(w));
- if(w)return w.name+' is heading to the work site.';
+ const hold=rebuildSafetyHold(b);if(hold)return hold;
+ const people=workers(),w=people.find(w=>playerRebuildWalks.get(w)?.site===b&&rebuildBuilderFree(w)),job=w&&playerRebuildWalks.get(w);
+ if(w)return w.name+(job.point?' is heading to the work site.':' is checking the route to the work site.');
  const blocked=playerRebuildChecks.get(b);
+ if(!people.some(rebuildBuilderQualified))return 'Waiting for an available Builder. Assign Builder as a main or backup role.';
+ if(!people.some(rebuildBuilderFree))return 'Waiting for an available Builder. The qualified villagers are busy or resting.';
  if(blocked?.rev===navRevision&&S.elapsed<blocked.until)return blocked.reason;
- if(!workers().some(rebuildBuilderFree))return 'Waiting for an available Builder.'+(b.type==='house'?' This home takes priority once a Builder finishes current work or delivery.':'');
  return b.type==='house'?'Priority rebuild. Waiting for a Builder to verify the front approach.':'Waiting for a Builder to check site access.'
+}
+function queuedRebuilds(){return buildings().filter(b=>b.hp<=0&&b.rebuildRequest)}
+function backupRebuildText(w){
+ if(w.backupRole!=='Builder')return '';
+ const b=queuedRebuilds().sort((a,b)=>homeWorkRank(b)-homeWorkRank(a)||(a.rebuildRequest.requestedAt||0)-(b.rebuildRequest.requestedAt||0)||a.id-b.id)[0];
+ if(!b)return '';
+ const own=playerRebuildWalks.get(w),check=playerRebuildFailures.get(w)?.get(b.id),name=specs[b.type].name;
+ if(own?.site===b)return name+': '+(own.point?'Walking to rebuild.':'Checking access.');
+ if(check?.rev===navRevision&&check.until>S.elapsed)return name+': '+check.reason;
+ return name+': '+(ruinRebuildError(b)||pendingRebuildStatus(b))
 }
 function ruinsRebuildMarkup(b){
  if(b.hp>0||b.type==='civic')return '';
@@ -12145,7 +13960,7 @@ function ruinsRebuildMarkup(b){
 window.rebuildRuins=id=>{
  const b=buildings().find(b=>b.id===id&&b.hp<=0);
  if(!b||b.type==='civic')return false;
- if(!b.rebuildRequest){b.rebuildRequest={requestedAt:S.elapsed};for(const w of workers())playerRebuildScan.delete(w);log('Rebuild queued for '+specs[b.type].name+'.');saveGame(true)}
+ if(!b.rebuildRequest){b.rebuildRequest={requestedAt:S.elapsed,cost:rebuildCost(b)};for(const w of workers())playerRebuildScan.delete(w);log('Rebuild queued for '+specs[b.type].name+'.');saveGame(true)}
  renderUI();renderSelection(true);toast('Rebuild queued. Nothing spent yet.');return true
 };
 window.cancelRuinRebuild=id=>{
@@ -12157,15 +13972,21 @@ window.cancelRuinRebuild=id=>{
 };
 function playerRebuildTick(w,dt){
  let job=playerRebuildWalks.get(w);
- if(!job&&!trainedBuilder(w))return false;
- if(!rebuildBuilderFree(w)){
+ if(!job&&!rebuildBuilderQualified(w))return false;
+ if(rebuildSafetyHold(w)||!rebuildBuilderFree(w)){
   if(job){playerRebuildWalks.delete(w);clearWorkerRoute(w)}
   playerRebuildScan.delete(w);
   return false
  }
  if(!job){if((playerRebuildScan.get(w)||0)>S.elapsed)return false;playerRebuildScan.set(w,S.elapsed+.45)}
- if(job&&(!job.site.rebuildRequest||job.site.hp>0||!S.buildings.includes(job.site))){
-  playerRebuildWalks.delete(w);clearWorkerRoute(w);job=null
+ if(job){
+  const b=job.site;
+  let invalid=!b.rebuildRequest||b.hp>0||!S.buildings.includes(b);
+  if(!invalid&&(job.revision!==navRevision||S.elapsed>=(job.checkAt||0))){
+   job.checkAt=S.elapsed+.55;
+   invalid=!!ruinRebuildError(b)
+  }
+  if(invalid){playerRebuildWalks.delete(w);clearWorkerRoute(w);job=null;uiDirty=true}
  }
  if(job&&job.revision!==navRevision){
   // Finishing a routine road updates navRevision. Keep the home job
@@ -12177,10 +13998,12 @@ function playerRebuildTick(w,dt){
   clearWorkerRoute(w)
  }
  if(!job){
-  const ruins=buildings().filter(b=>b.hp<=0&&b.rebuildRequest&&!workers().some(other=>playerRebuildWalks.get(other)?.site===b&&rebuildBuilderFree(other)));
+  const ruins=queuedRebuilds().filter(b=>!workers().some(other=>playerRebuildWalks.get(other)?.site===b&&rebuildBuilderFree(other)));
   for(const b of ruins.sort((a,b)=>homeWorkRank(b)-homeWorkRank(a)||(a.rebuildRequest?.requestedAt||0)-(b.rebuildRequest?.requestedAt||0)||a.id-b.id)){
    const blocked=playerRebuildFailures.get(w)?.get(b.id);
-   if(blocked?.rev===navRevision&&blocked.until>S.elapsed||ruinRebuildError(b))continue;
+   if(blocked?.rev===navRevision&&blocked.until>S.elapsed)continue;
+   const err=ruinRebuildError(b);
+   if(err){debugLog('construction','Queued rebuild waiting',{building:b.id,type:b.type,x:b.x,z:b.z,reason:err},'player-rebuild-held-'+b.id,10);continue}
    const points=builderApproaches(w,b);
    if(!points.length){const door=buildingEntrance(b,.68);playerRebuildChecks.set(b,{rev:navRevision,until:S.elapsed+3,reason:'No walkable work spot by the entrance · X '+Math.round(door.x)+' · Z '+Math.round(door.z)});continue}
    job={site:b,revision:navRevision,points,index:0,request:null,point:null,last:{x:w.x,z:w.z},since:S.elapsed};
@@ -12195,16 +14018,16 @@ function playerRebuildTick(w,dt){
    const door=buildingEntrance(b,.68),reason={rev:navRevision,until:S.elapsed+3,reason:'No Builder walking route to the work spot · X '+Math.round(door.x)+' · Z '+Math.round(door.z)};
    let failures=playerRebuildFailures.get(w);if(!failures){failures=new Map();playerRebuildFailures.set(w,failures)}
    failures.set(b.id,reason);if(failures.size>24)failures.delete(failures.keys().next().value);playerRebuildChecks.set(b,reason);
-   playerRebuildWalks.delete(w);uiDirty=true;return false
+   playerRebuildWalks.delete(w);debugLog('construction','Queued rebuild route blocked',{building:b.id,worker:w.id,reason:reason.reason},'player-rebuild-route-'+b.id,10);uiDirty=true;return false
   }
   if(!job.request)job.request=requestLandRoute(w,p,SETTLEMENT_MAX_ROUTE_RADIUS);
   if(!job.request?.done){w.waitReason='Checking route to queued rebuild';return true}
   const proven=job.request.result;
   job.request=null;
   if(!proven?.final||dist2(proven.route.at(-1)||w,p)>.22){job.index++;return true}
-  if(!workingBuilder(w)&&!switchBackup(w,'Builder',primaryBuilder(w)&&!!w.backupActive)){playerRebuildWalks.delete(w);return false}
   if(!builderApproaches(w,b).some(q=>dist2(q,p)<.10)){job.index++;return true}
-  job.point=p;job.since=S.elapsed;job.last={x:w.x,z:w.z};
+  if(!workingBuilder(w)&&!switchBackup(w,'Builder',primaryBuilder(w)&&!!w.backupActive)){playerRebuildWalks.delete(w);return false}
+  job.point=p;job.since=S.elapsed;job.last={x:w.x,z:w.z};uiDirty=true;debugLog('construction','Queued rebuild approach verified',{building:b.id,worker:w.id,x:p.x,z:p.z},'player-rebuild-approach-'+b.id,5);
  }
  w.waitReason='Walking to rebuild '+specs[b.type].name;
  if(!walk(w,job.point,dt,false,SETTLEMENT_MAX_ROUTE_RADIUS)||dist2(w,job.point)>.34){
@@ -12214,8 +14037,9 @@ function playerRebuildTick(w,dt){
  }
  const cost=rebuildCost(b),err=ruinRebuildError(b,cost);
  playerRebuildWalks.delete(w);
- if(err||b.hp>0||!b.rebuildRequest||!workingBuilder(w))return false;
- startRuinRebuild(b,cost);clearBuildJob(w);w.buildSite=b.id;
+ if(err||rebuildSafetyHold(b)||b.hp>0||!b.rebuildRequest||!workingBuilder(w))return false;
+ startRuinRebuild(b,cost,true);clearBuildJob(w);w.buildSite=b.id;
+ if(w.backupActive&&w.backupRole==='Builder')w.priorityBuildId=b.id;
  log(w.name+' started rebuilding '+specs[b.type].name+'.');saveGame(true);uiDirty=true;return true
 }
 function homeRepairMarkup(b){
@@ -12223,39 +14047,61 @@ function homeRepairMarkup(b){
  const crew=workers().find(w=>w.buildSite===b.id&&workingBuilder(w)&&builderFree(w));
  let why='';
  if(b.fire)why='Repairs wait until the fire is out.';
- else if(!repairMaterialsReady(b))why=mayorRunsTownReview()?(governance().policies.repairs?'Waiting for wood and stone above the village reserve.':'Automatic repairs are off.'):rebuildShortage({wood:1,stone:1});
- else if(crew)why=crew.name+' is assigned to the front approach.';
- else if(!builderApproaches({x:b.x,z:b.z},b).length)why='No clear work spot at the front entrance.';
- else if(urgentHomeRepair(b))why='Urgent home repair. The next available Builder takes this before new road work.';
+ else if(b.adviserRepair||b.realm==='Overworld'&&mayorRunsTownReview()){
+  const hold=adviserRepairHold(b);
+  if(hold)why=hold+'.';
+  else if(!adviserCanSpend(adviserRepairCost(b)))why='Waiting for wood and stone above the village reserve.';
+  else if(!b.adviserRepair&&!crew)why='Waiting for the Adviser to assign a Builder.';
+ }
+ else if(!repairMaterialsReady(b))why=rebuildShortage({wood:1,stone:1});
+ if(!why&&crew)why=crew.name+' is assigned to the front approach.';
+ else if(!why&&!builderApproaches({x:b.x,z:b.z},b).length)why='No clear work spot at the front entrance.';
+ else if(!why&&urgentHomeRepair(b))why='Urgent home repair. The next available Builder takes this before new road work.';
  return why?'<p class="muted">'+escapeText(why)+'</p>':''
 }
 function adviserRepairCost(b){const amount=Math.max(1,10-Math.floor(b.hp/10));return {wood:amount,stone:amount}}
-function repairMaterialsReady(b){return b.realm==='Overworld'&&mayorRunsTownReview()?governance().policies.repairs&&adviserCanSpend(adviserRepairCost(b)):S.r.wood>=1&&S.r.stone>=1}
+function adviserRepairHold(b){
+ if(!mayorRunsTownReview())return 'Waiting for an active Adviser';
+ if(!mayorPolicyAllowed('repairs')||!governance().policies.repairs)return 'Automatic repairs are off';
+ if(activeHostiles(b.realm))return 'Automatic repairs wait until the attack ends';
+ if(S.time<SUNRISE||S.time>=SUNSET)return 'Automatic repairs resume at daylight';
+ return ''
+}
+function repairMaterialsReady(b){
+ if(b.relocating)return false;
+ if(b.adviserRepair||b.realm==='Overworld'&&mayorRunsTownReview())
+  return !!b.adviserRepair&&!adviserRepairHold(b)&&adviserCanSpend(adviserRepairCost(b));
+ return S.r.wood>=1&&S.r.stone>=1
+}
 function mayorRecovery(g){
- const status=text=>(g.recoveryStatus=text,false);
- if(!g.policies.repairs)return status('Automatic repairs are off');
- const damaged=buildings().filter(b=>complete(b)&&b.hp<100&&!b.fire&&!b.upgrade).sort((a,b)=>homeWorkRank(b)-homeWorkRank(a)||a.hp-b.hp),ruins=buildings().filter(b=>b.hp<=0&&!b.rebuildRequest&&!['civic','nether','end','hall'].includes(b.type)).sort((a,b)=>Number(['house','barracks','tower','market','farm'].includes(b.type))-Number(['house','barracks','tower','market','farm'].includes(a.type)));
- if(!damaged.length&&!ruins.length)return status('No damaged buildings or eligible ruins');
+ const status=text=>(g.recoveryStatus=text,false),hold=adviserRepairHold({realm:'Overworld'});
+ if(hold)return status(hold);
  if(S.elapsed<(g.nextRepairReview||0))return false;g.nextRepairReview=S.elapsed+5;
- const occupied=b=>workers().some(w=>w.buildSite===b.id&&workingBuilder(w)&&builderFree(w));
- const crew=localAdults().filter(w=>!playerRebuildWalks.has(w)&&rebuildBuilderFree(w));
- const w=crew.find(workingBuilder)||crew[0];
- if(!w)return status(damaged.some(urgentHomeRepair)?'Urgent home repairs waiting for an available Builder':'Repairs waiting for an available Builder');
+ const damaged=buildings().filter(b=>complete(b)&&b.hp<100&&!b.fire&&!b.upgrade&&!b.relocating).sort((a,b)=>homeWorkRank(b)-homeWorkRank(a)||(b.priority||0)-(a.priority||0)||a.hp-b.hp||a.id-b.id);
+ if(!damaged.length)return status('No damaged standing buildings');
+ const occupied=b=>workers().some(w=>w.buildSite===b.id&&workingBuilder(w)&&builderFree(w)),
+  crew=localAdults().filter(w=>!playerRebuildWalks.has(w)&&rebuildBuilderFree(w)).sort((a,b)=>Number(workingBuilder(b))-Number(workingBuilder(a))||a.id-b.id);
+ if(damaged.every(occupied))return status('Builders are already handling repairs');
+ if(!crew.length)return status(damaged.some(urgentHomeRepair)?'Urgent home repairs waiting for an available Builder':'Repairs waiting for an available Builder');
  const priorityHomes=buildings().filter(b=>b.type==='house'&&b.hp<=0&&b.rebuildRequest&&!ruinRebuildError(b)&&!workers().some(v=>playerRebuildWalks.get(v)?.site===b&&rebuildBuilderFree(v)));
  if(priorityHomes.some(b=>crew.some(v=>{const f=playerRebuildFailures.get(v)?.get(b.id);return f?.rev!==navRevision||f.until<=S.elapsed})))return status('An available Builder will check the queued home rebuild first');
- const reachable=b=>builderApproaches(w,b).some(p=>exactRoute(w,p)!==null);
- let b=damaged.find(b=>!occupied(b)&&adviserCanSpend(adviserRepairCost(b))&&reachable(b));
- if(b){
-  if(!workingBuilder(w)&&!switchBackup(w,'Builder',primaryBuilder(w)&&!!w.backupActive))return status('Repairs waiting for a Builder able to switch jobs');
-  b.priority=Math.max(2,b.priority||0);clearBuildJob(w);w.buildSite=b.id;
-  g.recoveryStatus='Sent '+w.name+' to repair '+specs[b.type].name;mayorLog(g.recoveryStatus);return true
+ const affordable=damaged.filter(b=>!occupied(b)&&adviserCanSpend(adviserRepairCost(b)));
+ if(!affordable.length)return status('Saving wood and stone for repairs without using the reserve');
+ for(const b of affordable){
+  // Do not jump ordinary maintenance ahead of a queued construction/upgrade.
+  if(!urgentHomeRepair(b)&&buildings().some(queuedConstruction))continue;
+  for(const w of crew){
+   if(siteFailureActive(w,b)||!builderApproaches(w,b).some(p=>exactRoute(w,p)!==null))continue;
+   if(!workingBuilder(w)&&!switchBackup(w,'Builder',primaryBuilder(w)&&!!w.backupActive))continue;
+   const newOrder=!b.adviserRepair;b.adviserRepair=true;clearBuildJob(w);w.buildSite=b.id;
+   g.recoveryStatus='Sent '+w.name+' to repair '+specs[b.type].name;
+   if(newOrder)mayorLog(g.recoveryStatus);
+   return true
+  }
  }
- if(damaged.length&&damaged.every(occupied))return status('A Builder is already handling repairs');
- if(damaged.length)return status(damaged.some(b=>adviserCanSpend(adviserRepairCost(b)))?'Damaged building has no reachable work approach':'Saving wood and stone for repairs without using the reserve');
- b=ruins.find(b=>adviserCanSpend(rebuildCost(b))&&!canBuild(b.type,b.x,b.z,b,null,b.rotation||0)&&reachable(b));
- if(b&&queueRebuild(b,w)){g.recoveryStatus='Rebuilding destroyed '+specs[b.type].name+' at its original location';mayorLog(g.recoveryStatus);return true}
- return status(ruins.some(b=>adviserCanSpend(rebuildCost(b)))?'Ruins need a clear footprint and reachable approach':'Saving supplies for rebuilding without using the reserve')
+ return status(affordable.every(b=>!urgentHomeRepair(b))&&buildings().some(queuedConstruction)?'Finish queued construction before routine repairs':'Damaged building has no reachable work approach')
 }
+
 function defenceEnemy(w,threats){let allies=workers().filter(q=>q!==w&&['Guard','Archer'].includes(q.role)&&q.hp>0);return threats.slice().sort((a,b)=>{let score=e=>dist2(w,e)+(allies.filter(q=>q.defenceTarget===e.id).length*3)-(e.attackingBuilding&&S.elapsed-(e.attackAt||0)<5?10:0);return score(a)-score(b)})[0]}
 function defenceApproach(w,e,range,dt){let d=w.defenceApproach;if(!d||d.id!==e.id||dist2(d.origin,e)>1.5||d.rev!==navRevision){let r=range>2?Math.min(4.5,range-.5):1.15,points=[];for(let i=0;i<16;i++){let angle=i*Math.PI/8,p={x:e.x+Math.sin(angle)*r,z:e.z+Math.cos(angle)*r};if(walkable(p.x,p.z))points.push(p)}points.sort((a,b)=>dist2(w,a)-dist2(w,b));d=w.defenceApproach={id:e.id,origin:{x:e.x,z:e.z},rev:navRevision,points,index:0,since:S.elapsed};clearWorkerRoute(w)}let p=d.points[d.index];if(!p){w.waitReason='Defence access blocked · retrying';debugLog('defence',w.waitReason,{worker:w.id,enemy:e.id},'defence-blocked-'+w.id,5);if(S.elapsed-d.since>3)delete w.defenceApproach;return}if(w.route===null&&w.routeKey&&S.elapsed>=(w.routeRetry||0)||S.elapsed-d.since>8){d.index++;d.since=S.elapsed;clearWorkerRoute(w);return}walk(w,p,dt*1.35)}
 function guardPatrolSafe(p){return !wet(p.x,p.z)&&walkable(p.x,p.z)&&!buildings().some(b=>b.hp>0&&['fishdock','harbor'].includes(b.type)&&Math.hypot(b.x-p.x,b.z-p.z)<structureSize(b)/2+3.5)&&[[1,0],[-1,0],[0,1],[0,-1]].filter(([x,z])=>segmentClear(p.x,p.z,p.x+x*.85,p.z+z*.85)).length>=2}function guardPost(w){return w.role==='Guard'?(assignedWorkplace(w)||nearest(w,buildings().filter(b=>b.type==='barracks'&&complete(b)))):null}
@@ -12379,7 +14225,7 @@ const STORAGE_GATHER_OUTPUTS={Woodcutter:['wood'],Forager:['food'],Farmer:['food
 const STORAGE_BASICS=['wood','stone','food'];
 function basicStorageContribution(b,k){
  const lv=clamp(levelOf(b),1,3),share=STORAGE_SHARES[k];
- if(b.type==='storage')return [150,250,400][lv-1];
+ if(b.type==='storage')return [150,250,1000][lv-1];
  if(b.type==='civic'||b.type==='hall')return [Math.floor(300*share),250,330][lv-1];
  // Preserve the existing marginal basic capacity offered by outposts,
  // lumber camps and larger warehouses; their advanced slots are unchanged.
@@ -12407,6 +14253,49 @@ function storagePressure(){let base=storageCapacity();return Math.max(0,...Objec
 function storageFree(k){const base=storageCapacity();return k?storageMaterialFree(k,S.r,base):Math.max(...STORAGE_TRACKED.map(k=>storageMaterialFree(k,S.r,base)))}
 function storageGatherSpace(w,role=w.role){if(role==='Farmer'){const site=role===w.role?assignedWorkplace(w):backupSite(w,role);if(site?.type==='farm')return Object.keys(wheatBatchForSite(site)).length>0}const outputs=role==='Miner'?(w.realm==='Nether'?['quartz']:w.realm==='End'?['gems','ore']:['stone','ore','redstone']):STORAGE_GATHER_OUTPUTS[role];if(!outputs)return true;const base=storageCapacity();return outputs.some(k=>storageMaterialFree(k,S.r,base)>=1)}
 function storageName(k){return STORAGE_ITEM_NAME[k]||k}
+let storageCapacityNoticeWorld=null,storageCapacityNoticeState=new Map(),storageCapacityNoticePending=new Map(),storageCapacityNoticeExpires=0;
+function renderStorageCapacityNotice(quiet=false){
+ const box=$('storageCapacityNotice');if(!box)return;
+ const fresh=storageCapacityNoticeWorld!==S;
+ if(fresh||quiet){
+  storageCapacityNoticeWorld=S;storageCapacityNoticeState.clear();storageCapacityNoticePending.clear();storageCapacityNoticeExpires=0;
+ }
+ const base=storageCapacity(),standby=quiet||fresh?null:storageStandbySummary(base);
+ for(const k of STORAGE_TRACKED){
+  const stock=Number(S.r[k])||0,previous=storageCapacityNoticeState.get(k);
+  if(!stock&&!previous&&!standby?.counts.has(k)){continue}
+  const auto=storageAutoCap(k,base),manual=storageCustomCap(k)??Infinity,cap=Math.min(auto,manual);
+  const full=(stock>0||standby?.counts.has(k))&&stock>=cap,kind=full?(manual<auto?'limit':'full'):standby?.counts.has(k)?'partial':null;
+  if(kind){
+   if(!fresh&&!quiet&&(previous===undefined||previous!=='partial'&&kind!=='partial'&&previous!==kind)){
+    storageCapacityNoticePending.set(k,kind);storageCapacityNoticeExpires=0
+   }else if(storageCapacityNoticePending.has(k))storageCapacityNoticePending.set(k,kind)
+   storageCapacityNoticeState.set(k,kind)
+  }else{
+   storageCapacityNoticePending.delete(k);
+   // A worker depositing right after a one-unit spend must not retrigger the warning.
+   if(cap-stock>=Math.min(8,Math.max(2,Math.ceil(cap*.1)))||cap<=1)storageCapacityNoticeState.delete(k)
+  }
+ }
+ const panel=document.body.dataset.hudPanel,shown=storageCapacityNoticePending.size&&!document.hidden&&!quiet&&
+  (!panel||panel==='none')&&!document.body.classList.contains('touch-placing')&&!$('modal').classList.contains('show');
+ if(!shown){box.hidden=true;return}
+ const now=performance.now();
+ if(!storageCapacityNoticeExpires)storageCapacityNoticeExpires=now+12000;
+ if(now>=storageCapacityNoticeExpires&&!box.contains(document.activeElement)){window.dismissStorageCapacityNotice();return}
+ const describe=(kind,label)=>{
+  const values=[...storageCapacityNoticePending].filter(([,cause])=>cause===kind).map(([k])=>storageName(k));
+  return values.length?label+': '+values.slice(0,3).join(', ')+(values.length>3?' +'+(values.length-3)+' more':''):''
+ };
+ const active=new Set();
+ for(const k of storageCapacityNoticePending.keys())for(const id of standby?.counts.get(k)||[])active.add(id);
+ const n=active.size,breakdown=n?' · '+n+' '+(n===1?'villager has':'villagers have')+' no work while storage is blocked':'';
+ const text=[describe('full','Storage full'),describe('limit','Custom limit reached'),describe('partial','Not enough storage room')].filter(Boolean).join(' · ')+breakdown;
+ const message=$('storageCapacityMessage');if(message.textContent!==text)message.textContent=text;
+ box.hidden=false
+}
+window.dismissStorageCapacityNotice=()=>{storageCapacityNoticePending.clear();storageCapacityNoticeExpires=0;$('storageCapacityNotice').hidden=true};
+window.manageStorageCapacityNotice=()=>{const onlyLimits=[...storageCapacityNoticePending.values()].every(cause=>cause==='limit');window.dismissStorageCapacityNotice();if(onlyLimits)window.openStorageMaterialLimits();else window.openTownStorage()};
 function storageQuantity(k){return Math.floor(S.r[k]||0).toLocaleString()+' / '+storageMaterialCap(k).toLocaleString()}
 window.openStorageMaterialLimits=()=>{
  const rows=STORAGE_TRACKED.map(k=>{
@@ -12456,8 +14345,9 @@ function storagePause(w,dt){
   const field=w.role==='Farmer'&&assignedWorkplace(w);
   if(cropField(field?.type)&&wheatStage(field)<3)return false;
   const reason=field?.type==='farm'?wheatStorageLine(field):'Material limit reached · waiting for storage';
-  if(w.waitReason!==reason){clearWorkerRoute(w);w.target=null;w.timer=0;w.phase='seek';uiDirty=true}
-  w.waitReason=reason;return true
+  if(w.target||w.phase==='work'){clearWorkerRoute(w);w.target=null;w.timer=0;w.phase='seek';uiDirty=true}
+  const cargo=w.role==='Woodcutter'?{wood:1}:field?.type==='farm'?{food:1,grain:1}:{food:1};
+  waitForWork(w,dt,reason,workerStorageIssue(cargo));return true
  }
  return false
 }
@@ -12507,7 +14397,8 @@ function storageTradeWorker(w,dt){
   endStorageSale(w,seller?'Waiting for a visiting trader':null);return seller;
  }
  if(seller&&w.lastMarketSale?.visit===t.id){
-  const r=w.lastMarketSale;
+  const r=w.lastMarketSale,b=indoorWork.get(w)?.building;
+  if(b&&S.elapsed<(indoorWork.get(w)?.saleUntil??0)&&dist2(w,b)<=structureSize(b)/2+1.15&&dist2(t,b)<=structureSize(b)/2+1.55)markIndoorWork(w,b,w);
   endStorageSale(w,MARKET_SELLER_GOODS.has(r.good)&&Number.isInteger(r.qty)&&Number.isInteger(r.gold)?'Sold '+r.qty+' '+saleGoodLabel(r.good)+' for '+r.gold+' gold · this visit':'Sale completed this visit');
   return true;
  }
@@ -12541,6 +14432,11 @@ function storageTradeWorker(w,dt){
  if(seller){
   w.lastMarketSale={visit:t.id,good:q[1],qty:q[2],gold:q[4]};
   endStorageSale(w,'Sold '+q[2]+' '+saleGoodLabel(q[1])+' for '+q[4]+' gold · this visit');
+  const b=assignedWorkplace(w);
+  // A trade elsewhere stays with the trader; only actual sales at this stall use its display pose.
+  if(b&&dist2(w,b)<=structureSize(b)/2+1.15&&dist2(t,b)<=structureSize(b)/2+1.55){
+   markIndoorWork(w,b,w);const at=indoorWork.get(w);if(at?.building===b)at.saleUntil=S.elapsed+.8;
+  }
   log(w.name+' sold '+q[2]+' '+saleGoodLabel(q[1])+' for '+q[4]+' gold');
  }else{
   w.storageSale.next=S.elapsed+2;mayorLog(w.name+' sold '+q[2]+' '+q[1]+' for '+q[4]+' '+q[3]+' to free storage');
@@ -12553,17 +14449,19 @@ function mayorStorageTick(g){if(storagePressure()<.85){g.storageStatus='Capacity
 
 
 function primaryGuard(w){return (w.primaryRole||jobRole(w))==='Guard'}
-function guardBackupConflict(w){return primaryGuard(w)||w.backupRole==='Guard'}
-function migrateGuardBackup(w){if(!w||!guardBackupConflict(w))return;const previous=w.backupRole,primary=w.primaryRole||jobRole(w);delete w.backupRole;delete w.backupSiteId;if(!w.backupActive)return;delete w.backupActive;delete w.backupNext;delete w.backupCheck;delete w.backupBlockedSince;delete w.backupReadySince;const reserved=w.primaryWorkplaceId;delete w.primaryWorkplaceId;if(!roles.includes(primary))return;if(w.clearOrder||w.manualOrder){const order=w.clearOrder||w.manualOrder;if(order.previous===previous||order.previous==='Guard')order.previous=primary;return}if(w.role===primary)return;w.role=primary;w.workplaceId=reserved??null;for(const k of ['buildSite','buildApproach','buildRouteRevision','buildProbe','priorityBuildId','workingAt','guardTravel','defenceTarget','defenceGoal','station','insideMineId','mineEntry','mineApproach','waitReason'])delete w[k];if(!w.regionalDuty&&!w.boatTrip&&!w.ferryOrder){w.route=null;w.routeKey=null;w.phase=w.carry?'return':'seek';w.target=null;w.timer=0}}
+function guardBackupConflict(w){return primaryGuard(w)||w.backupRole==='Guard'&&!w.reserveDefenceApproved&&!w.reserveDefenceDuty}
+function migrateGuardBackup(w){if(!w||!guardBackupConflict(w))return;delete w.reserveDefenceDuty;const previous=w.backupRole,primary=w.primaryRole||jobRole(w);delete w.backupRole;delete w.backupSiteId;if(!w.backupActive)return;delete w.backupActive;delete w.backupNext;delete w.backupCheck;delete w.backupBlockedSince;delete w.backupReadySince;const reserved=w.primaryWorkplaceId;delete w.primaryWorkplaceId;if(!roles.includes(primary))return;if(w.clearOrder||w.manualOrder){const order=w.clearOrder||w.manualOrder;if(order.previous===previous||order.previous==='Guard')order.previous=primary;return}if(w.role===primary)return;w.role=primary;w.workplaceId=reserved??null;for(const k of ['buildSite','buildApproach','buildRouteRevision','buildProbe','priorityBuildId','workingAt','guardTravel','defenceTarget','defenceGoal','station','insideMineId','mineEntry','mineApproach','waitReason'])delete w[k];if(!w.regionalDuty&&!w.boatTrip&&!w.ferryOrder){w.route=null;w.routeKey=null;w.phase=w.carry?'return':'seek';w.target=null;w.timer=0}}
 function backupOptions(w){
  const primary=displayedRole(w);
- return backupAllowed(w)?roles.filter(r=>r!==primary&&!['Idle','Guard','Mayor'].includes(r)&&!jobError(w,r)):[];
+ return backupAllowed(w)?roles.filter(r=>r!==primary&&!['Idle','Mayor'].includes(r)&&(r!=='Guard'||reserveDefenceConsent(w))&&!jobError(w,r)):[];
 }
 window.openWorkerBackup=id=>{const w=workers().find(w=>w.id===id);if(!w||!backupAllowed(w))return;const st=jobPickerFor(w);Object.assign(st,{kind:'backup',query:'',page:0});window.inspectWorker(id,'profession');renderSelection(true);document.querySelector('#selection [data-job-control=backup]')?.focus({preventScroll:true})};
 function backupControls(w,overview=false){
- if(isChild(w)||['Mayor','Guard'].includes(displayedRole(w)))return '';
+ if(!backupAllowed(w))return '';
  const primary=displayedRole(w),unavailable=w.backupRole&&jobError(w,w.backupRole);
- const permission='<p><label><input type="checkbox" '+(w.mayorBackup!==false?'checked':'')+' onchange="setBackupPermission('+w.id+',this.checked)"> Allow '+deputyTitle().toLowerCase()+' to manage backup</label></p>';
+ const permission='<p><label><input type="checkbox" '+(w.mayorBackup!==false?'checked':'')+' onchange="setBackupPermission('+w.id+',this.checked)"> Allow '+deputyTitle().toLowerCase()+' to manage backup</label></p>'+
+  '<p><label><input type="checkbox" '+(w.reserveDefenceApproved?'checked':'')+' onchange="setReserveDefencePermission('+w.id+',this.checked)"> Allow reserve defence</label></p>'+
+  (w.reserveDefenceApproved?'<p class="muted">Choose Guard or Archer as this villager’s backup. They cover a vacant post only while their main job is unavailable.</p>':'');
  if(overview){
   const exact=w.backupSiteId==null?null:S.buildings.find(b=>b.id===w.backupSiteId);
   const site=w.backupSiteId==null?'':exact&&specs[exact.type]?specs[exact.type].name+' #'+exact.id:'Workplace #'+w.backupSiteId;
@@ -12588,8 +14486,8 @@ function backupSite(w,role){if(!JOB_RULES[role])return null;
   return jobBuildings(role,w.realm).find(b=>b.id===w.backupSiteId&&complete(b)&&!b.relocating&&workplaceHasSlot(b,role,w))||null
  }
  if(w.backupActive&&role===w.primaryRole){let b=jobBuildings(role,w.realm).find(b=>b.id===w.primaryWorkplaceId&&complete(b));if(b)return b}if(role===jobRole(w)&&assignedWorkplace(w))return assignedWorkplace(w);return chooseWorkplace(w,role)}
-function professionReady(w,role){if(!role||role==='Idle'||role==='Mayor'||role==='Scout')return false;let b=backupSite(w,role);if(JOB_RULES[role]&&!b&&!(role==='Miner'&&surfaceMiningRealm(w.realm)&&!jobBuildings('Miner',w.realm).length))return false;if(role==='Miner'&&!b){let status=wildJobStatus(w,role);return storageGatherSpace(w,role)&&(status?status==='ready'||status==='checking'&&w.role===role:hasWildGathering(w,surfaceMiningTypes(w.realm)))}if(['Woodcutter','Miner','Hauler','Forager','Farmer','Fisher','Herder','Carrier'].includes(role)&&!storageGatherSpace(w,role))return false;if(role==='Builder'){let g=governance(),crew=localAdults(),cap=Math.max(1,Math.ceil(crew.length*.15));if(!w.backupManual&&g.policies.roles&&w.role!=='Builder'&&crew.filter(workingBuilder).length>=cap)return false;if(!w.backupManual&&g.policies.roles&&w.role==='Woodcutter'&&S.r.wood<mayorTimberReserve(crew))return false;return buildings().some(b=>buildJob(b)&&workers().filter(q=>q!==w&&workingBuilder(q)&&q.buildSite===b.id).length<builderCrewLimit(b)&&(w.buildFailures?.[b.id]||0)<=S.elapsed)}if(role==='Woodcutter'||role==='Forager'){let status=wildJobStatus(w,role);if(status)return status==='ready'||status==='checking'&&w.role===role;return role==='Woodcutter'?makeNodes(R()).some(n=>n.type==='wood'&&validNode(n))||buildings().some(b=>b.type==='treefarm'&&complete(b)&&farmTreeStage(b)===3):makeNodes(R()).some(n=>n.type==='food'&&validNode(n))}if(role==='Hauler')return b&&mineCart(b).state==='ready';if(role==='Market Seller')return w.lastMarketSale?.visit!==S.trader?.id&&!!storageSaleQuote(true);if(role==='Smith')return refinerReady(b);if(role==='Firefighter')return buildings().some(b=>b.hp>0&&b.fire>0);if(['Guard','Archer'].includes(role))return activeHostiles(w.realm);if(RECIPES[role])return REFINERS[b?.type]?refinerReady(b):can(RECIPES[role].input);return true}
-function switchBackup(w,role,returning=false){if(!returning&&(primaryGuard(w)||role==='Guard'))return false;let old=w.role,primary=w.primaryRole||jobRole(w),reserved=w.primaryWorkplaceId??w.workplaceId,site=backupSite(w,role);if(JOB_RULES[role]&&!site&&!returning&&!(role==='Miner'&&w.realm==='Overworld'&&!jobBuildings('Miner',w.realm).length))return false;if(!setRole(w,role,true,true))return false;w.primaryRole=primary;w.workplaceId=site?.id??null;w.backupActive=!returning;w.primaryWorkplaceId=returning?null:reserved;w.backupNext=S.elapsed+18;delete w.backupBlockedSince;delete w.backupReadySince;clearWorkerRoute(w);debugLog('game',w.name+' switched '+old+' → '+role,{worker:w.id,primary,backup:w.backupRole,returning});return true}
+function professionReady(w,role){if(!role||role==='Idle'||role==='Mayor'||role==='Scout')return false;let b=backupSite(w,role);if(JOB_RULES[role]&&!b&&!(role==='Miner'&&surfaceMiningRealm(w.realm)&&!jobBuildings('Miner',w.realm).length))return false;if(role==='Miner'&&!b){let status=wildJobStatus(w,role);return storageGatherSpace(w,role)&&(status?status==='ready'||status==='checking'&&w.role===role:hasWildGathering(w,surfaceMiningTypes(w.realm)))}if(['Woodcutter','Miner','Hauler','Forager','Farmer','Fisher','Herder','Carrier'].includes(role)&&!storageGatherSpace(w,role))return false;if(role==='Miner'&&b){if(levelOf(b)>=2&&mineCart(b).state==='ready'&&mineCartCanUnload(b))return true;return !roleStorageIssue(w,role,b)}if(role==='Fisher'){const p=b&&fishingSpot(b);return !!p&&walkable(p.x,p.z)&&!fishingRouteBlocked(w,b)&&storageIntakeFree('food')>=6}if(role==='Builder'){let g=governance(),crew=localAdults(),cap=Math.max(1,Math.ceil(crew.length*.15));if(!w.backupManual&&g.policies.roles&&w.role!=='Builder'&&crew.filter(workingBuilder).length>=cap)return false;if(!w.backupManual&&g.policies.roles&&w.role==='Woodcutter'&&S.r.wood<mayorTimberReserve(crew))return false;return buildings().some(b=>buildJob(b)&&workers().filter(q=>q!==w&&workingBuilder(q)&&q.buildSite===b.id).length<builderCrewLimit(b)&&(w.buildFailures?.[b.id]||0)<=S.elapsed)}if(role==='Woodcutter'||role==='Forager'){let status=wildJobStatus(w,role);if(status)return status==='ready'||status==='checking'&&w.role===role;return role==='Woodcutter'?makeNodes(R()).some(n=>n.type==='wood'&&validNode(n))||buildings().some(b=>b.type==='treefarm'&&complete(b)&&farmTreeStage(b)===3):makeNodes(R()).some(n=>n.type==='food'&&validNode(n))}if(role==='Hauler')return b&&mineCart(b).state==='ready';if(role==='Market Seller')return w.lastMarketSale?.visit!==S.trader?.id&&!!storageSaleQuote(true);if(role==='Smith')return refinerReady(b);if(role==='Firefighter')return buildings().some(b=>b.hp>0&&b.fire>0);if(['Guard','Archer'].includes(role))return role===w.backupRole&&reserveDefenceConsent(w)?reserveDefencePost(w,role)!=null:activeHostiles(w.realm);if(RECIPES[role])return REFINERS[b?.type]?refinerReady(b):can(RECIPES[role].input);return true}
+function switchBackup(w,role,returning=false){if(!returning&&(primaryGuard(w)||role==='Guard'&&!reserveDefenceConsent(w)))return false;let old=w.role,primary=w.primaryRole||jobRole(w),reserved=w.primaryWorkplaceId??w.workplaceId,site=backupSite(w,role);if(JOB_RULES[role]&&!site&&!returning&&!(role==='Miner'&&w.realm==='Overworld'&&!jobBuildings('Miner',w.realm).length))return false;if(!setRole(w,role,true,true))return false;if(returning)delete w.reserveDefenceDuty;w.primaryRole=primary;w.workplaceId=site?.id??null;w.backupActive=!returning;w.primaryWorkplaceId=returning?null:reserved;w.backupNext=S.elapsed+18;delete w.backupBlockedSince;delete w.backupReadySince;clearWorkerRoute(w);debugLog('game',w.name+' switched '+old+' → '+role,{worker:w.id,primary,backup:w.backupRole,returning});return true}
 const priorityBuildSearch=new WeakMap(),priorityBuildPoll=new WeakMap(),bridgeHandoffs=new WeakMap();
 function assignedRuin(w){return discoveries().some(d=>d.realm===w.realm&&d.work?.crew?.includes(w.id))}
 function constructionStaffFree(w){
@@ -12732,11 +14630,79 @@ function primaryBuilderReady(w){
  return !!checkPriorityBuild(w,true)
 }
 
-function backupProfessionTick(w){if(w.foodRelief)return;if(guardBackupConflict(w))migrateGuardBackup(w);if(primaryGuard(w))return;if(isChild(w)||w.role==='Mayor'||w.autoBuild||w.clearOrder||w.manualOrder||w.storageSale||w.boatTrip||w.ferryOrder||w.herd||w.sleepState)return;let primary=w.primaryRole||jobRole(w);if(w.backupActive&&['Guard','Archer'].includes(primary)&&activeHostiles(w.realm)){switchBackup(w,primary,true);return}if(w.carry)return;
+const reservePostRoutes=new WeakMap();
+function reserveDefenceConsent(w){
+ return w.reserveDefenceApproved===true&&backupAllowed(w)&&w.hp>0
+}
+window.setReserveDefencePermission=(id,allowed)=>{
+ const w=workers().find(q=>q.id===id);if(!w||!backupAllowed(w))return false;
+ w.reserveDefenceApproved=!!allowed;
+ if(!allowed&&!w.reserveDefenceDuty&&w.backupRole==='Guard'){delete w.backupRole;delete w.backupSiteId}
+ delete w.backupCheck;delete w.backupBlockedSince;saveGame(true);renderUI();renderSelection(true);return true
+};
+function reserveDefencePost(w,role){
+ if(!reserveDefenceConsent(w)||!['Guard','Archer'].includes(role)||w.backupRole!==role||
+    role==='Archer'&&!(S.r.arrows>0)||w.realm!==R())return null;
+ const site=backupSite(w,role);
+ if(!site||!complete(site)||site.relocating||site.fire||!workplaceHasSlot(site,role,w)||jobError(w,role))return null;
+ const p=buildingEntrance(site,.8);
+ if(!walkable(p.x,p.z))return null;
+ if(dist2(w,p)<.32||w.reserveDefenceDuty&&w.workplaceId===site.id)return site;
+ let q=reservePostRoutes.get(w);
+ if(!q||q.site!==site.id||q.rev!==navRevision||dist2(w,q.from)>2||q.failed&&S.elapsed-q.since>8){
+  q={site:site.id,rev:navRevision,from:{x:w.x,z:w.z},since:S.elapsed,job:requestLandRoute(w,p,SETTLEMENT_MAX_ROUTE_RADIUS)};
+  reservePostRoutes.set(w,q)
+ }
+ if(!q.job?.done){q.job??=requestLandRoute(w,p,SETTLEMENT_MAX_ROUTE_RADIUS);return null}
+ const proof=q.job.result;
+ if(proof?.final&&dist2(proof.route.at(-1)||q.from,p)<.27)return site;
+ q.failed=true;return null
+}
+function reserveCivilianReady(w,role){
+ if(role==='Builder')return primaryBuilderReady(w);
+ if(role==='Farmer'){const field=backupSite(w,role);if(field&&cropField(field.type)&&wheatStage(field)!==3)return false}
+ return professionReady(w,role)
+}
+function reserveDefenceTick(w,primary){
+ const role=w.backupRole,serving=!!w.reserveDefenceDuty;
+ if(!serving&&(!['Guard','Archer'].includes(role)||!reserveDefenceConsent(w)))return false;
+ if(w.carry||w.phase==='return'||w.huntOrder||w.resting||w.regionalDuty||w.buildSite!=null||assignedRuin(w))return true;
+ if(!serving&&primary==='Builder'){
+  const handoff=bridgeHandoffs.get(w),parking=builderBridgeStandbys.get(w);
+  if(handoff?.until>S.elapsed||parking?.world===S&&parking.realm===R()&&
+     (!parking.point||dist2(w,parking.point)>.25))return true;
+ }
+ const alert=activeHostiles(w.realm);
+ // A reserve never abandons an active fight because a civilian job reopens.
+ if(serving&&alert&&['Guard','Archer'].includes(w.role))return true;
+ if(S.elapsed<(w.backupCheck||0))return true;
+ w.backupCheck=S.elapsed+(alert?.35:2);
+ const ready=reserveCivilianReady(w,primary);
+ if(serving){
+  if(w.role!==role||!w.backupActive||!reserveDefenceConsent(w)||!reserveDefencePost(w,role)){
+   switchBackup(w,primary,true);return true
+  }
+  if(!ready){delete w.backupReadySince;return true}
+  w.backupReadySince??=S.elapsed;
+  if(S.elapsed-w.backupReadySince>=4){
+   // Remove combat-only state without clearing cargo or the cached primary assignment.
+   guardStandDown(w);switchBackup(w,primary,true);
+  }
+  return true
+ }
+ if(ready||w.phase==='work'&&!workStandby.get(w)?.blocked){delete w.backupBlockedSince;return true}
+ if(nightHours()&&!alert||primary==='Firefighter'&&activeBuildingFires().length)return true;
+ w.backupBlockedSince??=S.elapsed;
+ if((alert||S.elapsed-w.backupBlockedSince>=6)&&S.elapsed>=(w.backupNext||0)&&reserveDefencePost(w,role)&&switchBackup(w,role)){
+  w.reserveDefenceDuty=true;guardRosterCache.delete(w.realm);uiDirty=true;
+ }
+ return true
+}
+function backupProfessionTick(w){if(w.foodRelief)return;if(guardBackupConflict(w))migrateGuardBackup(w);if(primaryGuard(w))return;if(isChild(w)||w.role==='Mayor'||w.autoBuild||w.clearOrder||w.manualOrder||w.storageSale||w.boatTrip||w.ferryOrder||w.herd||w.sleepState)return;let primary=w.primaryRole||jobRole(w);if(['Guard','Archer'].includes(primary)){if(w.backupActive&&(!w.carry||activeHostiles(w.realm)))switchBackup(w,primary,true);return}if(reserveDefenceTick(w,primary)||w.carry)return;
 if(w.backupActive&&workingBuilder(w)&&assignedRuin(w))return;
 if(w.priorityBuildId!=null){
  const site=buildings().find(b=>b.id===w.priorityBuildId);
- if(w.backupActive&&w.role==='Builder'&&w.backupRole==='Builder'&&site&&w.buildSite===site.id&&priorityBackupJob(site,true)&&buildJob(site))return;
+ if(w.backupActive&&w.role==='Builder'&&w.backupRole==='Builder'&&site&&w.buildSite===site.id&&priorityBackupJob(site,true)&&(buildJob(site)||site.playerRebuildOrder&&site.hp>0&&site.progress<1&&rebuildSafetyHold(site)))return;
  const handoff=bridgeHandoffs.get(w);
  if(handoff&&continueBackupBridge(w,primary,handoff))return;
  bridgeHandoffs.delete(w);
@@ -12756,6 +14722,70 @@ if(w.backupManual&&w.backupRole==='Builder'&&primary!=='Builder'){
  return
 }
 if(!w.backupRole&&!w.backupActive)return;if(primary==='Builder'&&w.backupActive&&w.role===w.backupRole){returnPrimaryBuilder(w);return}if(S.elapsed<(w.backupCheck||0))return;w.backupCheck=S.elapsed+2;let ready=primary==='Builder'?primaryBuilderReady(w):professionReady(w,primary);if(w.backupActive){if(!w.backupRole||w.role!==w.backupRole||w.backupSiteId!=null&&!backupSite(w,w.backupRole)){switchBackup(w,primary,true);return}if(!ready){delete w.backupReadySince;return}w.backupReadySince??=S.elapsed;if(S.elapsed>=(w.backupNext||0)&&S.elapsed-w.backupReadySince>=4)switchBackup(w,primary,true);return}if(ready){delete w.backupBlockedSince;return}w.backupBlockedSince??=S.elapsed;if(S.elapsed-w.backupBlockedSince>=(primary==='Firefighter'?0:18)&&S.elapsed>=(w.backupNext||0)&&professionReady(w,w.backupRole)){w.primaryRole=primary;w.primaryWorkplaceId=w.workplaceId;switchBackup(w,w.backupRole)}}
+const idleAdviserReview=new WeakMap(),IDLE_ADVISER_ROLES=['Farmer','Fisher','Forager','Woodcutter','Miner','Hauler','Smith'];
+function adviserIdleRoleReady(w,role){
+ if(!role||role==='Idle'||jobError(w,role))return false;
+ if(['Woodcutter','Forager','Miner'].includes(role)&&!backupSite(w,role)){
+  if(!storageGatherSpace(w,role))return false;
+  const status=wildJobStatus(w,role);
+  return status==='checking'?null:status==='ready'
+ }
+ if(role==='Builder'){
+  // Existing explicit orders and construction have first refusal.
+  return buildings().some(b=>{
+   const failed=playerRebuildFailures.get(w)?.get(b.id);
+   return (b.hp<=0&&b.rebuildRequest&&!rebuildSafetyHold(b)&&!ruinRebuildError(b)&&!(failed?.rev===navRevision&&failed.until>S.elapsed))||
+    (buildJob(b)&&!siteFailureActive(w,b)&&workers().filter(q=>q!==w&&workingBuilder(q)&&q.buildSite===b.id).length<builderCrewLimit(b))
+  })
+ }
+ const b=backupSite(w,role);if(!b||b.relocating||b.fire||!professionReady(w,role))return false;
+ if(role==='Farmer'&&cropField(b.type)&&wheatStage(b)!==3)return false;
+ const point=role==='Fisher'?fishingSpot(b):buildingEntrance(b,.8);
+ if(!point||!walkable(point.x,point.z))return false;
+ if(dist2(w,point)<.30)return true;
+ const ticket=requestLandRoute(w,point,SETTLEMENT_MAX_ROUTE_RADIUS);
+ if(!ticket?.done)return null;
+ const result=ticket.result;
+ return !!result?.final&&dist2(result.route.at(-1)||w,point)<.27
+}
+function adviserIdleWorkforce(g,people){
+ if(!(g.policies.roles&&g.policies.backups)||S.time<SUNRISE||S.time>=SUNSET||activeHostiles()||S.elapsed<(g.nextIdleWorkforce||0))return false;
+ g.nextIdleWorkforce=S.elapsed+6;
+ const candidates=people.filter(w=>builderFree(w)&&S.elapsed>=(w.mayorRoleNext||0)&&!w.autoBuild&&!w.playerProfession&&!w.backupManual&&w.mayorBackup!==false&&w.backupRole&&w.hp>0&&!w.target&&w.buildSite==null&&!w.workplaceOrders&&!w.insideMineId&&!w.mineEntry&&!w.station&&!w.herd&&!w.resting&&!w.foodRelief&&!w.insideMayorHall&&!playerRebuildWalks.has(w)&&!assignedRuin(w)&&!['Mayor','Guard','Archer','Firefighter','Scout','Idle'].includes(w.role));
+ const n=candidates.length;if(!n)return false;
+ const offset=(g.idleWorkforceCursor||0)%n;
+ g.idleWorkforceCursor=(offset+Math.min(3,n))%n;
+ for(let i=0;i<Math.min(3,n);i++){
+  const w=candidates[(offset+i)%n],primary=w.primaryRole||jobRole(w),backup=w.backupRole;
+  const signature=primary+'/'+backup,a=adviserIdleRoleReady(w,primary),b=adviserIdleRoleReady(w,backup);
+  if(a===true||b===true){idleAdviserReview.delete(w);continue}
+  let slot=idleAdviserReview.get(w);
+  if(!slot||slot.signature!==signature||S.elapsed-slot.last>45){slot={signature,since:S.elapsed,last:S.elapsed};idleAdviserReview.set(w,slot)}
+  slot.last=S.elapsed;
+  if(a===null||b===null||S.elapsed-slot.since<42)continue;
+  const preferred=mayorWorkforce(people,w)?.role,choices=[...new Set([preferred,...IDLE_ADVISER_ROLES])].filter(r=>r&&r!==primary&&r!==backup);
+  let waiting=false;
+  for(const choice of choices){
+   const ready=adviserIdleRoleReady(w,choice);
+   if(ready===null){waiting=true;continue}
+   if(!ready)continue;
+   const oldSite=w.backupSiteId,wasBackup=w.backupActive,primarySite=w.primaryWorkplaceId;
+   w.backupRole=choice;delete w.backupSiteId;
+   if(!switchBackup(w,choice)){w.backupRole=backup;if(oldSite!=null)w.backupSiteId=oldSite;continue}
+   if(wasBackup)w.primaryWorkplaceId=primarySite??null;
+   w.mayorRoleNext=S.elapsed+90;idleAdviserReview.delete(w);
+   mayorLog(w.name+' switched to '+professionLabel(choice).toLowerCase()+' as backup · no available '+professionLabel(primary).toLowerCase()+' or '+professionLabel(backup).toLowerCase()+' work.');saveGame(true);return true
+  }
+  slot.reason=waiting?'Adviser is checking alternative work routes.':'No alternate job is ready: no reachable work with an open position and storage room.';
+  uiDirty=true
+ }
+ return false
+}
+function adviserIdleWorkText(w){
+ if(w.playerProfession||w.backupManual||w.mayorBackup===false||w.target||w.carry||!mayorRunsTownReview()||!governance().policies.roles||!governance().policies.backups)return '';
+ const status=idleAdviserReview.get(w);
+ return status?.signature===(w.primaryRole||jobRole(w))+'/'+w.backupRole&&S.elapsed-status.last<45?status.reason||'':''
+}
 function mayorBackupReview(g,people,available){if(S.elapsed<(g.nextBackupReview||0))return;g.nextBackupReview=S.elapsed+12;let w=people.find(w=>w.role!=='Mayor'&&!primaryGuard(w)&&!w.backupRole&&!w.backupManual&&w.mayorBackup!==false&&available(w)&&!w.backupActive);if(!w)return;let primary=w.primaryRole||jobRole(w),choice=primary==='Builder'?mayorWorkforce(people,w)?.role:primary==='Woodcutter'&&S.r.wood<mayorTimberReserve(people)?null:people.filter(q=>q.backupRole==='Builder').length<Math.max(1,Math.ceil(people.length*.15))?'Builder':mayorWorkforce(people,w)?.role;if(!choice||choice===primary||choice==='Guard'||primary==='Guard')return;w.primaryRole=primary;w.backupRole=choice;mayorLog('Assigned '+choice+' as backup profession for '+w.name)}
 
 
@@ -12826,11 +14856,13 @@ function mayorPavingTick(g,builder){
 }
 function mayorConnectedRoads(roads){let keys=new Set(roads.map(r=>r.x+','+r.z)),seen=new Set();if(!roads.length)return seen;let start=nearest(townLocal(0,2.6),roads),queue=[start];seen.add(start.x+','+start.z);for(let i=0;i<queue.length;i++){let q=queue[i];for(let [dx,dz] of [[1,0],[-1,0],[0,1],[0,-1]]){let x=q.x+dx,z=q.z+dz,k=x+','+z;if(keys.has(k)&&!seen.has(k)){seen.add(k);queue.push({x,z})}}}return seen}
 function entranceRoadTiles(b){let size=structureSize(b),angle=(b.rotation||0)*Math.PI/2,dx=Math.round(Math.sin(angle)),dz=Math.round(Math.cos(angle)),edge=(dx?b.x:b.z)+(dx||dz)*size/2,sign=dx||dz,front=sign>0?Math.ceil(edge+.5-PLACE_EPS):Math.floor(edge-.5+PLACE_EPS),cross=dx?b.z:b.x,out=[];for(let c=Math.floor(cross);c<=Math.ceil(cross);c++){if(Math.abs(c-cross)>.51)continue;out.push(dx?{x:front,z:c}:{x:c,z:front})}return out}
+const ADVISER_MOUTH_DEPTH=6;
 const adviserRoadKey=p=>p.x+','+p.z;
 let adviserMouthCache=null;
 function adviserBridgeMouths(roads){
  if(adviserMouthCache?.world===S&&adviserMouthCache.realm===R()&&adviserMouthCache.rev===navRevision)return adviserMouthCache;
- const spans=new Set(),byBank=new Map(),groups=new Map(),runs=[],tiles=new Map(roads.map(r=>[adviserRoadKey(r),r]));
+ roads??=mayorRoads();
+ const spans=new Set(),byBank=new Map(),groups=new Map(),runs=[],approachAxes=new Map(),tiles=new Map(roads.map(r=>[adviserRoadKey(r),r]));
  for(const b of roads){
   if(!isBridge(b.type))continue;
   const profile=bridgeProfile(b.x,b.z);if(!profile)continue;
@@ -12849,6 +14881,13 @@ function adviserBridgeMouths(roads){
    }
    if(!crosses)continue;
    const lane={deck:b,bank,outer:along(b,2),dx,dz,cross:dx?b.z:b.x};
+   for(let n=1;n<=ADVISER_MOUTH_DEPTH;n++){
+    const q=along(b,n),k=adviserRoadKey(q);
+    if(!ROAD_TYPES.has(tiles.get(k)?.type)||wet(q.x,q.z))break;
+    const other=approachAxes.get(k);
+    if(other===undefined)approachAxes.set(k,lane);
+    else if(other&&Math.abs(other.dx)!==Math.abs(dx))approachAxes.set(k,null);
+   }
    byBank.set(adviserRoadKey(bank)+'|'+key,lane);
    const group=[dx,dz,dx?b.x:b.z].join('|');
    if(!groups.has(group))groups.set(group,[]);
@@ -12864,7 +14903,7 @@ function adviserBridgeMouths(roads){
   }
   if(run.length)runs.push(run)
  }
- return adviserMouthCache={world:S,realm:R(),rev:navRevision,spans,byBank,runs,tiles}
+ return adviserMouthCache={world:S,realm:R(),rev:navRevision,spans,byBank,runs,tiles,approachAxes}
 }
 function adviserRoadNetwork(roads,bridgeData=adviserBridgeMouths(roads)){
  const {spans,byBank,tiles}=bridgeData,seen=new Set(),start=nearest(townLocal(0,2.6),roads);
@@ -12881,7 +14920,7 @@ function adviserRoadNetwork(roads,bridgeData=adviserBridgeMouths(roads)){
  return seen
 }
 function adviserLandingGoals(data,connected,material,valid,report){
- const {runs,spans}=data,goals=new Map(),nearMouth=new Set();
+ const {runs,spans}=data,goals=new Map(),nearMouth=new Set(),flightTiles=new Set();
  const path=(q)=>({...q,type:material});
  for(const tiles of runs){
   if(!tiles.some(lane=>connected.has(adviserRoadKey(lane.deck))))continue;
@@ -12891,27 +14930,59 @@ function adviserLandingGoals(data,connected,material,valid,report){
   const bankOK=lane=>connected.has(adviserRoadKey(lane.deck))&&!wet(lane.bank.x,lane.bank.z)&&valid(lane.bank,material)&&!spans.has(adviserRoadKey(lane.bank))&&Math.abs(bridgeDeckHeight(lane.deck.x,lane.deck.z)-ground(lane.bank.x,lane.bank.z))<=1.05;
   const edgeGrade=(a,b)=>Math.abs(ground(a.x,a.z)-ground(b.x,b.z))<=.75;
   const widthOK=tiles.every((lane,i)=>bankOK(lane)&&(!i||edgeGrade(lane.bank,tiles[i-1].bank)));
-  const taperOK=lane=>bankOK(lane)&&!wet(lane.outer.x,lane.outer.z)&&valid(lane.outer,material)&&!spans.has(adviserRoadKey(lane.outer))&&Math.abs(ground(lane.outer.x,lane.outer.z)-ground(lane.bank.x,lane.bank.z))<=1.05;
-  const pairs=tiles.slice(0,-1).map((l,i)=>[l,tiles[i+1]]).filter(pair=>pair.every(taperOK)&&edgeGrade(pair[0].bank,pair[1].bank)&&edgeGrade(pair[0].outer,pair[1].outer));
-  // Middle lanes win for wider mouths; a real clear pair may shift the
-  // narrowing after an obstruction without sliding off the bridge itself.
-  pairs.sort((a,b)=>Math.abs(a[0].cross+a[1].cross-tiles[0].cross-tiles.at(-1).cross)-Math.abs(b[0].cross+b[1].cross-tiles[0].cross-tiles.at(-1).cross));
-  const solo=tiles.filter(taperOK).sort((a,b)=>Math.abs(2*a.cross-tiles[0].cross-tiles.at(-1).cross)-Math.abs(2*b.cross-tiles[0].cross-tiles.at(-1).cross));
-  const taper=pairs[0]||solo.slice(0,1);
-  if(!taper.length){if(report)report.bridgeBlocked=true;continue}
-  const firstRow=widthOK?tiles:taper;
-  const apron=[firstRow.map(lane=>path(lane.bank)),taper.map(lane=>path(lane.outer))];
-  for(const lane of taper)goals.set(adviserRoadKey(lane.outer),apron)
+  const at=(lane,n)=>({x:lane.bank.x+(n-1)*lane.dx,z:lane.bank.z+(n-1)*lane.dz});
+  const rise=(q,p)=>ground(q.x,q.z)-ground(p.x,p.z);
+  const clear=q=>!wet(q.x,q.z)&&valid(q,material)&&!spans.has(adviserRoadKey(q));
+  const flight=(lanes)=>{
+   if(!lanes.every(bankOK))return null;
+   const rows=[lanes.map(l=>l.bank)];
+   let climbing=false;
+   for(let n=2;n<=ADVISER_MOUTH_DEPTH;n++){
+    const row=lanes.map(l=>at(l,n)),prev=rows.at(-1),grades=row.map((q,i)=>rise(q,prev[i]));
+    if(!row.every(clear)||grades.some(v=>Math.abs(v)>1.05))return null;
+    if(row.length===2&&(!edgeGrade(row[0],row[1])||grades.some(v=>Math.abs(v-grades[0])>.06)))return null;
+    rows.push(row);
+    if(grades.some(v=>Math.abs(v)>=.24)){climbing=true;continue}
+    // Also look ahead one tile on a low flat apron: putting the route
+    // terminus here used to make an immediate uphill sideways turn.
+    if(!climbing&&n<=3&&[n+1,n+2].some(step=>step<=4&&lanes.every(l=>{
+     const before=at(l,step-1),after=at(l,step),v=Math.abs(rise(after,before));
+     return clear(before)&&clear(after)&&v>=.24&&v<=1.05;
+    })))continue;
+    return rows;
+   }
+   return null;
+  };
+  const center=tiles[0].cross+tiles.at(-1).cross;
+  let choices=[];
+  for(let i=0;i<tiles.length;i++)for(const width of [1,2]){
+   if(i+width>tiles.length)continue;
+   const lanes=tiles.slice(i,i+width);
+   const rows=flight(lanes);
+   if(rows)choices.push({lanes,rows,bias:Math.abs(2*lanes.reduce((n,l)=>n+l.cross,0)/lanes.length-center)});
+  }
+  choices.sort((a,b)=>b.lanes.length-a.lanes.length||a.bias-b.bias);
+  const chosen=choices[0];
+  if(!chosen){if(report)report.bridgeBlocked=true;continue}
+  const {lanes,rows}=chosen;
+  const firstRow=widthOK?tiles.map(l=>l.bank):rows[0];
+  const apron=[firstRow,...rows.slice(1)].map(row=>row.map(path));
+  for(const row of apron)for(const q of row)
+   for(let x=-1;x<=1;x++)for(let z=-1;z<=1;z++)nearMouth.add((q.x+x)+','+(q.z+z));
+  if(rows.length>2)for(const row of apron.slice(0,-1))for(const q of row)flightTiles.add(adviserRoadKey(q));
+  for(const q of rows.at(-1))goals.set(adviserRoadKey(q),apron)
+
  }
- return {goals,nearMouth}
+ return {goals,nearMouth,flightTiles}
 }
 // Retrofit a connected approach that somebody has already started; never
 // pave an isolated bridge for its own sake or replace manual materials.
 function adviserCompleteBridgeLanding(roads,connected,builder,g){
  const data=adviserBridgeMouths(roads),{tiles}=data;
  const {goals}=adviserLandingGoals(data,connected,'road',(p,type)=>inside(p.x,p.z)&&own(p.x,p.z)&&(tiles.has(adviserRoadKey(p))||adviserPathGeometry(type,p,true)));
- for(const [key,apron] of goals){
-  if(!connected.has(key)||!ROAD_TYPES.has(tiles.get(key)?.type))continue;
+ for(const apron of new Set(goals.values())){
+  const pastBank=apron.slice(1).flat();
+  if(!pastBank.some(q=>{const k=adviserRoadKey(q);return connected.has(k)&&ROAD_TYPES.has(tiles.get(k)?.type)}))continue;
   const plan=apron.flat().filter(q=>!tiles.has(adviserRoadKey(q)));
   if(!plan.length)continue;
   const batch=adviserRoadGrade(plan,g);
@@ -12928,7 +14999,7 @@ let goal=q=>landing?.goals.has(key(q))||connected.has(key(q))&&(!bridgeData||!br
 let push=(q,path,cost)=>{let k=key(q);if(cost>=(seen.get(k)??Infinity))return;seen.set(k,cost);queue.push({q,path,cost})};
 for(let q of (workZone?[[1,0],[-1,0],[0,1],[0,-1],[2,0],[-2,0],[0,2],[0,-2]].map(([x,z])=>({x:Math.round(p.x)+x,z:Math.round(p.z)+z})):entranceRoadTiles(b))){if(!wet(q.x,q.z)&&valid(q,material))push(q,[[{...q,type:material}]],0)}
 for(let i=0;i<900&&queue.length;i++){queue.sort((a,b)=>a.cost-b.cost);let {q,path,cost}=queue.shift();if(cost!==seen.get(key(q)))continue;if(goal(q)){let out=[],used=new Set();const mouth=landing?.goals.get(key(q)),rows=mouth?[...mouth,...path.slice(0,-1).reverse()]:path.slice().reverse();for(let row of rows)for(let v of row){let k=key(v);if(!used.has(k)&&!roadMap.has(k)){used.add(k);out.push(v)}}if(report)report.roadRoute={minimum:out.slice(),landing:!!mouth};if(!workZone)adviserWidenPath(path.slice().reverse().map(row=>row[0]),out,used,roadMap,q=>free(q)&&!landing?.nearMouth.has(key(q)));return out}if(cost>=38)continue;
-for(let [dx,dz] of [[1,0],[-1,0],[0,1],[0,-1]]){let v={x:q.x+dx,z:q.z+dz};if(bridgeData?.spans.has(key(v)))continue;if(!wet(v.x,v.z)||roadMap.get(key(v))?.type==='bridge'){if(valid(v,material)&&(Math.abs(ground(q.x,q.z)-ground(v.x,v.z))<=1.05||roadMap.get(key(q))?.type==='bridge'||roadMap.get(key(v))?.type==='bridge'))push(v,[...path,[{...v,type:material}]],cost+1);continue}
+for(let [dx,dz] of [[1,0],[-1,0],[0,1],[0,-1]]){let v={x:q.x+dx,z:q.z+dz};if(bridgeData?.spans.has(key(v))||landing?.flightTiles.has(key(v)))continue;if(!wet(v.x,v.z)||roadMap.get(key(v))?.type==='bridge'){if(valid(v,material)&&(Math.abs(ground(q.x,q.z)-ground(v.x,v.z))<=1.05||roadMap.get(key(q))?.type==='bridge'||roadMap.get(key(v))?.type==='bridge'))push(v,[...path,[{...v,type:material}]],cost+1);continue}
 if(localOnly||techLocked('bridge'))continue;
 let bridgeGrade=workZone?material:adviserBridgeApproachGrade(roads),bridgeType=bridgeGrade==='quartz'&&!techLocked('quartzbridge')?'quartzbridge':bridgeGrade==='cobble'&&!techLocked('cobblebridge')?'cobblebridge':'bridge';
 // Cross a river as a straight, complete three-tile-wide span, including dry landings.
@@ -12944,8 +15015,8 @@ function adviserWidenPath(centers,out,used,roadMap,free){
  const step=(a,b)=>b&&a&&({dx:b.x-a.x,dz:b.z-a.z});
  const unit=v=>v&&Math.abs(v.dx)+Math.abs(v.dz)===1;
  const propose=sign=>{
-  const segments=[];let run=[];
-  const finish=()=>{if(run.length){segments.push(run);run=[]}};
+  const segments=[];let run=[],last=null;
+  const finish=()=>{if(run.length){segments.push(run);run=[];last=null}};
   for(let i=0;i<centers.length;i++){
    const p=centers[i],a=step(centers[i-1],p),b=step(p,centers[i+1]);
    if(!ROAD_TYPES.has(p.type)||(!unit(a)&&!unit(b))){finish();continue}
@@ -12958,17 +15029,20 @@ function adviserWidenPath(centers,out,used,roadMap,free){
     row.push(exit);
    }
    if(!row.every(q=>ok(p,q))||row.some((q,j)=>j&&!grade(row[j-1],q))){finish();continue}
-   if(run.length){const last=run.at(-1);if(Math.abs(last.x-entry.x)+Math.abs(last.z-entry.z)>1||!grade(last,entry))finish()}
-   run.push(...row);
+   if(last&&(Math.abs(last.x-entry.x)+Math.abs(last.z-entry.z)>1||!grade(last,entry)))finish();
+   run.push(row);last=row.at(-1);
   }
   finish();
-  // Keep a single contiguous shoulder on one side. If a rock or rough
-  // grade breaks it, don't jump to the opposite side tile by tile.
-  return segments.map(r=>[...new Map(r.map(q=>[key(q),q])).values()].filter(q=>!centerKeys.has(key(q))))
-   .sort((a,b)=>b.length-a.length)[0]||[];
+  return segments
  };
- const shoulder=[propose(1),propose(-1)].sort((a,b)=>b.length-a.length)[0];
- for(const q of shoulder){const k=key(q);if(!used.has(k)&&!roadMap.has(k)){used.add(k);out.push(q)}}
+ const count=segments=>new Set(segments.flat().flatMap(row=>row.map(key)).filter(k=>!centerKeys.has(k))).size;
+ const shoulders=[propose(1),propose(-1)].sort((a,b)=>count(b)-count(a))[0];
+ // Keep a consistent side and widen again after a pinch instead of
+ // losing the rest of that side or zig-zagging around the obstacle.
+ for(const run of shoulders)for(const row of run)for(const q of row){
+  const k=key(q);
+  if(!centerKeys.has(k)&&!used.has(k)&&!roadMap.has(k)){used.add(k);out.push(q)}
+ }
 }
 function mayorQueueRoadBatch(plan,w,tag){if(!mayBuildForMayor(w)||!plan.length)return false;let cost={};for(let p of plan){if(canBuild(p.type,p.x,p.z))return false;for(let [k,v] of Object.entries(specs[p.type].cost))cost[k]=(cost[k]||0)+v}if(!(plan.some(p=>isBridge(p.type))?mayorCanSpend(cost):adviserCanSpend(cost)))return false;pay(cost);for(let p of plan)S.buildings.push({id:S.seq++,type:p.type,x:p.x,z:p.z,realm:R(),progress:0,hp:100,fire:0,level:1,rotation:0,priority:3,mayorTag:tag,paidCost:{...specs[p.type].cost}});navRevision++;markDevelopment();objectsDirty=terrainDirty=uiDirty=true;mayorLog('Queued '+plan.length+' connected '+specs[plan[0].type].name+' tiles');return true}
 function mayorRepairRoadGap(roads,w){
@@ -12982,7 +15056,7 @@ function mayorRepairRoadGap(roads,w){
    if(seen.has(k)||tiles.has(k)||wet(p.x,p.z)||!own(p.x,p.z))continue;
    seen.add(k);
    const step=(a,b)=>({x:p.x+a,z:p.z+b});
-   const grade=q=>dry(q)&&Math.abs(ground(q.x,q.z)-ground(p.x,p.z))<=.75;
+   const grade=q=>dry(q)&&Math.abs(ground(q.x,q.z)-ground(p.x,p.z))<=1.05;
    const pairs=[[step(-1,0),step(1,0)],[step(0,-1),step(0,1)]];
    // Only fill a completely surrounded hole or an aligned continuation.
    // Being separated from town is not required: a two-wide path still
@@ -13002,9 +15076,9 @@ let keys=new Set(roads.map(r=>r.x+','+r.z)),names=['Oak Street','Mill Road','Wil
 for(let {r,name,tag} of candidates){if(signs.some(s=>dist2(s,r)<9))continue;for(let [dx,dz] of [[1,0],[-1,0],[0,1],[0,-1]]){let p={x:r.x+dx,z:r.z+dz,rotation:dx===1?3:dx===-1?1:dz===1?2:0};if(keys.has(p.x+','+p.z)||signs.some(s=>dist2(s,p)<9)||canBuild('sign',p.x,p.z))continue;if(mayorQueue('sign',p,builder,name,tag))return true}}return false}
 
 
-const MAYOR_PRESETS={low:['backups','repairs'],normal:['roles','backups','food','repairs','defence','paths'],balanced:['roles','backups','food','repairs','defence','housing','storage','paths','lighting','wellbeing','upgrades'],charge:null};
+const MAYOR_PRESETS={low:['backups','repairs'],normal:['roles','food','repairs','defence','paths','paving'],balanced:['roles','backups','food','repairs','defence','housing','storage','paths','lighting','wellbeing','upgrades'],charge:null};
 function mayorPresetControls(g,m){let current=g.preset||'normal',options=[['low','Minimal'],['normal','Daily management'],...(mayorDelegationUnlocked()||mayorTestMode()?[['balanced','Local steward']]:[]),...(mayorTestMode()?[['charge','Full control · Test']]:[])];return '<div class="upgrade-box"><b>Delegation</b><p class="muted">You lead the settlement. '+(m?'Choose how much everyday work your '+deputyTitle().toLowerCase()+' handles.':'Appoint a villager to help with everyday work.')+'</p><div class="settings-tabs">'+options.map(([k,label])=>'<button class="'+(current===k?'gold':'')+'" '+(!m?'disabled':'')+' onclick="setMayorPreset(\''+k+'\')">'+label+'</button>').join('')+'</div><p>'+escapeText(({low:'Your appointee handles backup jobs and routine repairs.',normal:'Your appointee handles jobs, food, routine repairs, local paths and guard staffing. You still choose buildings, expansion and progression.',balanced:'Your appointee also oversees local infrastructure, housing and workplace upkeep. You make kingdom-wide decisions.',charge:'Developer testing: full automation.',custom:'Custom local policies.'})[current]||'Custom local policies.')+'</p>'+(!mayorDelegationUnlocked()&&!mayorTestMode()?'<p class="muted">More delegation unlocks at Kingdom rank or when you manage two inhabited settlements.</p>':'')+'</div>'}
-window.setMayorPreset=k=>{if(!Object.hasOwn(MAYOR_PRESETS,k)||!electedMayor()||k==='charge'&&!mayorTestMode()||k==='balanced'&&!mayorTestMode()&&!mayorDelegationUnlocked())return;if(k==='charge'&&!confirm('Enable full developer automation for this test world?'))return;let g=governance(),keys=MAYOR_PRESETS[k]||MAYOR_POLICIES.map(p=>p[0]);g.policies=Object.fromEntries(MAYOR_POLICIES.map(([key])=>[key,keys.includes(key)&&mayorPolicyAllowed(key)]));g.preset=k;if(!g.policies.clearing)stopMayorClearing();if(!g.policies.wellbeing)for(let w of S.workers)delete w.mayorRestUntil;mayorLog('Automation preset: '+k);saveGame(true);window.openGovernance()};
+window.setMayorPreset=k=>{if(!Object.hasOwn(MAYOR_PRESETS,k)||!electedMayor()||k==='charge'&&!mayorTestMode()||k==='balanced'&&!mayorTestMode()&&!mayorDelegationUnlocked())return;if(k==='charge'&&!confirm('Enable full developer automation for this test world?'))return;let g=governance(),keys=MAYOR_PRESETS[k]||MAYOR_POLICIES.map(p=>p[0]);delete g.policyDefaultsSeen;g.policies=Object.fromEntries(MAYOR_POLICIES.map(([key])=>[key,key!=='streetProposals'&&keys.includes(key)&&mayorPolicyAllowed(key)]));g.preset=k;if(!g.policies.clearing)stopMayorClearing();if(!g.policies.wellbeing)for(let w of S.workers)delete w.mayorRestUntil;mayorLog('Automation preset: '+k);saveGame(true);window.openGovernance()};
 function mayorExpansionReview(g){if(R()!=='Overworld'||S.elapsed<(g.nextExpansionReview||0)||buildings().some(b=>b.hp>0&&(b.progress<1||b.upgrade)))return false;g.nextExpansionReview=S.elapsed+60;if(S.owned.Overworld.length>=progressLimits().plots)return false;let bs=buildings().filter(complete),needs=[];if(g.policies.housing&&!vacantHouses().length&&S.workers.length<populationCap()&&!buildLimit('house'))needs.push('house');if(g.policies.storage&&storagePressure()>=.85&&!mayorStorageUpgrades().length){let t=!techLocked('warehouse')&&!buildLimit('warehouse')?'warehouse':'storage';if(!buildLimit(t))needs.push(t)}if(g.policies.food&&S.r.food<localAdults().length*6&&!buildLimit('farm'))needs.push('farm');if(g.policies.relocation){let master=g.policies.zoning?mayorMasterPlan(g):null;if(g.districtLandNeed&&S.elapsed-g.districtLandNeed.at<180){let d=mayorDistrict(g.districtLandNeed.type);if(d&&mayorClaimLand(mayorDistrictAnchor(d))){delete g.districtLandNeed;mayorLog('Reserved territory for '+d+' district');return true}}for(let b of bs.filter(b=>mayorDistrict(b.type)&&(master&&mayorZoneConflict(b,bs,master)||mayorFarmConflict(b,bs)||!mayorBridgeClear(b.type,b)||bs.some(q=>q!==b&&mayorDistrict(q.type)&&Math.abs(q.x-b.x)<(structureSize(q)+structureSize(b))/2+.6&&Math.abs(q.z-b.z)<(structureSize(q)+structureSize(b))/2+.6))).slice(0,3))if(!mayorLayout(b.type,townPosition(),b)){let d=mayorDistrict(b.type);if(mayorClaimLand(mayorDistrictAnchor(d,townPosition(),b))){mayorLog('Claimed territory for '+d+' redevelopment');return true}}}for(let type of needs){if(techLocked(type)||!mayorCanSpend(specs[type].cost)||mayorLayout(type))continue;let d=mayorDistrict(type);if(mayorClaimLand(d?mayorDistrictAnchor(d):townPosition())){mayorLog('Claimed territory for '+specs[type].name+' space');return true}}return false}
 function mayorClaimLand(target=null){if(!mayorTestMode())return false;if(R()!=='Overworld'||S.owned.Overworld.length>=progressLimits().plots)return false;let keys=new Set();for(let k of S.owned.Overworld){let [x,z]=k.split(',').map(Number);for(let [dx,dz] of [[1,0],[-1,0],[0,1],[0,-1]]){let v=(x+dx)+','+(z+dz);if(validPlot(v)&&!S.owned.Overworld.includes(v))keys.add(v)}}let options=[...keys].map(k=>{let [x,z]=tilecenter(k),dry=0;for(let dx=-6;dx<=6;dx+=3)for(let dz=-6;dz<=6;dz+=3)if(!wet(x+dx,z+dz))dry++;return {k,c:territoryCost(k),dry,d:target?dist2({x,z},target):0}}).sort((a,b)=>target?(a.d-b.d||b.dry-a.dry||a.c-b.c):(a.c-b.c||b.dry-a.dry)),q=options.find(q=>q.dry>=15&&S.r.gold>=q.c+40&&mayorCanSpend({gold:q.c}));if(!q)return false;let count=S.owned.Overworld.length;unlock(q.k);return S.owned.Overworld.length>count}
 function mayorWallTick(w){if(!w||techLocked('wall')||buildings().some(b=>b.hp>0&&b.progress<1))return false;let town=townPosition(),sites=buildings().filter(b=>b.hp>0&&structureSize(b)>=2&&specs[b.type].cat!=='Roads'&&b.type!=='gate'),roads=mayorRoads(),walls=buildings().filter(b=>b.type==='wall'&&b.hp>0),minX=Math.floor(Math.min(town.x-5,...sites.map(b=>b.x-structureSize(b)/2))-3),maxX=Math.ceil(Math.max(town.x+5,...sites.map(b=>b.x+structureSize(b)/2))+3),minZ=Math.floor(Math.min(town.z-5,...sites.map(b=>b.z-structureSize(b)/2))-3),maxZ=Math.ceil(Math.max(town.z+5,...sites.map(b=>b.z+structureSize(b)/2))+3),points=[];for(let x=minX;x<=maxX;x++)for(let z of [minZ,maxZ])points.push({x,z});for(let z=minZ+1;z<maxZ;z++)for(let x of [minX,maxX])points.push({x,z});points=points.filter(p=>inside(p.x,p.z)&&own(p.x,p.z)&&!wet(p.x,p.z)&&mayorBridgeClear('wall',p)&&!roads.some(q=>dist2(q,p)<2.5)&&!sites.some(b=>entranceRoadTiles(b).some(q=>dist2(q,p)<2.5))&&!canBuild('wall',p.x,p.z));points.sort((a,b)=>(walls.length?Math.min(...walls.map(q=>dist2(q,a)))-Math.min(...walls.map(q=>dist2(q,b))):0)||dist2(a,town)-dist2(b,town));for(let p of points)if(mayorQueue('wall',p,w,null,'mission'))return true;return false}
@@ -13023,8 +15097,7 @@ function preTestRecoveryRow(){
  try{if(localStorage.getItem(PRE_TEST_CHECKPOINT))return menuRow('↶','Restore pre-test save','Recover the local backup made before testing','restorePreTestSave()')}catch(_){}
  return '';
 }
-window.restorePreTestSave=()=>{
- if(!cloudReplacementAllowed())return;
+window.restorePreTestSave=()=>{if(!cloudReplacementAllowed())return;
  try{
   const raw=localStorage.getItem(PRE_TEST_CHECKPOINT);if(!raw)return;
   const saved=JSON.parse(raw);
@@ -13069,13 +15142,13 @@ function endPlayerStick(id=null){
  if(pointer!==null)setWalkCapture($('playerJoystick'),pointer,true)
 }
 function playerHeight(x,z){return guardGround(x,z)}
-function playerStart(){if(player)return playerStop();const focusOrigin=document.activeElement;let p=townLocal(0,2.6),spots=[p];for(let r=1;r<=8;r++)for(let i=0;i<16;i++)spots.push({x:p.x+Math.cos(i*Math.PI/8)*r,z:p.z+Math.sin(i*Math.PI/8)*r});let spawn=spots.find(q=>walkable(q.x,q.z));if(!spawn)return toast('No safe spawn near town square');stopFollowing();if(expandMode)toggleExpansion(false);resetTools();closeModal();window.gameHUD?.hidePanels();playerCamera={az,el,distance,target:target.slice(),focusOrigin};player={id:-999,kind:'visitor',role:'Idle',name:'Visitor',gender:'male',hairStyle:0,hairColor:0,skinTone:1,x:spawn.x,z:spawn.z,realm:R(),angle:az+Math.PI,walkDistance:0,phase:'seek',jump:0,vy:0,y:playerHeight(spawn.x,spawn.z),moving:false,kit:newWalkKit()};playerKeys.clear();endPlayerStick();distance=5.8;el=.42;target=[player.x,player.y+1,player.z];document.body.classList.add('player-mode');$('playerControls').hidden=false;$('playerView').textContent='First person';$('playerCrosshair').hidden=true;$('playerEnter').textContent='Exit walk';syncWalkKit(true);focusWalkWorld();lastDynamic=0;toast(touchGame()?'Walk mode · Move with the stick, drag the world to look':'Walk mode · WASD / arrows, Space to jump, Esc to exit')}
+function playerStart(){if(player)return playerStop();const focusOrigin=document.activeElement;let p=townLocal(0,2.6),spots=[p];for(let r=1;r<=8;r++)for(let i=0;i<16;i++)spots.push({x:p.x+Math.cos(i*Math.PI/8)*r,z:p.z+Math.sin(i*Math.PI/8)*r});let spawn=spots.find(q=>walkable(q.x,q.z));if(!spawn)return toast('No safe spawn near town square');stopFollowing();if(expandMode)toggleExpansion(false);resetTools();closeModal();window.gameHUD?.hidePanels();playerCamera={az,el,distance,target:target.slice(),focusOrigin};player={id:-999,kind:'visitor',role:'Idle',name:'Visitor',gender:'male',hairStyle:0,hairColor:0,skinTone:1,x:spawn.x,z:spawn.z,realm:R(),angle:az+Math.PI,walkDistance:0,phase:'seek',jump:0,vy:0,y:playerHeight(spawn.x,spawn.z),moving:false,firstPerson:true,kit:newWalkKit()};playerKeys.clear();endPlayerStick();distance=5.8;el=0;playerViewTarget();document.body.classList.add('player-mode');$('playerControls').hidden=false;$('playerSprint').setAttribute('aria-pressed','false');$('playerView').textContent='Third person';$('playerCrosshair').hidden=false;$('playerEnter').textContent='Back to village';$('playerQuick').textContent='Back to village';syncWalkKit(true);focusWalkWorld();lastDynamic=0}
 function playerStop(){
  if(!player)return;
  const active=document.activeElement,restoreFocus=active===canvas||$('playerControls').contains(active),origin=playerCamera?.focusOrigin;
  if(document.pointerLockElement===canvas)document.exitPointerLock();
- player=null;playerKeys.clear();endPlayerStick();endPlayerLook();syncWalkKit(true);overlayKey='';
- document.body.classList.remove('player-mode');$('playerControls').hidden=true;$('playerEnter').textContent='Walk around';
+ player=null;samplePressurePlates(true);playerKeys.clear();endPlayerStick();endPlayerLook();syncWalkKit(true);overlayKey='';
+ document.body.classList.remove('player-mode');$('playerControls').hidden=true;$('playerEnter').textContent='Walk around';$('playerQuick').textContent='Walk around';
  if(playerCamera){({az,el,distance,target}=playerCamera);playerCamera=null}
  lastDynamic=0;renderUI();
  if(restoreFocus&&!blockingWorldInput()){
@@ -13084,16 +15157,119 @@ function playerStop(){
   else if(modalControlVisible(fallback,document.body))fallback.focus({preventScroll:true})
  }
 }
-function playerJump(){if(player&&Math.abs(player.y-playerHeight(player.x,player.z))<.06&&player.vy<=0)player.vy=5.5}
-function playerViewTarget(){if(!player)return;let p=player;target=p.firstPerson?[p.x-Math.sin(az)*Math.cos(el),p.y+1.48-Math.sin(el),p.z-Math.cos(az)*Math.cos(el)]:[p.x,p.y+1,p.z]}function playerToggleView(){if(!player)return;endPlayerLook();player.firstPerson=!player.firstPerson;if(player.firstPerson){player.thirdDistance=distance;el=0}else{player.kit.open=false;player.kit.pending=null;distance=player.thirdDistance||5.8;el=.42;if(document.pointerLockElement===canvas)document.exitPointerLock()}$('playerView').textContent=player.firstPerson?'Third person':'First person';$('playerCrosshair').hidden=!player.firstPerson;playerViewTarget();syncWalkKit(true);focusWalkWorld();lastDynamic=0}function playerTick(dt){if(!player)return;if(player.realm!==R()){playerStop();return}let p=player,walkBefore=p.walkDistance;if(stepOutOfCottageRubble(p,dt)){p.y=playerHeight(p.x,p.z);p.vy=0;p.moving=p.walkDistance>walkBefore;playerViewTarget();return}let axis=(a,b)=>Number(playerKeys.has(a))-Number(playerKeys.has(b)),forward=axis('w','s')+axis('arrowup','arrowdown')-playerStick.y,side=axis('d','a')+axis('arrowright','arrowleft')+playerStick.x,len=Math.hypot(forward,side);if(len>1){forward/=len;side/=len}let vx=-Math.sin(az)*forward+Math.cos(az)*side,vz=-Math.cos(az)*forward-Math.sin(az)*side,step=dt*(playerKeys.has('shift')?5.6:3.6),oldX=p.x,oldZ=p.z;let attempt=(x,z)=>{const nav=navData(),pass=()=>walkable(x,z)&&segmentClear(p.x,p.z,x,z)&&workConnector(nav,constructionAccess(nav,p),p,{x,z})&&playerHeight(x,z)<=p.y+.52;const canEvacuate=R()==='Nether'&&navData().burning.size&&(netherBridgeProof?.state===S?!netherBaseNode(p,netherBridgeProof.safe):!walkable(p.x,p.z));if(!(canEvacuate?withTimberDeck(pass):pass()))return false;p.x=x;p.z=z;return true};if(len>.08){p.angle=Math.atan2(vx,vz);if(!attempt(p.x+vx*step,p.z+vz*step)){attempt(p.x+vx*step,p.z);attempt(p.x,p.z+vz*step)}}let moved=Math.hypot(p.x-oldX,p.z-oldZ);p.moving=moved>.0001;p.walkDistance+=moved;let floor=playerHeight(p.x,p.z);p.vy-=15*dt;p.y+=p.vy*dt;if(p.y<=floor){p.y=floor;p.vy=0}p.jump=Math.max(0,p.y-floor);playerViewTarget();syncWalkKit();}
+function playerJump(){
+ if(!player)return;
+ if(Math.abs(player.y-playerHeight(player.x,player.z))<.06&&player.vy<=0){player.vy=5.5;player.jumpQueuedUntil=0}
+ else player.jumpQueuedUntil=performance.now()+180
+}
+function playerViewTarget(){if(!player)return;let p=player;target=p.firstPerson?[p.x-Math.sin(az)*Math.cos(el),p.y+1.48-Math.sin(el),p.z-Math.cos(az)*Math.cos(el)]:[p.x,p.y+1,p.z]}function playerToggleView(){if(!player)return;endWalkHold();endPlayerLook();player.firstPerson=!player.firstPerson;if(player.firstPerson){player.thirdDistance=distance;player.kit.open=true;el=0}else{player.kit.pending=null;distance=player.thirdDistance||5.8;el=.42;if(document.pointerLockElement===canvas)document.exitPointerLock()}$('playerView').textContent=player.firstPerson?'Third person':'First person';$('playerCrosshair').hidden=!player.firstPerson;playerViewTarget();syncWalkKit(true);focusWalkWorld();lastDynamic=0}function playerTick(dt){if(!player)return;if(player.realm!==R()){playerStop();return}let p=player,walkBefore=p.walkDistance;if(stepOutOfCottageRubble(p,dt)){p.y=playerHeight(p.x,p.z);p.vy=0;p.moving=p.walkDistance>walkBefore;playerViewTarget();return}let axis=(a,b)=>Number(playerKeys.has(a))-Number(playerKeys.has(b)),forward=axis('w','s')+axis('arrowup','arrowdown')-playerStick.y,side=axis('d','a')+axis('arrowright','arrowleft')+playerStick.x,len=Math.hypot(forward,side);if(len>1){forward/=len;side/=len}let vx=-Math.sin(az)*forward+Math.cos(az)*side,vz=-Math.cos(az)*forward-Math.sin(az)*side,step=dt*(playerKeys.has('shift')||p.sprint?6.2:3.6),oldX=p.x,oldZ=p.z;let attempt=(x,z)=>{const nav=navData(),pass=()=>walkable(x,z)&&segmentClear(p.x,p.z,x,z)&&workConnector(nav,constructionAccess(nav,p),p,{x,z})&&playerHeight(x,z)<=p.y+.52;const canEvacuate=R()==='Nether'&&navData().burning.size&&(netherBridgeProof?.state===S?!netherBaseNode(p,netherBridgeProof.safe):!walkable(p.x,p.z));if(!(canEvacuate?withTimberDeck(pass):pass()))return false;p.x=x;p.z=z;return true};if(len>.08){p.angle=Math.atan2(vx,vz);if(!attempt(p.x+vx*step,p.z+vz*step)){attempt(p.x+vx*step,p.z);attempt(p.x,p.z+vz*step)}}let moved=Math.hypot(p.x-oldX,p.z-oldZ);p.moving=moved>.0001;p.walkDistance+=moved;let floor=playerHeight(p.x,p.z);p.vy-=15*dt;p.y+=p.vy*dt;if(p.y<=floor){p.y=floor;p.vy=p.jumpQueuedUntil>performance.now()?5.5:0;p.jumpQueuedUntil=0}p.jump=Math.max(0,p.y-floor);
+ const plateKey=Math.round(p.x)+','+Math.round(p.z)+':'+(Math.abs(p.y-floor)<.1&&Math.abs(p.x-Math.round(p.x))<.43&&Math.abs(p.z-Math.round(p.z))<.43);
+ if(p.plateKey!==plateKey){p.plateKey=plateKey;samplePressurePlates(true)}
+ playerViewTarget();tickWalkHold();syncWalkKit();}
 // First-person utility tools. Only a confirmed shallow cut changes the settlement save.
-const WALK_KIT_REACH=4.5,WALK_KIT_TORCH_LIMIT=3,WALK_KIT_CUT_LIMIT=9;
+const WALK_KIT_REACH=4.5,WALK_KIT_TORCH_LIMIT=3,WALK_KIT_CUT_LIMIT=9,WALK_BAG_LIMIT=12;
+const WALK_RESOURCE_TOOL={wood:'axe',stone:'pick',redstone:'pick',ore:'pick',quartz:'pick',gems:'pick'};
+const walkBagMaterials=['wood','stone','food','ore','redstone','quartz','gems'];
+function walkBag(){
+ const bag=S.walkBag??={};
+ for(const key of Object.keys(bag))if(!walkBagMaterials.includes(key)||!Number.isSafeInteger(bag[key])||bag[key]<1)delete bag[key];
+ return bag
+}
+function walkBagSize(){return Object.values(walkBag()).reduce((a,b)=>a+b,0)}
+function walkBagText(){return Object.entries(walkBag()).map(([key,n])=>storageName(key)+' × '+n).join(' · ')}
+function walkGatherPlan(hit,tool){
+ const o=hit.object;if(!o)return null;
+ if(o.kind==='animal'&&tool==='sword'){
+  const animal=animalList().find(x=>x.id===o.id),units=wildHuntYield(animal);
+  if(!units||activeAnimalHunt(o.id))return {reason:'Choose free-ranging wildlife, not livestock or an assigned target.'};
+  if(dist2(player,animal)>2.6)return {reason:'Move closer to the animal.'};
+  if(walkBagSize()+units>WALK_BAG_LIMIT)return {reason:'Pack full. Deliver at the supply chest.'};
+  return {key:'animal:'+o.id,id:o.id,x:animal.x,z:animal.z,kind:'animal',material:'food',units,duration:310};
+ }
+ if(o.kind==='resource'&&(tool==='pick'||tool==='axe')){
+  const n=makeNodes(R()).find(x=>x.id===o.id),kind=n?.type;
+  if(!n||!WALK_RESOURCE_TOOL[kind])return {reason:'This tool cannot gather that target.'};
+  if(WALK_RESOURCE_TOOL[kind]!==tool)return {reason:kind==='wood'?'Equip the axe to chop wood.':'Equip the pickaxe to mine this deposit.'};
+  if(!validNode(n,true)||workers().some(w=>reservedClearNode(w,n)||w.target?.id===n.id))return {reason:'Unavailable, out of bounds, or assigned to a villager.'};
+  const units=kind==='wood'?3:kind==='stone'?2:1;
+  if(walkBagSize()+units>WALK_BAG_LIMIT)return {reason:'Pack full. Deliver at the supply chest.'};
+  return {key:'resource:'+n.id,id:n.id,x:n.x,z:n.z,kind:'resource',material:kind,units,duration:kind==='wood'?680:590};
+ }
+ return null
+}
+function finishWalkGather(plan){
+ if(!plan||plan.reason||walkBagSize()+plan.units>WALK_BAG_LIMIT)return false;
+ const k=player.kit;
+ if(plan.kind==='resource'){
+  const n=makeNodes(R()).find(x=>x.id===plan.id);
+  if(!n||!validNode(n,true)||workers().some(w=>reservedClearNode(w,n)||w.target?.id===n.id))return false;
+  depleteNode(n,true);
+ }else{
+  const animal=animalList().find(x=>x.id===plan.id);
+  if(!wildHuntYield(animal)||activeAnimalHunt(plan.id)||dist2(player,animal)>2.6)return false;
+  S.cleared??={};S.cleared[animal.id]=true;animalStates.delete(animal.id);animalListMemo=null;
+  if(selected?.kind==='animal'&&selected.id===animal.id)selected=null;
+  worldSound('attack',player,.65);
+ }
+ const bag=walkBag();bag[plan.material]=(bag[plan.material]||0)+plan.units;
+ k.strikeAt=performance.now();lastDynamic=0;uiDirty=true;saveGame(true);
+ walkKitSetNotice('Packed '+plan.units+' '+storageName(plan.material)+'. Deliver at the supply chest.');syncWalkKit(true);
+ return true
+}
+function depositWalkSupplies(){
+ const bag=walkBag();let count=0;
+ for(const [material,units] of Object.entries(bag)){
+  const room=Math.floor(storageIntakeFree(material)),moved=Math.min(units,room);
+  if(moved<=0)continue;
+  storeResource(material,moved);count+=moved;
+  if(moved===units)delete bag[material];else bag[material]=units-moved
+ }
+ if(count){worldSound('place',player,.38);saveGame(true);uiDirty=true;walkKitSetNotice('Delivered '+count+' to village storage.')}
+ else walkKitSetNotice(walkBagSize()?'Storage full. Your supplies stay in your pack.':'Your supply pack is empty.');
+ syncWalkKit(true);return count
+}
+function openWalkPack(){
+ if(!player||blockingWorldInput())return;
+ const deliver=dist2(player,campChest())<=2&&R()!=='Nether';
+ modal('<div class="eyebrow">Walk around</div><h1>Supply pack</h1><p>'+walkBagSize()+' / '+WALK_BAG_LIMIT+' carried</p>'+
+  (walkBagText()?storagePlanItems(walkBag()):'<p class="muted">Your pack is empty.</p>')+
+  '<p>Bring gathered supplies to the supply chest. If village storage is full, the rest stays in your pack.</p>'+
+  (deliver&&walkBagSize()?'<button type="button" class="gold" onclick="closeModal();depositWalkBag()">Deliver supplies</button> ':'')+
+  '<button type="button" onclick="closeModal()">Back to walk</button>',{kind:'walk-pack',pauseWorld:true});
+}
+window.depositWalkBag=()=>player&&R()!=='Nether'&&dist2(player,campChest())<=2?depositWalkSupplies():false;
+function walkWorldInteract(cx,cy,hit=null){
+ if(!player||blockingWorldInput())return false;
+ if(!hit)hit=player.firstPerson?walkKitRay().object:pickWorld(cx,cy,distance+WALK_KIT_REACH);
+ if(!hit)return false;
+ if(hit.kind==='chest'&&dist2(player,campChest())<=WALK_KIT_REACH){
+  if(walkBagSize())depositWalkSupplies();else {endPlayerLook();endPlayerStick();playerKeys.clear();window.openResourceLedger()}
+  return true
+ }
+ if(hit.kind!=='building')return false;
+ const b=buildings().find(q=>q.id===hit.id);
+ if(!b||!complete(b)||b.relocating||dist2(player,b)>WALK_KIT_REACH)return false;
+ // In third person, the orbit camera can see over a wall the visitor cannot reach through.
+ if(!player.firstPerson){
+  const range=dist2(player,b),from=player,near=Math.max(0,range-structureSize(b)/2-ACTOR_RADIUS-.10);
+  if(range>0&&near>.04&&!segmentClear(from.x,from.z,from.x+(b.x-from.x)*near/range,from.z+(b.z-from.z)*near/range))return false
+ }
+ if(b.type==='lever'){window.toggleLever(b.id);walkKitSetNotice(b.on?'Lever on.':'Lever off.');return true}
+ if(b.type==='redbutton'){window.pressRedButton(b.id);walkKitSetNotice('Redstone pulse sent.');return true}
+ if(b.type==='pressureplate'){walkKitSetNotice('Step onto the plate to send power.');return true}
+ if(b.type==='repeater'){window.setRepeaterDelay(b.id,REPEATER_DELAYS[(REPEATER_DELAYS.indexOf(repeaterDelay(b))+1)%REPEATER_DELAYS.length]);walkKitSetNotice(repeaterDelay(b)+' s repeater delay.');return true}
+ if(b.type==='daylightsensor'){window.setDaylightMode(b.id,b.sensorMode==='night'?'day':'night');walkKitSetNotice(b.sensorMode==='night'?'Night sensor mode.':'Daylight sensor mode.');return true}
+ if(b.type==='nether'||b.type==='end'){endPlayerLook();endPlayerStick();playerKeys.clear();window.openRealms();return true}
+ return false
+}
 const walkKitIcons={
  inspect:'<svg aria-hidden="true" viewBox="0 0 28 28"><path d="M3 14c3-5 6-7.5 11-7.5s8 2.5 11 7.5c-3 5-6 7.5-11 7.5S6 19 3 14Z"/><circle cx="14" cy="14" r="3.1"/></svg>',
  pick:'<svg aria-hidden="true" viewBox="0 0 28 28"><path class="tool-grip" d="M6 24L19 9"/><path d="M8 5c8-2 14 1 16 9l-4-3-3-4-9-2z" class="tool-metal"/><path d="M7 22l2 2M9 20l2 2"/></svg>',
  torch:'<svg aria-hidden="true" viewBox="0 0 28 28"><path class="tool-grip" d="M9 26l7-14"/><path class="tool-flame" d="M15 15c-4-1-4-5-1-7 0 2 2 2 2 0 2-1 2-4 2-5 5 3 7 10 2 12z"/></svg>',
+ axe:'<svg aria-hidden="true" viewBox="0 0 28 28"><path class="tool-grip" d="M6 24 19 7"/><path class="tool-metal" d="M15 6 23 3 25 12 19 15 13 11Z"/></svg>',
+ sword:'<svg aria-hidden="true" viewBox="0 0 28 28"><path class="tool-metal" d="M10 16 22 3 25 3 25 8 14 20Z"/><path class="tool-grip" d="M5 23 12 16M7 15 15 23"/></svg>',
 };
-function newWalkKit(){return {open:false,tool:'inspect',torch:new Map(),undo:[],cuts:0,pending:null,aim:null,checkedAt:-Infinity,markKey:'',buttonKey:'',torchRevision:null}}
+function newWalkKit(){return {open:true,tool:'pick',torch:new Map(),undo:[],cuts:0,pending:null,aim:null,checkedAt:-Infinity,markKey:'',buttonKey:'',torchRevision:null}}
 function fieldTileKey(x,z){return R()+':'+x+','+z}
 function walkKitAvailable(){return !!(player?.kit&&player.firstPerson)&&!blockingWorldInput()}
 function walkKitRay(){
@@ -13102,7 +15278,7 @@ function walkKitRay(){
  for(let d=.1;d<=WALK_KIT_REACH;d+=.10){
   const x=Math.round(eye[0]+d*dir[0]),z=Math.round(eye[2]+d*dir[2]);
   if(!inside(x,z))break;
-  const h=bridgeAt(x,z)?bridgeDeckHeight(x,z):wet(x,z)?-.49:(roadStepHeight(x,z)??ground(x,z));
+  const h=bridgeAt(x,z)?bridgeDeckHeight(x,z):wet(x,z)?-.49:(portalPadHeight(x,z)??roadStepHeight(x,z)??ground(x,z));
   if(eye[1]+d*dir[1]<=h+.045){land={x,z,d,h};break}
  }
  const object=pickWorld(cx,cy,Math.min(WALK_KIT_REACH,land?land.d+.065:Infinity));
@@ -13164,7 +15340,14 @@ function walkInspectText(aim){
 }
 function walkKitAim(){
  const k=player.kit,a=walkKitRay(),blockedText=a.object?.kind==='worker'?'A villager is in the way. Aim at clear ground.':'Move to see the ground in front of you.';
- if(k.tool==='inspect')return {...a,text:walkInspectText(a),label:a.object?.kind==='chest'?'Open chest':'Inspect',target:a.land};
+ const b=a.object?.kind==='building'&&buildings().find(q=>q.id===a.object.id&&complete(q)&&!q.relocating);
+ const interaction=a.object?.kind==='chest'?(walkBagSize()?'Deliver supplies':'Open chest'):
+  b?.type==='lever'?'Toggle lever':b?.type==='redbutton'?'Press button':b?.type==='repeater'?'Change delay':b?.type==='daylightsensor'?'Toggle sensor':b?.type==='pressureplate'?'Pressure plate':b?.type==='nether'||b?.type==='end'?'Portal options':'';
+ if(interaction)return {...a,text:interaction,label:interaction,target:a.land,interaction:true};
+ if(k.tool==='inspect')return {...a,text:walkInspectText(a),label:'Inspect',target:a.land};
+ const work=walkGatherPlan(a,k.tool);
+ if(work)return {...a,work,target:Number.isFinite(work.x)?{x:work.x,z:work.z,h:ground(Math.round(work.x),Math.round(work.z))}:null,text:work.reason||'Hold to '+(k.tool==='axe'?'chop':k.tool==='sword'?'swing':'mine')+' · packs '+work.units+' '+storageName(work.material),label:k.tool==='axe'?'Chop':k.tool==='sword'?'Swing':'Mine',reason:work.reason};
+ if(k.tool==='axe'||k.tool==='sword')return {...a,reason:k.tool==='axe'?'Aim at a tree within reach.':'Aim at wild animals within reach.',label:k.tool==='axe'?'Chop':'Swing',target:null};
  if(k.tool==='torch'){
   if(a.torch)return {...a,target:a.torch,text:'Trail torch · remove it to reuse this slot.',label:'Remove',reason:''};
   const reason=a.object?blockedText:walkTileProtection(a.land)||(k.torch.size>=WALK_KIT_TORCH_LIMIT?'Three torches are out. Remove one first.':'');
@@ -13180,7 +15363,7 @@ function walkKitSetNotice(text){
  k.notice=text;k.noticeUntil=performance.now()+1700;$('walkKitNotice').textContent=text
 }
 function walkKitCaption(k){
- const a=k.aim;
+ const a=k.aim;if(a.interaction||a.work)return a.text;
  const notices={'Tile marked; use Dig to confirm.':'Cut marked','Torch placed · temporary while walking.':'Trail torch lit','Torch removed.':'Torch recovered','Shallow cut complete · no resources gained.':'Earth cut','Last cut restored.':'Earth restored'};
  if(k.notice&&performance.now()<k.noticeUntil&&!(k.pending&&a.reason))return notices[k.notice]||k.notice;
  if(a.reason){
@@ -13190,7 +15373,7 @@ function walkKitCaption(k){
   return a.reason
  }
  if(k.tool==='torch')return a.torch?'Trail torch':'Temporary trail light';
- if(k.tool==='pick')return k.pending?'Confirm shallow cut':'Shallow cut · half a block';
+ if(k.tool==='pick')return k.pending?'Confirm shallow cut':'Hold to mine · half-step cut';
  if(a.object||a.torch)return a.text;
  if(a.land)return wet(a.land.x,a.land.z)?'Water':own(a.land.x,a.land.z)?'Owned ground':'Unclaimed ground';
  return 'Look at a nearby target'
@@ -13215,18 +15398,19 @@ function syncWalkKit(force=false){
  const newKey=[k.tool,k.aim.target?.x,k.aim.target?.z,k.aim.target?.h,!!k.aim.reason,k.pending?.key].join('|');
  if(k.markKey!==newKey){k.markKey=newKey;overlayKey=''}
  const caption=walkKitCaption(k),aim=k.aim.reason||!k.aim.object&&!k.aim.target&&!k.aim.torch?'neutral':k.pending?'marked':'ready';
- const buttonKey=[k.tool,caption,k.aim.text,k.aim.label,aim,!!k.aim.reason,k.undo.length,k.cuts,k.torch.size].join('|');
+ const buttonKey=[k.tool,caption,k.aim.text,k.aim.label,aim,!!k.aim.reason,k.undo.length,k.cuts,k.torch.size,walkBagText()].join('|');
  if(buttonKey===k.buttonKey)return;
  k.buttonKey=buttonKey;$('walkKitAim').textContent=caption;$('walkKitAim').title=k.aim.text;
  $('playerCrosshair').dataset.aim=aim;
- const use=$('walkKitUse');$('walkKitUseLabel').textContent=k.aim.label;use.disabled=!!k.aim.reason;
- $('walkKitUndo').hidden=k.tool!=='pick';$('walkKitUndo').disabled=!k.undo.length;
+ const use=$('walkKitUse');$('walkKitUseLabel').textContent=k.aim.label;use.disabled=!!k.aim.reason;use.hidden=k.tool==='pick'&&!k.pending&&!k.aim.work&&!k.aim.interaction;
+ $('walkKitUndo').hidden=k.tool!=='pick'||!k.undo.length;$('walkKitUndo').disabled=!k.undo.length;
  $('walkKitSupply').textContent=k.tool==='torch'?k.torch.size+' / '+WALK_KIT_TORCH_LIMIT+' torches':k.tool==='pick'?k.cuts+' / '+WALK_KIT_CUT_LIMIT+' cuts':'';
+ $('walkBagStatus').textContent=walkBagSize()+'/'+WALK_BAG_LIMIT+' carried';$('walkBagStatus').title=walkBagText();
  for(const b of panel.querySelectorAll('[data-walk-tool]'))b.setAttribute('aria-pressed',String(b.dataset.walkTool===k.tool))
 }
 function toggleWalkKit(){
  if(!walkKitAvailable())return;
- const k=player.kit;k.open=!k.open;k.pending=null;
+ const k=player.kit;endWalkHold();k.open=!k.open;k.pending=null;
  if(k.open){
   if(document.pointerLockElement===canvas)document.exitPointerLock();
   // The welcome shortcuts are redundant once a player has deliberately opened the hotbar.
@@ -13236,7 +15420,7 @@ function toggleWalkKit(){
 }
 function equipWalkTool(tool){
  if(!walkKitAvailable()||!player.kit.open||!Object.hasOwn(walkKitIcons,tool))return;
- const k=player.kit;k.tool=tool;k.pending=null;k.equipAt=performance.now();walkViewDrawAt=-Infinity;
+ const k=player.kit;endWalkHold();overlayKey='';k.tool=tool;k.pending=null;k.equipAt=performance.now();walkViewDrawAt=-Infinity;
  walkKitSetNotice('');syncWalkKit(true)
 }
 function finishWalkDig(){
@@ -13247,6 +15431,8 @@ function walkKitUse(){
  if(!walkKitAvailable()||!player.kit.open)return false;
  const k=player.kit,a=walkKitAim();k.aim=a;
  if(a.reason){walkKitSetNotice(a.reason);syncWalkKit(true);return false}
+ if(a.interaction)return walkWorldInteract(0,0,a.object);
+ if(a.work){k.strikeAt=performance.now();return finishWalkGather(a.work)}
  if(k.tool==='inspect'){
   if(a.object?.kind==='chest'){
    focusWalkWorld();playerKeys.clear();endPlayerStick();endPlayerLook();window.openResourceLedger()
@@ -13270,6 +15456,35 @@ function walkKitUse(){
  }
  syncWalkKit(true);return true
 }
+function endWalkHold(id=null,used=false){
+ const k=player?.kit,h=k?.hold;if(!h||id!==null&&id!==h.id)return;
+ k.hold=null;k.pending=null;overlayKey='';
+ if(used&&!h.moved&&!h.did&&(h.tool==='inspect'||!h.key))walkWorldInteract(h.x,h.y);
+}
+function beginWalkHold(e){
+ if(e.button!==0||!player?.kit||blockingWorldInput())return;
+ const k=player.kit;
+ if(k.hold)return;
+ const a=player.firstPerson?walkKitAim():null;
+ k.hold={id:e.pointerId,x:e.clientX,y:e.clientY,touch:e.pointerType==='touch',tool:player.firstPerson&&k.open?k.tool:'inspect',key:walkTargetKey(a),at:performance.now(),did:false,moved:false};
+ if(a&&!a.reason&&k.tool!=='inspect')k.strikeAt=performance.now();overlayKey='';
+}
+function trackWalkHold(e){
+ const h=player?.kit?.hold;if(!h||e.pointerId!==h.id)return;
+ if(Math.hypot(e.clientX-h.x,e.clientY-h.y)>10){h.moved=true;if(h.touch)endWalkHold(e.pointerId)}
+}
+function walkTargetKey(a){return a?.work?.key??a?.plan?.key??null}
+function tickWalkHold(){
+ const k=player?.kit,h=k?.hold;
+ if(!h||h.did||h.tool==='inspect'||!h.key||!walkKitAvailable()||!k.open)return;
+ const now=performance.now();if(now-(h.sampledAt??-1000)<65)return;h.sampledAt=now;
+ const a=walkKitAim();if(a.reason||walkTargetKey(a)!==h.key){endWalkHold(h.id);return}
+ if(now-(k.strikeAt??0)>265)k.strikeAt=now;
+ if(now-h.at<(a.work?.duration??500))return;
+ h.did=true;
+ if(a.work)finishWalkGather(a.work);else{k.pending={key:a.plan.key,at:h.at};walkKitUse()}
+ overlayKey='';
+}
 function walkKitUndo(){
  if(!walkKitAvailable()||!player.kit.open||player.kit.tool!=='pick')return false;
  const k=player.kit,cut=k.undo.at(-1);
@@ -13280,8 +15495,11 @@ function walkKitUndo(){
  finishWalkDig();walkKitSetNotice('Last cut restored.');syncWalkKit(true);return true
 }
 function walkKitKey(e,key){
- if(!walkKitAvailable()||e.altKey||e.ctrlKey||e.metaKey)return false;
- const keymap={t:toggleWalkKit,'1':()=>equipWalkTool('inspect'),'2':()=>equipWalkTool('pick'),'3':()=>equipWalkTool('torch'),e:walkKitUse,u:walkKitUndo};
+ if(!player||e.altKey||e.ctrlKey||e.metaKey)return false;
+ if(key==='i'){e.preventDefault();if(!e.repeat)openWalkPack();return true}
+ if(key==='e'&&(!player.firstPerson||!player.kit.open)){const r=canvas.getBoundingClientRect();if(!e.repeat&&walkWorldInteract(r.left+r.width/2,r.top+r.height/2)){e.preventDefault();return true}}
+ if(!walkKitAvailable())return false;
+ const keymap={t:toggleWalkKit,'1':()=>equipWalkTool('inspect'),'2':()=>equipWalkTool('pick'),'3':()=>equipWalkTool('torch'),'4':()=>equipWalkTool('axe'),'5':()=>equipWalkTool('sword'),e:walkKitUse,u:walkKitUndo};
  if(key!=='t'&&!player.kit.open||!Object.hasOwn(keymap,key))return false;
  e.preventDefault();if(!e.repeat)keymap[key]();return true
 }
@@ -13289,9 +15507,11 @@ function attachWalkKit(panel){
  const toggle=document.createElement('button');toggle.type='button';toggle.id='walkKitToggle';toggle.hidden=true;toggle.textContent='Tools';
  toggle.setAttribute('aria-expanded','false');toggle.setAttribute('aria-controls','walkKitPanel');toggle.setAttribute('aria-keyshortcuts','T');
  $('playerActions').append(toggle);
+ const pack=document.createElement('button');pack.type='button';pack.id='playerPack';pack.textContent='Pack';pack.setAttribute('aria-keyshortcuts','I');pack.onclick=openWalkPack;
+ panel.append(pack);
  const kit=document.createElement('section');kit.id='walkKitPanel';kit.hidden=true;kit.setAttribute('aria-label','First-person tools');
- kit.innerHTML='<div class="walk-kit-info"><span id="walkKitAim"></span><small id="walkKitSupply"></small></div>'+
-  '<div class="walk-kit-row"><div class="walk-kit-slots" role="group" aria-label="Equip a tool">'+[['inspect','Inspect','1'],['pick','Pickaxe','2'],['torch','Torch','3']].map(([id,label,key])=>
+ kit.innerHTML='<div class="walk-kit-info"><span id="walkKitAim"></span><small id="walkKitSupply"></small><small id="walkBagStatus" aria-label="Supply pack"></small></div>'+
+  '<div class="walk-kit-row"><div class="walk-kit-slots" role="group" aria-label="Equip a tool">'+[['inspect','Inspect','1'],['pick','Pickaxe','2'],['torch','Torch','3'],['axe','Axe','4'],['sword','Sword','5']].map(([id,label,key])=>
   '<button type="button" data-walk-tool="'+id+'" aria-keyshortcuts="'+key+'" aria-pressed="false" title="'+label+' · '+key+'"><kbd aria-hidden="true">'+key+'</kbd>'+walkKitIcons[id]+'<span>'+label+'</span></button>').join('')+
   '</div><div class="walk-kit-actions" role="group" aria-label="Use equipped tool"><button type="button" id="walkKitUse" aria-keyshortcuts="E" title="Use · E"><kbd aria-hidden="true">E</kbd><span id="walkKitUseLabel">Use</span></button><button type="button" id="walkKitUndo" aria-keyshortcuts="U" title="Undo last cut · U" hidden>Undo</button></div></div>'+
   '<span id="walkKitNotice" class="walk-kit-notice" role="status" aria-live="polite"></span>';
@@ -13307,17 +15527,12 @@ function drawWalkKitAim(g,project){
  const Y=(p.h??ground(p.x,p.z))+.036,margin=k.aim.torch?.21:.39;
  const points=[[-margin,-margin],[margin,-margin],[margin,margin],[-margin,margin]].map(([x,z])=>project([p.x+x,Y,p.z+z]));
  if(points.some(q=>!q))return;
- g.save();g.beginPath();g.lineCap='round';g.lineJoin='round';
- for(let i=0;i<4;i++){
-  const q=points[i],a=points[(i+3)%4],b=points[(i+1)%4];
-  const la=Math.hypot(a[0]-q[0],a[1]-q[1]),lb=Math.hypot(b[0]-q[0],b[1]-q[1]);
-  if(la<4||lb<4)continue;
-  const da=Math.min(.24,14/la),db=Math.min(.24,14/lb);
-  g.moveTo(q[0]+(a[0]-q[0])*da,q[1]+(a[1]-q[1])*da);
-  g.lineTo(q[0],q[1]);g.lineTo(q[0]+(b[0]-q[0])*db,q[1]+(b[1]-q[1])*db)
- }
- g.strokeStyle='#17211bcf';g.lineWidth=3.8;g.stroke();
- g.strokeStyle=k.pending?'#ffdc87':'#eedfbcba';g.lineWidth=k.pending?1.8:1.45;g.stroke();g.restore()
+ g.save();g.beginPath();g.lineCap='butt';g.lineJoin='miter';
+ points.forEach((q,i)=>i?g.lineTo(q[0],q[1]):g.moveTo(q[0],q[1]));g.closePath();
+ const top=points.map((_,i)=>{const [x,z]=[[-margin,-margin],[margin,-margin],[margin,margin],[-margin,margin]][i];return project([p.x+x,Y+.15,p.z+z])});
+ if(top.every(Boolean)){top.forEach((q,i)=>i?g.lineTo(q[0],q[1]):g.moveTo(q[0],q[1]));g.closePath();points.forEach((q,i)=>{g.moveTo(q[0],q[1]);g.lineTo(top[i][0],top[i][1])})}
+ g.strokeStyle='#090e10ed';g.lineWidth=3.6;g.stroke();
+ g.strokeStyle=k.hold?'#f7cc78':'#ecebe1';g.lineWidth=1.25;g.stroke();g.restore()
 }
 function walkTorchVisuals(){
  const k=player?.kit;if(!k?.torch.size)return [];
@@ -13366,6 +15581,20 @@ const walkViewBlocks={
     [-.006,.280,.014,.097,.061,.103,'#4b4536',.06],
     [-.021,.289,-.043,.042,.018,.012,'#998261',.06],
   ],
+  axe:[
+    [0,.10,.01,.075,.58,.08,'#906138',.02],
+    [-.015,.10,-.04,.031,.49,.014,'#c49160',.02],
+    [-.089,.34,.021,.24,.18,.102,'#75877c',-.10],
+    [-.214,.37,.021,.055,.22,.115,'#aebbad',-.11],
+    [.021,.322,.028,.105,.09,.112,'#596b60',.02],
+  ],
+  sword:[
+    [0,.022,.01,.076,.27,.076,'#88613f',.01],
+    [0,.16,.01,.281,.062,.092,'#ba9b60',.01],
+    [0,.377,.013,.109,.395,.067,'#bdc9bc',.01],
+    [-.043,.377,-.016,.027,.39,.017,'#d3ded1',.01],
+    [0,.592,.015,.076,.075,.047,'#becbbf',.01],
+  ],
   torch:[
     [-.01,.112,.012,.088,.579,.088,'#8c5e37',.10],
     [-.031,.09,-.032,.023,.48,.017,'#bb8a54',.10],
@@ -13390,16 +15619,22 @@ function drawWalkViewModel(now){
  const strike=reduced?0:Math.sin(Math.PI*clamp((now-(k.strikeAt??-1000))/245,0,1));
  const entry=reduced?0:1-clamp((now-(k.equipAt??-1000))/185,0,1);
  const sway=reduced?0:moving?Math.sin(walk)*.023:Math.sin(now*.0019)*.007;
- const angle=.28-strike*(k.tool==='pick'?.58:.32)+sway*.7,pitch=.12+strike*.16,yaw=-.42+sway*1.1;
+ const angle=.18-strike*(k.tool==='torch'?.24:k.tool==='sword'?1.13:.9)+sway*.7,pitch=.19+strike*.33,yaw=-.30+sway*1.1;
  const c=Math.cos(angle),s=Math.sin(angle),cy=Math.cos(yaw),sy=Math.sin(yaw),cp=Math.cos(pitch),sp=Math.sin(pitch);
  const moveY=(moving?Math.cos(walk*2)*.014:0)-entry*.17+(reduced?0:clamp(player.vy*.003,-.018,.018));
  const local=(x,y,z)=>{
   const X=x*c-y*s,Y=x*s+y*c,xx=X*cy+z*sy,zz=z*cy-X*sy;
   return [xx,Y*cp-zz*sp,zz*cp+Y*sp]
  };
- const phone=touchGame(),cx=w*(phone?.63:.60),floor=h*(phone?.74:.72),focal=w*(phone?1.23:1.30);
+ const phone=touchGame(),cx=w*(phone?.55:.53),floor=h*(phone?.80:.78),focal=w*(phone?1.00:1.11);
  const polys=[],light=worldLighting().day;
  // Authored fire blocks remain legible even where the arm is lit only by the torch.
+ if(k.tool==='torch'&&!reduced){
+  const glow=ctx.createRadialGradient(w*.44,h*.37,0,w*.44,h*.37,w*.23);
+  glow.addColorStop(0,'rgba(255,159,51,'+(.17+.018*Math.sin(now*.012))+')');glow.addColorStop(1,'rgba(255,139,29,0)');
+  ctx.fillStyle=glow;ctx.fillRect(0,0,w,h);
+  for(let i=0;i<3;i++){const t=(now*.0012+i*.37)%1,x=w*(.431+Math.sin(i+now*.003)*.025*t),y=h*(.34-t*.23);ctx.fillStyle='rgba(255,180,81,'+((1-t)*.74)+')';ctx.fillRect(x,y,2+i*.45,2+i*.45)}
+ }
  const embers=k.tool==='torch'?[
   [-.044,.409,-.004,.122,.137,.114,'#e98038',.11,1],
   [-.063,.482,.021,.079,.111,.071,'#ffb950',.19,1],
@@ -13435,10 +15670,11 @@ function drawWalkViewModel(now){
 function initPlayerControls(){
  canvas.tabIndex=-1;
  const b=document.createElement('button');b.type='button';b.id='playerEnter';b.textContent='Walk around';b.onclick=playerStart;b.classList.add('tool-row');b.dataset.symbol='↟';$('home').after(b);
- const quick=document.createElement('button');quick.type='button';quick.id='playerQuick';quick.textContent='Walk';quick.onclick=playerStart;document.body.append(quick);
+ const quick=document.createElement('button');quick.type='button';quick.id='playerQuick';quick.textContent='Walk around';quick.onclick=playerStart;$('autoNight').closest('.clock-dock').append(quick);
  const panel=document.createElement('div');panel.id='playerControls';panel.hidden=true;
- panel.innerHTML='<div class="playerHelp">WASD / arrows · Space jump · Shift run · V camera · T tools · Drag to look</div><div id="playerActions" role="group" aria-label="Walk controls"><button type="button" id="playerView" aria-keyshortcuts="V">First person</button><button type="button" id="playerExit" aria-keyshortcuts="Escape">Exit walk <span aria-hidden="true">✕</span></button></div><div id="playerCrosshair" hidden aria-hidden="true"></div><div id="playerJoystick" aria-label="Movement joystick"><div id="playerThumb"></div></div><button type="button" id="playerJump"><span aria-hidden="true">↑</span> Jump</button>';
+ panel.innerHTML='<div class="playerHelp">WASD / arrows · Space jump · Shift run · V camera · T tools · Drag to look</div><div id="playerActions" role="group" aria-label="Walk controls"><button type="button" id="playerView" aria-keyshortcuts="V">First person</button><button type="button" id="playerExit" aria-keyshortcuts="Escape">Back to village <span aria-hidden="true">✕</span></button></div><div id="playerCrosshair" hidden aria-hidden="true"></div><div id="playerJoystick" aria-label="Movement joystick"><div id="playerThumb"></div></div><button type="button" id="playerSprint" aria-pressed="false">Run</button><button type="button" id="playerJump"><span aria-hidden="true">↑</span> Jump</button>';
  document.body.append(panel);attachWalkKit(panel);
+ $('playerSprint').onclick=()=>{if(!player)return;player.sprint=!player.sprint;$('playerSprint').setAttribute('aria-pressed',String(player.sprint));focusWalkWorld()};
  $('playerExit').onclick=playerStop;$('playerView').onclick=playerToggleView;
  $('playerJump').onpointerdown=e=>{if(e.button===0){e.preventDefault();playerJump()}};
  $('playerJump').onclick=e=>{if(e.detail===0)playerJump()};
@@ -13452,7 +15688,7 @@ function initPlayerControls(){
  stick.onlostpointercapture=e=>endPlayerStick(e.pointerId);
  // A denied lock can leave a mouse drag uncaptured. Release it even if
  // pointer-up occurs over another HUD control instead of over the canvas.
- const released=e=>{endPlayerLook(e.pointerId);endPlayerStick(e.pointerId)};
+ const released=e=>{endWalkHold(e.pointerId,e.type==='pointerup');endPlayerLook(e.pointerId);endPlayerStick(e.pointerId)};
  document.addEventListener('pointerup',released);
  document.addEventListener('pointercancel',released);
  document.addEventListener('pointerlockchange',()=>{
@@ -13460,13 +15696,13 @@ function initPlayerControls(){
   if(document.pointerLockElement===canvas&&!player?.firstPerson)document.exitPointerLock()
  });
  document.addEventListener('keyup',e=>playerKeys.delete(e.key.toLowerCase()));
- window.addEventListener('blur',()=>{playerKeys.clear();endPlayerStick();endPlayerLook()});
+ window.addEventListener('blur',()=>{endWalkHold();playerKeys.clear();endPlayerStick();endPlayerLook()});
 }
 
 function loadingStage(text,percent){let status=$('loadingStatus'),bar=$('loadingProgress');if(status)status.textContent=text;if(bar)bar.style.width=percent+'%'}
-async function boot(){loadingStage('Reading your saved settlement…',18);await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));await cloudBoot();if(!cloudCanPlay()||loadingReplacementSave){cloudLockedUI();return}document.body.removeAttribute('data-account-pending');$('accountGate').hidden=true;initPlayerControls();migrateRedstonePorts();syncNetherPortalLinks();constructionBook();migrateAutomaticBuilders();for(const w of S.workers)migrateGuardBackup(w);$('toast').hidden=true;$('toast').textContent='';S.diagnosticLog=Array.isArray(S.diagnosticLog)?S.diagnosticLog.slice(-300):[];migrateMayorSigns();worldBounds();lockdownMainState();migrateIronGolems();if(S.townPosition)home();for(let w of S.workers){cancelHerd(w);clearLeisure(w);delete w.idleUntil;delete w.buildLastMove;delete w.dropChoice;delete w.dropRetry}hd=qualityMode!=='Low';$('quality').textContent=graphicsLabel();syncHousing();syncJobs();governance();S.workers.forEach(w=>{ensureIdentity(w);clearWorkerRoute(w);delete w.jobFailures;delete w.jobRetryAt;delete w.waitReason;delete w.idleGoal;delete w.idleUntil;delete w.buildApproach;delete w.buildRouteRevision});if(S.trader)ensureIdentity(S.trader);migrateClearing();lifeInit();riverStoryState();villageMineStory();queueRiverSurvey();let returnReport=settleOffline();reconcileBlockshireCampaign(false);saveGame(true);loadingStage('Preparing villagers and interface…',48);renderTabs();renderUI();await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));loadingStage('Building terrain and starting graphics…',75);await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));try{const started=await tryGPU(true);if(!started){loadingStage('Starting compatibility graphics…',95);const next=makeSoftware();try{primeRenderer(next);switchRenderer(next)}catch(e){next.surface?.remove();throw e}if(!new URLSearchParams(location.search).has('cpu'))showRenderNotice('Compatibility graphics · click FPS for details')}loadingStage('Your settlement is ready',100)}catch(e){console.error(e);$('fatal').style.display='block';$('fatalText').textContent=e.message;return}last=performance.now();requestAnimationFrame(frame);if(document.hidden)visibilityChanged();S.tutorialIntroduced=true;if(cloud.ready){cloud.base=cloudDigest(S);cloud.pending=false;cloudMeta()}installCloudWatch();if(!cloudCanPlay()){cloudLockedUI();return}if(shouldShowOfflineRecap(returnReport))window.openLifeReturn();else if(!S.progression.guideWelcome&&!S.progression.tutorialDismissed&&S.day===1&&S.elapsed<1&&!S.harvest)tutorialWelcome()};
+async function boot(){loadingStage('Reading your saved settlement…',18);await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));await cloudBoot();if(!cloudCanPlay()||loadingReplacementSave){cloudLockedUI();return}document.body.removeAttribute('data-account-pending');$('accountGate').hidden=true;initPlayerControls();migrateRedstonePorts();syncNetherPortalLinks();constructionBook();migrateAutomaticBuilders();for(const w of S.workers)migrateGuardBackup(w);$('toast').hidden=true;$('toast').textContent='';S.diagnosticLog=Array.isArray(S.diagnosticLog)?S.diagnosticLog.slice(-300):[];migrateMayorSigns();worldBounds();lockdownMainState();migrateIronGolems();if(S.townPosition)home();for(let w of S.workers){cancelHerd(w);clearLeisure(w);delete w.idleUntil;delete w.buildLastMove;delete w.dropChoice;delete w.dropRetry}hd=qualityMode!=='Low';$('quality').textContent=graphicsLabel();syncHousing();syncJobs();governance();S.workers.forEach(w=>{ensureIdentity(w);clearWorkerRoute(w);delete w.jobFailures;delete w.jobRetryAt;delete w.waitReason;delete w.idleGoal;delete w.idleUntil;delete w.buildApproach;delete w.buildRouteRevision});if(S.trader)ensureIdentity(S.trader);migrateClearing();lifeInit();riverStoryState();villageMineStory();queueRiverSurvey();let returnReport=settleOffline();reconcileBlockshireCampaign(false);saveGame(true);loadingStage('Preparing villagers and interface…',48);renderTabs();renderUI();await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));loadingStage('Building terrain and starting graphics…',75);await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));try{const started=await tryGPU(true);if(!started){loadingStage('Starting compatibility graphics…',95);const next=makeSoftware();try{primeRenderer(next);switchRenderer(next)}catch(e){next.surface?.remove();throw e}if(!new URLSearchParams(location.search).has('cpu'))showRenderNotice('Compatibility graphics · click FPS for details')}loadingStage('Your settlement is ready',100)}catch(e){console.error(e);$('fatal').style.display='block';$('fatalText').textContent=e.message;return}last=performance.now();if(cloud.user&&cloud.ready){cloud.base=cloudDigest(S);cloud.pending=false;cloudMeta();saveGame(true)}installCloudWatch();requestAnimationFrame(frame);if(document.hidden)visibilityChanged();S.tutorialIntroduced=true;if(shouldShowOfflineRecap(returnReport))window.openLifeReturn();else if(!S.progression.guideWelcome&&!S.progression.tutorialDismissed&&S.day===1&&S.elapsed<1&&!S.harvest)tutorialWelcome()};
 const CONSTRUCTION_RANK_PREMIUM=[0,.05,.10,.16,.22,.28];
-function constructionSubject(type){return specs[type]?.cat!=='Roads'&&!['wall','gate','redwire','redlamp','lever','daylightsensor','pressureplate','repeater','piston','stickypiston','pistonblock','pistonpanel','spiketrap','civic','hall','townmove'].includes(type)}
+function constructionSubject(type){return specs[type]?.cat!=='Roads'&&!['wall','gate','redwire','redlamp','lever','daylightsensor','redbutton','pressureplate','repeater','piston','stickypiston','pistonblock','pistonpanel','spiketrap','civic','hall','townmove'].includes(type)}
 let constructionCentersCache=null;
 function constructionZone(p,realm){if(realm!=='Overworld')return realm;if(constructionCentersCache?.state!==S||constructionCentersCache.rev!==navRevision)constructionCentersCache={state:S,rev:navRevision,centers:settlementCenters()};return 'Overworld:'+(p?nearest(p,constructionCentersCache.centers)?.id??0:0)}
 function constructionBook(){if(S.constructionPricing?.version===1&&S.constructionPricing.completed)return S.constructionPricing.completed;const completed={};S.constructionPricing={version:1,completed};for(const b of S.buildings)if(constructionSubject(b.type)&&b.progress>=1){b.constructionPriceZone=constructionZone(b,b.realm);const key=b.constructionPriceZone+'|'+b.type;completed[key]=(completed[key]||0)+1}return completed}
@@ -13916,8 +16152,8 @@ window.confirmWatchtowerDemolition=()=>{
 function ruinInspect(d){
  const title=lifeLandmark(d),args=escapeText(JSON.stringify(d.id));
  if(d.restored){
-  if(d.landmark!==3)return '<div class="inspect-kicker">RESTORED LANDMARK</div><b>'+title+'</b><p>Restored by your builders.</p>';
-  return '<section class="watchtower-inspector" aria-labelledby="watchtower-inspector-title"><div class="inspect-kicker">RESTORED LANDMARK</div><h3 id="watchtower-inspector-title">Restored watchtower</h3><p>Restored by your builders.</p>'+
+  if(d.landmark!==3)return '<div class="inspect-kicker">RESTORED LANDMARK</div><b>'+title+'</b><p>Restored by your builders. Villagers may stop to admire it in their free time.</p>';
+  return '<section class="watchtower-inspector" aria-labelledby="watchtower-inspector-title"><div class="inspect-kicker">RESTORED LANDMARK</div><h3 id="watchtower-inspector-title">Restored watchtower</h3><p>Restored by your builders. Villagers may stop to admire it in their free time.</p>'+
    '<div class="watchtower-actions" role="group" aria-label="Watchtower actions"><button type="button" class="gold" onclick="viewRuinLookout('+args+')">View from the lookout</button><button type="button" onclick="moveRestoredWatchtower('+args+')">Move watchtower</button><button type="button" class="danger" onclick="demolishRestoredWatchtower('+args+')">Demolish watchtower</button></div></section>';
  }
  if(d.riverRuin&&!d.work&&!newRiverWorkUnlocked())return '<div class="inspect-kicker">RUINED WATCHTOWER</div><b>'+title+'</b><p>A ruined watchtower across the river. '+(globalCivic()?(kingdomState().rank>=1?'Finish your village mine to begin this quest.':'Proclaim your Village to begin this quest.'):'Complete your Town Hall and proclaim your Village to begin this quest.')+'</p>';
@@ -14005,13 +16241,13 @@ function riverRuinButtons(d,plan){
  const focus='focusDiscovery('+escapeText(JSON.stringify(d.id))+')';
  if(plan.action==='riverFind'||d.work)return button('Locate ruin',focus,true);
  const plot=plan.claim,usableHint=!(riverSurveySettled()&&riverRuinPlanner.fixed===d&&!riverRuinPlanner.plan),locate=d.bridgeHint&&usableHint?button('Locate crossing','focusRiverRuinBank()',!plot&&plan.action!=='riverBuild'):'';
- return (plot?button('Review crossing plot','focusRiverPlot('+escapeText(JSON.stringify(plot))+')',true):plan.action==='riverBuild'?button('Choose wood bridge','prepareRiverBridge()',true):'')+
+ return (plot?button('Review crossing plot','focusRiverPlot('+escapeText(JSON.stringify(plot))+')',true):plan.action==='riverBuild'?button('Show bridge in Build','prepareRiverBridge()',true):'')+
   locate+' '+button('Locate ruin',focus)
 }
 window.prepareRiverBridge=()=>{
  const d=riverRuin();if(!d?.bridgeHint||R()!=='Overworld'||!newRiverWorkUnlocked())return;
  const plan=riverQuestPlan(d);if(plan.action!=='riverBuild')return window.openRiverRuinQuest();
- returnToTownForQuest();window.focusRiverRuinBank();window.choose('bridge')
+ returnToTownForQuest();window.focusRiverRuinBank();startQuestMenuCoach('guideRiverBridge')
 };
 window.openRiverRuinQuest=()=>{
  const panel=()=>document.getElementById('riverRuinSurveyStatus');
@@ -14151,8 +16387,8 @@ function workerDropOff(w,status){
  if(/storage route blocked|storage route stalled|no accessible drop-off/i.test(status))return 'No reachable storage · load kept';
  return 'Finding a drop-off'
 }
-function workerTask(w){let t=w.target,cargo=carryingAssemblyKit(w)?'Redstone component kit':Object.keys(w.carry||{}).length?costText(w.carry):'Empty',status=workerStatus(w),blocked=/blocked|no available|no reachable storage|unreachable|not enough room|material limit|waiting for space|waiting with supplies|searching for a reachable/i.test(status),site=assignedWorkplace(w);return {status,blocked,name:t?(t.type==='wood'?'Tree':t.type==='food'?'Food source':'Mineral deposit')+' ('+Math.round(t.x)+', '+Math.round(t.z)+')':w.buildSite?'Construction #'+w.buildSite:site?specs[site.type].name:'Not assigned',cargo,stage:w.sleepState?'Resting':w.carry?'Delivering':w.phase==='work'?'Working':t?'Travelling':blocked?'Waiting for access':'Seeking work',drop:workerDropOff(w,status)}}
-function workerTaskHtml(w){let t=workerTask(w),shift=defenderShiftLabel(w);return '<div class="task-status '+(t.blocked?'task-blocked':'')+'"><small>CURRENT ACTIVITY · '+escapeText(t.stage)+'</small><b>'+escapeText(t.status)+'</b>'+(shift?'<small>'+escapeText(shift)+'</small>':'')+'<div class="task-grid"><span>Target</span><span>'+escapeText(t.name)+'</span><span>Carrying</span><span>'+escapeText(t.cargo)+'</span><span>Drop-off</span><span>'+escapeText(t.drop)+'</span></div></div>'}
+function workerTask(w){let t=w.target,cargo=carryingAssemblyKit(w)?'Redstone component kit':Object.keys(w.carry||{}).length?costText(w.carry):'Empty',status=workerStatus(w),blocked=/blocked|no available|no reachable storage|unreachable|not enough room|storage full|material limit|waiting for space|waiting with supplies|searching for a reachable/i.test(status),site=assignedWorkplace(w);return {status,blocked,name:t?(t.type==='wood'?'Tree':t.type==='food'?'Food source':'Mineral deposit')+' ('+Math.round(t.x)+', '+Math.round(t.z)+')':w.buildSite?'Construction #'+w.buildSite:site?specs[site.type].name:'Not assigned',cargo,stage:w.sleepState?'Resting':w.carry?'Delivering':w.phase==='work'?'Working':t?'Travelling':blocked?'Waiting for access':'Seeking work',drop:workerDropOff(w,status)}}
+function workerTaskHtml(w){let t=workerTask(w),shift=defenderShiftLabel(w),adviser=adviserIdleWorkText(w);return '<div class="task-status '+(t.blocked?'task-blocked':'')+'"><small>CURRENT ACTIVITY · '+escapeText(t.stage)+'</small><b>'+escapeText(t.status)+'</b>'+(shift?'<small>'+escapeText(shift)+'</small>':'')+'<div class="task-grid"><span>Target</span><span>'+escapeText(t.name)+'</span><span>Carrying</span><span>'+escapeText(t.cargo)+'</span><span>Drop-off</span><span>'+escapeText(t.drop)+'</span></div>'+(adviser?'<p class="muted">'+escapeText(adviser)+'</p>':'')+'</div>'}
 function deliveryQuestDetail(){let w=firstGatherer();return S.harvest?'Delivered':!w?'Assign a Woodcutter, Miner or Forager':w.name+' · '+workerStatus(w)}
 function workerRouteRetry(w){
  const blocked=reason=>({mode:null,label:'Retry route',reason});
@@ -14228,12 +16464,11 @@ function workerDiagnosticGroups(){
  return groups
 }
 function workerDiagnosticSummary(groups){
- return Object.entries(groups).map(([group,list])=>'<section class="life-card" data-diagnostic-group="'+group+'"><b>'+WORKER_DIAGNOSTIC_GROUPS[group]+' · '+list.length+'</b>'+
+ return Object.entries(groups).filter(([group])=>group!=='checking').map(([group,list])=>'<section class="life-card" data-diagnostic-group="'+group+'"><b>'+WORKER_DIAGNOSTIC_GROUPS[group]+' · '+list.length+'</b>'+
  (list.length?list.map(w=>'<div class="upgrade-box"><strong>'+escapeText(w.name)+' · '+escapeText(w.role)+'</strong><p>'+escapeText(w.status)+'</p>'+
- (w.probe&&['access','checking'].includes(group)?'<p class="muted">Recent unsuccessful probe: X '+Math.round(w.probe.x)+', Z '+Math.round(w.probe.z)+'. This may be a candidate, not their current destination.</p>':'')+
  '<button onclick="locateSleeper('+w.id+')">Locate '+escapeText(w.name)+'</button></div>').join(''):'')+'</section>').join('')
 }
-window.openDiagnostics=()=>modal('<div class="eyebrow">Support & troubleshooting</div><h1>Diagnostics</h1><div class="game-metrics"><div><small>FPS</small><b>'+perfFPS+'</b></div><div><small>Unsuccessful route probes</small><b>'+routeMetrics.failed+' / '+routeMetrics.searches+'</b></div></div><p class="muted">Route probes since loading or clearing logs. The game tests alternate entrances and destinations, so an unsuccessful probe does not mean a villager is stuck. Worker status below is for this realm.</p>'+workerDiagnosticSummary(workerDiagnosticGroups())+menuRow('≡','Game logs','Filter worker, pathfinding, quest, mayor and error events','openDebugLogs()')+menuRow('▣','Graphics & performance','Renderer, GPU and performance information','showGraphicsInfo()')+menuRow('♟','Worker status','See live job and access information','openWorkerDiagnostics()')+menuRow('↓','Download diagnostics','Export a JSON report for troubleshooting','exportDebugLogs()')+menuRow('▤','Copy diagnostics','Copy the full report to your clipboard','copyDebugLogs()')+'<button onclick="gameMenu()">‹ Settings</button>');
+window.openDiagnostics=()=>modal('<div class="eyebrow">Support & troubleshooting</div><h1>Diagnostics</h1><div class="game-metrics"><div><small>FPS</small><b>'+perfFPS+'</b></div></div><p class="muted">Showing confirmed worker issues in this realm. Download diagnostics for detailed route traces.</p>'+workerDiagnosticSummary(workerDiagnosticGroups())+menuRow('≡','Game logs','Filter worker, pathfinding, quest, mayor and error events','openDebugLogs()')+menuRow('▣','Graphics & performance','Renderer, GPU and performance information','showGraphicsInfo()')+menuRow('♟','Worker status','See live job and access information','openWorkerDiagnostics()')+menuRow('↓','Download diagnostics','Export a JSON report for troubleshooting','exportDebugLogs()')+menuRow('▤','Copy diagnostics','Copy the full report to your clipboard','copyDebugLogs()')+'<button onclick="gameMenu()">‹ Settings</button>');
 window.openWorkerDiagnostics=()=>modal('<h1>Worker diagnostics</h1>'+workers().map(w=>'<div class="life-card"><b>'+escapeText(w.name)+' · '+escapeText(professionLabel(w.role))+'</b>'+workerTaskHtml(w)+'<button onclick="openWorkerHelp('+w.id+')">Inspect job</button></div>').join('')+'<button onclick="openDiagnostics()">‹ Diagnostics</button>');
 
 $('accountGateGoogle').onclick=()=>window.cloudSignIn();
@@ -14242,4 +16477,4 @@ $('accountGateSwitch').onclick=()=>window.cloudSwitchDevice();
 $('accountGateCancel').onclick=()=>window.cloudCancelDevice();
 $('accountGateSignOut').onclick=()=>window.cloudSignOut();
 $('accountGateExport').onclick=()=>window.cloudExportUnsynced();
-window.blockshireDiagnostics=()=>({engine:renderer?.name,backgroundEnabled,backgroundMode,backgroundDebt:0,backgroundSkippedSeconds,backgroundSimulatedSeconds,rank:tier(),populationCap:populationCap(),gpuInfo,gpuErrors:gpuErrors.map(e=>({...e})),quality:qualityMode,fps:perfFPS,frameWorkMs:perfMS,framePhases:frameSummary(),framePhaseLast:{...frameProfile},geometryProfile:{totals:geometryTotals,recent:geometrySamples},pathfinding:{...routeMetrics,scope:'since-load-or-clear',recentUnsuccessfulProbes:recentRouteProbes.map(p=>({...p,from:{...p.from},to:{...p.to}}))},workerActivity:workerDiagnosticGroups(),renderStats:renderer?.stats?.(),frames:frameCount,realm:R(),day:S.day,time:S.time,lighting:worldLighting(),elapsed:S.elapsed,resources:{...S.r},storage:{used:storageUsed(),capacity:storageCapacity(),pending:{...S.storageOverflow}},workers:S.workers.map(w=>({...w})),buildings:S.buildings.map(b=>({...b})),owned:[...S.owned[R()]],events:S.events.map(e=>({...e})),depleted:{...S.depleted},trader:S.trader?{...S.trader}:null,nextMerchant:S.nextMerchant,nextEvent:S.nextEvent,mode,regional:regionalWorld()});boot().catch(e=>{if(document.body.hasAttribute('data-account-pending')){cloud.mode='offline';cloud.error='Blockshire could not start. Try again.';cloudLockedUI();return}console.error('Blockshire startup failed',e);debugLog('error','Startup failed',{message:String(e?.message||e)});loadingStage('Unable to start your settlement',100);$('fatal').style.display='block';$('fatalText').textContent=String(e?.message||e);});
+window.blockshireDiagnostics=()=>({engine:renderer?.name,backgroundEnabled,backgroundMode,backgroundDebt:0,backgroundSkippedSeconds,backgroundSimulatedSeconds,rank:tier(),populationCap:populationCap(),gpuInfo,gpuErrors:gpuErrors.map(e=>({...e})),quality:qualityMode,fps:perfFPS,frameWorkMs:perfMS,framePhases:frameSummary(),framePhaseLast:{...frameProfile},geometryProfile:{totals:geometryTotals,recent:geometrySamples},pathfinding:{...routeMetrics,scope:'since-load-or-clear',recentUnsuccessfulProbes:recentRouteProbes.map(p=>({...p,from:{...p.from},to:{...p.to}}))},workerActivity:workerDiagnosticGroups(),renderStats:renderer?.stats?.(),frames:frameCount,realm:R(),day:S.day,time:S.time,lighting:worldLighting(),elapsed:S.elapsed,resources:{...S.r},storage:{used:storageUsed(),capacity:storageCapacity(),pending:{...S.storageOverflow}},workers:S.workers.map(w=>({...w})),buildings:S.buildings.map(b=>({...b})),owned:[...S.owned[R()]],events:S.events.map(e=>({...e})),depleted:{...S.depleted},trader:S.trader?{...S.trader}:null,nextMerchant:S.nextMerchant,nextEvent:S.nextEvent,mode,regional:regionalWorld()});boot().catch(e=>{console.error('Blockshire startup failed',e);debugLog('error','Startup failed',{message:String(e?.message||e)});loadingStage('Unable to start your settlement',100);$('fatal').style.display='block';$('fatalText').textContent=String(e?.message||e);});

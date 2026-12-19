@@ -232,3 +232,92 @@ test('Details keeps the exact backup site next to the saved role during temporar
  A.match(await pane.locator('.worker-temporary-duty').innerText(),/Working as Miner/);
  A.deepEqual(errors,[]);
 });
+
+for(const touch of [false,true])test((touch?'Phone':'Desktop')+' opt-in reserve Guard fills a vacancy, keeps main work and does not change dedicated watch',{timeout:55000},async t=>{
+ const {p,errors}=await boot(t,touch,addGuardPosts),act=l=>touch?l.tap():l.click(),sel=p.locator('#selection');
+ await p.evaluate(()=>{
+  const barracks=S.buildings.find(b=>b.id===91),a=S.workers.find(w=>w.id===81),d=S.workers.find(w=>w.id===82),
+    extra=S.workers.find(w=>w.id===84),spot=buildingEntrance(barracks,.8);
+  S.time=13;S.elapsed+=100;S.storageMaterialLimits={food:8};S.r.food=8;
+  Object.assign(a,spot,{carry:null,phase:'seek',backupRole:null,sleepState:null,playerProfession:true,mayorBackup:false});
+  Object.assign(d,spot,{role:'Guard',primaryRole:'Guard',workplaceId:barracks.id,backupRole:null,sleepState:null,carry:null});
+  Object.assign(extra,spot,{role:'Woodcutter',primaryRole:'Woodcutter',autoBuild:false,sleepState:null,carry:null});
+  navRevision++;guardRosterCache.clear();inspectWorker(a.id)
+ });
+ const flag=sel.getByRole('checkbox',{name:'Allow reserve defence'});
+ A.equal(await flag.isChecked(),false);await act(flag);A.equal(await flag.isChecked(),true);
+ await act(sel.getByRole('button',{name:/Choose backup/}));
+ await sel.getByRole('textbox',{name:'Search professions'}).fill('Guard');
+ await act(sel.locator('#inspectorJob [data-profession=Guard]'));
+ const proof=await p.evaluate(()=>{
+  const a=S.workers.find(w=>w.id===81),d=S.workers.find(w=>w.id===82),extra=S.workers.find(w=>w.id===84);
+  const before=guardShift(d);a.carry={food:2};a.phase='return';backupProfessionTick(a);
+  const carrying=[a.role,a.carry.food];
+  a.carry=null;a.phase='seek';setBackupRole(extra.id,'Guard');
+  for(let i=0;i<8;i++){S.elapsed+=2.05;backupProfessionTick(a)}
+  const service=[a.role,a.primaryRole,a.workplaceId,a.reserveDefenceDuty,a.playerProfession,a.mayorBackup];
+  const after=guardShift(d),rated=jobStaff('Guard').length,none=extra.backupRole??null;
+  const initialAction=defenderShiftLabel(a);
+  // A newly feasible main job doesn't take a reserve away from an active raid.
+  S.storageMaterialLimits.food=100;
+  const ready=professionReady;professionReady=(w,role)=>role==='Forager'||ready(w,role);
+  S.events.push({id:999,realm:R(),hp:20,x:a.x,z:a.z+.5,kind:'raider'});
+  S.elapsed+=8;backupProfessionTick(a);const stayed=a.role==='Guard';
+  S.events=[];for(let i=0;i<5;i++){S.elapsed+=2.2;backupProfessionTick(a)}
+  professionReady=ready;
+  return {before,after,carrying,service,rated,none,initialAction,stayed,returned:[a.role,a.primaryRole,a.workplaceId,a.backupRole,!!a.backupActive,!!a.reserveDefenceDuty]};
+ });
+ A.deepEqual(proof.before,proof.after);
+ A.deepEqual(proof.carrying,['Forager',2]);A.deepEqual(proof.service,['Guard','Forager',91,true,true,false]);
+ A.equal(proof.rated,2);A.equal(proof.none,'Builder');
+ A.equal(proof.initialAction,'Reserve guard · daytime support');A.equal(proof.stayed,true);
+ A.deepEqual(proof.returned,['Forager','Forager',null,'Guard',false,false]);
+ A.deepEqual(errors,[]);
+});
+test('Opted-in Archer fills only a rated empty post with ammo and releases it after opt out',{timeout:55000},async t=>{
+ const {p,errors}=await boot(t,false,addGuardPosts);
+ const state=await p.evaluate(()=>{
+  const t=S.buildings.find(b=>b.id===92),a=S.workers.find(w=>w.id===81),b=S.workers.find(w=>w.id===82);
+  S.buildings=S.buildings.filter(q=>q===t||!['tower','ballista'].includes(q.type));
+  let spot=null;
+  for(let x=-7;x<=7&&!spot;x++)for(let z=-7;z<=7&&!spot;z++){
+   if(dist2({x,z},townPosition())<4)continue;
+   Object.assign(t,{x,z});navRevision++;
+   const p=buildingEntrance(t,.8);if(walkable(p.x,p.z)&&!wet(x,z))spot=p;
+  }
+  if(!spot)throw Error('Fixture needs reachable tower ground');
+  S.time=13;S.elapsed+=150;S.storageMaterialLimits={food:0};S.r.arrows=0;
+  for(const w of [a,b])Object.assign(w,spot,{role:'Forager',primaryRole:'Forager',carry:null,phase:'seek',backupRole:'Archer',backupSiteId:t.id,reserveDefenceApproved:true,sleepState:null,backupCheck:0,backupNext:0,backupBlockedSince:undefined,target:null});
+  for(let i=0;i<5;i++){S.elapsed+=2.2;backupProfessionTick(a)}
+  const unarmed=a.role;
+  S.r.arrows=6;for(let i=0;i<6;i++){S.elapsed+=2.2;backupProfessionTick(a);backupProfessionTick(b)}
+  const posts=[a.role,b.role,jobStaff('Archer').length,archerShift(a),a.workplaceId];
+  setReserveDefencePermission(a.id,false);S.elapsed+=2.2;backupProfessionTick(a);
+  return {unarmed,posts,released:[a.role,a.primaryRole,a.backupRole,a.reserveDefenceDuty??false]};
+ });
+ A.deepEqual(state,{unarmed:'Forager',posts:['Archer','Forager',1,'Day',92],released:['Forager','Forager','Archer',false]});A.deepEqual(errors,[]);
+});
+
+test('Approved reserve Builder finishes bridge handoff and evacuation before leaving construction',{timeout:50000},async t=>{
+ const {p,errors}=await boot(t,false,addGuardPosts);
+ const states=await p.evaluate(()=>{
+  const w=S.workers.find(w=>w.id===81),post=S.buildings.find(b=>b.id===91),origin=buildingEntrance(post,.8);
+  S.time=13;S.elapsed+=50;
+  Object.assign(w,origin,{role:'Builder',primaryRole:'Builder',backupRole:'Guard',reserveDefenceApproved:true,
+   backupSiteId:post.id,backupCheck:0,backupNext:0,backupBlockedSince:S.elapsed-20,carry:null,phase:'seek',sleepState:null});
+  S.buildings=S.buildings.filter(b=>complete(b));navRevision++;
+  const route=[{x:w.x,z:w.z+.5}];
+  w.route=route;
+  bridgeHandoffs.set(w,{tile:{id:450,type:'cobblebridge',x:w.x,z:w.z,realm:R()},until:S.elapsed+2});
+  backupProfessionTick(w);
+  const handoff=[w.role,w.route===route];
+  S.elapsed+=3;
+  builderBridgeStandbys.set(w,{world:S,realm:R(),rev:navRevision,point:{x:w.x+.8,z:w.z}});
+  backupProfessionTick(w);
+  const evacuating=[w.role,w.route===route];
+  builderBridgeStandbys.get(w).point=origin;
+  S.elapsed+=2.5;backupProfessionTick(w);
+  return {handoff,evacuating,clear:[w.role,w.primaryRole,w.reserveDefenceDuty,w.workplaceId]};
+ });
+ A.deepEqual(states,{handoff:['Builder',true],evacuating:['Builder',true],clear:['Guard','Builder',true,91]});A.deepEqual(errors,[]);
+});

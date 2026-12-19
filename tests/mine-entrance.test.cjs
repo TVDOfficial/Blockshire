@@ -144,7 +144,10 @@ test('early Mining keeps two jobs, then Chapter III lets a second Mine or upgrad
  await dialog.getByRole('button',{name:/Expand your mines/}).click();
  A.match(await dialog.innerText(),/Build → Production → Mine/);
  A.match(await dialog.innerText(),/Level 2 Mine has four positions/);
- await dialog.getByRole('button',{name:'Open Production menu'}).click();
+ await dialog.getByRole('button',{name:'Show Mine in Build'}).click();
+ A.equal(await p.evaluate(()=>mode),null);
+ await p.locator('#mobileNav [data-mobile-tab="build"]').click();
+ await p.locator('#tabs').getByRole('button',{name:'Production',exact:true}).click();
  A.ok(await p.locator('#tiles').getByRole('button',{name:/^Mine,/}).isVisible());
  const grown=await p.evaluate(()=>{
   const second={id:903,type:'mine',x:6.5,z:3.5,realm:'Overworld',rotation:0,hp:100,level:1,progress:.7};
