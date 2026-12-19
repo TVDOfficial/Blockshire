@@ -101,6 +101,57 @@ test('A Village adviser builds two-wide local roads and repairs within approved 
  assert.deepEqual(errors,[]);
 });
 
+test('Adviser repairs only standing buildings, in daylight and after the attack; damage remains visible',{timeout:90000},async t=>{
+ const {p,errors}=await launch(t);
+ const checks=await p.evaluate(async()=>{
+  S.progression.chapter=1;kingdomState().rank=1;S.day=2;S.time=10;S.events=[];
+  S.r={...S.r,wood:200,stone:200,food:160,gold:150};
+  const town=townPosition(),a=S.workers[0],g=governance();
+  Object.assign(a,{role:'Mayor',primaryRole:'Mayor'});g.mayorId=a.id;g.policies.repairs=true;
+  const w=newWorker(701);Object.assign(w,townLocal(0,2.6),{id:701,realm:'Overworld',role:'Builder',primaryRole:'Builder',phase:'seek'});S.workers=[a,w];
+  const mk=(type,id,x,z,hp=100)=>({x,z,id,type,realm:'Overworld',hp,progress:1,level:1,rotation:0,fire:0});
+  S.buildings=[mk('civic',700,town.x,town.z)];S.roads=[];navRevision++;
+  let h=null;for(let d=4;d<=12&&!h;d++)for(let off=-5;off<=5&&!h;off++){
+   const x=Math.round(town.x+off),z=Math.round(town.z+d);if(canBuild('house',x,z,null,null,0))continue;
+   h=mk('house',702,x,z,54);S.buildings.push(h);navRevision++;
+   if(!builderApproaches(w,h).some(p=>exactRoute(w,p)!==null)){S.buildings.pop();h=null;navRevision++}
+  }
+  if(!h)throw Error('No cottage with front access.');
+  const safe=mk('house',703,h.x+5,h.z,100),ruin=mk('house',704,h.x-5,h.z,0);
+  S.buildings.push(safe,ruin);navRevision++;
+  worldObjects();distance=25;target=[h.x,ground(h.x,h.z)+1,h.z];selected=null;moveId=null;overlayKey='';
+  const bars=buildingConditionBars().map(r=>r.damage.id);
+  const crackCount=b=>{const d=batches(()=>modelBuilding(b));let n=0;for(let i=0;i<d.length;i+=9)if(Math.abs(d[i+6]-52/255)<.0001&&Math.abs(d[i+7]-38/255)<.0001&&Math.abs(d[i+8]-31/255)<.0001)n++;return n};
+  const cracks=[h,safe,ruin].map(crackCount);
+  drawPlacementOverlay();const ov=$('placementOverlay'),rgba=ov.getContext('2d').getImageData(0,0,ov.width,ov.height).data;
+  let coloredBar=false;for(let i=0;i<rgba.length;i+=4)if(rgba[i]===239&&rgba[i+1]===202&&rgba[i+2]===121&&rgba[i+3]===255){coloredBar=true;break}
+  const assess=()=>{const wood=S.r.wood,stone=S.r.stone,hp=h.hp;g.nextRepairReview=0;const ordered=mayorRecovery(g);
+   for(let i=0;i<5;i++){S.elapsed+=.1;builderTick(w,.1)}
+   return {ordered,unchanged:h.hp===hp&&S.r.wood===wood&&S.r.stone===stone,reason:g.recoveryStatus,marked:!!h.adviserRepair}
+  };
+  S.time=20;const dusk=assess();S.time=10;S.events=[{realm:'Overworld',hp:100}];const attack=assess();
+  S.events=[];g.policies.repairs=false;const off=assess();g.policies.repairs=true;g.nextRepairReview=0;
+  const start=[S.r.wood,S.r.stone],ordered=mayorRecovery(g),duplicate=mayorRecovery(g);
+  let approach=builderApproaches(w,h).find(p=>exactRoute(w,p)!==null);
+  if(approach)Object.assign(w,approach);
+  for(let i=0;i<140&&h.hp<=59;i++){S.elapsed+=.1;builderTick(w,.1);if(i%8===0)await new Promise(r=>setTimeout(r,25))}
+  const worked=h.hp>59&&h.hp<100,once=S.workers.filter(v=>v.buildSite===h.id).length===1;
+  S.events=[{realm:'Overworld',hp:90}];const interrupted=assess();S.events=[];
+  S.time=3;const overnight=assess();S.time=10;g.nextRepairReview=0;mayorRecovery(g);
+  for(let i=0;i<200&&h.hp<100;i++){S.elapsed+=.1;builderTick(w,.1);if(i%8===0)await new Promise(r=>setTimeout(r,25))}
+  worldObjects();const after=buildingConditionBars().length;
+  g.nextRepairReview=0;const autoRuins=mayorRecovery(g);const ruinUntouched=ruin.hp===0&&!ruin.rebuildRequest;
+  return {bars,cracks,coloredBar,dusk,attack,off,ordered,duplicate,worked,once,interrupted,overnight,after,autoRuins,ruinUntouched,finished:h.hp===100&&!h.adviserRepair,spent:[start[0]-S.r.wood,start[1]-S.r.stone]};
+ });
+ assert.deepEqual(checks.bars,[702]);assert.ok(checks.cracks[0]>0);assert.deepEqual(checks.cracks.slice(1),[0,0]);assert.equal(checks.coloredBar,true);
+ for(const [x,reason] of [[checks.dusk,/daylight/i],[checks.attack,/attack/i],[checks.off,/off/i],[checks.interrupted,/attack/i],[checks.overnight,/daylight/i]]){
+  assert.equal(x.ordered,false);assert.equal(x.unchanged,true);assert.match(x.reason,reason);
+ }
+ assert.equal(checks.dusk.marked,false);assert.equal(checks.attack.marked,false);assert.equal(checks.off.marked,false);
+ assert.ok(checks.ordered&&!checks.duplicate&&checks.worked&&checks.once&&checks.interrupted.marked&&checks.overnight.marked);
+ assert.ok(checks.finished&&checks.ruinUntouched&&!checks.autoRuins);assert.equal(checks.after,0);assert.deepEqual(checks.spent,[5,5]);assert.deepEqual(errors,[]);
+});
+
 test('Adviser joins the actual bridge mouths: 3 tiles then 2, two stay two, and one stays dry',{timeout:90000},async t=>{
  const {p,errors}=await launch(t);
  const cases=await p.evaluate(()=>{

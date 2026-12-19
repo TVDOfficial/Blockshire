@@ -2814,7 +2814,7 @@ function urgentHomeRepair(b){return b.type==='house'&&complete(b)&&b.hp<=75&&!b.
 function homeWorkRank(b){
  return b.type!=='house'?0:(b.rebuildRequest||b.progress<1&&(b.homeRebuildOrder||b.previousIncident))?2:urgentHomeRepair(b)?1:0
 }
-function priorityBackupJob(b,keep=false){return queuedConstruction(b)||urgentHomeRepair(b)||keep&&b.type==='house'&&complete(b)&&b.hp<100&&!b.fire&&!b.upgrade}
+function priorityBackupJob(b,keep=false){return queuedConstruction(b)||b.adviserRepair&&complete(b)&&b.hp<100||urgentHomeRepair(b)||keep&&b.type==='house'&&complete(b)&&b.hp<100&&!b.fire&&!b.upgrade}
 function builderTick(w,dt){
  if(!workingBuilder(w)){clearBuildJob(w);return}
  // A backup waiting for a verified next tile must not take an arbitrary crew slot.
@@ -2859,7 +2859,13 @@ function builderTick(w,dt){
   }
  }
  else if(b.upgrade){w.waitReason='Upgrading '+specs[b.type].name;let old=Math.floor(b.upgrade.progress*10);b.upgrade.progress=Math.min(1,b.upgrade.progress+dt/(constructionTime(b.type)*.8));if(Math.floor(b.upgrade.progress*10)!==old)objectsDirty=true;if(b.upgrade.progress>=1){finishUpgrade(b);clearBuildJob(w)}}
- else if(repairMaterialsReady(b)){let old=Math.floor(b.hp/10);b.hp=Math.min(100,b.hp+dt*8);if(Math.floor(b.hp/10)>old){S.r.wood--;S.r.stone--;objectsDirty=true}if(b.hp>=100)clearBuildJob(w)}
+ else if(repairMaterialsReady(b)){
+  w.waitReason='Repairing '+specs[b.type].name;
+  const old=Math.floor(b.hp/10),next=Math.min(100,b.hp+dt*8),used=Math.floor(next/10)-old;
+  if(used){pay({wood:used,stone:used});objectsDirty=uiDirty=true}
+  b.hp=next;
+  if(b.hp>=100){delete b.adviserRepair;clearBuildJob(w);objectsDirty=uiDirty=true}
+ }
  if(!w.buildSite){w.waitReason=null;if(!walkable(w.x,w.z)){let p=builderApproaches(w,b)[0];if(p){w.x=p.x;w.z=p.z}}if(!buildings().some(buildJob))releaseBuilder(w);uiDirty=true}
 }
 function mineCapacity(b){return levelOf(b)>=3?40:24}
@@ -3557,7 +3563,7 @@ function wanderingZombieTick(e,dt,guard){
  }
  walk(e,e.mobGoal,dt*.39,false)
 }
-function buildingIncident(b,cause,detail){debugLog('damage',detail,{building:b.id,type:b.type,hp:b.hp,cause,x:b.x,z:b.z});b.lastIncident={cause,detail,day:S.day,time:S.time};if(b.hp<=0){releasePendingAdviserSensor(b);b.destroyedBy={...b.lastIncident};b.fire=0;delete b.playerRebuildOrder;delete b.upgrade}uiDirty=true}
+function buildingIncident(b,cause,detail){debugLog('damage',detail,{building:b.id,type:b.type,hp:b.hp,cause,x:b.x,z:b.z});b.lastIncident={cause,detail,day:S.day,time:S.time};if(b.hp<=0){releasePendingAdviserSensor(b);b.destroyedBy={...b.lastIncident};b.fire=0;delete b.playerRebuildOrder;delete b.adviserRepair;delete b.upgrade}uiDirty=true}
 function incidentTime(i){let h=Math.floor(i.time||0)%24,m=Math.floor(((i.time||0)%1)*60);return 'Day '+i.day+' · '+String(h).padStart(2,'0')+':'+String(m).padStart(2,'0')}
 function buildingIncidentInfo(b){let i=b.hp<=0?b.destroyedBy:b.lastIncident;if(!i)return b.hp<=0?'<div class="upgrade-box"><b>Cause unknown</b><p class="muted">This building was destroyed before incident tracking was introduced.</p></div>':'';return '<div class="upgrade-box"><b>'+escapeText(i.cause)+'</b><p>'+escapeText(i.detail)+'</p><p class="muted">'+incidentTime(i)+'</p>'+(b.hp<=0?'<p class="muted">The structure is no longer usable. Clear the ruins to build again.</p>':'')+'</div>'}
 const IRON_GOLEM_MAX=3,IRON_GOLEM_POPULATION=15,IRON_GOLEM_HEALTH=180;
@@ -4953,7 +4959,7 @@ window.restoreVillage=()=>{try{let b=JSON.parse(localStorage.getItem(KEY+'-backu
 
 window.resetGame=()=>{modal('<div class="eyebrow">Start over</div><h1>Reset your kingdom?</h1><p>This will erase your current active village, including buildings, villagers, resources and progression, and start a new game from day one.</p><p>A backup of your current village will be retained in this browser for recovery.</p><label for="resetWorldConfirm">Type RESET to confirm</label><input id="resetWorldConfirm" type="text" autocomplete="off" spellcheck="false" oninput="document.getElementById(\'confirmWorldReset\').disabled=this.value.trim().toUpperCase()!==\'RESET\'" onkeydown="event.stopPropagation()"><button onclick="gameMenu()">Cancel</button> <button id="confirmWorldReset" class="danger" disabled onclick="confirmResetGame()">Reset world</button>',{pauseWorld:true})};window.confirmResetGame=()=>{if($('resetWorldConfirm')?.value.trim().toUpperCase()!=='RESET')return;try{localStorage.setItem(KEY+'-backup',JSON.stringify(S));localStorage.setItem(KEY+'-recovery',JSON.stringify(S))}catch(e){toast('Reset cancelled: unable to back up current village');return}loadingReplacementSave=true;try{localStorage.setItem(KEY,JSON.stringify(initial()))}catch(e){loadingReplacementSave=false;toast('Reset cancelled: browser storage unavailable');return}location.reload()};
 function compactHUD(){return true}function revealInspector(){if(!$('right').classList.contains('show')){inspectorSize(false);inspectorResetScroll()}if(window.gameHUD){window.gameHUD.open('inspector');return}$('right').classList.remove('folded');$('left').classList.remove('show');$('right').classList.add('show')}function selectBuilding(id){revealInspector();selected={kind:'building',id};mode=null;uiDirty=true;renderUI()}
-window.repairBuilding=id=>{let b=S.buildings.find(b=>b.id===id);if(!b||b.hp<=0)return;if(!can({wood:5,stone:3}))return toast('Repair costs 5 wood and 3 stone.');pay({wood:5,stone:3});b.hp=Math.min(100,b.hp+35);objectsDirty=true;renderUI();toast('Building repaired.')};window.removeBuilding=id=>{let b=S.buildings.find(b=>b.id===id);if(b?.linkedNetherOrigin!=null||b?.type==='nether'&&realmJournal().trips.Nether?.portal===id)return toast('Change this portal from the Overworld after villagers return.');if(!b||b.type==='civic')return;if(b.hp>0&&b.progress<1&&!b.relocating)return window.cancelBuildOrder(id);if(complete(b)||storageBuildingCapacity(b)>0)return openStorageRemoval(b,false);removeBuildingImmediately(b)};window.claimTerritory=k=>unlock(k);
+window.repairBuilding=id=>{let b=S.buildings.find(b=>b.id===id);if(!b||b.hp<=0)return;if(!can({wood:5,stone:3}))return toast('Repair costs 5 wood and 3 stone.');pay({wood:5,stone:3});b.hp=Math.min(100,b.hp+35);if(b.hp===100)delete b.adviserRepair;objectsDirty=true;renderUI();toast('Building repaired.')};window.removeBuilding=id=>{let b=S.buildings.find(b=>b.id===id);if(b?.linkedNetherOrigin!=null||b?.type==='nether'&&realmJournal().trips.Nether?.portal===id)return toast('Change this portal from the Overworld after villagers return.');if(!b||b.type==='civic')return;if(b.hp>0&&b.progress<1&&!b.relocating)return window.cancelBuildOrder(id);if(complete(b)||storageBuildingCapacity(b)>0)return openStorageRemoval(b,false);removeBuildingImmediately(b)};window.claimTerritory=k=>unlock(k);
 function saleGoodLabel(good){return good==='grain'?'wheat':good}
 function workerStatus(w){let text=workerStatusText(w);return !w.transport&&S.elapsed<w.cartRouteNoticeUntil&&!w.boatTrip&&!w.sleepState?text+' · On foot: no cart-safe route (bridges must be two tiles wide)':text}
 function workerStatusText(w){if(isChild(w)&&!w.sleepState)return w.waitReason||'Child · growing up';if(w.boatTrip)return 'Sailing between harbours';if(w.ferryOrder)return 'Travelling to harbour';if(w.sleepState==='indoors')return activeHostiles(w.realm)?'Sheltering at home · hostile threat':'Sleeping at home';if(w.sleepState==='camp')return w.sleepField?'Resting safely outdoors · no clear camp route':activeHostiles(w.realm)?'Sheltering at camp · hostile threat':w.sleepHome!=null?'Sleeping at camp · home route blocked':'Sleeping at camp · needs housing';if(w.sleepState==='going')return w.sleepRouteStatus||'Checking route to bed';if(w.herd)return w.waitReason||'Herding livestock';if(w.insideMayorHall)return 'Inside Town Hall · managing village';if(w.insideMineId)return w.waitReason||'Mining underground';const indoor=currentIndoorWork(w);if(indoor)return (OPEN_WORKSTATIONS[indoor.type]?'At ':'Inside ')+specs[indoor.type].name+(w.waitReason?' · '+w.waitReason:'');if(w.clearOrder)return w.waitReason||'Clearing village';if(w.waitReason)return w.waitReason;if(w.manualOrder&&w.phase!=='return')return 'Assigned clearing order';if(w.role==='Idle')return 'Available';if(w.phase==='return')return w.role==='Fisher'&&w.fishCargo?'Delivering '+w.fishCargo+' fish':'Returning with '+costText(w.carry||{});if(w.phase==='work')return 'Gathering resources';if(w.role==='Builder')return 'Constructing / repairing';if(w.role==='Guard')return 'Patrolling';if(w.role==='Archer')return 'Defending · '+S.r.arrows+' arrows';if(w.role==='Farmer'&&!has('farm')&&!has('melon'))return 'Needs a farm';if(w.role==='Herder'&&!has('pen'))return 'Needs an animal pen';if(w.role==='Smith'&&!has('forge'))return 'Needs a blacksmith';return w.role==='Woodcutter'?'Seeking timber':w.role==='Miner'?'Seeking minerals':w.role==='Firefighter'?'On fire watch':'Working'}
@@ -6573,7 +6579,8 @@ $('map').onclick=e=>{revealInspector();let r=e.target.getBoundingClientRect(),x=
 let v=[], seed=2048;const rng=()=>((seed=Math.imul(seed,1664525)+1013904223|0)>>>0)/4294967296;const pick=a=>a[Math.floor(rng()*a.length)];const stableSeed=(x,z,salt=0)=>{seed=(hash(Math.round(x*100),Math.round(z*100),salt)*4294967296)|0};
 const colors={};function color(c){if(!colors[c]){let n=parseInt(c.replace('#',''),16);colors[c]=[(n>>16&255)/255,(n>>8&255)/255,(n&255)/255]}return colors[c]}
 const faces=[[[1,0,0],[[1,0,0],[1,1,0],[1,1,1],[1,0,1]]],[[-1,0,0],[[0,0,1],[0,1,1],[0,1,0],[0,0,0]]],[[0,1,0],[[0,1,1],[1,1,1],[1,1,0],[0,1,0]]],[[0,-1,0],[[0,0,0],[1,0,0],[1,0,1],[0,0,1]]],[[0,0,1],[[1,0,1],[1,1,1],[0,1,1],[0,0,1]]],[[0,0,-1],[[0,0,0],[0,1,0],[1,1,0],[1,0,0]]]];
-function cube(x,y,z,w,h,d,c,top=c){let shade=1;for(let [n,pts] of faces){let co=color(n[1]===1?top:c);for(let i of [0,1,2,0,2,3]){let p=pts[i];v.push(x+(p[0]-.5)*w,y+p[1]*h,z+(p[2]-.5)*d,...n,co[0]*shade,co[1]*shade,co[2]*shade)}}}
+let buildingDamageSurfaces=null;
+function cube(x,y,z,w,h,d,c,top=c){if(buildingDamageSurfaces&&h>=.13&&Math.max(w,d)>=.40)buildingDamageSurfaces.push({x,y,z,w,h,d});let shade=1;for(let [n,pts] of faces){let co=color(n[1]===1?top:c);for(let i of [0,1,2,0,2,3]){let p=pts[i];v.push(x+(p[0]-.5)*w,y+p[1]*h,z+(p[2]-.5)*d,...n,co[0]*shade,co[1]*shade,co[2]*shade)}}}
 const grass=['#779d43','#83aa48','#729b43','#8ab44c','#69913c'], dirt=['#8c6541','#926c48','#a07b50'], wood=['#aa713d','#bd8347','#986036','#cc9352'], roof=['#9a5f32','#b4783d','#be8648','#85502f'], stone=['#8c8f83','#a2a497','#7d8179','#969b91'];
 function house(x,z,w=5,d=5,h=3,kind='house',style=0,stage=12){const hw=w/2,hd=d/2,grand=kind==='hall',design=LIFE_STYLES[style]||LIFE_STYLES[0];if(stage<8){houseFrame(x,z,w,d,h,grand?'#d3c5a4':design[2],stage);return}cube(x,0,z,w+.18,.33,d+.18,'#85877f');cube(x,.33,z,w,h-.33,d,grand?'#d3c5a4':design[2]);for(let a of [-1,1])for(let b of [-1,1])cube(x+a*hw,.31,z+b*hd,.23,h-.30,.23,'#63452e');for(let a of [-1,1]){cube(x,h-.26,z+a*(hd+.045),w-.19,.22,.13,'#785032');cube(x+a*(hw+.045),h-.26,z,.13,.22,d-.19,'#785032');for(let p=-hw+.78;p<hw-.60;p+=1.5){if(a===1&&Math.abs(p)<.9)continue;windowAt(x+p,1.03,z+a*hd,false,a)}for(let p=-hd+.78;p<hd-.60;p+=1.5)windowAt(x+a*hw,1.03,z+p,true,a)}cube(x,.34,z+hd+.045,.93,1.77,.085,'#5a3927');for(let i=0;i<5;i++)cube(x-.35+i*.175,.39,z+hd+.10,.15,1.65,.022,i%2?'#8c5c37':'#95673e');cube(x+.30,1.12,z+hd+.142,.065,.065,.05,'#d0a64d');cube(x,.015,z+hd+.34,1.28,.19,.58,'#a3a396');for(let a of [-1,1])cube(x+a*.57,.34,z+hd+.075,.12,1.9,.16,'#62452f');cube(x,2.17,z+hd+.075,1.26,.16,.17,'#62452f');if(stage<12){houseRoofWork(x,z,w,d,h,style,grand,design,stage);return}let roofW=w+.70,roofD=d+.70,steps=Math.ceil(roofW/.83),rise=style===1?.40:style===3?.22:style===4?.36:style===5?.42:.28;let ridge=h+steps*rise;
  if(style===3&&!grand){
@@ -8507,7 +8514,48 @@ function drawBuildingFooting(b,sz,gy){
   modelStoneFooting(u,w,Math.min(f,cut.f),f,g,gy);
  }
 }
-function modelBuilding(b){let sz=structureSize(b),gy=foundationHeight(b.x,b.z,sz);yOffset=0;if(b.type!=='daylightsensor'||!daylightRoof(b))drawBuildingFooting(b,sz,gy);let start=v.length;modelBuildingRaw(b);let turn=(b.rotation||0)*Math.PI/2;if(turn&&!(b.progress<1&&(ROAD_TYPES.has(b.type)||isBridge(b.type)))){let c=Math.cos(turn),s=Math.sin(turn);for(let i=start;i<v.length;i+=9){let x=v[i]-b.x,z=v[i+2]-b.z,nx=v[i+3],nz=v[i+5];v[i]=b.x+x*c+z*s;v[i+2]=b.z-x*s+z*c;v[i+3]=nx*c+nz*s;v[i+5]=-nx*s+nz*c}}}
+const damagedStanding=b=>complete(b)&&b.hp<100;
+function drawBuildingCracks(b,surfaces,base){
+ const pale='#e3c8a1',dark='#34261f',scale=b.hp>65?.73:1;
+ // Let the actual model nominate its walls; works across styles and rotations without floating stickers.
+ const segments=[[0,.39],[.09,.26],[.01,.10],[.21,-.05],[.17,-.16],[.34,-.38]];
+ const branch=[[.21,-.05],[-.04,-.19],[-.24,-.20]];
+ const seen=new Set();yOffset=0;
+ for(const [axis,sign] of [['z',1],['x',1],['z',-1],['x',-1],['y',1]]){
+  if(axis==='y'&&seen.size)break;
+  let surface=null,best=-Infinity;
+  for(const p of surfaces){
+   const across=axis==='x'?p.d:p.w,deep=axis==='z'?p.d:p.w;
+   if(axis==='y'?(p.h>.73||p.y-base>1.1||p.d<.55||p.w<.55):p.h<.56||across<.60||p.y-base>1.25||p.y-base<-.18||p.h>3.25)continue;
+   const face=axis==='y'?p.y+p.h:p[axis]+sign*deep/2,along=axis==='x'?'z':'x';
+   const score=axis==='y'?p.w*p.d+face*.20:
+    Math.min(across,2.2)*Math.min(p.h,1.4)+sign*(face-b[axis])*.46-Math.abs(p[along]-b[along])*.28;
+   if(score>best){best=score;surface=p}
+  }
+  if(!surface)continue;seen.add(axis);
+  const p=surface,across=Math.min(.93,axis==='x'?p.d:p.w)*scale,span=Math.min(.94,axis==='y'?p.d:p.h)*scale,shift=sign*Math.min(.56,(axis==='x'?p.d:p.w)*.25);
+  const map=([u,v])=>{
+   const a=u*across+shift,y=p.y+p.h*.56+v*span;
+   return axis==='z'?[p.x+a,y,p.z+sign*(p.d/2+.008)]:axis==='x'?[p.x+sign*(p.w/2+.008),y,p.z+a]:[p.x+a,p.y+p.h+.008,p.z+v*span];
+  };
+  for(const trace of b.hp<=65?[segments,branch]:[segments])for(let i=1;i<trace.length;i++){
+   const a=trace[i-1],q1=trace[i],span=Math.hypot(a[0]-q1[0],a[1]-q1[1]),steps=Math.max(2,Math.ceil(span*14));
+   for(let j=0;j<=steps;j++){
+    const t=j/steps,q=map([a[0]+(q1[0]-a[0])*t,a[1]+(q1[1]-a[1])*t]);
+    // Two flat texels rather than miniature cubes; normals match the wall.
+    damageTexel(q,axis,sign,.067,.003,pale);
+    damageTexel(q,axis,sign,.042,.009,dark);
+   }
+  }
+ }
+}
+function damageTexel(q,axis,sign,scale,offset,tint){
+ const face=faces.find(([n])=>n[axis==='x'?0:axis==='y'?1:2]===sign),[n,points]=face,co=color(tint);
+ for(const i of [0,1,2,0,2,3]){
+  const p=points[i];v.push(q[0]+(n[0]?n[0]*offset:(p[0]-.5)*scale),q[1]+(n[1]?n[1]*offset:(p[1]-.5)*scale),q[2]+(n[2]?n[2]*offset:(p[2]-.5)*scale),...n,...co)
+ }
+}
+function modelBuilding(b){let sz=structureSize(b),gy=foundationHeight(b.x,b.z,sz);yOffset=0;if(b.type!=='daylightsensor'||!daylightRoof(b))drawBuildingFooting(b,sz,gy);let start=v.length;if(damagedStanding(b)){buildingDamageSurfaces=[];try{modelBuildingRaw(b);const surfaces=buildingDamageSurfaces;buildingDamageSurfaces=null;drawBuildingCracks(b,surfaces,gy)}finally{buildingDamageSurfaces=null}}else modelBuildingRaw(b);let turn=(b.rotation||0)*Math.PI/2;if(turn&&!(b.progress<1&&(ROAD_TYPES.has(b.type)||isBridge(b.type)))){let c=Math.cos(turn),s=Math.sin(turn);for(let i=start;i<v.length;i+=9){let x=v[i]-b.x,z=v[i+2]-b.z,nx=v[i+3],nz=v[i+5];v[i]=b.x+x*c+z*s;v[i+2]=b.z-x*s+z*c;v[i+3]=nx*c+nz*s;v[i+5]=-nx*s+nz*c}}}
 function redstoneLamp(b){return b.type==='lamp'||b.type==='redlamp'}
 function redstoneLampAt(x,z){
  return buildings().find(b=>redstoneLamp(b)&&b.x===x&&b.z===z&&complete(b)&&!b.relocating&&b.id!==moveId)
@@ -9354,7 +9402,7 @@ function governance(){
  if(!mayorTestMode()){if(g.preset==='charge')g.preset='normal';for(let k of Object.keys(g.policies))if(g.policies[k]&&!mayorPolicyAllowed(k))g.policies[k]=false}
  addNewAdviserDefaults(g);return g
 }
-const MAYOR_POLICIES=[['zoning','Plan town districts','Group homes, farms, markets, industry and civic facilities into coherent districts.'],['relocation','Reorganise existing buildings','Move poorly positioned buildings using builders and surplus materials.'],['planningReview','Review town layout','Identify blocked bridges, disconnected streets, overcrowding and redundant walls built through town planning.'],['expansion','Claim territory','Purchase adjacent buildable land for housing, districts, roads, relocation and objectives while protecting gold reserves.'],['realms','Develop other realms','Construct portals and establish a Nether colony.'],['research','Advance research','Staff libraries and unlock available technologies.'],['industry','Develop production','Construct and staff essential production chains.'],['royalty','Manage royal progression','Establish settlements and crown a monarch when eligible.'],['backups','Manage backup professions','Suggest and assign secondary jobs to villagers who allow it, without replacing their primary profession.'],['storage','Maintain storage capacity','Expand storage and send a spare villager to sell surplus goods when traders visit. Protect food and mission reserves.'],['lighting','Build street lighting','Queue spaced street lanterns beside connected paths, with a mounted daylight sensor in Night mode. Waits for unlocked sensors and spare materials.'],['missions','Advance chapter objectives','Plan towards current missions, reserve resources, construct required buildings and upgrades, and proclaim earned ranks. Expansion remains player-controlled.'],['wellbeing','Look after villager wellbeing','Monitor happiness, nutrition, energy and health. Arrange food, shelter, rest, healthcare and recreation using surplus resources.'],['clearing','Clear village land','Temporarily assign spare villagers to clear trees and rocks on owned land. Stop when other work is needed.'],['housing','Maintain housing','Queue a cottage when no vacant homes remain.'],['defence','Maintain defence','Fill shortfalls in guard coverage as settlements grow or face threats. Leaves assigned professions alone.'],['upgrades','Upgrade workplaces','Upgrade eligible production buildings using surplus resources.'],['roles','Assign idle villagers','Assign idle adults by resource needs and workplace capacity; rebalance surplus gatherers.'],['food','Balance food production','Temporarily sends willing idle adults or surplus gatherers to help when food is low. They return to their usual jobs after supplies recover by a day’s worth of food.'],['paths','Build roads and bridges','Connect existing buildings with two-block-wide paths where space allows. New automatic bridges still require advanced delegation.'],['paving','Upgrade road materials','Gradually improve existing streets as the kingdom grows, using surplus materials.'],['signs','Name streets and districts','Place occasional street names and district signs beside roads, not labels on individual buildings.'],['repairs','Arrange repairs','Repair damaged structures and rebuild ruins.']];
+const MAYOR_POLICIES=[['zoning','Plan town districts','Group homes, farms, markets, industry and civic facilities into coherent districts.'],['relocation','Reorganise existing buildings','Move poorly positioned buildings using builders and surplus materials.'],['planningReview','Review town layout','Identify blocked bridges, disconnected streets, overcrowding and redundant walls built through town planning.'],['expansion','Claim territory','Purchase adjacent buildable land for housing, districts, roads, relocation and objectives while protecting gold reserves.'],['realms','Develop other realms','Construct portals and establish a Nether colony.'],['research','Advance research','Staff libraries and unlock available technologies.'],['industry','Develop production','Construct and staff essential production chains.'],['royalty','Manage royal progression','Establish settlements and crown a monarch when eligible.'],['backups','Manage backup professions','Suggest and assign secondary jobs to villagers who allow it, without replacing their primary profession.'],['storage','Maintain storage capacity','Expand storage and send a spare villager to sell surplus goods when traders visit. Protect food and mission reserves.'],['lighting','Build street lighting','Queue spaced street lanterns beside connected paths, with a mounted daylight sensor in Night mode. Waits for unlocked sensors and spare materials.'],['missions','Advance chapter objectives','Plan towards current missions, reserve resources, construct required buildings and upgrades, and proclaim earned ranks. Expansion remains player-controlled.'],['wellbeing','Look after villager wellbeing','Monitor happiness, nutrition, energy and health. Arrange food, shelter, rest, healthcare and recreation using surplus resources.'],['clearing','Clear village land','Temporarily assign spare villagers to clear trees and rocks on owned land. Stop when other work is needed.'],['housing','Maintain housing','Queue a cottage when no vacant homes remain.'],['defence','Maintain defence','Fill shortfalls in guard coverage as settlements grow or face threats. Leaves assigned professions alone.'],['upgrades','Upgrade workplaces','Upgrade eligible production buildings using surplus resources.'],['roles','Assign idle villagers','Assign idle adults by resource needs and workplace capacity; rebalance surplus gatherers.'],['food','Balance food production','Temporarily sends willing idle adults or surplus gatherers to help when food is low. They return to their usual jobs after supplies recover by a day’s worth of food.'],['paths','Build roads and bridges','Connect existing buildings with two-block-wide paths where space allows. New automatic bridges still require advanced delegation.'],['paving','Upgrade road materials','Gradually improve existing streets as the kingdom grows, using surplus materials.'],['signs','Name streets and districts','Place occasional street names and district signs beside roads, not labels on individual buildings.'],['repairs','Arrange repairs','Send Builders to damaged buildings in daylight after attacks. Rebuild ruins yourself.']];
 function electedMayor(){return adults().find(w=>w.id===governance().mayorId&&w.realm==='Overworld'&&w.hp>0)||null}
 function syncMayorProfession(){let m=S.workers.find(w=>w.id===governance().mayorId&&w.realm==='Overworld'&&!isChild(w));if(m&&m.role!=='Mayor'){m.mayorPrevious=jobRole(m);setRole(m,'Mayor');}for(let w of S.workers)if(w.role==='Mayor'&&w!==m){let prev=w.mayorPrevious||'Idle';delete w.mayorPrevious;if(!setRole(w,prev))setRole(w,'Idle')}}
 function mayorLog(msg){debugLog('mayor',msg);let g=governance();g.status=msg;g.lastDecision=S.elapsed;let entry=(electedMayor()?.name||deputyTitle())+': '+msg;g.actions.unshift(entry);g.actions=g.actions.slice(0,6);log(entry)}
@@ -9800,7 +9848,7 @@ if(levelOf(b)>1){let l=levelOf(b),q=sz*.5-.18;
  else if(['tower','ballista','wall','gate'].includes(t)){let y=t==='wall'?2.15:t==='gate'?2.8:4.15;for(let a of [-1,1]){cube(x+a*q*.75,y,z,.28,.32+l*.12,.28,'#a3a69c');if(l===3)cube(x+a*q*.75,y+.55,z,.32,.13,.32,'#6a7773')}}
  else if(t==='lamp'){cube(x,2.4,z,.55,.12,.55,'#a8a18b');if(l===3){cube(x,.2,z,.45,.24,.45,'#80877e');cube(x,1.6,z,.24,.12,.24,'#b9a16e')}}
  else if(t!=='civic'&&t!=='storage'&&t!=='barracks'){for(let a of [-1,1]){cube(x+a*q,.05,z+q,.36,.35*l,.36,'#8f958c');if(l===3)cube(x+a*q,.35*l,z+q,.43,.13,.43,'#baad91')}}
- }if(b.upgrade)constructionTape(b);if(b.hp<70){for(let i=0;i<6;i++)cube(x+(rng()-.5)*sz,0,z+(rng()-.5)*sz,.35,.22,.4,'#544e45')}yOffset=0}
+ }if(b.upgrade)constructionTape(b);yOffset=0}
 const ROAD_TYPES=new Set(['road','cobble','quartz']);
 let roadLookupCache=null;function roadLookup(){if(roadLookupCache?.state===S&&roadLookupCache.rev===navRevision&&roadLookupCache.realm===R()&&roadLookupCache.move===moveId)return roadLookupCache;const roads=new Map(),pending=new Map(),doors=new Map();for(const r of S.roads)if(onrealm(r))roads.set(r.x+','+r.z,r);for(const b of buildings()){
  if(b.hp>0&&ROAD_TYPES.has(b.type)){pending.set(b.x+','+b.z,b);continue}
@@ -10002,7 +10050,7 @@ function updateScenery(next,force=false){
  sceneryTreeLOD=nextLOD;sceneryRenderer=next;sceneryState=S;sceneryRevision=navRevision;sceneryDetail=detail;sceneryRealm=realm
 }
 
-let buildingMeshCache=new Map(),buildingMeshState=null,buildingMeshTerrain=null;function cachedBuilding(b){let safe=['house','hall','storage','lumber','sawmill','forge','market','barracks','wall','tower','ballista','well','grinder'].includes(b.type)&&complete(b)&&!b.upgrade&&!b.fire;if(!safe){modelBuilding(b);return}let key=[b.type,b.x,b.z,b.rotation,levelOf(b),b.hp,b.realm,b.style].join('|')+(b.type==='grinder'?(isPowered(b)?'|powered':'|unpowered'):''),old=buildingMeshCache.get(b.id);if(old?.key===key){for(let i=0;i<old.data.length;i++)v.push(old.data[i]);return}let start=v.length;modelBuilding(b);buildingMeshCache.set(b.id,{key,data:new Float32Array(v.slice(start))})}
+let buildingMeshCache=new Map(),buildingMeshState=null,buildingMeshTerrain=null;function cachedBuilding(b){let safe=['house','hall','storage','lumber','sawmill','forge','market','barracks','wall','tower','ballista','well','grinder'].includes(b.type)&&complete(b)&&!b.upgrade&&!b.fire;if(!safe){modelBuilding(b);return}let key=[b.type,b.x,b.z,b.rotation,levelOf(b),b.hp<100?(b.hp<=65?1:2):3,b.realm,b.style].join('|')+(b.type==='grinder'?(isPowered(b)?'|powered':'|unpowered'):''),old=buildingMeshCache.get(b.id);if(old?.key===key){for(let i=0;i<old.data.length;i++)v.push(old.data[i]);return}let start=v.length;modelBuilding(b);buildingMeshCache.set(b.id,{key,data:new Float32Array(v.slice(start))})}
 function drawNetherFortresses(){
  if(R()!=='Nether')return;
  for(const f of netherFortresses()){
@@ -10034,7 +10082,7 @@ function drawNetherFortresses(){
 }
 // Selection shares the exact uploaded mesh; per-building ranges don't duplicate geometry.
 let buildingPickGeometry=null;
-function worldObjects(){const pickRanges=[];let terrain=JSON.stringify(S.terrainEdits||{});if(buildingMeshState!==S||buildingMeshTerrain!==terrain){buildingMeshCache.clear();buildingMeshState=S;buildingMeshTerrain=terrain}let ids=new Set(S.buildings.map(b=>b.id));for(let id of buildingMeshCache.keys())if(!ids.has(id))buildingMeshCache.delete(id);const mesh=batches(()=>{drawDiscoveries();drawNetherFortresses();drawNetherLoot();drawPathWorkTape();drawBridgeWorkTape();stableSeed(0,0,105);if(moveId!=='town')camp();for(let r of S.roads.filter(onrealm)){stableSeed(r.x,r.z,72);yOffset=r.type==='bridge'?Math.max(0,ground(r.x,r.z)):ground(r.x,r.z);if(isBridge(r.type)){bridgeSurface(r);continue}roadSurface(r)}for(let b of buildings())if(b.id!==moveId&&!(moveId==='town'&&b.type==='civic')){const start=v.length;cachedBuilding(b);if(v.length>start)pickRanges.push({start,end:v.length,kind:b.type==='civic'?'town':'building',id:b.type==='civic'?'core':b.id})}if(S.merchant>S.elapsed){yOffset=ground(2,0);cube(2,0,0,1.4,.9,.85,'#91704c');cube(2,1.65,0,1.65,.15,1.05,'#6f94a3');for(let a of [-1,1])for(let b of [-1,1])cube(2+a*.6,.8,b*.35,.09,.9,.09,'#755538');yOffset=0}});buildingPickGeometry={world:S,realm:R(),mesh,ranges:pickRanges};return mesh}
+function worldObjects(){const pickRanges=[];let terrain=JSON.stringify(S.terrainEdits||{});if(buildingMeshState!==S||buildingMeshTerrain!==terrain){buildingMeshCache.clear();buildingMeshState=S;buildingMeshTerrain=terrain}let ids=new Set(S.buildings.map(b=>b.id));for(let id of buildingMeshCache.keys())if(!ids.has(id))buildingMeshCache.delete(id);const mesh=batches(()=>{drawDiscoveries();drawNetherFortresses();drawNetherLoot();drawPathWorkTape();drawBridgeWorkTape();stableSeed(0,0,105);if(moveId!=='town')camp();for(let r of S.roads.filter(onrealm)){stableSeed(r.x,r.z,72);yOffset=r.type==='bridge'?Math.max(0,ground(r.x,r.z)):ground(r.x,r.z);if(isBridge(r.type)){bridgeSurface(r);continue}roadSurface(r)}for(let b of buildings())if(b.id!==moveId&&!(moveId==='town'&&b.type==='civic')){const start=v.length;cachedBuilding(b);if(v.length>start)pickRanges.push({start,end:v.length,kind:b.type==='civic'?'town':'building',id:b.type==='civic'?'core':b.id,damage:damagedStanding(b)?b:null})}if(S.merchant>S.elapsed){yOffset=ground(2,0);cube(2,0,0,1.4,.9,.85,'#91704c');cube(2,1.65,0,1.65,.15,1.05,'#6f94a3');for(let a of [-1,1])for(let b of [-1,1])cube(2+a*.6,.8,b*.35,.09,.9,.09,'#755538');yOffset=0}});buildingPickGeometry={world:S,realm:R(),mesh,ranges:pickRanges,damageRanges:pickRanges.filter(r=>r.damage)};return mesh}
 // Articulated voxel characters: local-space limbs rotate about joints; heading follows movement.
 const actorUniforms={Woodcutter:'#98704b',Miner:'#647e94',Hauler:'#8b7656',Farmer:'#bea065',Fisher:'#4c8691',Builder:'#b87748',Forager:'#71954a',Herder:'#8c6c94',Smith:'#696967',Firefighter:'#b7553b',Mayor:'#354f80','Market Seller':'#51715d'};
 const actorSkins=['#edc6a1','#d6a17b','#a66e4e','#865539','#c58b64'],actorHair=['#60422c','#342a26','#b18a4f','#855038','#a69a87'];
@@ -11571,7 +11619,7 @@ function selectionBounds(){
  const box=(x,z,y,rx,rz,h)=>({lo:[x-rx,y,z-rz],hi:[x+rx,y+h,z+rz]});
  if(selected.kind==='building'){
   let b=buildings().find(b=>b.id===selected.id);if(!b)return null;
-  let key=[R(),b.id,b.x,b.z,b.rotation,b.level,Math.floor(b.progress*12),b.hp<=0,Math.floor(b.hp/10),!!b.upgrade,Math.floor((b.fire||0)*4),navRevision].join('|');
+  let key=[R(),b.id,b.x,b.z,b.rotation,b.level,Math.floor(b.progress*12),b.hp<=0,(b.hp<100?(b.hp<=65?1:2):3),!!b.upgrade,Math.floor((b.fire||0)*4),navRevision].join('|');
   if(selectionGeometryCache?.state===S&&selectionGeometryCache.key===key)return selectionGeometryCache.bounds;
   let data=batches(()=>modelBuilding(b)),lo=[Infinity,Infinity,Infinity],hi=[-Infinity,-Infinity,-Infinity];
   for(let i=0;i<data.length;i+=9)for(let j=0;j<3;j++){lo[j]=Math.min(lo[j],data[i+j]);hi[j]=Math.max(hi[j],data[i+j])}
@@ -11600,6 +11648,30 @@ function drawSelectionBox(g,p,bounds){
  g.beginPath();for(let [a,b] of edges){for(let [u,v] of [[a,b],[b,a]]){g.moveTo(u[0],u[1]);g.lineTo(u[0]+(v[0]-u[0])*.18,u[1]+(v[1]-u[1])*.18)}}g.lineWidth=3;g.strokeStyle='#f3ffd8';g.stroke();g.restore()
 }
 let overlayKey='';function drawSignLabels(g,p,w,h){if(expandMode||distance>48)return;for(let b of buildings().filter(b=>b.id!==moveId&&b.type==='sign'&&complete(b))){let a=p([b.x,foundationHeight(b.x,b.z,1)+1.6,b.z]);if(!a||a[0]<0||a[0]>w||a[1]<0||a[1]>h)continue;let label=b.label||'Village';g.save();g.font='600 11px system-ui';let ww=g.measureText(label).width+12;g.fillStyle='#392b1edb';g.fillRect(a[0]-ww/2,a[1]-14,ww,18);g.fillStyle='#f4dfb2';g.textAlign='center';g.fillText(label,a[0],a[1]-1);g.restore()}}
+function buildingConditionBars(){
+ const g=buildingPickGeometry;if(!g||g.world!==S||g.realm!==R()||distance>52||expandMode)return [];
+ return g.damageRanges
+}
+function drawConditionBars(g,p,w,h,bars){
+ const geometry=buildingPickGeometry,shown=[];
+ // Sort by projected visibility priority and trim the count on busy maps.
+ for(const r of bars){
+  const b=r.damage;if(!damagedStanding(b))continue;const bounds=r.bounds??=meshBounds(geometry.mesh,r.start,r.end);
+  const aim=[b.x,bounds.hi[1]+.34,b.z],a=p(aim);
+  if(!a||a[0]<22||a[1]<10||a[0]>w-22||a[1]>h-10)continue;
+  shown.push({a,b});
+ }
+ shown.sort((a,b)=>Number(selected?.id===b.b.id)-Number(selected?.id===a.b.id)||a.a[1]-b.a[1]);
+ const placed=[];
+ for(const {a:[x,y],b} of shown.slice(0,12)){
+  if(placed.some(([u,v])=>Math.abs(u-x)<41&&Math.abs(v-y)<13))continue;
+  placed.push([x,y]);
+  const width=34,hp=clamp(Math.ceil(b.hp),1,99);
+  g.fillStyle='#231e19';g.fillRect(Math.round(x-width/2)-1,Math.round(y)-1,width+2,7);
+  g.fillStyle='#65574a';g.fillRect(Math.round(x-width/2),Math.round(y),width,5);
+  g.fillStyle=hp<=35?'#f98870':'#efca79';g.fillRect(Math.round(x-width/2),Math.round(y),Math.max(1,Math.round(width*hp/100)),5);
+ }
+}
 function drawBuildGrid(g,p,x,z){let rad=9,loX=Math.max(MIN,Math.floor(x)-rad),hiX=Math.min(MAX-1,Math.floor(x)+rad),loZ=Math.max(MIN,Math.floor(z)-rad),hiZ=Math.min(MAX-1,Math.floor(z)+rad);g.lineWidth=.8;for(let a=loX;a<=hiX;a++)for(let b=loZ;b<=hiZ;b++){let y=Math.max(-.49,ground(a,b))+.025,pts=[[-.5,-.5],[.5,-.5],[.5,.5],[-.5,.5]].map(([u,v])=>p([a+u,y,b+v]));if(pts.some(v=>!v))continue;g.beginPath();pts.forEach((v,i)=>i?g.lineTo(v[0],v[1]):g.moveTo(v[0],v[1]));g.closePath();g.strokeStyle=own(a,b)?'#d6f1c54a':'#ff968a2e';g.stroke()}}
 // A small, depth-checked canvas accent, not a world light. It casts no light or shadows.
 function drawTraderGlow(g,p,w,h,t){
@@ -11622,7 +11694,7 @@ function drawTraderGlow(g,p,w,h,t){
  gold.addColorStop(.62,'rgba(245,191,75,'+strength+')');gold.addColorStop(1,'rgba(245,191,75,0)');
  g.fillStyle=gold;g.fillRect(-1,-1,2,2);g.restore()
 }
-function drawPlacementOverlay(){let out=$('placementOverlay');if(!out)return;let w=canvas.clientWidth,h=canvas.clientHeight;if(!w||!h)return;let d=Math.min(window.devicePixelRatio||1,2);let bounds=selectionBounds(),guest=traderGlowGuest(),guestBounds=guest&&actorOverlayBounds(guest);let overlaySignature=[w,h,d,az,el,distance,guest?.id,guest?.x,guest?.z,guestBounds?.lo[1],guestBounds?.hi[1],graphics.bloom,...target,navRevision,kingdomState().rank,R(),S.owned[R()].join(';'),expandMode,flattenMode,flattenLevel,flattenBrush,flattenTarget?.x,flattenTarget?.z,mode,moveId,rotation,pathSize,lineVersion,roadBatch()&&!!drag,removePathMode,placementGrid,placementSnap,hover?.x,hover?.z,mode&&specs[mode]?placementPoint(mode,hover)?.x:null,mode&&specs[mode]?placementPoint(mode,hover)?.z:null,selected?.kind,selected?.id,selected?.key,selected?.x,selected?.z,connectedRoadVersion,...(bounds?[...bounds.lo,...bounds.hi].map(v=>v.toFixed(3)):[]),mode?Object.values(S.r).join(','):''].join('|');if(overlaySignature===overlayKey)return;overlayKey=overlaySignature;if(out.width!==Math.round(w*d)||out.height!==Math.round(h*d)){out.width=Math.round(w*d);out.height=Math.round(h*d)}let g=out.getContext('2d');g.setTransform(d,0,0,d,0,0);g.clearRect(0,0,w,h);if(roadBatch()&&!lineDraw)renderRoadBatchActions(null);if(player?.firstPerson){if(player.kit?.open)drawWalkKitAim(g,projectionOverlay(w,h));return}if(placementGrid&&mode&&specs[mode]&&hover){let a=placementPoint(mode,hover);drawBuildGrid(g,projectionOverlay(w,h),a.x,a.z)}drawTerritories(g,projectionOverlay(w,h),w,h);drawSelectionBox(g,projectionOverlay(w,h),bounds);if(guest&&guestBounds)drawTraderGlow(g,projectionOverlay(w,h),w,h,guest);drawConnectedRoadPreview(g,projectionOverlay(w,h));drawSignLabels(g,projectionOverlay(w,h),w,h);if(lineDraw&&lineDraw.type===mode){let p=projectionOverlay(w,h),check=lineCheck(),bad=new Set(check.invalid?.map(q=>q.x+','+q.z)||[]),fresh=new Set(check.cells.map(q=>q.x+','+q.z));for(let q of lineDraw.cells.values()){let y=ground(q.x,q.z)+.12,pts=[[-.48,-.48],[.48,-.48],[.48,.48],[-.48,.48]].map(([a,b])=>p([q.x+a,y,q.z+b]));if(pts.some(v=>!v))continue;let k=q.x+','+q.z,invalid=removePathMode?fresh.has(k):bad.has(k)||!can(check.cost);g.beginPath();pts.forEach((v,i)=>i?g.lineTo(v[0],v[1]):g.moveTo(v[0],v[1]));g.closePath();g.fillStyle=invalid?'#ff766966':fresh.has(k)?'#a8db7977':'#ffffff33';g.strokeStyle=invalid?'#ff9389':'#d1eab2';g.lineWidth=2;g.fill();g.stroke()}if(roadBatch())renderRoadBatchActions(check);let status=$('placementStatus');if(status&&!roadBatch())status.textContent=removePathMode?check.cells.length+' path tiles to remove':check.cells.length+' tiles · '+costText(check.cost)+(check.err?' · '+check.err:'');return}if(removePathMode&&hover){let p=projectionOverlay(w,h),x=hover.x,z=hover.z,y=ground(x,z)+.14,pts=[[-.48,-.48],[.48,-.48],[.48,.48],[-.48,.48]].map(([a,b])=>p([x+a,y,z+b]));if(pts.every(Boolean)){g.beginPath();pts.forEach((v,i)=>i?g.lineTo(v[0],v[1]):g.moveTo(v[0],v[1]));g.closePath();g.fillStyle='#ff766966';g.strokeStyle='#ff9389';g.lineWidth=2;g.fill();g.stroke()}let status=$('placementStatus');if(status)status.textContent='Click or drag paths to remove';return}if(expandMode)return;if(flattenMode){drawFlattenPreview(g,projectionOverlay(w,h));return}if(!mode||mode==='patrol'||!hover||!specs[mode]){let status=$('placementStatus');if(status&&!roadBatch())status.textContent=mode&&specs[mode]?'Point at terrain':'';return;}let p=projectionOverlay(w,h),{x,z}=placementPoint(mode,hover),q=previewFootprint(mode)/2,y=foundationHeight(x,z,previewFootprint(mode)),err=sizedPath(mode)?pathError(mode,x,z):canBuild(mode,x,z,moveId===null?null:buildings().find(b=>b.id===moveId),null,rotation),ok=!err,col=ok?'#d1eab2':'#ff9389',corners=[[-q,-q],[q,-q],[q,q],[-q,q]].map(([a,b])=>p([x+a,y+.055,z+b]));if(corners.some(a=>!a))return;function poly(a){g.beginPath();g.moveTo(a[0][0],a[0][1]);a.slice(1).forEach(v=>g.lineTo(v[0],v[1]));g.closePath()}poly(corners);g.fillStyle=ok?'#a8d8793d':'#f16d603d';g.fill();g.lineWidth=touchPlacement()?5:2;g.strokeStyle=touchPlacement()?'#12251de8':col;g.stroke();
+function drawPlacementOverlay(){let out=$('placementOverlay');if(!out)return;let w=canvas.clientWidth,h=canvas.clientHeight;if(!w||!h)return;let d=Math.min(window.devicePixelRatio||1,2);let bounds=selectionBounds(),guest=traderGlowGuest(),guestBounds=guest&&actorOverlayBounds(guest),damageBars=player?.firstPerson?[]:buildingConditionBars();let overlaySignature=[w,h,d,damageBars.map(r=>r.damage.id+':'+Math.ceil(r.damage.hp)).join(','),az,el,distance,guest?.id,guest?.x,guest?.z,guestBounds?.lo[1],guestBounds?.hi[1],graphics.bloom,...target,navRevision,kingdomState().rank,R(),S.owned[R()].join(';'),expandMode,flattenMode,flattenLevel,flattenBrush,flattenTarget?.x,flattenTarget?.z,mode,moveId,rotation,pathSize,lineVersion,roadBatch()&&!!drag,removePathMode,placementGrid,placementSnap,hover?.x,hover?.z,mode&&specs[mode]?placementPoint(mode,hover)?.x:null,mode&&specs[mode]?placementPoint(mode,hover)?.z:null,selected?.kind,selected?.id,selected?.key,selected?.x,selected?.z,connectedRoadVersion,...(bounds?[...bounds.lo,...bounds.hi].map(v=>v.toFixed(3)):[]),mode?Object.values(S.r).join(','):''].join('|');if(overlaySignature===overlayKey)return;overlayKey=overlaySignature;if(out.width!==Math.round(w*d)||out.height!==Math.round(h*d)){out.width=Math.round(w*d);out.height=Math.round(h*d)}let g=out.getContext('2d');g.setTransform(d,0,0,d,0,0);g.clearRect(0,0,w,h);if(roadBatch()&&!lineDraw)renderRoadBatchActions(null);if(player?.firstPerson){if(player.kit?.open)drawWalkKitAim(g,projectionOverlay(w,h));return}if(placementGrid&&mode&&specs[mode]&&hover){let a=placementPoint(mode,hover);drawBuildGrid(g,projectionOverlay(w,h),a.x,a.z)}drawTerritories(g,projectionOverlay(w,h),w,h);drawSelectionBox(g,projectionOverlay(w,h),bounds);if(guest&&guestBounds)drawTraderGlow(g,projectionOverlay(w,h),w,h,guest);drawConnectedRoadPreview(g,projectionOverlay(w,h));drawSignLabels(g,projectionOverlay(w,h),w,h);if(damageBars.length)drawConditionBars(g,projectionOverlay(w,h),w,h,damageBars);if(lineDraw&&lineDraw.type===mode){let p=projectionOverlay(w,h),check=lineCheck(),bad=new Set(check.invalid?.map(q=>q.x+','+q.z)||[]),fresh=new Set(check.cells.map(q=>q.x+','+q.z));for(let q of lineDraw.cells.values()){let y=ground(q.x,q.z)+.12,pts=[[-.48,-.48],[.48,-.48],[.48,.48],[-.48,.48]].map(([a,b])=>p([q.x+a,y,q.z+b]));if(pts.some(v=>!v))continue;let k=q.x+','+q.z,invalid=removePathMode?fresh.has(k):bad.has(k)||!can(check.cost);g.beginPath();pts.forEach((v,i)=>i?g.lineTo(v[0],v[1]):g.moveTo(v[0],v[1]));g.closePath();g.fillStyle=invalid?'#ff766966':fresh.has(k)?'#a8db7977':'#ffffff33';g.strokeStyle=invalid?'#ff9389':'#d1eab2';g.lineWidth=2;g.fill();g.stroke()}if(roadBatch())renderRoadBatchActions(check);let status=$('placementStatus');if(status&&!roadBatch())status.textContent=removePathMode?check.cells.length+' path tiles to remove':check.cells.length+' tiles · '+costText(check.cost)+(check.err?' · '+check.err:'');return}if(removePathMode&&hover){let p=projectionOverlay(w,h),x=hover.x,z=hover.z,y=ground(x,z)+.14,pts=[[-.48,-.48],[.48,-.48],[.48,.48],[-.48,.48]].map(([a,b])=>p([x+a,y,z+b]));if(pts.every(Boolean)){g.beginPath();pts.forEach((v,i)=>i?g.lineTo(v[0],v[1]):g.moveTo(v[0],v[1]));g.closePath();g.fillStyle='#ff766966';g.strokeStyle='#ff9389';g.lineWidth=2;g.fill();g.stroke()}let status=$('placementStatus');if(status)status.textContent='Click or drag paths to remove';return}if(expandMode)return;if(flattenMode){drawFlattenPreview(g,projectionOverlay(w,h));return}if(!mode||mode==='patrol'||!hover||!specs[mode]){let status=$('placementStatus');if(status&&!roadBatch())status.textContent=mode&&specs[mode]?'Point at terrain':'';return;}let p=projectionOverlay(w,h),{x,z}=placementPoint(mode,hover),q=previewFootprint(mode)/2,y=foundationHeight(x,z,previewFootprint(mode)),err=sizedPath(mode)?pathError(mode,x,z):canBuild(mode,x,z,moveId===null?null:buildings().find(b=>b.id===moveId),null,rotation),ok=!err,col=ok?'#d1eab2':'#ff9389',corners=[[-q,-q],[q,-q],[q,q],[-q,q]].map(([a,b])=>p([x+a,y+.055,z+b]));if(corners.some(a=>!a))return;function poly(a){g.beginPath();g.moveTo(a[0][0],a[0][1]);a.slice(1).forEach(v=>g.lineTo(v[0],v[1]));g.closePath()}poly(corners);g.fillStyle=ok?'#a8d8793d':'#f16d603d';g.fill();g.lineWidth=touchPlacement()?5:2;g.strokeStyle=touchPlacement()?'#12251de8':col;g.stroke();
  if(touchPlacement()){g.lineWidth=2.2;g.strokeStyle=col;g.stroke();const centre=p([x,y+.11,z]);if(centre){g.save();g.lineWidth=4;g.strokeStyle='#13261d';g.beginPath();g.arc(centre[0],centre[1],8,0,Math.PI*2);g.stroke();g.lineWidth=2;g.strokeStyle=col;g.stroke();g.fillStyle=col;g.beginPath();g.arc(centre[0],centre[1],2.1,0,Math.PI*2);g.fill();g.restore()}}
  if(sizedPath(mode)&&pathSize>1){for(let cell of pathCells(x,z).slice(1)){let Y=foundationHeight(cell.x,cell.z,1),pts=[[-.5,-.5],[.5,-.5],[.5,.5],[-.5,.5]].map(([a,b])=>p([cell.x+a,Y+.055,cell.z+b]));if(pts.every(Boolean)){poly(pts);g.fill();g.stroke()}}}
 
@@ -12682,39 +12754,61 @@ function homeRepairMarkup(b){
  const crew=workers().find(w=>w.buildSite===b.id&&workingBuilder(w)&&builderFree(w));
  let why='';
  if(b.fire)why='Repairs wait until the fire is out.';
- else if(!repairMaterialsReady(b))why=mayorRunsTownReview()?(governance().policies.repairs?'Waiting for wood and stone above the village reserve.':'Automatic repairs are off.'):rebuildShortage({wood:1,stone:1});
- else if(crew)why=crew.name+' is assigned to the front approach.';
- else if(!builderApproaches({x:b.x,z:b.z},b).length)why='No clear work spot at the front entrance.';
- else if(urgentHomeRepair(b))why='Urgent home repair. The next available Builder takes this before new road work.';
+ else if(b.adviserRepair||b.realm==='Overworld'&&mayorRunsTownReview()){
+  const hold=adviserRepairHold(b);
+  if(hold)why=hold+'.';
+  else if(!adviserCanSpend(adviserRepairCost(b)))why='Waiting for wood and stone above the village reserve.';
+  else if(!b.adviserRepair&&!crew)why='Waiting for the Adviser to assign a Builder.';
+ }
+ else if(!repairMaterialsReady(b))why=rebuildShortage({wood:1,stone:1});
+ if(!why&&crew)why=crew.name+' is assigned to the front approach.';
+ else if(!why&&!builderApproaches({x:b.x,z:b.z},b).length)why='No clear work spot at the front entrance.';
+ else if(!why&&urgentHomeRepair(b))why='Urgent home repair. The next available Builder takes this before new road work.';
  return why?'<p class="muted">'+escapeText(why)+'</p>':''
 }
 function adviserRepairCost(b){const amount=Math.max(1,10-Math.floor(b.hp/10));return {wood:amount,stone:amount}}
-function repairMaterialsReady(b){return b.realm==='Overworld'&&mayorRunsTownReview()?governance().policies.repairs&&adviserCanSpend(adviserRepairCost(b)):S.r.wood>=1&&S.r.stone>=1}
+function adviserRepairHold(b){
+ if(!mayorRunsTownReview())return 'Waiting for an active Adviser';
+ if(!mayorPolicyAllowed('repairs')||!governance().policies.repairs)return 'Automatic repairs are off';
+ if(activeHostiles(b.realm))return 'Automatic repairs wait until the attack ends';
+ if(S.time<SUNRISE||S.time>=SUNSET)return 'Automatic repairs resume at daylight';
+ return ''
+}
+function repairMaterialsReady(b){
+ if(b.relocating)return false;
+ if(b.adviserRepair||b.realm==='Overworld'&&mayorRunsTownReview())
+  return !!b.adviserRepair&&!adviserRepairHold(b)&&adviserCanSpend(adviserRepairCost(b));
+ return S.r.wood>=1&&S.r.stone>=1
+}
 function mayorRecovery(g){
- const status=text=>(g.recoveryStatus=text,false);
- if(!g.policies.repairs)return status('Automatic repairs are off');
- const damaged=buildings().filter(b=>complete(b)&&b.hp<100&&!b.fire&&!b.upgrade).sort((a,b)=>homeWorkRank(b)-homeWorkRank(a)||a.hp-b.hp),ruins=buildings().filter(b=>b.hp<=0&&!b.rebuildRequest&&!['civic','nether','end','hall'].includes(b.type)).sort((a,b)=>Number(['house','barracks','tower','market','farm'].includes(b.type))-Number(['house','barracks','tower','market','farm'].includes(a.type)));
- if(!damaged.length&&!ruins.length)return status('No damaged buildings or eligible ruins');
+ const status=text=>(g.recoveryStatus=text,false),hold=adviserRepairHold({realm:'Overworld'});
+ if(hold)return status(hold);
  if(S.elapsed<(g.nextRepairReview||0))return false;g.nextRepairReview=S.elapsed+5;
- const occupied=b=>workers().some(w=>w.buildSite===b.id&&workingBuilder(w)&&builderFree(w));
- const crew=localAdults().filter(w=>!playerRebuildWalks.has(w)&&rebuildBuilderFree(w));
- const w=crew.find(workingBuilder)||crew[0];
- if(!w)return status(damaged.some(urgentHomeRepair)?'Urgent home repairs waiting for an available Builder':'Repairs waiting for an available Builder');
+ const damaged=buildings().filter(b=>complete(b)&&b.hp<100&&!b.fire&&!b.upgrade&&!b.relocating).sort((a,b)=>homeWorkRank(b)-homeWorkRank(a)||(b.priority||0)-(a.priority||0)||a.hp-b.hp||a.id-b.id);
+ if(!damaged.length)return status('No damaged standing buildings');
+ const occupied=b=>workers().some(w=>w.buildSite===b.id&&workingBuilder(w)&&builderFree(w)),
+  crew=localAdults().filter(w=>!playerRebuildWalks.has(w)&&rebuildBuilderFree(w)).sort((a,b)=>Number(workingBuilder(b))-Number(workingBuilder(a))||a.id-b.id);
+ if(damaged.every(occupied))return status('Builders are already handling repairs');
+ if(!crew.length)return status(damaged.some(urgentHomeRepair)?'Urgent home repairs waiting for an available Builder':'Repairs waiting for an available Builder');
  const priorityHomes=buildings().filter(b=>b.type==='house'&&b.hp<=0&&b.rebuildRequest&&!ruinRebuildError(b)&&!workers().some(v=>playerRebuildWalks.get(v)?.site===b&&rebuildBuilderFree(v)));
  if(priorityHomes.some(b=>crew.some(v=>{const f=playerRebuildFailures.get(v)?.get(b.id);return f?.rev!==navRevision||f.until<=S.elapsed})))return status('An available Builder will check the queued home rebuild first');
- const reachable=b=>builderApproaches(w,b).some(p=>exactRoute(w,p)!==null);
- let b=damaged.find(b=>!occupied(b)&&adviserCanSpend(adviserRepairCost(b))&&reachable(b));
- if(b){
-  if(!workingBuilder(w)&&!switchBackup(w,'Builder',primaryBuilder(w)&&!!w.backupActive))return status('Repairs waiting for a Builder able to switch jobs');
-  b.priority=Math.max(2,b.priority||0);clearBuildJob(w);w.buildSite=b.id;
-  g.recoveryStatus='Sent '+w.name+' to repair '+specs[b.type].name;mayorLog(g.recoveryStatus);return true
+ const affordable=damaged.filter(b=>!occupied(b)&&adviserCanSpend(adviserRepairCost(b)));
+ if(!affordable.length)return status('Saving wood and stone for repairs without using the reserve');
+ for(const b of affordable){
+  // Do not jump ordinary maintenance ahead of a queued construction/upgrade.
+  if(!urgentHomeRepair(b)&&buildings().some(queuedConstruction))continue;
+  for(const w of crew){
+   if(siteFailureActive(w,b)||!builderApproaches(w,b).some(p=>exactRoute(w,p)!==null))continue;
+   if(!workingBuilder(w)&&!switchBackup(w,'Builder',primaryBuilder(w)&&!!w.backupActive))continue;
+   const newOrder=!b.adviserRepair;b.adviserRepair=true;clearBuildJob(w);w.buildSite=b.id;
+   g.recoveryStatus='Sent '+w.name+' to repair '+specs[b.type].name;
+   if(newOrder)mayorLog(g.recoveryStatus);
+   return true
+  }
  }
- if(damaged.length&&damaged.every(occupied))return status('A Builder is already handling repairs');
- if(damaged.length)return status(damaged.some(b=>adviserCanSpend(adviserRepairCost(b)))?'Damaged building has no reachable work approach':'Saving wood and stone for repairs without using the reserve');
- b=ruins.find(b=>adviserCanSpend(rebuildCost(b))&&!canBuild(b.type,b.x,b.z,b,null,b.rotation||0)&&reachable(b));
- if(b&&queueRebuild(b,w)){g.recoveryStatus='Rebuilding destroyed '+specs[b.type].name+' at its original location';mayorLog(g.recoveryStatus);return true}
- return status(ruins.some(b=>adviserCanSpend(rebuildCost(b)))?'Ruins need a clear footprint and reachable approach':'Saving supplies for rebuilding without using the reserve')
+ return status(affordable.every(b=>!urgentHomeRepair(b))&&buildings().some(queuedConstruction)?'Finish queued construction before routine repairs':'Damaged building has no reachable work approach')
 }
+
 function defenceEnemy(w,threats){let allies=workers().filter(q=>q!==w&&['Guard','Archer'].includes(q.role)&&q.hp>0);return threats.slice().sort((a,b)=>{let score=e=>dist2(w,e)+(allies.filter(q=>q.defenceTarget===e.id).length*3)-(e.attackingBuilding&&S.elapsed-(e.attackAt||0)<5?10:0);return score(a)-score(b)})[0]}
 function defenceApproach(w,e,range,dt){let d=w.defenceApproach;if(!d||d.id!==e.id||dist2(d.origin,e)>1.5||d.rev!==navRevision){let r=range>2?Math.min(4.5,range-.5):1.15,points=[];for(let i=0;i<16;i++){let angle=i*Math.PI/8,p={x:e.x+Math.sin(angle)*r,z:e.z+Math.cos(angle)*r};if(walkable(p.x,p.z))points.push(p)}points.sort((a,b)=>dist2(w,a)-dist2(w,b));d=w.defenceApproach={id:e.id,origin:{x:e.x,z:e.z},rev:navRevision,points,index:0,since:S.elapsed};clearWorkerRoute(w)}let p=d.points[d.index];if(!p){w.waitReason='Defence access blocked · retrying';debugLog('defence',w.waitReason,{worker:w.id,enemy:e.id},'defence-blocked-'+w.id,5);if(S.elapsed-d.since>3)delete w.defenceApproach;return}if(w.route===null&&w.routeKey&&S.elapsed>=(w.routeRetry||0)||S.elapsed-d.since>8){d.index++;d.since=S.elapsed;clearWorkerRoute(w);return}walk(w,p,dt*1.35)}
 function guardPatrolSafe(p){return !wet(p.x,p.z)&&walkable(p.x,p.z)&&!buildings().some(b=>b.hp>0&&['fishdock','harbor'].includes(b.type)&&Math.hypot(b.x-p.x,b.z-p.z)<structureSize(b)/2+3.5)&&[[1,0],[-1,0],[0,1],[0,-1]].filter(([x,z])=>segmentClear(p.x,p.z,p.x+x*.85,p.z+z*.85)).length>=2}function guardPost(w){return w.role==='Guard'?(assignedWorkplace(w)||nearest(w,buildings().filter(b=>b.type==='barracks'&&complete(b)))):null}
