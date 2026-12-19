@@ -345,3 +345,45 @@ test('A storage-blocked reserve Forager never doubles as a Golem caregiver, and 
  assert.deepEqual(result.alert,['Guard','Forager',true,971,true,true,60]);
  assert.deepEqual(errors,[])
 });
+
+test('Weathered Iron Golem stays readable and selectable from either side in day and night',{timeout:90000},async t=>{
+ const {p,errors}=await launch(t);
+ await p.evaluate(()=>{
+  const home=townPosition(),spot=golemGroundPoint({...home,id:0},5,[]);
+  if(!spot)throw Error('No safe art fixture');
+  const g={...spot,id:999,realm:R(),settlementId:0,hp:147.5,angle:0,timer:0,patrolIndex:0,waitReason:'Resting on watch'};
+  S.owned.Overworld=['0,0','0,-1','0,1','-1,0','1,0','-1,-1','1,-1','1,1','-1,1'];worldBounds();
+  S.golems=[g];S.events=[];S.day=35;S.time=12;S.elapsed=60;S.incoming=null;window.gameHUD?.hidePanels();closeModal();resetTools();selected=null;
+  S.workers=[];S.progression.tutorialDismissed=true;questTrackerHidden=true;tutorialClear();
+  for(const n of makeNodes(R()))if(n.type!=='animals'&&dist2(n,g)<9)permanentlyClear(n);
+  navRevision++;
+  target=[g.x,guardGround(g.x,g.z)+1.13,g.z];distance=7.0;el=.22;
+  terrainDirty=objectsDirty=uiDirty=true;lastDynamic=0
+ });
+ const poses=[];
+ for(const [name,angle,hour] of [['front-day',.32,12],['back-day',Math.PI+.39,12],['front-night',.32,22.55],['back-night',Math.PI+.39,22.55]]){
+  const pos=await p.evaluate(([a,h])=>{
+   az=a;S.time=h;terrainDirty=objectsDirty=true;lastDynamic=0;
+   const g=localIronGolems()[0],mesh=batches(()=>ironGolemModel(g)),box=ironGolemBounds(g,mesh);
+   const r=canvas.getBoundingClientRect(),q=projectionOverlay(r.width,r.height)([g.x,guardGround(g.x,g.z)+1.49,g.z]);
+   const x=r.left+q[0],y=r.top+q[1],rays=[pickWorld(x,y)?.kind,pickWorld(x+15,y)?.kind];
+   const low=guardGround(g.x,g.z),height=box.hi[1]-low;
+   return {x,y,rays,height,span:box.hi[0]-box.lo[0],faces:mesh.length/27};
+  },[angle,hour]);
+  poses.push(pos);
+  if(process.env.GOLEM_ART_EVIDENCE){
+   await p.waitForTimeout(400);
+   const canvas=p.locator('#game');
+   if(await canvas.count())await canvas.screenshot({path:path.join(process.env.GOLEM_ART_EVIDENCE,name+'.png')});
+   else await p.screenshot({path:path.join(process.env.GOLEM_ART_EVIDENCE,name+'.png')});
+  }
+ }
+ assert.ok(poses.every(x=>x.rays.includes('golem')&&x.height>=2.2&&x.height<2.45&&x.span>=1.65&&x.span<=2.25&&x.faces<980),JSON.stringify(poses));
+ await p.mouse.click(poses.at(-1).x,poses.at(-1).y);
+ const panel=p.locator('#selection');
+ await panel.getByText('Iron golem',{exact:true}).waitFor();
+ await panel.getByText(/Resting on watch · 148 \/ 180 HP/).waitFor();
+ assert.equal(await panel.getByRole('meter',{name:'Iron golem health'}).getAttribute('aria-valuenow'),'148');
+ if(process.env.GOLEM_ART_EVIDENCE)await p.screenshot({path:path.join(process.env.GOLEM_ART_EVIDENCE,'inspector-night.png')});
+ assert.deepEqual(errors,[]);
+});

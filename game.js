@@ -11342,41 +11342,117 @@ function netherPortalEffects(now){
   if(++portals>=(reduced?2:4))break
  }
 }
-function ironGolemModel(g){
- const start=v.length,phase=(g.walkDistance||0)*5.4,moving=S.elapsed-(g.movedAt??-99)<.18,
-  stride=moving?Math.sin(phase)*.15:0,hit=Math.max(0,1-(S.elapsed-(g.attackAt??-99))*2.7),
-  iron='#9da9a6',light='#bcc6ba',dark='#515f64',joint='#3e4b4d',rust='#8d654f',moss='#546e46',leaf='#759353';
- // A squat plated sentinel, with visibly articulated joints, not a villager silhouette.
- for(const side of [-1,1]){
-  const foot=side*stride,arm=-side*stride+hit*.18;
-  cube(side*.269,.02,foot+.070,.43,.24,.68,dark,iron);
-  cube(side*.269,.23,foot,.39,.37,.43,iron,light);
-  cube(side*.269,.58,foot,.34,.19,.34,joint);
-  cube(side*.269,.74,foot*.55,.34,.27,.37,dark);
-  cube(side*.270,.36,foot+.229,.25,.20,.055,light);
-  cube(side*.62,1.65,arm*.50,.58,.33,.60,dark,light);
-  cube(side*.73,1.52,arm,.38,.40,.42,iron,light);
-  cube(side*.77,1.30+hit*.18,arm,.30,.25,.35,joint);
-  cube(side*.78,.95+hit*.48,arm+.04,.43,.45,.44,iron,light);
-  cube(side*.78,.92+hit*.48,arm+.15,.42,.14,.39,dark);
-  cube(side*.82,1.14+hit*.48,arm+.27,.20,.21,.054,side===1?rust:light);
+// Low, faceted castings keep the weathered material readable at game scale.
+function golemArtFace(a,b,c,d,tint){
+ const n=norm(cross(sub(b,a),sub(c,a))),co=color(tint);
+ for(const p of d?[a,b,c,a,c,d]:[a,b,c])v.push(...p,...n,...co)
+}
+function golemCasting(x,y,z,w,h,d,body,edge,bevel=.07){
+ const ring=(yy,scale)=>{
+  const l=x-w*.5*scale,r=x+w*.5*scale,n=z-d*.5*scale,f=z+d*.5*scale,c=bevel*.9;
+  return [[l+c,yy,f],[l,yy,f-c],[l,yy,n+c],[l+c,yy,n],[r-c,yy,n],[r,yy,n+c],[r,yy,f-c],[r-c,yy,f]]
+ };
+ const lip=Math.min(bevel,h*.23),rings=[ring(y,1),ring(y+h-lip,1),ring(y+h,.86)];
+ for(let j=0;j<2;j++)for(let i=0;i<8;i++){
+  const k=(i+1)%8;golemArtFace(rings[j][i],rings[j+1][i],rings[j+1][k],rings[j][k],j===1?edge:body)
  }
- cube(0,.95,0,.77,.28,.52,dark);
- cube(0,1.22,0,1.14,.67,.62,iron,light);
- cube(0,1.37,.315,.91,.39,.082,dark);
- for(const i of [-1,0,1])cube(i*.29,1.45,.366,.244,.23,.065,i===-1?rust:light);
- cube(.26,1.62,.411,.24,.08,.025,moss);
- cube(.365,1.51,.409,.14,.15,.030,leaf);
- cube(.41,1.44,.408,.07,.086,.031,moss);
- cube(-.67,1.985,.02,.27,.063,.36,moss);
- cube(-.80,1.82,.315,.11,.20,.057,leaf);
- cube(0,1.86,-.018,.49,.17,.40,joint);
- cube(0,2.00,-.012,.66,.47,.54,iron,light);
- cube(0,2.435,-.022,.54,.08,.47,dark,light);
- cube(0,2.20,.270,.54,.14,.078,joint);
- for(const x of [-.153,.153])cube(x,2.24,.318,.113,.058,.040,'#e5a960');
- cube(0,2.063,.282,.37,.102,.064,dark);
- for(const x of [-.25,.25])cube(x,2.09,.271,.075,.09,.060,light);
+ for(let i=0;i<8;i++)golemArtFace([x,y+h,z],rings[2][i],rings[2][(i+1)%8],null,edge)
+}
+function golemPatina(mark,normal,z){
+ const [x,y,w,h,tint]=mark,offset=.002*normal;
+ let a=[x+w/2,y-h/2,z+offset],b=[x+w/2,y+h/2,z+offset],c=[x-w/2,y+h/2,z+offset],d=[x-w/2,y-h/2,z+offset];
+ if(normal<0)[a,b,c,d]=[d,c,b,a];
+ golemArtFace(a,b,c,d,tint)
+}
+const GOLEM_IRON='#b6b2a1',GOLEM_BLEACHED='#c7c0ac',GOLEM_SHADOW='#919083',GOLEM_SOOT='#6f6d60',
+ GOLEM_AGE='#9f9a87',GOLEM_STAIN='#a69e84',GOLEM_RUST='#796450',GOLEM_MOSS='#535e3c',GOLEM_OLIVE='#718053',GOLEM_LEAF='#839263';
+const GOLEM_FRONT_PATINA=[
+ [-.41,1.62,.22,.047,GOLEM_STAIN],[-.31,1.571,.15,.052,GOLEM_STAIN],[-.24,1.532,.12,.036,GOLEM_AGE],[-.184,1.495,.07,.042,GOLEM_AGE],
+ [-.404,1.603,.071,.034,GOLEM_RUST],[-.342,1.585,.045,.026,GOLEM_RUST],
+ [-.485,1.123,.09,.05,GOLEM_SHADOW],[-.403,1.139,.08,.024,GOLEM_AGE],[-.346,1.159,.053,.027,GOLEM_AGE],
+ [.474,1.333,.11,.055,GOLEM_STAIN],[.449,1.28,.084,.054,GOLEM_AGE],[.407,1.244,.058,.043,GOLEM_SHADOW],
+ [.125,1.772,.27,.024,GOLEM_BLEACHED],[.218,1.755,.127,.023,GOLEM_BLEACHED]
+];
+const GOLEM_BACK_PATINA=[
+ [-.39,1.70,.28,.086,GOLEM_STAIN],[-.435,1.62,.163,.077,GOLEM_AGE],[-.38,1.552,.20,.062,GOLEM_AGE],
+ [-.330,1.504,.18,.054,GOLEM_STAIN],[-.274,1.450,.118,.041,GOLEM_AGE],[-.238,1.408,.066,.049,GOLEM_AGE],
+ [-.443,1.628,.082,.031,GOLEM_RUST],[-.380,1.601,.059,.027,GOLEM_RUST],[-.334,1.579,.044,.022,GOLEM_RUST],
+ [-.426,1.18,.126,.044,GOLEM_SHADOW],[-.352,1.214,.084,.028,GOLEM_AGE],[-.283,1.245,.06,.025,GOLEM_AGE],
+ [.492,1.343,.101,.049,GOLEM_STAIN],[.444,1.307,.077,.036,GOLEM_AGE],[.371,1.289,.058,.029,GOLEM_AGE]
+];
+// Pixel-stepped stems and leaves are rooted to each casting, never fluorescent.
+function golemVine(steps,sign,front){
+ for(const [x,y,w,h,tint] of steps)golemPatina([x,y,w,h,tint],sign,front+.007*sign);
+}
+function ironGolemModel(g){
+ const start=v.length,phase=(g.walkDistance||0)*4.7,moving=S.elapsed-(g.movedAt??-99)<.19,
+  stride=moving?Math.sin(phase)*.15:0,impact=Math.max(0,1-(S.elapsed-(g.attackAt??-99))*2.7);
+ const iron=GOLEM_IRON,top=GOLEM_BLEACHED,shadow=GOLEM_SHADOW,soot=GOLEM_SOOT;
+ // The figure is a weathered town sentinel, not a suit of riveted armour.
+ for(const side of [-1,1]){
+  const x=side*.275,foot=side*stride;
+  golemCasting(x,.018,foot+.057,.48,.238,.627,shadow,iron,.065);
+  cube(x,.192,foot-.01,.386,.433,.402,iron,top);
+  cube(x,.574,foot*.69-.038,.372,.377,.416,shadow,iron);
+  cube(x+side*.094,.181,foot+.244,.119,.048,.14,GOLEM_STAIN,GOLEM_AGE);
+  if(side<0){
+   cube(x-.151,.064,foot+.235,.111,.038,.154,GOLEM_MOSS,GOLEM_OLIVE);
+   cube(x-.121,.047,foot+.300,.16,.029,.088,GOLEM_OLIVE,GOLEM_OLIVE)
+  }
+ }
+ golemCasting(0,.78,-.008,.854,.386,.56,shadow,iron,.065);
+ golemCasting(0,1.065,0,1.224,.813,.704,iron,top,.092);
+ for(const mark of GOLEM_FRONT_PATINA)golemPatina(mark,1,.352);
+ for(const mark of GOLEM_BACK_PATINA)golemPatina(mark,-1,-.352);
+ golemVine([
+  [.485,1.768,.144,.082,GOLEM_MOSS],[.449,1.704,.106,.084,GOLEM_OLIVE],[.405,1.653,.094,.065,GOLEM_MOSS],
+  [.379,1.595,.105,.072,GOLEM_MOSS],[.355,1.532,.048,.081,GOLEM_OLIVE],[.326,1.476,.059,.064,GOLEM_MOSS],
+  [.282,1.450,.100,.033,GOLEM_OLIVE],[.247,1.429,.066,.022,GOLEM_LEAF],[.369,1.572,.047,.034,GOLEM_LEAF]
+ ],1,.352);
+ golemVine([
+  [.51,1.749,.136,.095,GOLEM_MOSS],[.452,1.704,.126,.077,GOLEM_OLIVE],[.41,1.658,.110,.072,GOLEM_MOSS],
+  [.365,1.608,.095,.069,GOLEM_MOSS],[.334,1.541,.051,.080,GOLEM_OLIVE],[.303,1.476,.055,.073,GOLEM_MOSS],
+  [.267,1.421,.06,.063,GOLEM_MOSS],[.264,1.358,.046,.075,GOLEM_OLIVE],[.22,1.318,.101,.031,GOLEM_MOSS],
+  [.18,1.293,.074,.027,GOLEM_OLIVE],[.414,1.598,.088,.034,GOLEM_LEAF],[.381,1.575,.061,.027,GOLEM_OLIVE],
+  [.302,1.434,.101,.031,GOLEM_OLIVE],[.346,1.456,.067,.037,GOLEM_LEAF],[-.474,1.222,.10,.037,GOLEM_MOSS],[-.42,1.19,.09,.041,GOLEM_OLIVE]
+ ],-1,-.352);
+ for(const side of [-1,1]){
+  const left=side===-1,shoulder=side*.642;
+  const armStart=v.length;
+  // Shoulder mass grows out of the body, with a drooping bevel and no discrete joint hardware.
+  golemCasting(shoulder-.058*side,1.438,-.018,.462,left?.406:.382,.563,iron,iron,.068);
+  cube(side*.742,1.145,.0,.326,.50,.361,left?iron:GOLEM_AGE,iron);
+  golemCasting(side*.77,.605,.026,.484,.655,.48,iron,top,.071);
+  cube(side*.688,.610,.192,.18,.279,.191,shadow,iron);
+  cube(side*.956,.747,.168,.112,.229,.172,shadow,iron);
+  cube(side*.802,.614,.257,.028,.144,.017,soot,shadow);
+  cube(side*.875,.635,.259,.021,.102,.017,GOLEM_AGE);
+  cube(side*.794,.924,.273,.169,.019,.012,GOLEM_STAIN);
+  if(left){
+   cube(shoulder-.035,1.787,.253,.26,.052,.069,GOLEM_MOSS,GOLEM_OLIVE);
+   cube(shoulder-.062,1.831,.231,.177,.045,.106,GOLEM_OLIVE,GOLEM_OLIVE);
+   cube(shoulder-.101,1.755,.282,.102,.036,.015,GOLEM_OLIVE);
+   cube(shoulder-.055,1.761,-.306,.13,.039,.036,GOLEM_OLIVE);
+   cube(shoulder-.093,1.718,-.285,.09,.053,.016,GOLEM_MOSS)
+  }else{
+   cube(shoulder+.119,1.668,-.294,.08,.057,.025,GOLEM_STAIN);
+   cube(shoulder+.142,1.632,-.293,.058,.03,.019,GOLEM_RUST)
+  }
+  transformGeometry(armStart,0,0,0,0,side*stride*.65-impact*.45,1.70,0,side*.026,shoulder)
+ }
+ // A broad lintel-like brow and a short inset head suggest calm attention.
+ golemCasting(0,1.728,.127,.63,.236,.533,shadow,iron,.055);
+ golemCasting(-.013,1.841,.166,.629,.463,.556,iron,top,.072);
+ cube(-.023,1.902,.429,.469,.126,.056,shadow,iron);
+ cube(-.025,2.121,.432,.542,.096,.133,top,top);
+ for(const x of [-.153,.117]){
+  cube(x,2.068,.455,.146,.057,.037,soot,soot);
+  cube(x+(x<0?.016:-.016),2.087,.478,.071,.021,.008,'#b7a16e');
+ }
+ cube(-.022,2.023,.455,.104,.082,.061,iron,top);
+ cube(-.11,1.973,.462,.17,.027,.014,soot,shadow);
+ cube(.033,1.979,.461,.116,.022,.014,shadow,shadow);
+ cube(-.211,2.216,-.106,.099,.041,.035,GOLEM_AGE,GOLEM_STAIN);
  transformGeometry(start,g.x,guardGround(g.x,g.z),g.z,g.angle||0)
 }
 function ironGolemBounds(g,mesh=batches(()=>ironGolemModel(g))){
