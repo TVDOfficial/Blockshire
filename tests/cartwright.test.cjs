@@ -117,3 +117,75 @@ test('Cartwright crafts real equipment and workers collect, share and release it
  assert.ok(result.visibleArt>0);assert.deepEqual(result.stages,['horse','pickup','ready']);
  assert.deepEqual(result.pace,[1.24,1.1]);assert.ok(result.cargo[0].wood>result.cargo[1].wood);assert.ok(result.cargo[1].wood>7);f.check();
 });
+
+test('Horse carts use a full two-wide crossing or finish delivery on foot', {timeout:120000},async t=>{
+ const f=await launch(t,{width:1100,height:720}),{p}=f;
+ const result=await p.evaluate(async()=>{
+  speed=0;S.time=11;S.events=[];S.r.wood=27;S.terrainVersion=1;delete S.overworldBiomesVersion;
+  S.townPosition={x:0,z:0,rotation:0};S.owned.Overworld=['0,0','0,1','1,0','1,1'];
+  const [w]=S.workers;S.workers=[w];
+  const shop={id:93,type:'cartwright',x:5,z:2,realm:R(),progress:1,hp:100,level:1,rotation:0,fire:0,vehicles:{cart:1}};
+  const pen={id:94,type:'pen',x:-5,z:2,realm:R(),progress:1,hp:100,level:1,rotation:0,animals:0,fire:0};
+  S.buildings.push(shop,pen);keepHerderAnimal(pen,{kind:'horse'});
+  const horse=availableStableHorse(w),key=horseLeaseKey(horse);
+  if(!horse)throw Error('Fixture must have one real stable horse');
+  const line=x=>Array.from({length:14},(_,i)=>({x,z:7+i,realm:R(),type:'bridge'}));
+  const one=line(2),near=[...one,...line(3)],alternate=[...line(10),...line(11)];
+  for(let x=-10;x<=17;x++)for(let z=3;z<=23;z++){
+   S.cleared['Overworld:'+x+','+z]=true;
+   S.terrainEdits['Overworld:'+x+','+z]=0;
+  }
+  const from={x:2,z:20},to={x:2,z:7};
+  function roads(next){S.roads=next;navRevision++;clearWorkerRoute(w)}
+  async function route(cart){
+   const task=requestLandRoute(from,to,44,cart);
+   for(let i=0;i<500&&!task.done;i++)await new Promise(r=>setTimeout(r,5));
+   if(!task.done)throw Error('Path worker did not answer');
+   return task.result?.route??null;
+  }
+  const wetX=route=>route?.filter(q=>wet(q.x,q.z)).map(q=>q.x);
+  roads(one);
+  const foot=wetX(await route(false)),narrow=await route(true);
+  // A gap in the second lane, including the last submerged tile, is not wide.
+  roads(near.filter(q=>!(q.x===3&&q.z===15)));
+  const bottleneck=await route(true);
+  const submergedLanding=near.find(q=>wet(2,q.z)&&wet(3,q.z)).z;
+  roads(near.filter(q=>!(q.x===3&&q.z===submergedLanding)));
+  const landing=await route(true);
+  roads(near);
+  const wide=wetX(await route(true));
+  roads([...one,...alternate]);
+  const detour=wetX(await route(true));
+  // A diagonal cannot cut across the missing inside corner. The turn is
+  // legal with the complete 2x2 deck; adjacent staggered single lanes fail.
+  const mocked={roads:new Map(['0,0','0,1','1,1'].map(k=>[k,'bridge']))},wetPatch=()=>true,open=()=>true;
+  const clippedCorner=cartBridgeSegmentClear(mocked,wetPatch,open,0,0,1,1);
+  mocked.roads.set('1,0','bridge');
+  const supportedCorner=cartBridgeSegmentClear(mocked,wetPatch,open,0,0,1,1);
+  mocked.roads=new Map(['0,0','0,1','1,0','-1,1'].map(k=>[k,'bridge']));
+  const staggered=cartBridgeSegmentClear(mocked,wetPatch,open,0,0,0,1);
+  roads(one);
+  Object.assign(w,from,{carry:{wood:7},phase:'return',transport:{shop:shop.id,kind:'cart',role:w.role,horse,stage:'ready',since:S.elapsed,deadline:S.elapsed+120}});
+  const loadedAndLeased=horseLeases().has(key)&&w.carry.wood===7;
+  let released=false,unchanged=false,reason='',crossedWithCart=false;
+  for(let i=0;i<1000&&w.carry;i++){
+   S.elapsed+=.1;workerTick(w,.1);
+   if(w.transport&&wet(Math.round(w.x),Math.round(w.z)))crossedWithCart=true;
+   if(!released&&!w.transport){
+    released=!horseLeases().has(key);unchanged=w.carry?.wood===7;reason=workerStatus(w);
+   }
+   if(i%4===0)await new Promise(r=>setTimeout(r,5));
+  }
+  return {foot,narrow,bottleneck,landing,wide,detour,loadedAndLeased,released,unchanged,reason,crossedWithCart,clippedCorner,supportedCorner,staggered,delivered:S.r.wood,cargo:w.carry};
+ });
+ assert.ok(result.foot.length>0&&result.foot.every(x=>x===2));
+ assert.equal(result.narrow,null);assert.equal(result.bottleneck,null);assert.equal(result.landing,null);
+ assert.ok(result.wide.length>0&&result.wide.every(x=>[2,3].includes(x)));
+ assert.ok(result.detour.length>0&&result.detour.every(x=>[10,11].includes(x)));
+ assert.ok(result.loadedAndLeased&&result.released&&result.unchanged);
+ assert.match(result.reason,/On foot: no cart-safe route/);
+ assert.equal(result.crossedWithCart,false);
+ assert.ok(!result.clippedCorner&&result.supportedCorner&&!result.staggered);
+ assert.equal(result.delivered,34);assert.equal(result.cargo,null);
+ f.check();
+});
