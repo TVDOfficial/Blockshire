@@ -147,16 +147,19 @@ test('A short daily ration lowers nutrition; pen food can fund the exact winter 
   S.day=1;S.time=23.99;S.r.food=10;
   S.workers.forEach(w=>needs(w).nutrition=60);
   advanceClock(.5);
-  const short=snapshot();
-  S.day=21;S.time=23;S.r.food=15;
+  const short=snapshot(),shortNotice=S.log.find(line=>line.startsWith('Food shortage:'));
+  S.log=[];S.day=21;S.time=23;S.r.food=15;
   S.workers.forEach(w=>{needs(w).nutrition=60;w.sleepState='camp'});
   S.buildings.push({id:S.seq++,type:'pen',realm:'Overworld',hp:100,level:1,progress:1,x:6,z:6,animals:4});
   const skipped=skipNight(),exact=snapshot(),afterRepeat=skipNight();
-  return {short,skipped,exact,afterRepeat,final:snapshot()}
+  return {short,shortNotice,skipped,exact,exactNotice:S.log.find(line=>line.startsWith('Everyone ate today.')),falseShortage:S.log.some(line=>line.startsWith('Food shortage:')),afterRepeat,final:snapshot()}
  });
  assert.deepEqual(result.short,{day:2,stock:0,nutrition:[38,38,38]});
  assert.equal(result.skipped,true);
  assert.deepEqual(result.exact,{day:22,stock:0,nutrition:[72,72,72]});
+ assert.match(result.shortNotice,/10 of 13/);
+ assert.match(result.exactNotice,/stores are empty/);
+ assert.equal(result.falseShortage,false);
  assert.equal(result.afterRepeat,false);
  assert.deepEqual(result.final,result.exact);
  assert.deepEqual(errors,[]);
