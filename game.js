@@ -4675,8 +4675,9 @@ const VILLAGE_PRACTICE=[STORAGE_PRACTICE,TREE_FARM_PRACTICE,MINER_EXPANSION,
   for(const tile of paths){const [x,z]=tile.split(',').map(Number);if([[1,0],[-1,0],[0,1],[0,-1]].filter(([dx,dz])=>paths.has((x+dx)+','+(z+dz))).length>=2)return true}
   return false
  }},
- {id:'fishing',title:'From river to table',type:'fishdock',steps:'Build a Fishing dock on a riverbank, assign a Fisher, and let them bring their catch to storage.',done:()=>false},
- {id:'pen',title:'Raise farm animals',type:'pen',steps:'In Build → Production, place an Animal pen on clear, dry, claimed land. Assign a Builder, then assign an adult as Herder in People. The Herder brings nearby wild animals to the pen. Two animals begin producing food each day.',done:()=>S.buildings.some(b=>b.realm==='Overworld'&&b.type==='pen'&&complete(b)&&(b.animals||0)>=2)},
+ {id:'fishing',title:'From river to table',type:'fishdock',steps:'Use Build → Production → Fishing dock. Place it on a valid bank with water beside it and clear walking access, then select the completed dock → Assign worker. Fish are counted when the Fisher delivers food to storage.',done:()=>false},
+ {id:'pen',title:'Raise farm animals',type:'pen',steps:'Use Build → Production → Animal pen. Place it on clear, dry, claimed land with room to walk through the gate. No pond is required. Once a Builder finishes it, select the pen → Assign worker and choose an adult as the Herder.',done:()=>worldBuildings('pen').some(b=>(b.animals||0)>=2)},
+ {id:'transport',title:'Equip your workers',type:'cartwright',steps:'Use Build → Production → Cartwright. When construction is finished, select it and choose Make wheelbarrow or Make horse cart. With Auto-dispatch on, eligible working villagers collect a free vehicle automatically.',done:()=>worldBuildings('cartwright').some(b=>transportCount(b,'wheelbarrow')+transportCount(b,'cart')>0)},
 ];
 function recordMineExpansion(b){if(b?.realm==='Overworld'&&b.type==='mine'&&MINER_EXPANSION.done())markVillagePractice('mineExpansion')}
 function practiceDone(q){return !!S.progression?.journal?.['villagePractice_'+q.id]||!!q.done()}
@@ -4750,8 +4751,31 @@ function startFamilyLink(){return startFamilyReady()?'<button onclick="openStart
 function familyQuestCottage(){const homes=familyHouses('Overworld');return homes.find(b=>levelOf(b)>=2&&residents(b).some(w=>!isChild(w)&&!w.partnerId))||homes.find(b=>levelOf(b)<2&&b.upgrade)||homes.find(b=>levelOf(b)<2&&b.hp>=70&&!b.fire&&residents(b).length)||homes.find(b=>levelOf(b)<2)||homes[0]}
 window.focusFamilyQuestCottage=()=>{if(R()!=='Overworld')return toast('Return to the Overworld first.');const b=familyQuestCottage();if(!b)return window.goalAction('house');return onboardingAction({kind:'construction',building:b})};
 window.openStartFamilyQuest=()=>{const done=startFamilyDone(),homes=familyHouses('Overworld'),people=localFamilyAdults(),housed=people.filter(w=>houseFor(w)).length;const room=homes.some(b=>levelOf(b)>=2),pending=homes.some(b=>levelOf(b)<2&&b.upgrade?.to>=2);const checks=[{ok:housed>=2,text:housed>=2?'Two adults have homes':'House two adult villagers ('+housed+' / 2)'},{ok:room,text:room?'Level 2 cottage ready':pending?'Finish the cottage upgrade already under way':'Upgrade an occupied cottage to level 2'},{ok:done,text:'A family shares a cottage'}];modal('<div class="eyebrow">Optional quest · Households</div><h1>'+START_FAMILY_TITLE+'</h1>'+(done?'<div class="goal-progress good">✓ Completed</div><p>A family has shared a home in your settlement.</p>':'<p>Chapter III village project. Learn how to make room for a household without building a separate cottage for every adult.</p>'+checks.map(({ok,text})=>'<div class="goal-req '+(ok?'good':'')+'">'+(ok?'✓ ':'○ ')+escapeText(text)+'</div>').join('')+'<ol><li>Click an occupied cottage in your village and choose <b>Upgrade to Level 2</b> in its Inspector. A Builder must finish the upgrade.</li><li>Keep two eligible adults housed, then let the game run. Compatible, unrelated single adults can pair on their own after at least one in-game day as residents. If nobody can pair yet, leave a cottage vacant for a newcomer.</li><li>Use <b>View households</b> below or select the cottage to see who shares it.</li></ol><p>Level 1 houses one adult. Level 2 makes room for a couple. Level 3 adds room for up to two children if food and village capacity allow. Children are not needed to finish this quest.</p>'+(R()!=='Overworld'?'<button class="gold" onclick="travel(\'Overworld\')">Return to Overworld</button>':'<button class="gold" onclick="focusFamilyQuestCottage()">'+(homes.length?'Locate cottage':'Open cottage blueprint')+'</button>'))+' <button onclick="openFamilies()">View households</button> <button onclick="openVillagePractice()">Village projects</button>')};
-function villagePracticeVisible(q){if(q.id==='mineExpansion')return chapterIndex()>=2||!!S.progression?.journal?.villagePractice_mineExpansion;if(q.id==='treefarm')return practiceDone(q)||treeFarmPracticePending();return practiceDone(q)||(R()==='Overworld'&&(!techLocked(q.type)||q.id==='storage'&&storageQuestOffered()))}
+function villagePracticeVisible(q){if(q.id==='pen'||q.id==='transport')return practiceDone(q)||(R()==='Overworld'&&chapterIndex()>=(q.id==='pen'?1:2));if(q.id==='mineExpansion')return chapterIndex()>=2||!!S.progression?.journal?.villagePractice_mineExpansion;if(q.id==='treefarm')return practiceDone(q)||treeFarmPracticePending();return practiceDone(q)||(R()==='Overworld'&&(!techLocked(q.type)||q.id==='storage'&&storageQuestOffered()))}
 function villagePracticeLink(){return (startFamilyReady()||VILLAGE_PRACTICE.some(villagePracticeVisible)?'<button onclick="openVillagePractice()">Optional village quests</button> ':'')}
+function guidedProductionPractice(q,done,lock){
+ const type=q.type,pen=type==='pen',dock=type==='fishdock',name=specs[type].name,route=pen?'guidePen':dock?'guideFishing':'guideTransport';
+ const sites=buildings().filter(b=>b.type===type&&b.hp>0&&!b.relocating);
+ const site=sites.find(b=>complete(b)&&(pen?(b.animals||0)>=2:!dock&&transportCount(b,'wheelbarrow')+transportCount(b,'cart')>0))||sites.find(complete),pending=!site&&sites[0];
+ const role=pen?'Herder':dock?'Fisher':null;
+ let detail=pen?'<p>The Herder brings in reachable wild animals from claimed land. Two livestock start producing food each game day. Horses occupy separate stalls and do not count toward those two.</p>':dock?'':'<p>Wheelbarrows need no horse. Horse carts need a free horse in a reachable Animal pen. Herders bring in wild horses; carts need bridges at least two tiles wide and workers can continue on foot if a cart cannot get through.</p>';
+ let buttons='';
+ if(R()!=='Overworld')return {detail,buttons};
+ if(site){
+  if(pen)detail+='<p class="muted">Here: '+(site.animals||0)+'/2 livestock for this project · '+penHorses(site).length+' in horse stalls.</p>';
+  if(!done&&role)detail+='<p class="muted">'+(workplaceStaff(site,role).length?role+' assigned. '+(pen?'Keep the gate and routes to claimed wild animals clear.':'Let the Fisher deliver the next catch to storage.'):'No '+role+' assigned yet. Open the completed '+name+' and use Assign worker.')+'</p>';
+  if(!done&&!role)detail+='<p class="muted">Make one vehicle to finish this project. A wheelbarrow is the simplest choice.</p>';
+  buttons='<button onclick="focusRealmQuestSite('+site.id+')">Locate '+name+'</button>';
+  if(!done&&role&&!workplaceStaff(site,role).length)buttons+=' <button onclick="openWorkplaceAssignment('+site.id+')">Assign '+role+'</button>';
+ }else if(pending){
+  detail+='<p class="muted">Construction in progress. A Builder must finish the '+name+'.</p>';
+  buttons='<button onclick="focusRealmQuestSite('+pending.id+')">Show construction</button>';
+ }else if(!done&&!lock){
+  detail+='<p class="muted">Quoted build cost: '+costText(localConstructionQuote(type,buildCataloguePoint()))+'.</p>';
+  buttons='<button onclick="questNavigate(&quot;'+route+'&quot;)">Show '+name+' in Build</button>';
+ }
+ return {detail,buttons}
+}
 function villagePracticeCard(q){
  const done=practiceDone(q),lock=techLocked(q.type);
  if(done&&!S.progression?.journal?.['villagePractice_'+q.id])markVillagePractice(q.id);
@@ -4797,6 +4821,8 @@ function villagePracticeCard(q){
   const mines=worldBuildings('mine'),mine=mines.find(b=>levelOf(b)===1),pending=buildings().find(b=>b.type==='mine'&&b.hp>0&&!complete(b)),cost=localConstructionQuote('mine',buildCataloguePoint()),positions=mines.reduce((n,b)=>n+jobSlots(b,levelOf(b),'Miner'),0);
   detail='<p class="muted">'+mines.length+' completed Mines · '+positions+' Miner positions. A Level 1 Mine adds two positions. In Chapter III, a Level 2 Mine has four positions and unlocks a minecart and Hauler.</p>'+(!done?'<p class="muted">New Mine: '+costText(cost)+'. '+(mine?'Level 2 upgrade: '+costText(upgradeCost(mine))+'.':'')+'</p><p>Once the work is complete, open People and assign a Miner. Miners will use a reachable Mine if there is a slot.</p>':'');
   if(!done)buttons=(pending?'<button onclick="focusRealmQuestSite('+pending.id+')">Locate mine construction</button>':'<button class="gold" onclick="showTownMineBuildMenu()">Open Production menu</button>')+(mine?'<button onclick="focusRealmQuestSite('+mine.id+')">Locate existing Mine</button>':'');
+ }else if(q.id==='pen'||q.id==='transport'||q.id==='fishing'){
+  ({detail,buttons}=guidedProductionPractice(q,done,lock));
  }else if(q.id==='grinder'&&!done&&!lock){
   const plant=buildings().find(b=>b.type==='grinder'&&complete(b)),pending=!plant&&buildings().find(b=>b.type==='grinder'&&b.hp>0);
   detail='<p class="muted">Build cost: '+costText(specs.grinder.cost)+'.</p>';
@@ -4810,7 +4836,6 @@ function villagePracticeCard(q){
  }else if(!done&&!lock)buttons='<button onclick="questNavigate(\''+q.type+'\')">Open '+specs[q.type].name+' blueprint</button>';
  return '<section class="upgrade-box"><b>'+(done?'✓ ':'○ ')+q.title+'</b><p>'+q.steps+'</p>'+detail+
   (!done&&lock?'<p class="muted">'+escapeText(lock)+'</p>':'')+buttons+
-  (q.id==='fishing'&&!done&&!lock?'<button onclick="questNavigate(\'people\')">Choose a villager</button>':'')+
   (q.id==='grinder'&&!done&&!lock?'<button onclick="openRedstoneWorkshop()">Wiring help</button>':'')+'</section>'
 }
 window.showTownMineBuildMenu=()=>{closeModal();returnToTownForQuest();if(expandMode)toggleExpansion(false);resetTools();window.changeTab('Production');window.gameHUD?.open('build');renderUI()};
@@ -5218,6 +5243,9 @@ function tutorialModalGuide(q){let d=$('dialog'),h=d.querySelector('#gameWindowT
  tutorialMark(targetEl)
 }
 const questMenuRoutes={
+ guidePen:{phone:'Build → Production → Animal pen',desktop:'Build → Production → Animal pen',blueprint:'pen',category:'Production'},
+ guideFishing:{phone:'Build → Production → Fishing dock',desktop:'Build → Production → Fishing dock',blueprint:'fishdock',category:'Production'},
+ guideTransport:{phone:'Build → Production → Cartwright',desktop:'Build → Production → Cartwright',blueprint:'cartwright',category:'Production'},
  guideLockdownWalls:{phone:'Build → Defence → Stone wall',desktop:'Build → Defence → Stone wall',blueprint:'wall',category:'Defence'},
  guideLockdownWorkshop:{phone:'Build → Redstone → Redstone Workshop',desktop:'Build → Redstone → Redstone Workshop',blueprint:'redstoneworkshop',category:'Redstone'},
  guideLockdownGate:{phone:'Build → Redstone → Sticky piston',desktop:'Build → Redstone → Sticky piston',blueprint:'stickypiston',category:'Redstone'},
@@ -5361,6 +5389,7 @@ function optionalQuestOffers(forNotice=true){const project=id=>VILLAGE_PRACTICE.
 {id:'fishing',title:'From river to table',ready:!!S.progression.goals?.farm&&ready('fishing'),open:()=>window.openVillagePractice('fishing')},
 {id:'family',title:START_FAMILY_TITLE,ready:startFamilyReady()&&!startFamilyDone(),open:()=>window.openStartFamilyQuest()},
 {id:'pen',title:'Raise farm animals',ready:chapterIndex()>=1&&ready('pen'),open:()=>window.openVillagePractice('pen')},
+{id:'transport',title:'Equip your workers',ready:chapterIndex()>=2&&ready('transport'),open:()=>window.openVillagePractice('transport')},
 {id:'mineExpansion',title:MINER_EXPANSION.title,ready:chapterIndex()>=2&&ready('mineExpansion'),open:()=>window.openVillagePractice('mineExpansion')},
 {id:'mining',title:'Deep Mining',ready:chapterIndex()>=1&&!j.deepMineReward&&buildings().some(b=>b.type==='mine'&&complete(b)),open:()=>window.openDeepMining()},
 {id:'redstone',title:'Redstone workshop',ready:redstoneWorkshopUnlocked()&&!j.wiredLamp,open:()=>window.openRedstoneWorkshop()},
