@@ -131,7 +131,15 @@ for(const mobile of [false,true])test('Story practice breadcrumbs highlight real
  await p.getByRole('heading',{name:'Redstone plans',exact:true}).waitFor();
  await click(button('Learn the plans'));
  assert.equal(await p.evaluate(()=>redstoneStory().plans),true);
+ // The grinder needs Workshop parts, so the guide leads there first.
  await p.evaluate(()=>openRedstoneStoryHelp(true));
+ await click(button('Show Redstone Workshop in Build'));
+ assert.match(await p.locator('#toast').innerText(),/^Build → Redstone → Redstone Workshop/i);
+ await p.evaluate(()=>{
+  S.buildings.push({id:S.seq++,type:'redstoneworkshop',realm:'Overworld',x:9,z:9,rotation:0,level:1,hp:100,progress:1},{id:S.seq++,type:'forge',realm:'Overworld',x:-9,z:9,rotation:0,level:1,hp:100,progress:1});
+  while(adults().length<8)S.workers.push({...newWorker(),id:S.seq++,realm:'Overworld',ageStage:'adult',hp:100});
+  navRevision++;openRedstoneStoryHelp(true)
+ });
  await click(button('Show Mob grinder in Build'));
  assert.equal(await p.locator('#toast').innerText(),'Build → Production → Mob grinder');
  await p.evaluate(()=>openRealmQuest('Nether'));

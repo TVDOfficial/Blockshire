@@ -136,8 +136,11 @@ for(const mobile of [false,true])test('Daylight sensor mounts, switches day/nigh
  },anchor);
  A.equal(sensor.before,false);A.equal(sensor.roof,2.39);A.match(sensor.support,/Space occupied/);
  const lit=()=>page.evaluate(id=>isPowered(S.buildings.find(b=>b.id===id)),anchor.id);
- A.equal(await lit(),true);
+ // A sensor on a lamp makes a street lamp: dark by day, lit by night, until you change it.
+ A.equal(await lit(),false);
  const inspector=page.locator('#selection');
+ await click(inspector.getByRole('button',{name:'Daylight mode',exact:true}));
+ A.equal(await lit(),true);
  await click(inspector.getByRole('button',{name:'Night mode',exact:true}));
  A.equal(await lit(),false);
  await page.evaluate(()=>{S.time=SUNSET+.1;checkDaylightLesson();renderUI()});

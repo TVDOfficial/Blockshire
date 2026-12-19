@@ -95,7 +95,7 @@ test('panel spacing and production defaults on desktop and both phone widths',{t
    await p.locator('#refiner-order-planks').fill('2');
    await p.locator(reserve).fill('33');
    await act(dlg+' button[onclick="saveRefinerLimits()"]');
-   assert.deepEqual(await p.evaluate(()=>S.buildings.find(b=>b.id===204).refining),{target:{planks:{mode:'amount',value:12}},reserve:{wood:33},orders:{planks:2}});
+   assert.deepEqual(await p.evaluate(()=>S.buildings.find(b=>b.id===204).refining),{target:{planks:{mode:'amount',value:12}},reserve:{wood:33},minimum:{},orders:{planks:2}});
    await p.evaluate(()=>selectBuilding(205));
    const cart=await rect('#selection .transport-workshop');
    assert.ok(cart.padding>=11&&cart.overflow<=1);inScreen(cart,'Cartwright');

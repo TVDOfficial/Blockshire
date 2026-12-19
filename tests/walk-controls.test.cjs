@@ -72,12 +72,13 @@ async function enter(p,touch){
  const layout=await p.evaluate(()=>{
   const walk=$('playerQuick'),night=$('autoNight'),clock=night.closest('.time'),dock=walk.parentElement;
   const b=walk.getBoundingClientRect(),c=clock.getBoundingClientRect(),n=night.getBoundingClientRect();
-  return {standalone:dock===clock.parentElement&&!clock.contains(walk),gap:b.top-c.bottom,below:b.top>=n.bottom,
+  return {standalone:dock===clock.parentElement&&!clock.contains(walk),compact:document.documentElement.classList.contains('phone-shell'),gap:b.top-c.bottom,beside:b.left-c.right,below:b.top>=n.bottom,
    height:b.height,onScreen:b.left>=0&&b.right<=innerWidth&&b.bottom<=innerHeight,
    exposed:walk.contains(document.elementFromPoint(b.x+b.width/2,b.y+b.height/2))};
  });
  assert.equal(layout.standalone,true,'walk shortcut is outside the clock panel');
- assert.ok(layout.gap>=5&&layout.below&&layout.height>=(touch?44:36)&&layout.onScreen&&layout.exposed,JSON.stringify(layout));
+ // Phones keep it beside the clock so the header stays short.
+ assert.ok((layout.compact?layout.beside>=5:layout.gap>=5&&layout.below)&&layout.height>=(touch?44:36)&&layout.onScreen&&layout.exposed,JSON.stringify(layout));
  await press(p,'#playerQuick',touch);
  await playerOn(p);
  await p.waitForFunction(()=>document.body.dataset.hudPanel==='none');
@@ -270,7 +271,11 @@ for(const [name,width,height] of [['portrait quest',320,568],['landscape quest',
   await p.locator('#modal.show').waitFor({state:'hidden'});
   assert.ok((await view(p)).fp,'journal reading leaves first person on');
   await q.locator('.quest-go').tap();
-  await p.waitForFunction(()=>!player&&document.body.dataset.hudPanel==='inspector');
+  // The guide leaves walk mode and lights up each real control in turn.
+  await p.waitForFunction(()=>!player);
+  await p.locator('#mobileNav [data-mobile-tab=people].tutorial-target').tap();
+  await p.waitForFunction(()=>document.body.dataset.hudPanel==='people'&&document.querySelector('#people .tutorial-target'));
+  await p.locator('#people .tutorial-target').first().tap();
   await p.locator('#right.role-sheet').waitFor({state:'visible'});
   await p.locator('#right [data-profession="Woodcutter"]').first().waitFor({state:'visible'});
   assert.equal(await saveDigest(p),fresh,'opening the profession choices must not assign or spend anything');
@@ -278,7 +283,7 @@ for(const [name,width,height] of [['portrait quest',320,568],['landscape quest',
  });
 }
 
-test('Walk quest blueprint hands back to the touch placer and still requires confirmation',{timeout:65000},async t=>{
+test('Walk quest blueprint highlights Build, hands over to the touch placer and still requires confirmation',{timeout:65000},async t=>{
  const v=await start(t,{width:390,height:844,touch:true,seed:null}),p=v.page;
  await p.evaluate(()=>{
   // This fixture starts at the Cottage objective, after the obstacle lesson.
@@ -288,8 +293,12 @@ test('Walk quest blueprint hands back to the touch placer and still requires con
  await p.waitForFunction(()=>activeQuest()?.id==='cottage');
  const before=await saveDigest(p);
  await enter(p,true);
+ await p.getByRole('button',{name:'Expand current quest'}).tap();
  await p.locator('#questGuide .quest-go').tap();
- await p.waitForFunction(()=>!player&&touchPlacement()&&mode==='house');
+ await p.waitForFunction(()=>!player);
+ await p.locator('#mobileNav [data-mobile-tab=build].tutorial-target').tap();
+ await p.locator('#tiles .tutorial-target').tap();
+ await p.waitForFunction(()=>touchPlacement()&&mode==='house');
  await p.locator('#touchBuildDock').waitFor({state:'visible'});
  assert.equal(await saveDigest(p),before,'opening a blueprint does not place or pay for it');
  noErrors(v)
@@ -350,7 +359,8 @@ test('Space still activates an intentionally keyboard-focused walk control and t
 async function openFirstPersonKit(p,touch){
  await enter(p,touch);
  await p.waitForFunction(()=>player?.firstPerson);
- assert.equal(await p.locator('#walkKitToggle').isVisible(),true);
+ // Phones always show the hotbar, so they need no button to open it.
+ assert.equal(await p.locator('#walkKitToggle').isVisible(),!await p.evaluate(()=>document.documentElement.classList.contains('phone-shell')));
  await p.locator('#walkKitPanel').waitFor({state:'visible'});
  assert.equal(await p.evaluate(()=>$('toast').hidden||!$('toast').textContent.startsWith('Walk mode · ')),true,'old walk instructions must not cover the hotbar');
 }
@@ -502,9 +512,9 @@ for(const [name,width,height] of [['small portrait',320,568],['short landscape',
   const layout=await p.evaluate(()=>{
    const rect=e=>{const r=e.getBoundingClientRect();return {id:e.id||e.dataset.walkTool,l:r.left,t:r.top,r:r.right,b:r.bottom,w:r.width,h:r.height,hit:e.contains(document.elementFromPoint(r.left+r.width/2,r.top+r.height/2))}};
    const b=[...$('walkKitPanel').querySelectorAll('button')].filter(q=>!q.hidden).map(rect),reticle=rect($('playerCrosshair'));
-   return {buttons:b,tools:rect($('walkKitToggle')),movement:[rect($('playerJoystick')),rect($('playerJump')),rect($('playerView')),rect($('playerExit'))],reticle}
+   return {buttons:b,movement:[rect($('playerJoystick')),rect($('playerJump')),rect($('playerView')),rect($('playerExit'))],reticle}
   });
-  for(const b of [...layout.buttons,layout.tools]){
+  for(const b of layout.buttons){
    assert.ok(b.hit&&b.w>=44&&b.h>=44&&b.l>=0&&b.t>=0&&b.r<=width+1&&b.b<=height+1,JSON.stringify(layout));
    for(const q of [...layout.movement,layout.reticle])assert.equal(b.l<q.r-.5&&q.l<b.r-.5&&b.t<q.b-.5&&q.t<b.b-.5,false,JSON.stringify({b,q,layout}));
   }

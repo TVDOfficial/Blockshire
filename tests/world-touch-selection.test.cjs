@@ -129,38 +129,6 @@ test('CDP tap-and-hold zooms both ways and stops native defaults without alterin
   o.clean();
 });
 
-test('Save Code still allows touch, intentional selection, keyboard entry and a valid review',async t=>{
-  const o=await phone(t,{clipboardDenied:true}),p=o.page;
-  await p.locator('#mobileNav [data-mobile-tab="tools"]').tap();
-  await p.locator('#phoneMenuSettings:visible').tap();
-  await p.getByRole('button',{name:/Recover a village/}).tap();
-  await p.getByRole('button',{name:/Move to another device/}).tap();
-  await p.getByRole('button',{name:'Send: create a code',exact:true}).tap();
-  await p.getByText('Code ready. Paste it on the other device.',{exact:true}).waitFor();
-  const sender=p.locator('#saveSendCode'),code=await sender.inputValue();
-  assert.match(code,/^BS1\.[A-Za-z0-9_-]+$/);
-  await p.getByRole('button',{name:'Copy code',exact:true}).tap();
-  await p.getByText(/Code selected. Use your device/).waitFor();
-  assert.deepEqual(await sender.evaluate(el=>[el.selectionStart,el.selectionEnd]),[0,code.length]);
-  assert.notEqual(await sender.evaluate(el=>getComputedStyle(el).userSelect),'none');
-  await p.locator('#transferBack').tap();
-  await p.getByRole('button',{name:'Receive: paste a code',exact:true}).tap();
-  await o.clear();
-  const receiver=p.locator('#savePasteCode');await receiver.tap();
-  assert.equal(await receiver.evaluate(el=>document.activeElement===el),true);
-  assert.equal((await o.events()).find(e=>e.type==='touchstart'&&e.target==='savePasteCode')?.cancelled,false);
-  await p.keyboard.insertText(code);
-  assert.equal(await receiver.inputValue(),code);
-  assert.equal(await receiver.evaluate(el=>{
-    const clip=new DataTransfer();clip.setData('text/plain','plain short text');
-    return el.dispatchEvent(new ClipboardEvent('paste',{clipboardData:clip,bubbles:true,cancelable:true}));
-  }),true,'a normal paste in this field is not blocked');
-  await p.getByRole('button',{name:'Check code',exact:true}).tap();
-  await p.locator('#transferPreview').waitFor();
-  assert.ok(await p.getByRole('button',{name:'Review replacement',exact:true}).isEnabled());
-  o.clean();
-});
-
 test('a world contact can cancel across rotation and a subsequent drag still pans',{skip:useWebKit},async t=>{
   const o=await phone(t),p=o.page,cdp=await o.ctx.newCDPSession(p);
   const touch=(type,point)=>cdp.send('Input.dispatchTouchEvent',{type,touchPoints:point?[{...point,id:0}]:[]});

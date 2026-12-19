@@ -144,8 +144,8 @@ for(const profile of [{name:'desktop',w:1280,h:800},{name:'small phone',w:320,h:
  const journal=row.getByRole('button',{name:'Open quest journal'});
  const rect=await shortcut.boundingBox(), journalRect=await journal.boundingBox(), rowRect=await row.boundingBox();
  assert(rect.x>=rowRect.x&&rect.x+rect.width<=rowRect.x+rowRect.width,JSON.stringify({rect,rowRect}));
- if(profile.touch){assert(rect.height>=44);assert(rect.y>=journalRect.y+journalRect.height-3)}
- else assert(Math.abs(rect.y-journalRect.y)<6);
+ if(profile.touch)assert(rect.height>=44);
+ assert(Math.abs(rect.y-journalRect.y)<6);assert(rect.x>=journalRect.x+journalRect.width-1||rect.x+rect.width<=journalRect.x+1,JSON.stringify({rect,journalRect}));
  const before=await p.evaluate(()=>activeQuest().id);
  await act(shortcut);
  await p.getByRole('heading',{name:'Optional quests',exact:true}).waitFor();

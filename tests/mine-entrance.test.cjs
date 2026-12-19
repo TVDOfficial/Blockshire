@@ -3,7 +3,7 @@ const test=require('node:test'),A=require('node:assert/strict'),http=require('no
 const {chromium}=require('playwright');
 const app=path.resolve(process.env.BLOCKSHIRE_DIR||path.join(__dirname,'..'));
 const real=JSON.parse(fs.readFileSync(process.env.BLOCKSHIRE_STORAGE_REPLAY||path.join(__dirname,'fixtures/town-hall-supplies.json'),'utf8'));
-const types={'.html':'text/html','.js':'text/javascript','.css':'text/css','.svg':'image/svg+xml'};
+const types={'.html':'text/html','.js':'text/javascript','.css':'text/css','.svg':'image/svg+xml','.webp':'image/webp'};
 const files=/^[a-z0-9-]+\.(?:html|js|css|svg|webp)$/i;
 let server,browser,origin;
 test.before(async()=>{
