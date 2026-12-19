@@ -485,6 +485,17 @@ html.unified-hud{--mobile-nav-height:62px}
 .unified-hud #right.show:not(.folded){display:flex;flex-direction:column;gap:0;padding:0;overflow:hidden}
 .unified-hud #right #selection{padding:10px 14px 12px;margin:0;min-height:0}
 .unified-hud #right #selection:not(.worker-selection){flex:0 1 auto;overflow:auto;overscroll-behavior:contain}
+.unified-hud #right:has(.watchtower-inspector)>.sideHead{box-sizing:border-box;gap:8px;padding:7px max(14px,env(safe-area-inset-right,0px)) 7px max(14px,env(safe-area-inset-left,0px))}
+.unified-hud #right:has(.watchtower-inspector) #hideInfo{display:grid;place-items:center;flex:none;width:44px;height:44px;padding:0;line-height:1;box-sizing:border-box}
+.unified-hud #right:has(.watchtower-inspector) #hideInfo:focus-visible{outline:2px solid var(--game-gold,#e2bf70);outline-offset:-3px}
+#right #selection:has(.watchtower-inspector){padding-block:12px 16px}
+.watchtower-inspector{display:grid;gap:5px;color:var(--game-text,#edf1e5)}
+.watchtower-inspector h3{margin:0;color:inherit;font-size:17px;line-height:1.25;overflow-wrap:anywhere}
+#right #selection .watchtower-inspector p{margin:0;color:var(--game-muted,#b6c3b1)}
+.watchtower-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:7px;padding-top:11px;border-top:1px solid var(--game-border);min-width:0}
+.unified-hud #right .watchtower-actions button{width:100%;min-width:0;min-height:44px;margin:0;padding:7px 8px;font-size:12px;line-height:1.25;white-space:normal;overflow-wrap:anywhere}
+.watchtower-actions .gold{grid-column:1/-1}
+
 .unified-hud .dialog.management-screen:not(.title-screen){display:flex;flex-direction:column;gap:0;overflow:hidden;padding:0}
 .unified-hud .dialog.management-screen:not(.title-screen)>.game-window-header{flex:none;position:relative;top:auto;margin:0;padding:10px 16px;min-height:62px;background:var(--game-surface);border-bottom:1px solid var(--game-border)}
 .unified-hud .dialog.management-screen>.window-scroll{flex:0 1 auto;min-height:0;overflow:auto;overscroll-behavior:contain;touch-action:pan-y;padding:12px 16px 20px;scrollbar-width:thin}

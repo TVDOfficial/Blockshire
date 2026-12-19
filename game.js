@@ -11457,7 +11457,11 @@ window.confirmWatchtowerDemolition=()=>{
 };
 function ruinInspect(d){
  const title=lifeLandmark(d),args=escapeText(JSON.stringify(d.id));
- if(d.restored)return '<div class="inspect-kicker">RESTORED LANDMARK</div><b>'+(d.landmark===3?'Restored watchtower':title)+'</b><p>Restored by your builders.</p>'+(d.landmark===3?'<button onclick="viewRuinLookout('+args+')">View from the lookout</button> <button onclick="moveRestoredWatchtower('+args+')">Move watchtower</button> <button class="danger" onclick="demolishRestoredWatchtower('+args+')">Demolish watchtower</button>':'');
+ if(d.restored){
+  if(d.landmark!==3)return '<div class="inspect-kicker">RESTORED LANDMARK</div><b>'+title+'</b><p>Restored by your builders.</p>';
+  return '<section class="watchtower-inspector" aria-labelledby="watchtower-inspector-title"><div class="inspect-kicker">RESTORED LANDMARK</div><h3 id="watchtower-inspector-title">Restored watchtower</h3><p>Restored by your builders.</p>'+
+   '<div class="watchtower-actions" role="group" aria-label="Watchtower actions"><button type="button" class="gold" onclick="viewRuinLookout('+args+')">View from the lookout</button><button type="button" onclick="moveRestoredWatchtower('+args+')">Move watchtower</button><button type="button" class="danger" onclick="demolishRestoredWatchtower('+args+')">Demolish watchtower</button></div></section>';
+ }
  if(d.riverRuin&&!d.work&&!newRiverWorkUnlocked())return '<div class="inspect-kicker">RUINED WATCHTOWER</div><b>'+title+'</b><p>A ruined watchtower across the river. '+(globalCivic()?(kingdomState().rank>=1?'Finish your village mine to begin this quest.':'Proclaim your Village to begin this quest.'):'Complete your Town Hall and proclaim your Village to begin this quest.')+'</p>';
  const access=ruinAccess(d);
  if(d.work){

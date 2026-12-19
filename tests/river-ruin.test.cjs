@@ -22,8 +22,8 @@ before(async()=>{
 });
 after(async()=>{await browser?.close();if(server)await new Promise(r=>server.close(r))});
 
-async function launch(t,mobile=false){
- const ctx=await browser.newContext({viewport:mobile?{width:844,height:390}:{width:1120,height:720},hasTouch:mobile,isMobile:mobile,serviceWorkers:'block'});
+async function launch(t,mobile=false,viewport=null){
+ const ctx=await browser.newContext({viewport:viewport||(mobile?{width:844,height:390}:{width:1120,height:720}),hasTouch:mobile,isMobile:mobile,serviceWorkers:'block'});
  t.after(()=>ctx.close());
  await ctx.route('**/*',r=>new URL(r.request().url()).origin===origin?r.continue():r.abort());
  const p=await ctx.newPage(),errors=[];
@@ -564,6 +564,7 @@ test('An existing ruin rescans a blocked bank while preserving its footprint and
 
 for(const mobile of [false,true])test('The restored watchtower moves and demolishes without losing its reward or quest on '+(mobile?'touch':'desktop'),{timeout:100000},async t=>{
  const {p,errors}=await launch(t,mobile),act=l=>mobile?l.tap():l.click();
+ await p.waitForFunction(()=>!!riverRuin(),null,{timeout:18000});
  const base=await p.evaluate(()=>{
   const d=riverRuin();
   Object.assign(d,{restored:true,claimed:true});
@@ -631,5 +632,36 @@ for(const mobile of [false,true])test('The restored watchtower moves and demolis
   speed=0;const d=riverRuin();
   return [d.id,d.restored,d.dismantled,!!actionableRuin(d.id),S.r.gold,discoveries().filter(q=>q.riverRuin).length];
  }),[base.id,true,true,false,base.gold,1]);
+ assert.deepEqual(errors,[]);
+});
+
+for(const mobile of [false,true])test('Restored watchtower Inspector keeps padded, reachable controls on '+(mobile?'320px touch':'desktop'),{timeout:90000},async t=>{
+ const {p,errors}=await launch(t,mobile,mobile?{width:320,height:640}:null),act=l=>mobile?l.tap():l.click();
+ await p.waitForFunction(()=>!!riverRuin(),null,{timeout:18000});
+ const open=()=>p.evaluate(()=>{
+  const d=riverRuin();Object.assign(d,{restored:true,claimed:true});
+  S.progression.tutorialDismissed=true;window.focusDiscovery(d.id)
+ });
+ await open();
+ const panel=p.locator('#right'),actions=panel.getByRole('group',{name:'Watchtower actions'});
+ await panel.getByRole('heading',{name:'Restored watchtower'}).waitFor();
+ const metrics=await actions.evaluate(actions=>{
+  const panel=actions.closest('#right'),head=panel.querySelector('.sideHead'),close=panel.querySelector('#hideInfo'),body=panel.querySelector('#selection');
+  const rect=node=>node.getBoundingClientRect().toJSON();
+  return {page:{w:innerWidth,h:innerHeight},panel:rect(panel),head:rect(head),close:rect(close),body:rect(body),scroll:body.scrollWidth,
+   buttons:[...actions.querySelectorAll('button')].map(rect),
+   hit:document.elementFromPoint(close.getBoundingClientRect().left+22,close.getBoundingClientRect().top+22)===close}
+ });
+ const [primary,move,demolish]=metrics.buttons;
+ assert.ok(metrics.close.width>=44&&metrics.close.height>=44&&metrics.close.right<=metrics.panel.right-8&&metrics.close.top>=metrics.head.top+4,JSON.stringify(metrics));
+ assert.ok(metrics.hit&&metrics.close.right<=metrics.page.w&&metrics.close.bottom<=metrics.page.h);
+ assert.ok(primary.bottom+7<=move.top&&move.right+7<=demolish.left&&Math.abs(move.top-demolish.top)<1);
+ assert.ok(metrics.buttons.every(b=>b.height>=44&&b.left>=metrics.panel.left+10&&b.right<=metrics.panel.right-10));
+ assert.ok(metrics.scroll<=metrics.body.width);
+ await shot(p,'restored-watchtower-layout-'+(mobile?'320px':'desktop'));
+ await act(panel.locator('#hideInfo'));await panel.waitFor({state:'hidden'});
+ await open();
+ await act(actions.getByRole('button',{name:'View from the lookout',exact:true}));
+ await p.waitForFunction(()=>distance===13&&el===.38);
  assert.deepEqual(errors,[]);
 });
