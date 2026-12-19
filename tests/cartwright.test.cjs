@@ -189,3 +189,13 @@ test('Horse carts use a full two-wide crossing or finish delivery on foot', {tim
  assert.equal(result.delivered,34);assert.equal(result.cargo,null);
  f.check();
 });
+
+test('main and asynchronous cart crossing checks use the same geometry',()=>{
+ const extract=name=>{
+  const source=fs.readFileSync(path.join(root,name),'utf8').replace(/\r\n/g,'\n');
+  const match=source.match(/function cartBridgeSegmentClear\([\s\S]*?\n}\n/);
+  assert.ok(match,name+' must define the cart bridge check');
+  return match[0]
+ };
+ assert.equal(extract('game.js'),extract('pathfinding.worker.js'));
+});
