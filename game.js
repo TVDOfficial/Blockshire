@@ -3665,7 +3665,7 @@ window.resolveCouncil=(id,index)=>{
 };
 
 function sim(dt){if(jobSyncState!==S||S.elapsed-jobSyncAt>=1){jobSyncState=S;jobSyncAt=S.elapsed;syncJobs()}let opened=S.elapsed-(S.chestOpenedAt??-99)<.8;S.elapsed+=dt;netherBridgeTick(dt);if(opened&&S.elapsed-(S.chestOpenedAt??-99)>=.8)objectsDirty=true;let beforeWorld=(S.day-1)*24+S.time;advanceClock(dt);farmOutputMeter().world+=Math.max(0,(S.day-1)*24+S.time-beforeWorld);advancedTick(dt);populationTick(dt);mayorTick();kingdomTick();councilTick();regionalTick();refreshRegionalScoutUI();traderTick(dt);realmTripsTick(dt);let guarded=hostileTick();
-migrateClearing();for(let k of Object.keys(S.depleted))if(S.depleted[k]<=S.elapsed){let n=makeNodes(R()).find(n=>n.id===k);if(n&&n.type!=='animals'&&developedLand(n))permanentlyClear(n);else delete S.depleted[k];navRevision++;sceneryDirty=true}if(S.elapsed-growthVisualAt>=2){growthVisualAt=S.elapsed;let signature=makeNodes(R()).filter(n=>n.type==='wood'&&S.depleted[n.id]&&!resourceHidden(n)).map(n=>n.id+':'+growStage(n)).join('|')+'|'+buildings().filter(b=>b.type==='treefarm'&&complete(b)).map(b=>b.id+':'+farmTreeStage(b)).join('|');if(signature!==sim.growthSignature){sim.growthSignature=signature;navRevision++;objectsDirty=true}const wheatSignature=buildings().filter(b=>cropField(b.type)&&complete(b)).map(b=>b.id+':'+wheatStage(b)).join('|');if(wheatSignature!==sim.wheatSignature){sim.wheatSignature=wheatSignature;objectsDirty=uiDirty=true}}tickAnimals(dt);tickMineCarts(dt);
+migrateClearing();for(let k of Object.keys(S.depleted))if(S.depleted[k]<=S.elapsed){let n=makeNodes(R()).find(n=>n.id===k);if(n&&n.type!=='animals'&&developedLand(n))permanentlyClear(n);else delete S.depleted[k];navRevision++;sceneryDirty=true}if(S.elapsed-growthVisualAt>=2){growthVisualAt=S.elapsed;let signature=makeNodes(R()).filter(n=>n.type==='wood'&&S.depleted[n.id]&&!resourceHidden(n)).map(n=>n.id+':'+growStage(n)).join('|')+'|'+buildings().filter(b=>b.type==='treefarm'&&complete(b)).map(b=>b.id+':'+farmTreeStage(b)).join('|');if(signature!==sim.growthSignature){sim.growthSignature=signature;navRevision++;objectsDirty=true}const wheatSignature=buildings().filter(b=>cropField(b.type)&&complete(b)).map(b=>b.id+':'+wheatStage(b)).join('|');if(wheatSignature!==sim.wheatSignature){sim.wheatSignature=wheatSignature;objectsDirty=uiDirty=true}}tickAnimals(dt);tickMineCarts(dt);if(Math.floor(S.elapsed/5)!==Math.floor((S.elapsed-dt)/5))tickTransportStock();
 dispatchWaitingOrders();
 for(let w of workers())workerTick(w,dt);golemTick(dt);separateWorkers(dt);mayorOffscreenColony(dt);netherEncounterTick();let wasAttacked=S.events.some(e=>e.realm===R()&&e.hp>0);eventTick(dt,guarded);if(R()==='Overworld'&&wasAttacked&&!activeHostiles()){let g=hostileSchedule();if(g.ready)g.nextMob=introductoryDefence()?calendarNow()+.2:Math.max(g.nextMob||0,calendarNow()+.6)}for(let b of buildings()){if(b.fire>0&&b.hp>0){let well=buildings().some(w=>w.type==='well'&&complete(w)&&dist2(w,b)<=10+3*(levelOf(w)-1));b.fire=clamp(b.fire+dt*(well?-.24:.027),0,1);let old=Math.floor(b.hp/10);b.hp=Math.max(0,b.hp-dt*b.fire*(well?.25:1.5));if(Math.floor(b.hp/10)!==old)objectsDirty=true;if(b.hp===0){buildingIncident(b,b.fireOrigin==='Dragon attack'?'Dragon fire':'Fire',b.fireOrigin==='Dragon attack'?'Burned down after being set alight by a dragon.':b.fireOrigin?'Burned down after fire spread from a nearby building.':'Burned down in a fire.');b.fire=0;navRevision++;log(`${specs[b.type].name} burned down.`);objectsDirty=true}else if(Math.random()<dt*.04*b.fire){let near=buildings().find(c=>c!==b&&c.hp>0&&!c.fire&&dist2(b,c)<(structureSize(b)+structureSize(c))/2+2&&!['wall','well','tower'].includes(c.type));if(near){near.fire=.4;near.fireOrigin='Spread from '+specs[b.type].name;buildingIncident(near,'Fire spread','Caught fire from a nearby '+specs[b.type].name.toLowerCase()+'.');log('Fire spread to a nearby building!')}}}}samplePressurePlates();tickRepeaters();tickRedstoneHardware();tickLockdown();tickGrinders(dt);if(daylightLessonWorld!==S||S.elapsed>=nextDaylightLessonAt){daylightLessonWorld=S;nextDaylightLessonAt=S.elapsed+1;checkDaylightLesson()}if(S.autoSkipNight&&sleepReadiness().ready)skipNight();if(S.elapsed-saveAt>12&&performance.now()-(sim.lastRealSave||0)>10000){saveAt=S.elapsed;sim.lastRealSave=performance.now();saveGame(true)}}
 let modalFocusOrigin=null,modalReturnPanel='';
@@ -6167,6 +6167,31 @@ const TRANSPORT_ITEMS={wheelbarrow:{name:'Wheelbarrow',cost:{wood:7,stone:2}},ca
 function transportCapacity(b,kind){return kind==='cart'?levelOf(b):1+levelOf(b)}
 function transportCount(b,kind){return Math.max(0,Math.min(transportCapacity(b,kind),Math.floor(Number(b?.vehicles?.[kind])||0)))}
 function transportInUse(b,kind){return S.workers.filter(w=>w.transport?.shop===b.id&&w.transport.kind===kind).length}
+const TRANSPORT_RESERVE={wood:30,stone:20,ore:8};
+function transportAutoPolicy(b,kind){
+ const cap=transportCapacity(b,kind),p=b.transportStock?.[kind];
+ const max=Number.isSafeInteger(p?.max)?clamp(p.max,0,cap):cap;
+ return {max,min:Number.isSafeInteger(p?.min)?clamp(p.min,0,max):0,refill:p?.refill===true};
+}
+function makeTransport(b,kind){
+ pay(TRANSPORT_ITEMS[kind].cost);b.vehicles??={};b.vehicles[kind]=transportCount(b,kind)+1;
+}
+function tickTransportStock(){
+ // Count every crafted unit, including those checked out, against the target and the bay limit.
+ for(const b of S.buildings){
+  if(b.type!=='cartwright'||!b.transportStock||!complete(b)||b.relocating||b.fire>0)continue;
+  for(const [kind,item] of Object.entries(TRANSPORT_ITEMS)){
+   const saved=b.transportStock[kind];if(!saved||typeof saved!=='object')continue;
+   const p=transportAutoPolicy(b,kind),made=transportCount(b,kind);
+   if(!p.min||made>=p.max){if(saved.refill)delete saved.refill;continue}
+   if(made>=p.min&&!p.refill)continue;
+   saved.refill=true;
+   if(!Object.entries(item.cost).every(([k,v])=>(S.r[k]||0)-v>=TRANSPORT_RESERVE[k]))continue;
+   makeTransport(b,kind);if(made+1>=p.max)delete saved.refill;
+   log(item.name+' stocked at the Cartwright.');
+  }
+ }
+}
 function transportWorkerAllowed(w){
  return w.hp>0&&w.realm==='Overworld'&&!isChild(w)&&['Builder','Farmer','Woodcutter','Forager','Carrier'].includes(w.role)&&!w.clearOrder&&!w.manualOrder&&!w.huntOrder&&!w.boatTrip&&!w.ferryOrder&&!w.sleepState&&!w.regionalDuty&&!portalDuty(w)&&(!w.transport||w.transport.role===w.role);
 }
@@ -6191,17 +6216,39 @@ function transportCargo(w,cargo){
  return load;
 }
 function cartwrightInspector(b){
- return '<section class="upgrade-box"><b>Transport workshop</b><p class="muted">Workers automatically collect available equipment for their jobs. A horse cart can’t leave without a horse. Carts need bridges at least two tiles wide. Workers continue on foot if a cart cannot get through.</p>'+Object.entries(TRANSPORT_ITEMS).map(([kind,item])=>{
-  const total=transportCount(b,kind),used=transportInUse(b,kind),cap=transportCapacity(b,kind),available=Math.max(0,total-used);
-  return '<div class="row"><span>'+item.name+' · '+total+'/'+cap+' made · '+available+' available</span><button '+(total>=cap||!can(item.cost)?'disabled ':'')+'data-vehicle="'+kind+'" onclick="craftTransport('+b.id+',this.dataset.vehicle)">Make '+item.name.toLowerCase()+' · '+costText(item.cost)+'</button></div>';
- }).join('')+'<button type="button" onclick="toggleTransportDispatch('+b.id+')">Auto-dispatch: '+(b.transportDisabled?'Off':'On')+'</button></section>';
+ return '<section class="upgrade-box transport-workshop"><b>Transport workshop</b><p class="muted">Workers collect available equipment automatically. Horse carts require a horse and bridges at least two tiles wide; workers continue on foot if a cart cannot get through.</p>'+Object.entries(TRANSPORT_ITEMS).map(([kind,item])=>{
+  const total=transportCount(b,kind),used=transportInUse(b,kind),cap=transportCapacity(b,kind),available=Math.max(0,total-used),p=transportAutoPolicy(b,kind);
+  return '<div class="transport-stock-item"><b>'+item.name+'</b><span class="muted">'+total+'/'+cap+' made · '+available+' available'+(used?' · '+used+' in use':'')+'</span><span class="muted">'+(p.min?'Auto-stock: below '+p.min+' → refill to '+p.max:'Auto-stock: Off')+'</span><button type="button" '+(total>=cap||!can(item.cost)?'disabled ':'')+'data-vehicle="'+kind+'" onclick="craftTransport('+b.id+',this.dataset.vehicle)">Make '+item.name.toLowerCase()+' · '+costText(item.cost)+'</button></div>';
+ }).join('')+'<button type="button" onclick="openTransportStock('+b.id+')">Set stock limits</button><button type="button" onclick="toggleTransportDispatch('+b.id+')">Auto-dispatch: '+(b.transportDisabled?'Off':'On')+'</button></section>';
 }
+function getTransportWorkshop(id){return buildings().find(b=>b.id===id&&b.type==='cartwright'&&complete(b))}
+window.openTransportStock=id=>{
+ const b=getTransportWorkshop(id);if(!b)return false;
+ const field=(kind,limit,value,cap)=>'<label for="transport-'+kind+'-'+limit+'">'+(limit==='min'?'Minimum':'Maximum')+'<select id="transport-'+kind+'-'+limit+'">'+Array.from({length:cap+1},(_,n)=>'<option value="'+n+'"'+(n===value?' selected':'')+'>'+n+'</option>').join('')+'</select></label>';
+ modal('<div class="eyebrow">Transport workshop</div><h1>Equipment stock limits</h1><p>When total made drops below the minimum, the workshop makes more up to the maximum. A minimum of 0 turns off automatic crafting. Equipment in use still counts.</p>'+Object.entries(TRANSPORT_ITEMS).map(([kind,item])=>{
+  const p=transportAutoPolicy(b,kind),cap=transportCapacity(b,kind);
+  return '<fieldset class="upgrade-box transport-stock-fields"><legend>'+item.name+' · '+cap+' bays</legend>'+field(kind,'min',p.min,cap)+field(kind,'max',p.max,cap)+'</fieldset>';
+ }).join('')+'<p>Automatic crafting keeps '+TRANSPORT_RESERVE.wood+' wood, '+TRANSPORT_RESERVE.stone+' stone and '+TRANSPORT_RESERVE.ore+' ore in reserve. These limits do not remove equipment or restrict manual crafting.</p><button type="button" class="primary" onclick="saveTransportStock('+b.id+')">Save stock limits</button>');
+ return true;
+};
+window.saveTransportStock=id=>{
+ const b=getTransportWorkshop(id);if(!b)return false;
+ const next={};
+ for(const kind of Object.keys(TRANSPORT_ITEMS)){
+  const min=Number($('transport-'+kind+'-min')?.value),max=Number($('transport-'+kind+'-max')?.value);
+  if(!Number.isSafeInteger(min)||!Number.isSafeInteger(max)||min<0||max>transportCapacity(b,kind)||min>max)return toast(TRANSPORT_ITEMS[kind].name+': set the minimum at or below the maximum.');
+  const previous=transportAutoPolicy(b,kind);
+  next[kind]={min,max,...(min&&previous.refill&&previous.min===min&&previous.max===max?{refill:true}:{})};
+ }
+ b.transportStock=next;saveGame(true);closeModal();selectBuilding(b.id);return true;
+};
 window.craftTransport=(id,kind)=>{
- const b=buildings().find(b=>b.id===id&&b.type==='cartwright'&&complete(b)),item=TRANSPORT_ITEMS[kind];
- if(!b||!Object.hasOwn(TRANSPORT_ITEMS,kind)||!item)return false;
+ const b=getTransportWorkshop(id);
+ if(!b||!Object.hasOwn(TRANSPORT_ITEMS,kind))return false;
+ const item=TRANSPORT_ITEMS[kind];
  if(transportCount(b,kind)>=transportCapacity(b,kind))return toast('No more equipment bays at this level.');
  if(!can(item.cost))return toast('Need '+costText(item.cost));
- pay(item.cost);b.vehicles??={};b.vehicles[kind]=transportCount(b,kind)+1;
+ makeTransport(b,kind);
  log(item.name+' ready at the Cartwright.');saveGame(true);renderUI();return true;
 };
 window.toggleTransportDispatch=id=>{

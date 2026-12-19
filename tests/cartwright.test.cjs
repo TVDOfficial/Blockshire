@@ -208,3 +208,48 @@ test('main and asynchronous cart crossing checks use the same geometry',()=>{
  };
  assert.equal(extract('game.js'),extract('pathfinding.worker.js'));
 });
+
+for(const mobile of [false,true])test('Workshop stock limits protect supplies and leases ('+(mobile?'touch':'desktop')+')',{timeout:120000},async t=>{
+ const f=await launch(t,mobile?{mobile,width:390,height:844}:{width:1100,height:720}),{p,click}=f;
+ await p.evaluate(()=>{
+  speed=0;S.time=11;S.progression.chapter=2;S.workers=S.workers.slice(0,1);S.workers[0].role='Idle';S.workers[0].primaryRole='Idle';
+  const shop={id:93,type:'cartwright',x:5,z:0,realm:R(),progress:1,hp:100,level:1,rotation:0,fire:0};S.buildings.push(shop);
+  Object.assign(S.r,{wood:40,stone:22,ore:8});tickTransportStock();if(shop.vehicles)throw Error('Legacy saves must not start auto-crafting');
+  selectBuilding(shop.id);
+ });
+ await click(p.getByRole('button',{name:'Set stock limits'}));
+ const wheelMin=p.locator('#transport-wheelbarrow-min'),wheelMax=p.locator('#transport-wheelbarrow-max');
+ const cartMin=p.locator('#transport-cart-min'),cartMax=p.locator('#transport-cart-max');
+ assert.deepEqual(await wheelMax.locator('option').allTextContents(),['0','1','2']);
+ assert.deepEqual(await cartMax.locator('option').allTextContents(),['0','1']);
+ await wheelMin.selectOption('1');await cartMin.selectOption('1');
+ const save=p.getByRole('button',{name:'Save stock limits',exact:true});
+ await click(save);
+ async function state(){
+  return p.evaluate(()=>{const b=S.buildings.find(b=>b.id===93);return {stock:b.vehicles||{},r:[S.r.wood,S.r.stone,S.r.ore],policy:b.transportStock,lease:S.workers[0].transport?.kind||null}});
+ }
+ await p.evaluate(()=>{S.elapsed=4.99;sim(.08);renderUI()});
+ assert.deepEqual((await state()).stock,{wheelbarrow:1});
+ assert.deepEqual((await state()).r,[33,20,8]);
+ await p.evaluate(()=>{
+  S.workers[0].transport={shop:93,kind:'wheelbarrow',stage:'ready'};
+  Object.assign(S.r,{wood:50,stone:24,ore:10});tickTransportStock();tickTransportStock();renderUI();
+ });
+ assert.deepEqual((await state()).stock,{wheelbarrow:2,cart:1});
+ assert.deepEqual((await state()).r,[30,22,8]);
+ assert.equal((await state()).lease,'wheelbarrow');
+ await p.getByText('2/2 made · 1 available · 1 in use',{exact:true}).waitFor();
+ assert.equal(await p.locator('.transport-workshop').evaluate(el=>el.scrollWidth<=el.clientWidth+1),true);
+ await click(p.getByRole('button',{name:'Set stock limits'}));
+ await wheelMin.selectOption('0');await wheelMax.selectOption('0');await click(save);
+ assert.equal((await state()).policy.wheelbarrow.max,0);
+ assert.deepEqual((await state()).stock,{wheelbarrow:2,cart:1});
+ assert.equal((await state()).lease,'wheelbarrow');
+ await p.evaluate(()=>{const b=S.buildings.find(b=>b.id===93);b.level=2;Object.assign(S.r,{wood:37,stone:22});renderUI()});
+ await click(p.getByRole('button',{name:/Make wheelbarrow/}));
+ assert.deepEqual((await state()).stock,{wheelbarrow:3,cart:1});
+ await p.reload({waitUntil:'domcontentloaded'});await f.ready();
+ assert.equal((await state()).policy.wheelbarrow.max,0);
+ assert.deepEqual((await state()).stock,{wheelbarrow:3,cart:1});
+ f.check();
+});
