@@ -38,7 +38,7 @@ test('storage curve preserves starting slots and gives 500 each to a Grand Town 
  hall.level=2;depot.level=2;assert.deepEqual(caps(),[500,500,500]);assert.equal(c.storageAutoCap('ore'),720);
  assert.equal(c.storageMaterialCap('food',c.storageCapacity(depot),depot),250);
  add();assert.deepEqual(caps(),[650,650,650]);
- hall.level=3;depot.level=3;assert.deepEqual(caps(),[880,880,880]);
+ hall.level=3;depot.level=3;assert.deepEqual(caps(),[1480,1480,1480]);
  assert.deepEqual(S.r,{wood:760,food:900});assert.equal(c.storageMaterialFree('food'),Math.max(0,c.storageAutoCap('food')-900));
  S.storageMaterialLimits.food=20;assert.equal(c.storageMaterialCap('food'),20);
 });

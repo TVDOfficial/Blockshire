@@ -54,9 +54,10 @@ test('Storage has a clear loading bay at every rotation and reads differently fr
    const before=JSON.stringify(b),gy=foundationHeight(b.x,b.z,specs.storage.size);
    const mesh=batches(()=>modelBuilding(b));
    const anchor=buildingEntrance(b,.68),yaw=turn*Math.PI/2;
-   let outside=0,block=0,catches=0,inward=[0,0],wrongFacing=0;
+   let outside=0,block=0,catches=0,inward=[0,0],wrongFacing=0,height=0;
    for(let i=0;i<mesh.length;i+=9){
     const x=mesh[i]-b.x,z=mesh[i+2]-b.z,y=mesh[i+1]-gy;
+    height=Math.max(height,y);
     const lateral=x*Math.cos(yaw)-z*Math.sin(yaw),forward=x*Math.sin(yaw)+z*Math.cos(yaw);
     if(Math.abs(lateral)>2.0001||Math.abs(forward)>2.0001)outside++;
     if((Math.abs(lateral)<.78&&forward>.80||Math.abs(lateral)<.80&&forward> -1.4)&&y>.25&&y<1.55)block++;
@@ -69,7 +70,7 @@ test('Storage has a clear loading bay at every rotation and reads differently fr
      }
     }
    }
-   samples.push({level,turn,catches,inward,wrongFacing,verts:mesh.length/9,untouched:JSON.stringify(b)===before,anchor:[anchor.x-b.x,anchor.z-b.z],outside,block});
+   samples.push({level,turn,catches,inward,wrongFacing,verts:mesh.length/9,untouched:JSON.stringify(b)===before,anchor:[anchor.x-b.x,anchor.z-b.z],outside,block,height});
   }
   Object.assign(b,{rotation:0,level:1});S.buildings=[b,big];S.time=13;selected=null;
   S.townPosition={x:-5,z:-5,rotation:0};for(const w of S.workers){w.x=-6;w.z=-6}
@@ -79,14 +80,16 @@ test('Storage has a clear loading bay at every rotation and reads differently fr
  for(const result of check.samples){
   assert.equal(result.outside,0,JSON.stringify(result));
   assert.equal(result.block,0,JSON.stringify(result));
-  assert.equal(result.catches/36,2*result.level,'each chest has one brass catch');
+  const chestCount=[2,4,8][result.level-1];
+  assert.equal(result.catches/36,chestCount,'each chest has one brass catch');
   assert.equal(result.wrongFacing,0);
-  assert.deepEqual(result.inward,[6*result.level,6*result.level],'outermost latch face on both sides points into the aisle');
-  assert(result.untouched && result.verts < 2400,JSON.stringify(result));
+  assert.deepEqual(result.inward,[3*chestCount,3*chestCount],'outermost latch face on both sides points into the aisle');
+  assert(result.untouched && result.verts < 2920,JSON.stringify(result));
   assert(Math.abs(Math.hypot(...result.anchor)-2.68)<1e-8);
  }
  assert(check.samples[8].verts>check.samples[4].verts && check.samples[4].verts>check.samples[0].verts);
  assert.notEqual(check.warehouse,check.samples[0].verts);
+ assert.ok(check.samples[8].height-check.samples[4].height>.54);
  await p.waitForTimeout(550);
  await shot(p,'storage-depot-level-1-next-to-warehouse');
  if(evidence){
@@ -132,7 +135,7 @@ test('An older depot save gains chests only as upgrades complete',async t=>{
   const scan=()=>{
    const mesh=batches(()=>modelBuilding(b)),brass=color('#e6bc6d');let catchVerts=0;
    for(let i=0;i<mesh.length;i+=9)if(brass.every((n,j)=>Math.abs(n-mesh[i+6+j])<1e-5))catchVerts++;
-   return [levelOf(b),catchVerts/36,storageBuildingCapacity(b),b.rotation];
+   return [levelOf(b),catchVerts/36,storageBuildingCapacity(b),b.rotation,...STORAGE_BASICS.map(k=>basicStorageContribution(b,k))];
   };
   const stages=[scan()];Object.assign(S.r,{wood:200,stone:200,gold:200});devOptions.unlocks=true;
   for(const lv of [2,3]){
@@ -144,6 +147,31 @@ test('An older depot save gains chests only as upgrades complete',async t=>{
   }
   return stages;
  });
- assert.deepEqual(result,[[1,2,750,1],[1,2,750,1],[2,4,1800,1],[2,4,1800,1],[3,6,3600,1]]);
+ assert.deepEqual(result,[[1,2,750,1,150,150,150],[1,2,750,1,150,150,150],[2,4,1800,1,250,250,250],[2,4,1800,1,250,250,250],[3,8,3600,1,1000,1000,1000]]);
+ assert.deepEqual(errors,[]);
+});
+
+test('Existing level-three depot saves receive more independent basic room without losing caps or stock',async t=>{
+ const {p,errors}=await launch(t);
+ await p.evaluate(()=>{
+  const b={id:947,type:'storage',x:2,z:3,level:3,hp:100,progress:1,realm:R(),rotation:1};
+  S.buildings.push(b);S.storageMaterialLimits={wood:350,planks:24};Object.assign(S.r,{wood:388,stone:220,food:81,ore:12,gold:17});
+  window.skipGuidedGame();navRevision++;saveGame(true);
+ });
+ await p.reload({waitUntil:'domcontentloaded'});
+ await p.locator('#loading.hidden').waitFor({state:'attached',timeout:30000});
+ const detail=await p.evaluate(()=>{
+  speed=0;closeModal();
+  const b=S.buildings.find(b=>b.id===947);
+  const contribution=STORAGE_BASICS.map(k=>storageAutoCap(k)-storageAutoCap(k,undefined,b));
+  selectBuilding(b.id);
+  return {contribution,basicText:storageBasicBuildingDescription(b),stock:[S.r.wood,S.r.stone,S.r.food,S.r.ore,S.r.gold],custom:[storageMaterialCap('wood'),storageMaterialCap('planks')],underlying:storageBuildingCapacity(b),rotation:b.rotation};
+ });
+ assert.deepEqual(detail.contribution,[1000,1000,1000]);
+ assert.deepEqual(detail.stock,[388,220,81,12,17]);
+ assert.deepEqual(detail.custom,[350,24]);
+ assert.equal(detail.underlying,3600);assert.equal(detail.rotation,1);
+ assert.match(detail.basicText,/Wood \+1,000 · Stone \+1,000 · Food \+1,000/);
+ assert.match(await p.locator('#selection').innerText(),/1,000/);
  assert.deepEqual(errors,[]);
 });

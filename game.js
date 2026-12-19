@@ -47,7 +47,7 @@ grinder:{name:'Mob grinder',icon:'⚙️',cat:'Production',cost:{stone:35,wood:1
 sign:{name:'Road sign',icon:'🪧',cat:'Roads',cost:{wood:2},size:1,time:1,desc:'Editable destination sign.'},
 fishdock:{name:'Fishing dock',icon:'🎣',cat:'Production',cost:{wood:10,stone:2},size:1,time:3,desc:'Build on a dry riverbank; assign a Fisher to catch food.'},
 harbor:{name:'Boat harbour',icon:'⚓',cat:'Roads',cost:{wood:24,stone:10,gold:20},size:1,time:6,desc:'Build on a riverbank. Connect two harbours for boat transport.'},
-treefarm:{name:'Tree farm',icon:'🌱',cat:'Production',cost:{stone:10,gold:6},baseCost:{wood:12,stone:3},size:5,time:7,desc:'Renewable timber. Wild trees do not regrow; a woodcutter can harvest these trees after three game days.'},lamp:{name:'Street lantern',icon:'🏮',cat:'Village',cost:{wood:3,stone:2},size:1,time:2,desc:'Lights nearby streets when connected to a powered redstone source.'},house:{name:'Cottage',icon:'🏠',cat:'Village',cost:{wood:15,stone:4},size:4,time:6,desc:'Level 1: one adult. Upgrade for partners and children.'},hall:{name:'Town hall',icon:'🏛️',cat:'Village',cost:{wood:45,stone:25},size:6,time:14,desc:'Advances your civilisation and enables realm travel.'},well:{name:'Well',icon:'🪣',cat:'Village',cost:{wood:8,stone:12},size:3,time:6,desc:'Extinguishes fires within 10 blocks.'},storage:{name:'Storage',icon:'📦',cat:'Village',cost:{wood:18,stone:5},size:4,time:8,desc:'Local drop-off point. Adds 150 slots each for wood, stone and food, then 250 and 400 when upgraded. Also stores advanced materials.'},farm:{name:'Wheat farm',icon:'🌾',cat:'Production',cost:{wood:12,stone:2},size:5,time:5,desc:'A farmer reaps ripe wheat, resows the field and carries the harvest to storage while the next crop grows.'},melon:{name:'Market garden',icon:'🍉',cat:'Production',cost:{wood:16,stone:3},size:5,time:6,desc:'An irrigated garden for carrots, melons and pumpkins. Farmers reap crops for food, then sow the beds again.'},pen:{name:'Animal pen',icon:'🐑',cat:'Production',cost:{wood:20},size:5,time:7,desc:'Herders capture animals and bring them here.'},mine:{name:'Mine',icon:'⛏️',cat:'Production',cost:{wood:20,stone:12},size:4,time:9,desc:'Miners work underground. Upgrade for minecarts and haulers.'},lumber:{name:'Lumber camp',icon:'🪓',cat:'Production',cost:{wood:15,stone:4},size:4,time:6,desc:'Local timber drop-off point.'},forge:{name:'Blacksmith',icon:'⚒️',cat:'Production',cost:{wood:25,stone:22,ore:4},size:4,time:10,desc:'Smiths forge armour and equipment.'},market:{name:'Market',icon:'🏪',cat:'Production',cost:{wood:28,stone:8},size:4,time:8,desc:'Merchants offer better gold prices.'},tower:{name:'Archer tower',icon:'🏹',cat:'Defence',cost:{wood:25,stone:12},size:3,time:8,range:12,desc:'Requires an assigned archer and arrows.'},wall:{name:'Stone wall',icon:'🧱',cat:'Defence',cost:{stone:4},size:1,time:1,desc:'Blocks raiders until breached.'},gate:{name:'Gate',icon:'🚪',cat:'Defence',cost:{wood:12,stone:8},size:2,time:3,desc:'Fortified entrance; permits friendly traffic.'},barracks:{name:'Barracks',icon:'🛡️',cat:'Defence',cost:{wood:28,stone:20},size:5,time:10,desc:'Trains guards and improves their damage.'},ballista:{name:'Ballista',icon:'🎯',cat:'Defence',cost:{wood:35,stone:18,ore:6},size:3,time:9,range:18,desc:'Heavy anti-dragon tower; requires archer.'},road:{name:'Dirt path',icon:'🟫',cat:'Roads',cost:{wood:1},size:1,time:0,desc:'Compacted earth. Automatically forms matching steps between connected road tiles.'},cobble:{name:'Cobblestone',icon:'◼️',cat:'Roads',cost:{stone:2},size:1,time:0,desc:'Textured stone paving with matching stairs; replaces dirt paths.'},quartz:{name:'Quartz road',icon:'⬜',cat:'Roads',cost:{quartz:1},size:1,time:0,desc:'Pale quartz paving with matching stairs from Nether resources.'},bridge:{name:'Wood bridge',icon:'🌉',cat:'Roads',cost:{wood:3},size:1,time:0,desc:'Bank-aligned timber crossing.'},cobblebridge:{name:'Cobblestone bridge',icon:'🌉',cat:'Roads',cost:{stone:4,wood:1},size:1,time:0,desc:'Stone crossing with bank-aligned steps.'},quartzbridge:{name:'Quartz bridge',icon:'🌉',cat:'Roads',cost:{quartz:3,stone:1},size:1,time:0,desc:'Pale masonry crossing with bank-aligned steps.'},nether:{name:'Nether portal',icon:'🟪',cat:'Realms',cost:{wood:25,stone:45,ore:12,gold:100},size:4,time:12,desc:'Unlocks the Nether for mining quartz.'},end:{name:'End portal',icon:'🌌',cat:'Realms',cost:{stone:50,ore:20,quartz:10,eyeOfEnder:END_PORTAL_EYES,gold:250},size:4,time:16,desc:'Opens the End for rare gems. Craft the required Eyes of Ender from Blaze rods and Ender pearls.'}};
+treefarm:{name:'Tree farm',icon:'🌱',cat:'Production',cost:{stone:10,gold:6},baseCost:{wood:12,stone:3},size:5,time:7,desc:'Renewable timber. Wild trees do not regrow; a woodcutter can harvest these trees after three game days.'},lamp:{name:'Street lantern',icon:'🏮',cat:'Village',cost:{wood:3,stone:2},size:1,time:2,desc:'Lights nearby streets when connected to a powered redstone source.'},house:{name:'Cottage',icon:'🏠',cat:'Village',cost:{wood:15,stone:4},size:4,time:6,desc:'Level 1: one adult. Upgrade for partners and children.'},hall:{name:'Town hall',icon:'🏛️',cat:'Village',cost:{wood:45,stone:25},size:6,time:14,desc:'Advances your civilisation and enables realm travel.'},well:{name:'Well',icon:'🪣',cat:'Village',cost:{wood:8,stone:12},size:3,time:6,desc:'Extinguishes fires within 10 blocks.'},storage:{name:'Storage',icon:'📦',cat:'Village',cost:{wood:18,stone:5},size:4,time:8,desc:'Local drop-off point. Adds 150 slots each for wood, stone and food, then 250 and 1,000 when upgraded. Also stores advanced materials.'},farm:{name:'Wheat farm',icon:'🌾',cat:'Production',cost:{wood:12,stone:2},size:5,time:5,desc:'A farmer reaps ripe wheat, resows the field and carries the harvest to storage while the next crop grows.'},melon:{name:'Market garden',icon:'🍉',cat:'Production',cost:{wood:16,stone:3},size:5,time:6,desc:'An irrigated garden for carrots, melons and pumpkins. Farmers reap crops for food, then sow the beds again.'},pen:{name:'Animal pen',icon:'🐑',cat:'Production',cost:{wood:20},size:5,time:7,desc:'Herders capture animals and bring them here.'},mine:{name:'Mine',icon:'⛏️',cat:'Production',cost:{wood:20,stone:12},size:4,time:9,desc:'Miners work underground. Upgrade for minecarts and haulers.'},lumber:{name:'Lumber camp',icon:'🪓',cat:'Production',cost:{wood:15,stone:4},size:4,time:6,desc:'Local timber drop-off point.'},forge:{name:'Blacksmith',icon:'⚒️',cat:'Production',cost:{wood:25,stone:22,ore:4},size:4,time:10,desc:'Smiths forge armour and equipment.'},market:{name:'Market',icon:'🏪',cat:'Production',cost:{wood:28,stone:8},size:4,time:8,desc:'Merchants offer better gold prices.'},tower:{name:'Archer tower',icon:'🏹',cat:'Defence',cost:{wood:25,stone:12},size:3,time:8,range:12,desc:'Requires an assigned archer and arrows.'},wall:{name:'Stone wall',icon:'🧱',cat:'Defence',cost:{stone:4},size:1,time:1,desc:'Blocks raiders until breached.'},gate:{name:'Gate',icon:'🚪',cat:'Defence',cost:{wood:12,stone:8},size:2,time:3,desc:'Fortified entrance; permits friendly traffic.'},barracks:{name:'Barracks',icon:'🛡️',cat:'Defence',cost:{wood:28,stone:20},size:5,time:10,desc:'Trains guards and improves their damage.'},ballista:{name:'Ballista',icon:'🎯',cat:'Defence',cost:{wood:35,stone:18,ore:6},size:3,time:9,range:18,desc:'Heavy anti-dragon tower; requires archer.'},road:{name:'Dirt path',icon:'🟫',cat:'Roads',cost:{wood:1},size:1,time:0,desc:'Compacted earth. Automatically forms matching steps between connected road tiles.'},cobble:{name:'Cobblestone',icon:'◼️',cat:'Roads',cost:{stone:2},size:1,time:0,desc:'Textured stone paving with matching stairs; replaces dirt paths.'},quartz:{name:'Quartz road',icon:'⬜',cat:'Roads',cost:{quartz:1},size:1,time:0,desc:'Pale quartz paving with matching stairs from Nether resources.'},bridge:{name:'Wood bridge',icon:'🌉',cat:'Roads',cost:{wood:3},size:1,time:0,desc:'Bank-aligned timber crossing.'},cobblebridge:{name:'Cobblestone bridge',icon:'🌉',cat:'Roads',cost:{stone:4,wood:1},size:1,time:0,desc:'Stone crossing with bank-aligned steps.'},quartzbridge:{name:'Quartz bridge',icon:'🌉',cat:'Roads',cost:{quartz:3,stone:1},size:1,time:0,desc:'Pale masonry crossing with bank-aligned steps.'},nether:{name:'Nether portal',icon:'🟪',cat:'Realms',cost:{wood:25,stone:45,ore:12,gold:100},size:4,time:12,desc:'Unlocks the Nether for mining quartz.'},end:{name:'End portal',icon:'🌌',cat:'Realms',cost:{stone:50,ore:20,quartz:10,eyeOfEnder:END_PORTAL_EYES,gold:250},size:4,time:16,desc:'Opens the End for rare gems. Craft the required Eyes of Ender from Blaze rods and Ender pearls.'}};
 const roles=['Idle','Woodcutter','Miner','Hauler','Forager','Fisher','Farmer','Herder','Builder','Guard','Archer','Smith','Firefighter','Mayor','Miller','Baker','Sawyer','Smelter','Weaver','Tailor','Scholar','Medic','Teacher','Carrier','Market Seller','Scout']; const icons={blazeRod:'🔥',enderPearl:'🟢',eyeOfEnder:'👁️',grain:'🌾',flour:'◻',bread:'🍞',planks:'🪵',iron:'🔩',diamonds:'💎',wool:'🧶',cloth:'🧵',clothing:'👕',research:'📚',redstone:'🔴',wood:'🪵',stone:'🪨',food:'🍎',ore:'⛏',gold:'🪙',emerald:'💚',quartz:'◻',gems:'💎',gear:'🛡',arrows:'➶',animals:'🐑'};
 const names=['Oliver','Mira','Rowan','Finn','Willow','Hazel','Theo','Ada','Jasper','Luna','Oak','Iris','Felix','Sage','Robin','Clover'];
 const femaleNames=['Mira','Willow','Hazel','Ada','Luna','Iris','Sage','Clover','Elara','Freya','Ivy','Rose'],maleNames=['Oliver','Rowan','Finn','Theo','Jasper','Oak','Felix','Robin','Arthur','Hugo','Milo','Oscar'];
@@ -9524,7 +9524,7 @@ function storageDisplayChest(beam,side,y,z,wood){
  wallChest(0,y+.300,.290,.076,.091,.021,'#e6bc6d');
 }
 function storageDepotModel(b){
- const {x,z}=b,lv=levelOf(b),wood='#806040',dark='#513b2c',trim='#ac895d',stone='#80827a';
+ const {x,z}=b,lv=levelOf(b),wood='#806040',dark='#513b2c',trim='#ac895d',stone='#80827a',tall=lv>=3?.57:0;
  const beam=(a,y,c,w,h,d,color,top=color)=>cube(x+a,y,z+c,w,h,d,color,top);
  // +Z is the loading face, matching buildingEntrance before model rotation.
  // Leave the middle clear for carts and both lateral hand-off positions.
@@ -9532,22 +9532,22 @@ function storageDepotModel(b){
  beam(0,.015,1.64,2.60,.11,.59,'#939388');
  beam(0,.11,1.35,2.32,.06,.69,'#ab946e');
  for(const q of [-1,1]){
-  beam(q*1.58,.15,-.38,.24,1.86,2.65,wood);
-  beam(q*1.20,.15,1.04,.70,1.72,.22,wood);
+  beam(q*1.58,.15,-.38,.24,1.86+tall,2.65,wood);
+  beam(q*(lv>=3?1.46:1.20),.15,1.04,lv>=3?.33:.70,1.72+tall,.22,wood);
   for(let j=0;j<4;j++)beam(q*1.709,.29+j*.37,-.40,.024,.050,2.47,dark);
-  beam(q*.99,.15,1.151,.117,1.78,.15,dark);
-  beam(q*1.60,.13,1.69,.15,1.80,.16,dark);
+  beam(q*(lv>=3?1.28:.99),.15,1.151,.117,1.78+tall,.15,dark);
+  beam(q*1.60,.13,1.69,.15,1.80+tall,.16,dark);
   beam(q*1.60,.11,1.69,.23,.17,.23,stone);
  }
- beam(0,.15,-1.62,3.27,1.90,.22,'#71563b');
- beam(0,1.80,1.12,3.40,.21,.26,dark);
+ beam(0,.15,-1.62,3.27,1.90+tall,.22,'#71563b');
+ beam(0,1.80+tall,1.12,3.40,.21,.26,dark);
  // Darker rear wall makes the recessed opening read as a proper bay, not a painted door.
- beam(0,.17,-1.492,3.11,1.67,.040,'#554334');
+ beam(0,.17,-1.492,3.11,1.67+tall,.040,'#554334');
  for(let j=0;j<5;j++){
-  beam(0,2.06+(4-j)*.077,-1.44+j*.76,3.72,.108,.80,lv===1?'#69604b':'#626965');
+  beam(0,2.06+tall+(4-j)*.077,-1.44+j*.76,3.72,.108,.80,lv===1?'#69604b':'#626965');
  }
- beam(0,2.055,1.943,3.72,.105,.09,trim);
- beam(0,1.908,1.199,.65,.125,.080,trim);
+ beam(0,2.055+tall,1.943,3.72,.105,.09,trim);
+ beam(0,1.908+tall,1.199,.65,.125,.080,trim);
  // Three non-overlapping bays per wall leave space over every lid.
  // The upper-tier platform is backed by the wall, not stacked on another chest.
  for(const side of [-1,1]){
@@ -9556,11 +9556,17 @@ function storageDepotModel(b){
   if(lv>=3){
    beam(side*1.194,.39,-1.108,.548,.114,.742,dark);
    storageDisplayChest(beam,side,.504,-1.108,'#98663b');
+   // Visible mezzanine bins are braced to the outer wall, clear of the loading lane.
+   beam(side*1.226,.81,.39,.57,.105,.76,dark);
+   storageDisplayChest(beam,side,.916,.39,'#a07445');
   }
  }
  if(lv===3){
-  for(const q of [-1,1])beam(q*1.668,.18,-.20,.108,1.77,.11,'#aaa798');
-  beam(0,1.66,1.07,1.73,.09,.122,'#aca898');
+  for(const q of [-1,1])beam(q*1.668,.18,-.20,.108,1.77+tall,.11,'#aaa798');
+  beam(0,2.30,1.248,1.52,.085,.110,'#aaa99a');
+  // A rectangular stock brand stamped above the open bay.
+  beam(0,2.36,1.273,.64,.132,.063,'#564835');
+  beam(0,2.414,1.310,.402,.052,.015,'#bba97e');
  }
 }
 // A mine complex shares only the stonework where two completed mine
@@ -12832,7 +12838,7 @@ const STORAGE_GATHER_OUTPUTS={Woodcutter:['wood'],Forager:['food'],Farmer:['food
 const STORAGE_BASICS=['wood','stone','food'];
 function basicStorageContribution(b,k){
  const lv=clamp(levelOf(b),1,3),share=STORAGE_SHARES[k];
- if(b.type==='storage')return [150,250,400][lv-1];
+ if(b.type==='storage')return [150,250,1000][lv-1];
  if(b.type==='civic'||b.type==='hall')return [Math.floor(300*share),250,330][lv-1];
  // Preserve the existing marginal basic capacity offered by outposts,
  // lumber camps and larger warehouses; their advanced slots are unchanged.
