@@ -85,3 +85,30 @@ test('An existing carried load still goes to a reachable depot ahead of worker s
  assert.deepEqual(after,{stock:before+3,hasJobStandby:false});
  assert.deepEqual(errors,[])
 });
+
+test('An assigned Fisher with no food room does not repeatedly walk back to the dock',{timeout:50000},async t=>{
+ const {page,errors}=await launch(t);
+ const site=await page.evaluate(()=>{
+  const w=S.workers[0];delete w.backupRole;delete w.backupSiteId;S.owned.Overworld.push('0,1');
+  for(let x=-8;x<=8;x++)for(let z=4;z<=25;z++){
+   if(!own(x,z))continue;
+   const dock={type:'fishdock',id:901,x,z,realm:'Overworld',level:1,progress:1,hp:100,rotation:0},p=fishingSpot(dock);
+   if(!p||!walkable(p.x,p.z))continue;
+   S.buildings.push(dock);navRevision++;
+   if(!walkable(p.x,p.z)){S.buildings.pop();navRevision++;continue}
+   w.workplaceId=dock.id;S.storageMaterialLimits.food=0;S.r.food=0;
+   return {path:p,initial:dist2(w,townPosition())}
+  }
+  return null
+ });
+ assert.ok(site);
+ await page.waitForFunction(()=>{
+  const w=S.workers[0];S.elapsed+=.04;workerTick(w,.11);
+  return w.waitReason==='Food storage full'&&dist2(w,townPosition())<5.8
+ },{},{timeout:12000,polling:16});
+ const status=await page.evaluate(()=>{
+  const w=S.workers[0],dock=assignedWorkplace(w);return [w.role,w.workplaceId,w.waitReason,w.fishStage,dock.fishStored??0,workStorageAdvice.get(w)?.text]
+ });
+ assert.deepEqual(status,['Fisher',901,'Food storage full','waiting',0,'Raise the food limit in Set material limits.']);
+ assert.deepEqual(errors,[])
+});
