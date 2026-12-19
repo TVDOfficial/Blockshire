@@ -668,3 +668,113 @@ test('double-tap then hold to zoom restores the previous staged footprint withou
  assert.equal(result.count,before.builds);assert.deepEqual(result.resources,before.resources);
  assert.deepEqual(errors,[]);
 });
+
+for(const phone of [false,true])test('Keep placing repeats the chosen rotated cottage independently on '+(phone?'phone':'desktop'),async t=>{
+ const {page:p,errors,cdp}=await open(t,phone?390:1280,phone?844:800,phone);
+ const act=l=>phone?l.tap():l.click();
+ await p.evaluate(()=>{
+  S.progression.tutorialDismissed=true;S.progression.goals.resources=true;S.r.wood=100;S.r.stone=70;
+  life().styles=[0,1];life().style=0;
+  for(const n of baseNodes('Overworld'))if(own(n.x,n.z))S.cleared[n.id]=true;
+  navRevision++;renderUI();
+ });
+ const pickStyle=async()=>{
+  await act(p.locator('#mobileNav [data-mobile-tab=build]'));
+  await act(p.locator('#tiles button[onclick="choose(\'house\')"]'));
+  await act(p.getByRole('button',{name:'Thatched hut',exact:true}));
+  await p.waitForFunction(()=>mode==='house');
+ };
+ const repeat=p.locator(phone?'#touchBuildRepeat':'#placementRepeat');
+ const options=p.locator('#touchBuildDock .touch-build-options');
+ const revealRepeat=async()=>{if(phone&&!await options.evaluate(e=>e.open))await act(options.locator('summary'))};
+ const stocks=()=>p.evaluate(()=>({wood:S.r.wood,stone:S.r.stone,homes:buildings().filter(b=>b.type==='house').map(b=>({style:b.style,rotation:b.rotation,paid:b.paidCost})),mode,keep:keepPlacing}));
+ const initial=await stocks();
+ const screen=()=>p.evaluate(()=>{
+  const r=canvas.getBoundingClientRect(),project=projectionOverlay(r.width,r.height);
+  for(let z=-7;z<=7;z++)for(let x=-7;x<=7;x++){
+   const a=placementPoint('house',{x,z,rawX:x,rawZ:z});
+   if(canBuild('house',a.x,a.z,null,null,rotation))continue;
+   for(let dz=-2;dz<=2;dz++)for(let dx=-2;dx<=2;dx++){
+    const q=project([a.x,ground(a.x,a.z)+.02,a.z]);
+    const X=Math.round(q[0]+r.left)+dx,Y=Math.round(q[1]+r.top)+dz,hit=rayGround(X,Y),b=hit&&placementPoint('house',hit);
+    if(b&&b.x===a.x&&b.z===a.z&&document.elementFromPoint(X,Y)===canvas)return {x:X,y:Y,gx:a.x,gz:a.z,want:localConstructionQuote('house',a)};
+   }
+  }
+  throw Error('No valid visible placement');
+ });
+ await pickStyle();
+ const rotate=p.locator(phone?'#touchBuildRotate':'#placementRotate');
+ await act(rotate);await act(rotate);
+ await revealRepeat();assert.equal(await repeat.getAttribute('aria-pressed'),'false');await act(repeat);
+ assert.equal(await repeat.getAttribute('aria-pressed'),'true');
+ if(phone)await act(options.locator('summary'));
+ const expected=structuredClone(initial);
+ const place=async(stay)=>{
+  const site=await screen();
+  if(phone){
+   await p.touchscreen.tap(site.x,site.y);
+   assert.equal((await stocks()).homes.length,expected.homes.length,'positioning spends nothing');
+   await act(p.locator('#touchBuildConfirm'));
+  }else await p.mouse.click(site.x,site.y);
+  expected.wood-=site.want.wood;expected.stone-=site.want.stone;
+  expected.homes.push({style:1,rotation:2,paid:site.want});expected.mode=stay?'house':null;expected.keep=stay;
+  assert.deepEqual(await stocks(),expected);
+  if(phone&&stay){
+   assert.equal(await p.locator('#touchBuildConfirm').isDisabled(),true,'requires a new tap after purchase');
+   await p.locator('#touchBuildStatus').getByText('Tap new ground to position the next one',{exact:true}).waitFor();
+  }
+ };
+ await place(true);await place(true);
+ if(phone){
+  const before=await stocks(),at=await screen();
+  await touch(cdp,'touchStart',[at]);await touch(cdp,'touchMove',[{x:at.x+48,y:at.y+18}]);await touch(cdp,'touchEnd');
+  assert.deepEqual(await stocks(),before,'a camera drag never purchases a house');
+ }
+ await revealRepeat();await act(repeat);assert.equal(await repeat.getAttribute('aria-pressed'),'false');
+ if(phone)await act(options.locator('summary'));
+ await place(false);
+ await pickStyle();await revealRepeat();await act(repeat);
+ if(phone)await act(p.getByRole('button',{name:'Cancel building',exact:true}));else await p.keyboard.press('Escape');
+ assert.deepEqual(await stocks(),expected,'closing the tool never pays for a preview');
+ assert.deepEqual(await p.evaluate(()=>['road','bridge','nether','end','town','ruinmove'].map(t=>canKeepPlacing(t))),Array(6).fill(false));
+ assert.deepEqual(errors,[]);
+});
+
+test('Repeated mechanical orders reserve separate Workshop kits and stop spending when materials run out',async t=>{
+ const {page:p,errors}=await open(t,1280,800,false);
+ const bill=await p.evaluate(()=>{
+  speed=0;S.progression.tutorialDismissed=true;devOptions.unlocks=true;
+  for(const n of baseNodes('Overworld'))if(own(n.x,n.z))S.cleared[n.id]=true;
+  S.buildings.push({id:S.seq++,type:'redstoneworkshop',x:5,z:4,realm:R(),level:1,hp:100,progress:1});
+  const price=localConstructionQuote('piston',{x:0,z:0});
+  S.r.wood=100;S.r.stone=100;S.r.ore=100;S.r.redstone=price.redstone*2;navRevision++;renderUI();
+  window.choose('piston');return price;
+ });
+ await p.locator('#placementRepeat').click();
+ const getSite=allowShort=>p.evaluate(allowShort=>{
+  const r=canvas.getBoundingClientRect(),project=projectionOverlay(r.width,r.height);
+  for(let x=-6;x<7;x++)for(let z=-6;z<7;z++){
+   const err=canBuild('piston',x,z,null,null,rotation);
+   if(allowShort?err!=='Not enough resources':!!err)continue;
+   const q=project([x,ground(x,z)+.02,z]);
+   const X=Math.round(q[0]+r.left),Y=Math.round(q[1]+r.top),hit=rayGround(X,Y);
+   if(hit?.x===x&&hit?.z===z&&document.elementFromPoint(X,Y)===canvas)return {x:X,y:Y};
+  }
+  throw Error('No clear mechanical blueprint site');
+ },allowShort);
+ const snap=()=>p.evaluate(()=>({wood:S.r.wood,stone:S.r.stone,ore:S.r.ore,redstone:S.r.redstone,orders:buildings().filter(b=>b.type==='piston').map(b=>({bill:b.paidCost,kit:b.assemblyKits})),mode,keepPlacing}));
+ const before=await snap();
+ for(let n=0;n<2;n++){const pos=await getSite(false);await p.mouse.click(pos.x,pos.y)}
+ const began=await snap();
+ assert.equal(began.orders.length,2);
+ for(const order of began.orders){
+  assert.deepEqual(order.bill,bill);
+  assert.deepEqual(order.kit,{required:1,delivered:0,worker:null,source:null,carrying:false});
+ }
+ for(const k of ['wood','stone','ore','redstone'])assert.equal(began[k],before[k]-bill[k]*2);
+ assert.equal(await p.evaluate(()=>{const orders=buildings().filter(b=>b.type==='piston');return orders[0].assemblyKits===orders[1].assemblyKits}),false);
+ const pos=await getSite(true);await p.mouse.click(pos.x,pos.y);
+ assert.deepEqual(await snap(),began);
+ await p.getByText('Not enough resources',{exact:true}).filter({visible:true}).first().waitFor();
+ assert.deepEqual(errors,[]);
+});
