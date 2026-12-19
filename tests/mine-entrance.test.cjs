@@ -183,7 +183,10 @@ test('miners prefer a reachable completed shaft, keep cargo and accept explicit 
   workerTick(g,.01);
   const holdAfter=[g.carry?.stone,g.workplaceId,g.phase];
   S.buildings=S.buildings.filter(b=>b.type!=='wall');navRevision++;
-  g.manualOrder=null;g.carry=null;g.phase='seek';g.workplaceId=first.id;g.x=-4;g.z=5.6;clearWorkerRoute(g);
+  g.manualOrder=null;g.carry=null;g.phase='seek';
+  // This final assertion covers shaft preference over outside stone only.
+  for(const n of makeNodes(R()))if(n.type==='stone'&&own(n.x,n.z))S.depleted[n.id]=S.elapsed+1e6;
+  g.workplaceId=first.id;g.x=-4;g.z=5.6;clearWorkerRoute(g);
   const stand=mineEntranceLanes(first).candidates[0];Object.assign(g,{x:stand.x,z:stand.z});
   return {preferred,full,keeps,fallback,surface,manual,rock:rock.id,holdBefore,holdAfter};
  });

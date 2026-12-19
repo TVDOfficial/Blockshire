@@ -338,3 +338,62 @@ test('An actually available manual backup starts before civic staging and mature
  assert.deepEqual(result,{wantedPark:false,worked:['Farmer','Woodcutter',true],knowsBackup:true,gotTimber:true,returned:'Woodcutter',primary:'Woodcutter'});
  assert.deepEqual(errors,[]);
 });
+
+test('Primary Mine worker clears two reachable claimed stones, delivers each, then enters the same mine before outside stone',async t=>{
+ const {p,errors}=await start(t,false,false);
+ const result=await p.evaluate(async()=>{
+  speed=0;S.time=10;S.owned.Overworld=['0,0'];S.roads=[];S.events=[];
+  const site={id:507,type:'mine',x:-4,z:-5,realm:R(),rotation:1,level:1,progress:1,hp:100,mineEntranceVersion:1};
+  S.buildings=[site];S.depleted={};S.cleared={};const w=S.workers[0];
+  Object.assign(w,{x:2,z:4,role:'Miner',primaryRole:'Miner',phase:'seek',workplaceId:site.id,carry:null,target:null});navRevision++;
+  const ns=baseNodes('Overworld'),rock=[{id:'Overworld:fixture-inner-a',type:'stone',x:4,z:4},{id:'Overworld:fixture-inner-b',type:'stone',x:5,z:-3}],edge={id:'Overworld:fixture-edge',type:'stone',x:8,z:1};
+  ns.push(...rock,edge);
+  if(own(edge.x,edge.z)||!highlightOverlapsOwned(resourceHighlightBounds(edge)))throw Error('outside stone must touch, but not belong to, the claim');
+  for(const n of ns)if(!rock.includes(n)&&n!==edge)S.cleared[n.id]=true;navRevision++;
+  const visited=new Set(),delivered=S.r.stone;let startedWithCargo=false;
+  S.r.stone=storageMaterialCap('stone');const fullBlocked=villageStonePriority(w)===false&&!w.target;S.r.stone=delivered;navRevision++;
+  for(let i=0;i<940&&!w.insideMineId;i++){
+   S.elapsed+=.10;workerTick(w,.10);
+   if(w.target)visited.add(w.target.id);
+   if(w.insideMineId&&w.carry)startedWithCargo=true;
+   if(i%3===0)await new Promise(r=>setTimeout(r,3))
+  }
+  return {rock:rock.map(n=>n.id).sort(),visited:[...visited].sort(),edge:edge.id,edgeDepleted:!!S.depleted[edge.id],
+   entered:w.insideMineId,expected:site.id,workplace:w.workplaceId,startedWithCargo,fullBlocked,gain:S.r.stone-delivered,
+   exhausted:rock.every(n=>S.depleted[n.id]>S.elapsed||S.cleared[n.id]),status:workerStatus(w)};
+ });
+ assert.deepEqual(result.visited,result.rock,JSON.stringify(result));
+ assert.ok(result.exhausted&&result.gain>0&&!result.edgeDepleted&&!result.startedWithCargo&&result.fullBlocked,JSON.stringify(result));
+ assert.equal(result.entered,result.expected,JSON.stringify(result));assert.equal(result.workplace,result.expected);
+ assert.deepEqual(errors,[]);
+});
+test('A reserved or inaccessible claimed stone does not stall the shaft or interrupt a harvest already underway',async t=>{
+ const {p,errors}=await start(t,false,false);
+ const result=await p.evaluate(async()=>{
+  speed=0;S.time=10;S.owned.Overworld=['0,0','0,1'];S.roads=[];S.events=[];
+  const site={id:507,type:'mine',x:-4,z:-5,realm:R(),rotation:1,level:1,progress:1,hp:100,mineEntranceVersion:1};
+  S.buildings=[site];S.depleted={};S.cleared={};
+  const w=S.workers[0];Object.assign(w,{x:2,z:4,role:'Miner',primaryRole:'Miner',phase:'seek',workplaceId:site.id,carry:null,target:null});navRevision++;
+  const ns=baseNodes('Overworld'),far={id:'Overworld:fixture-far',type:'stone',x:2,z:18},local={id:'Overworld:fixture-reserved',type:'stone',x:5,z:-3};
+  ns.push(far,local);
+  for(const n of ns)if(n!==far&&n!==local)S.cleared[n.id]=true;
+  S.manualOrders=[{id:local.id,realm:R()}];navRevision++;
+  let outsidePicked=false;
+  for(let i=0;i<500&&!w.insideMineId;i++){
+   S.elapsed+=.10;workerTick(w,.10);outsidePicked||=!!w.target;if(i%3===0)await new Promise(r=>setTimeout(r,3))
+  }
+  const entered=w.insideMineId;
+  S.manualOrders=[];let lostProgress=false,harvestedShaft=false,surfaceNext=false;
+  for(let i=0;i<850&&!surfaceNext;i++){
+   S.elapsed+=.09;workerTick(w,.09);
+   if(!harvestedShaft&&!w.insideMineId&&!w.carry)lostProgress=true;
+   if(w.carry&&!w.target&&w.phase==='return'&&!surfaceNext)harvestedShaft=true;
+   surfaceNext=w.target?.id===local.id&&w.target?.villageStone===true;
+   if(i%3===0)await new Promise(r=>setTimeout(r,3))
+  }
+  return {entered,expected:site.id,outsidePicked,lostProgress,harvestedShaft,surfaceNext,workplace:w.workplaceId,status:workerStatus(w)};
+ });
+ assert.equal(result.entered,result.expected,JSON.stringify(result));
+ assert.ok(!result.outsidePicked&&!result.lostProgress&&result.harvestedShaft&&result.surfaceNext,JSON.stringify(result));
+ assert.equal(result.workplace,result.expected);assert.deepEqual(errors,[]);
+});
