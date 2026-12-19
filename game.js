@@ -168,7 +168,29 @@ function wildHarvestRange(w={}){
  return n=>inside(n.x,n.z)&&!others.has(tile(n.x,n.z))&&eligible.some(p=>withinWildHarvestEdge(n,p))
 }
 function hasWildGathering(w,kinds){const range=wildHarvestRange(w);return makeNodes(R()).some(n=>kinds.includes(n.type)&&validNode(n,false,range))}
-function validNode(n,ordered=false,range=null){return !S.depleted[n.id]&&!resourceHidden(n)&&(ordered?manualHarvestTerritory(n):range?range(n):own(n.x,n.z)||n.type==='wood'&&timberReach(n))&&!blocked(n.x,n.z)&&!S.roads.some(r=>r.realm===R()&&dist2(n,r)<1)}
+// Road tiles block a natural node only inside the existing strict radius.
+// Normal tiles and generated resources are integer coordinates; keep legacy
+// off-grid records on the exact distance check rather than rounding them.
+let wildRoadIndex=null;
+function wildNodeHasRoad(n){
+ const realm=R();
+ if(wildRoadIndex?.state!==S||wildRoadIndex.rev!==navRevision||wildRoadIndex.realm!==realm||
+    wildRoadIndex.roads!==S.roads||wildRoadIndex.length!==S.roads.length){
+  const tiles=new Set(),offGrid=[];
+  for(const r of S.roads)if(r.realm===realm){
+   if(Number.isInteger(r.x)&&Number.isInteger(r.z))tiles.add(r.x+','+r.z);
+   else offGrid.push(r)
+  }
+  wildRoadIndex={state:S,rev:navRevision,realm,roads:S.roads,length:S.roads.length,tiles,offGrid}
+ }
+ const {tiles,offGrid}=wildRoadIndex;
+ if(Number.isInteger(n.x)&&Number.isInteger(n.z)){if(tiles.has(n.x+','+n.z))return true}
+ else if(Number.isFinite(n.x)&&Number.isFinite(n.z))for(let x=Math.floor(n.x);x<=Math.ceil(n.x);x++)for(let z=Math.floor(n.z);z<=Math.ceil(n.z);z++){
+  if(tiles.has(x+','+z)&&Math.hypot(n.x-x,n.z-z)<1)return true
+ }
+ return offGrid.some(r=>dist2(n,r)<1)
+}
+function validNode(n,ordered=false,range=null){return !S.depleted[n.id]&&!resourceHidden(n)&&(ordered?manualHarvestTerritory(n):range?range(n):own(n.x,n.z)||n.type==='wood'&&timberReach(n))&&!blocked(n.x,n.z)&&!wildNodeHasRoad(n)}
 function nearest(a,arr){return arr.reduce((best,b)=>!best||dist2(a,b)<dist2(a,best)?b:best,null)}
 function costText(c){return Object.entries(c).map(([k,v])=>`${icons[k]||k} ${v}`).join(' ')}
 function territoryCost(k){let [x,z]=tilecenter(k),n=Math.abs(x/16)+Math.abs(z/16);return 55+45*n+30*(n-1)*(n-1)}
@@ -2104,9 +2126,13 @@ function gatheringCandidates(w,role,storageState=null){
  const type={Woodcutter:'wood',Miner:'stone',Forager:'food',Herder:'animals',Farmer:'food'}[role];
  if(!type)return [];
  const range=!w.manualOrder&&WILD_ROLES.includes(role)?wildHarvestRange(w):null;
- let choices=makeNodes(R()).filter(n=>(!w.manualOrder||n.id===w.manualOrder.id)&&validNode(n,!!w.manualOrder,range)&&(n.type===type||(role==='Miner'&&['ore','quartz','gems','redstone'].includes(n.type))));
- if(role==='Woodcutter')choices.push(...buildings().filter(b=>b.type==='treefarm'&&complete(b)&&S.elapsed>=(b.timberReady??0)).map(b=>({x:b.x,z:b.z+structureSize(b)/2+.6,type:'wood',id:'b'+b.id,building:'treefarm'})));
+ let choices;
  if(role==='Farmer')choices=[assignedWorkplace(w)].filter(b=>b&&(!cropField(b.type)||wheatStage(b)===3)).map(b=>({...buildingEntrance(b,cropField(b.type)?1.05-structureSize(b)/2:.7),type:'food',id:'b'+b.id,building:b.type}));
+ else{
+  choices=makeNodes(R()).filter(n=>(n.type===type||role==='Miner'&&['ore','quartz','gems','redstone'].includes(n.type))&&
+   (!w.manualOrder||n.id===w.manualOrder.id)&&validNode(n,!!w.manualOrder,range));
+  if(role==='Woodcutter')choices.push(...buildings().filter(b=>b.type==='treefarm'&&complete(b)&&S.elapsed>=(b.timberReady??0)).map(b=>({x:b.x,z:b.z+structureSize(b)/2+.6,type:'wood',id:'b'+b.id,building:'treefarm'})));
+ }
  if(role==='Herder')choices=choices.map(n=>{let a=animalStates.get(n.id);return a?{...n,x:a.x,z:a.z}:n});
  if(!w.manualOrder){
   const orders=new Set(S.manualOrders?.filter(q=>q.realm===R()).map(q=>q.id)),occupied=new Set(),wild=WILD_ROLES.includes(role);

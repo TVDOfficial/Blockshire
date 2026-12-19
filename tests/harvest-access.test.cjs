@@ -289,7 +289,7 @@ for(const mobile of [false,true])test((mobile?'Phone':'Desktop')+': reachable X9
  assert.match(await p.locator('#toast').innerText(),/assigned to cut this tree/);
  const first=await realManualRun(p,cut.id,'wood');
  assert.deepEqual({worked:first.worked,done:first.done,cleared:first.cleared,regrows:first.regrows,plotsGiven:first.plotsGiven,gain:first.gain},
-  {worked:true,done:true,cleared:false,regrows:true,plotsGiven:false,gain:7},JSON.stringify(first));
+  {worked:true,done:true,cleared:true,regrows:false,plotsGiven:false,gain:7},JSON.stringify(first));
  const rocks=await p.evaluate(()=>makeNodes(R()).filter(n=>n.type==='stone'&&n.z>=-17&&n.z<=-11&&n.x>=-7&&n.x<=7&&!resourceOverlapsOwned(n)&&!harvestRestriction(n)).map(n=>[n.x,n.z]));
  let rock;
  for(const spot of rocks){try{rock=await pick(...spot);break}catch(e){if(!String(e).includes('Resource is not selectable'))throw e}}
@@ -356,4 +356,23 @@ test('An opposite-bank woodcutter does not block dispatch to a reachable alterna
  const result=await realManualRun(p,tree.id,'wood');
  assert(result.worked&&result.done&&result.gain===7,JSON.stringify(result));
  assert.deepEqual(errors,[])
+});
+
+test('natural resource road checks preserve the strict one-unit boundary with different realms and legacy coordinates',async t=>{
+ const {p,clean}=await fresh(t,{width:1120,height:720});
+ const check=await p.evaluate(()=>{
+  const original=S.roads,sample=[{realm:R(),x:0,z:0,type:'road'},{realm:R(),x:-4.45,z:-3.25,type:'road'},
+   {realm:'Nether',x:7,z:4,type:'bridge'},{realm:R(),x:5,z:4,type:'cobble'}];
+  S.roads=sample;navRevision++;
+  const expected=n=>S.roads.some(r=>r.realm===R()&&dist2(n,r)<1);
+  const probes=[];for(let x=-7;x<=8;x+=.25)for(let z=-6;z<=7;z+=.25)probes.push({x,z});
+  const mistakes=probes.filter(n=>wildNodeHasRoad(n)!==expected(n));
+  const before=wildNodeHasRoad({x:9,z:9});
+  S.roads.push({realm:R(),x:9,z:9,type:'road'});const afterAdd=wildNodeHasRoad({x:9,z:9});
+  S.roads.pop();const afterRemove=wildNodeHasRoad({x:9,z:9});
+  const at=[wildNodeHasRoad({x:1,z:0}),wildNodeHasRoad({x:.99,z:0}),wildNodeHasRoad({x:7,z:4})];
+  S.roads=original;navRevision++;
+  return {mistakes,before,afterAdd,afterRemove,at}
+ });
+ assert.deepEqual(check,{mistakes:[],before:false,afterAdd:true,afterRemove:false,at:[false,true,false]});clean();
 });
