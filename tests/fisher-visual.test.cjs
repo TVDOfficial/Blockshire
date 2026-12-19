@@ -25,8 +25,8 @@ test('fisher visibly casts, waits, reels a fish, then uses the unchanged catch a
     }
     if(!b)throw Error('No usable natural bank');
     S.buildings.push(b);S.owned.Overworld.push(tile(b.x,b.z));navRevision++;
-    const where=fishingSpot(b);// Fixture starts after route completion at the genuine dry-bank fishing spot.
-    Object.assign(w,where,{role:'Fisher',workplaceId:b.id,phase:'seek',timer:0,routeKey:routeKeyFor(where),route:[]});
+    const deck=dockLayout(b),where={x:deck.slots[0].x,z:deck.slots[0].z};// Fixture starts after the walk out, at the reserved standing place on the deck.
+    Object.assign(w,where,{role:'Fisher',workplaceId:b.id,phase:'seek',timer:0,routeKey:routeKeyFor(where),route:[],movedAt:-100});
     fishWorker(w,.1);w.fishBiteAt=5;
     const snapshot=()=>JSON.stringify(S),initial=snapshot();
     const frame=()=>{speed=1;const a=batches(()=>actor(w,.5));speed=0;return a};

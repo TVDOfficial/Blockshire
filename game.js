@@ -944,7 +944,7 @@ window.openBuildRoster=()=>{
  workforceFilter='All';window.gameHUD?.open('people');renderUI();
 };
 function build(type,x,z){if(type==='townmove')return moveTownTo(x,z);if(type==='ruinmove')return moveRestoredWatchtowerTo(x,z);let existing=moveId===null?null:buildings().find(b=>b.id===moveId);if(moveId!==null&&!existing){resetTools();return false}let err=canBuild(type,x,z,existing,null,rotation);if(err){toast(err);return false}let t=specs[type],repeat=keepPlacing&&type===mode&&canKeepPlacing(type),b;if(existing){b=existing;carryLampSensor(b,x,z);b.x=x;b.z=z;b.rotation=rotation;b.progress=0;b.relocating=true;moveId=null;for(let w of workers()){if(w.sleepHome===b.id){delete w.sleepState;delete w.sleepHome}w.routeKey=null}}else{let paidCost=localConstructionQuote(type,{x,z});pay(paidCost);b={id:S.seq++,type,x,z,realm:R(),progress:0,hp:100,fire:0,level:1,animals:0,rotation,paidCost};const onLamp=type==='daylightsensor'&&redstoneLampAt(x,z);if(onLamp){b.sensorMode='night';toast(onLamp.type==='lamp'?'Lantern becomes a Street lamp · it will light after dark':'Sensor set to light this lamp after dark')}if(type==='house')b.style=mode==='house'?cottagePlacementStyle():life().style;if(type==='grinder')b.grinderDesign=2;attachAssemblyKits(b);S.buildings.push(b);if(type==='streetlamp')splitStreetLamp(b)}if(type==='mine')b.mineEntranceVersion=1;navRevision++;markDevelopment();terrainDirty=objectsDirty=true;selected=repeat?null:{kind:'building',id:b.id};if(!repeat&&(existing||['sign','harbor'].includes(type)||t.cat!=='Roads'&&!['wall','redwire'].includes(type))){keepPlacing=false;mode=null;hover=null;revealInspector()}worldSound('place',{x,z},.8);log(t.name+' construction queued.');renderUI();return true}
-const upgradeInfo={cartwright:'Adds space for one wheelbarrow and one horse cart.',fishdock:'Cold storage and larger fish deliveries.',treefarm:'More timber per harvest.',house:'Improves family accommodation and increases daily tax income.',hall:'Adds daily kingdom revenue.',farm:'Increases wheat harvested per trip.',melon:'Increases garden produce harvested per trip.',mine:'Adds Miner positions and at level 2 opens the minecart and iron seams.',pen:'Increases livestock capacity.',forge:'Produces more armour and arrows.',market:'Improves selling prices.',tower:'Increases range, damage, archer posts, durability and cover.',ballista:'Increases range and damage.',well:'Increases fire protection radius.',lamp:'Increases lantern intensity.',wall:'Reduces damage from hostile attacks.',gate:'Reduces damage from hostile attacks.',barracks:'Improves soldier damage.',storage:'Expands shared storage capacity without claiming additional land.',warehouse:'Greatly expands regional bulk storage.',lumber:'Increases timber delivered to lumber camps.'};
+const upgradeInfo={cartwright:'Adds space for one wheelbarrow and one horse cart.',fishdock:'Wider deck with room for one more Fisher, cold storage and larger fish deliveries.',treefarm:'More timber per harvest.',house:'Improves family accommodation and increases daily tax income.',hall:'Adds daily kingdom revenue.',farm:'Increases wheat harvested per trip.',melon:'Increases garden produce harvested per trip.',mine:'Adds Miner positions and at level 2 opens the minecart and iron seams.',pen:'Increases livestock capacity.',forge:'Produces more armour and arrows.',market:'Improves selling prices.',tower:'Increases range, damage, archer posts, durability and cover.',ballista:'Increases range and damage.',well:'Increases fire protection radius.',lamp:'Increases lantern intensity.',wall:'Reduces damage from hostile attacks.',gate:'Reduces damage from hostile attacks.',barracks:'Improves soldier damage.',storage:'Expands shared storage capacity without claiming additional land.',warehouse:'Greatly expands regional bulk storage.',lumber:'Increases timber delivered to lumber camps.'};
 function upgradeCost(b){let l=levelOf(b),c={};for(let [k,n] of Object.entries(baseConstructionCost(b.type)))c[k]=Math.max(1,Math.ceil(n*(l===1?1.15:1.75)));c.gold=l===1?12:30;if(l>=2&&researchState().done.engineering)c.planks=(c.planks||0)+4;return c}
 function upgradeRequirements(b){
  const next=levelOf(b)+1,chapter={ok:chapterIndex()>=next-1,text:'Reach Chapter '+CHAPTERS[next-1].name};
@@ -1772,6 +1772,7 @@ function failRouteWorker(){
  routeWorkerBroken=true;routeWorker?.terminate();routeWorker=null;scheduleLandFallback()
 }
 function requestLandRoute(w,p,full=false,cart=false,bridgeProof=null){
+ if(dockFoot.has(w))w=dockBank(w);
  const nav=navData();
  const snapshot=()=>({type:'snapshot',nav:{realm:nav.realm,roads:nav.burning.size?new Map([...nav.roads].filter(([key])=>!nav.burning.has(key))):nav.roads,buckets:nav.buckets,workGroups:nav.workGroups,bridgeProofCells:nav.bridgeProofCells},edits:S.terrainEdits||{},terrainVersion:S.terrainVersion,overworldBiomes:nav.realm==='Overworld'&&S.overworldBiomesVersion===1?overworldBiomeRows:null,netherPools:nav.realm==='Nether'&&S.netherPoolsVersion===1?netherPoolRows:null,min:MIN,max:MAX});
  if(routeSnapshot!==nav){
@@ -1853,8 +1854,8 @@ function stepOutOfCottageRubble(w,dt){
  w.x=aim.x;w.z=aim.z;w.movedAt=S.elapsed;w.walkDistance=(w.walkDistance||0)+step;
  w.waitReason='Walking out of the cottage rubble';return true
 }
-function recoverWalker(w){let raid=w.kind==='raid';if(walkable(w.x,w.z,null,raid)){w.lastSafeLand={x:w.x,z:w.z,realm:R()};return true}if(touchingCottageRubble(w)?.length)return false;if(w.recoveryRev===navRevision&&S.elapsed<(w.recoveryRetry||0))return false;w.recoveryRev=navRevision;w.recoveryRetry=S.elapsed+2;let origin={x:w.x,z:w.z},safe=w.lastSafeLand,best=null,score=Infinity;for(let r=1;r<=10&&!best;r++){for(let x=Math.round(w.x*2)/2-r;x<=Math.round(w.x*2)/2+r;x+=.5)for(let z=Math.round(w.z*2)/2-r;z<=Math.round(w.z*2)/2+r;z+=.5){if(!walkable(x,z,null,raid))continue;let exits=[[.6,0],[-.6,0],[0,.6],[0,-.6]].filter(([dx,dz])=>segmentClear(x,z,x+dx,z+dz,raid)).length;if(!exits)continue;let d=Math.hypot(x-origin.x,z-origin.z)+(safe?.realm===R()?Math.hypot(x-safe.x,z-safe.z)*.15:0)-exits*.12;if(d<score){best={x,z};score=d}}}if(!best)return false;Object.assign(w,best);w.lastSafeLand={...best,realm:R()};w.station=null;delete w.defenceApproach;delete w.defenceGoal;clearWorkerRoute(w);debugLog('navigation','Recovered blocked walker',{worker:w.id,from:origin,to:best},'walker-recovery-'+w.id,5);return true}
-function walk(w,p,dt,allowFerry=true,full=false){if(w.perch){w.perch.leave=true;return false}if(w.boatTrip){boatStep(w,dt);return false}if(!p)return false;let raid=w.kind==='raid';if(!recoverWalker(w)){stepOutOfCottageRubble(w,dt);return false}let cart=w.transport?.kind==='cart'&&w.transport.stage==='ready',key=routeKeyFor(p)+(cart?'|cart':'');
+function recoverWalker(w){let raid=w.kind==='raid';if(walkable(w.x,w.z,null,raid)){w.lastSafeLand={x:w.x,z:w.z,realm:R()};return true}if(dockDeck(w))return true;if(touchingCottageRubble(w)?.length)return false;if(w.recoveryRev===navRevision&&S.elapsed<(w.recoveryRetry||0))return false;w.recoveryRev=navRevision;w.recoveryRetry=S.elapsed+2;let origin={x:w.x,z:w.z},safe=w.lastSafeLand,best=null,score=Infinity;for(let r=1;r<=10&&!best;r++){for(let x=Math.round(w.x*2)/2-r;x<=Math.round(w.x*2)/2+r;x+=.5)for(let z=Math.round(w.z*2)/2-r;z<=Math.round(w.z*2)/2+r;z+=.5){if(!walkable(x,z,null,raid))continue;let exits=[[.6,0],[-.6,0],[0,.6],[0,-.6]].filter(([dx,dz])=>segmentClear(x,z,x+dx,z+dz,raid)).length;if(!exits)continue;let d=Math.hypot(x-origin.x,z-origin.z)+(safe?.realm===R()?Math.hypot(x-safe.x,z-safe.z)*.15:0)-exits*.12;if(d<score){best={x,z};score=d}}}if(!best)return false;Object.assign(w,best);w.lastSafeLand={...best,realm:R()};w.station=null;delete w.defenceApproach;delete w.defenceGoal;clearWorkerRoute(w);debugLog('navigation','Recovered blocked walker',{worker:w.id,from:origin,to:best},'walker-recovery-'+w.id,5);return true}
+function walk(w,p,dt,allowFerry=true,full=false){if(w.perch){w.perch.leave=true;return false}if(w.boatTrip){boatStep(w,dt);return false}if(!p)return false;if(dockFoot.has(w)&&dockWalkOff(w,dt))return false;let raid=w.kind==='raid';if(!recoverWalker(w)){stepOutOfCottageRubble(w,dt);return false}let cart=w.transport?.kind==='cart'&&w.transport.stage==='ready',key=routeKeyFor(p)+(cart?'|cart':'');
  if(allowFerry&&!cart){let ferry=autoFerries.get(w);if(ferry&&ferry.key!==key){autoFerries.delete(w);ferry=null}if(ferry){if(walk(w,ferry.land,dt,false)&&dist2(w,ferry.land)<.35){w.boatTrip={points:ferry.water.map(q=>({...q})),index:0};autoFerries.delete(w);clearWorkerRoute(w)}else if(w.route===null)autoFerries.delete(w);return false}}
  if(w.routeKey!==key||w.route===null&&S.elapsed>(w.routeRetry||0)){w.routeKey=key;w.route=[];w.routePartial=false;walkRequests.set(w,{key,task:null});}
  let pending=walkRequests.get(w);if(pending&&pending.key===key){if(!pending.task)pending.task=requestLandRoute(w,p,cart?SETTLEMENT_MAX_ROUTE_RADIUS:full,cart);if(!pending.task||!pending.task.done)return false;walkRequests.delete(w);let res=pending.task.result;if(cart&&(!res||res.final&&dist2(res.route.at(-1)||w,p)>.18)){cartContinueOnFoot(w);return false}if(!res){if(allowFerry&&!raid&&R()==='Overworld'){let docks=harbors();let best=null;for(let a of docks){let A=harborAccess(a);if(!A)continue;for(let b of docks){if(a===b)continue;let B=harborAccess(b),water=B&&harborWaterRoute(a,b);if(!water)continue;let score=dist2(w,A.land)+dist2(p,B.land);if(score>=dist2(w,p)*2+10)continue;if(!best||score<best.score)best={key,land:A.land,water,score}}}if(best){autoFerries.set(w,best);w.route=[];w.routeKey=null;return false}}w.route=null;w.routeRetry=S.elapsed+1.4;return false}w.route=res.route.map(q=>({...q}));w.routePartial=!res.final;w.routeRetry=S.elapsed+1.4}
@@ -3962,20 +3963,192 @@ function herderTick(w,dt){let b=assignedWorkplace(w);if(!b){cancelHerd(w);idleWa
  if(o.stage==='lead'){let p=o.outside;if(!walkable(p.x,p.z)){fail('Pen gate blocked · clear the entrance');return}let x=w.x,z=w.z,arrived=walk(w,p,dt*.70,false,o.leadRadius);herdFollow(w,a,o,dt);if(Math.hypot(w.x-x,w.z-z)>.002)o.lastMove=S.elapsed;if(S.elapsed-o.lastMove>10||w.route===null){fail('No accessible route to pen gate');return}w.waitReason='Leading '+a.kind+' to pen';if(arrived&&dist2(w,p)<.32){if(workers().some(v=>v!==w&&v.herd?.pen===b.id&&['enter','exit'].includes(v.herd.stage))){o.lastMove=S.elapsed;w.waitReason='Waiting for pen gate';return}o.stage='enter';o.progress=0;o.animalStart={x:a.x,z:a.z};clearWorkerRoute(w);uiDirty=true}return}
  if(o.stage==='enter'){let f=Math.min(1,(o.progress||0)+dt/2.5);o.progress=f;let gate=herdGate(b),inside=penPoint(b,.65),outside=o.outside,wp=penPoint(b,specs.pen.size/2+.78+(1.3-specs.pen.size/2-.78)*Math.min(1,f*1.7));w.x=wp.x;w.z=wp.z;w.angle=Math.atan2(b.x-w.x,b.z-w.z);w.movedAt=S.elapsed;w.walkDistance=(w.walkDistance||0)+dt*1.4;let t=Math.max(0,Math.min(1,(f-.12)/.88)),p=t<.55?{x:o.animalStart.x+(gate.x-o.animalStart.x)*t/.55,z:o.animalStart.z+(gate.z-o.animalStart.z)*t/.55}:{x:gate.x+(inside.x-gate.x)*(t-.55)/.45,z:gate.z+(inside.z-gate.z)*(t-.55)/.45};let floor=foundationHeight(b.x,b.z,specs.pen.size);herdMoveAnimal(a,o,p.x,p.z,dt,t>.55?floor+.025:null);w.waitReason='Opening gate · guiding '+a.kind+' inside';if(f===1){const stored=keepHerderAnimal(b,a);if(!stored){fail('No free space left in this pen');return}let n=makeNodes(R()).find(n=>n.id===a.id);if(n)depleteNode(n);else{navRevision++;objectsDirty=true}let index=stored.index,captive=getAnimal(stored.id,b.x+(index%4-1.5)*.91,b.z+(Math.floor(index/4)-2)*.76,a.kind,b.id);captive.x=inside.x;captive.z=inside.z;captive.wait=S.elapsed+1;delete o.animal;o.stage='exit';o.progress=0;S.harvest++;if(a.kind==='horse'){log(w.name+' brought a wild horse to the pen.');saveGame(true)}worldSound('deposit',w,.6);uiDirty=true}return}
 }
-function fishCapacity(l){return [1,5,10][clamp(l,1,3)-1]}function fishStored(b){return Math.max(0,Math.floor(b.fishStored||0))}function fishingSpot(b){let d=shoreDirection(b.x,b.z);return d?{x:b.x-d[0],z:b.z-d[1]}:null}
+function fishCapacity(l){return [1,5,10][clamp(l,1,3)-1]}function fishStored(b){return Math.max(0,Math.floor(b.fishStored||0))}function fishingSpot(b){const k=dockDirection(b.x,b.z,b.rotation);return k===null?null:dockPoint(b,k,0,-1)}
+// Fishing docks. Local deck coordinates: l runs along the bank, a runs from the
+// landward gateway (-1) over the dock tile (0) and out across the water.
+const DOCK_TOP=.19,DOCK_SPACING=1.04,DOCK_ROW=1.26,DOCK_STAND=1.84,DOCK_FRONT=2.22,DOCK_PACE=3;
+const DOCK_TURN=[[0,1],[1,0],[0,-1],[-1,0]];
+// The bank decides the direction. Rotation only picks between genuine water sides.
+function dockDirection(x,z,rotation=0){
+ if(wet(x,z,'Overworld'))return null;
+ let best=null,score=-1;
+ DOCK_TURN.forEach(([dx,dz],k)=>{
+  if(!wet(x+dx,z+dz,'Overworld'))return;
+  const n=(wet(x-dx,z-dz,'Overworld')?0:4)+(wet(x+2*dx,z+2*dz,'Overworld')?2:0)+(((rotation||0)&3)===k?1:0);
+  if(n>score){score=n;best=k}
+ });
+ return best
+}
+function dockPoint(b,k,l,a){const [s,c]=DOCK_TURN[k];return {x:b.x+l*c+a*s,z:b.z-l*s+a*c}}
+function dockLocal(b,k,p){const [s,c]=DOCK_TURN[k],x=p.x-b.x,z=p.z-b.z;return {l:x*c-z*s,a:x*s+z*c}}
+let dockIndex=null;const dockLayouts=new WeakMap();
+function fishDocks(){
+ if(dockIndex?.state!==S||dockIndex.rev!==navRevision||dockIndex.count!==S.buildings.length)
+  dockIndex={state:S,rev:navRevision,count:S.buildings.length,list:S.buildings.filter(b=>b.type==='fishdock'&&b.realm==='Overworld')};
+ return dockIndex.list
+}
+const dockStands=b=>b.hp>0&&b.progress>=1;
+function dockRect(b,q){
+ const u=dockPoint(b,q.k,q.lo,-.5),v=dockPoint(b,q.k,q.hi,q.front);
+ return {l:Math.min(u.x,v.x),r:Math.max(u.x,v.x),n:Math.min(u.z,v.z),f:Math.max(u.z,v.z)}
+}
+// One standing place per job slot. The head slides along the bank, or reaches
+// further out, when land, a crossing or an older neighbouring dock is in the way.
+function dockLayout(b){
+ const rank=b.id||Infinity,docks=fishDocks().filter(d=>d!==b&&d.id!==b.id&&d.hp>0&&d.id<rank&&Math.abs(d.x-b.x)<12&&Math.abs(d.z-b.z)<12);
+ const key=[navRevision,b.x,b.z,(b.rotation||0)&3,levelOf(b),...docks.map(d=>d.id+':'+levelOf(d)+':'+((d.rotation||0)&3))].join('|'),old=dockLayouts.get(b);
+ if(old?.state===S&&old.key===key)return old;
+ const shore=dockDirection(b.x,b.z,b.rotation),k=shore??((b.rotation||0)&3),n=JOB_RULES.Fisher.slots[clamp(levelOf(b),1,3)-1],side=n===1?.76:.56;
+ const near=docks.map(d=>dockLayout(d)),spots=near.flatMap(q=>q.slots),rects=docks.map((d,i)=>dockRect(d,near[i])),deckY=ground(b.x,b.z,'Overworld')+DOCK_TOP;
+ const make=(shift,reach)=>{
+  const ls=Array.from({length:n},(_,i)=>(i-(n-1)/2)*DOCK_SPACING+shift);
+  return {k,shift,reach,back:.5+reach,row:DOCK_ROW+reach,front:DOCK_FRONT+reach,lo:Math.min(-.5,ls[0]-side),hi:Math.max(.5,ls[n-1]+side),
+   slots:ls.map(l=>({l,a:DOCK_STAND+reach,...dockPoint(b,k,l,DOCK_STAND+reach)}))}
+ };
+ let best=null,cost=Infinity;
+ if(shore===null)best=make(0,0);
+ else for(const reach of [0,1])for(const shift of [0,.5,-.5,1,-1,1.5,-1.5,2,-2,2.6,-2.6,3.2,-3.2]){
+  const q=make(shift,reach);let n=Math.abs(shift)*.6+reach*.8;
+  const tileOf=(l,a)=>{const p=dockPoint(b,k,l,a);return [Math.round(p.x),Math.round(p.z)]};
+  for(const s of q.slots){
+   const [x,z]=tileOf(s.l,s.a),[X,Z]=tileOf(s.l,s.a+1.1);
+   if(!wet(x,z,'Overworld'))n+=9;if(!wet(X,Z,'Overworld'))n+=6;
+   if(bridgeAt(x,z)||bridgeAt(X,Z))n+=12;
+   if(spots.some(o=>dist2(o,s)<.95))n+=40;
+  }
+  for(let l=q.lo+.05;l<=q.hi;l+=.45)for(const a of [.8,1.4,2.1]){
+   const [x,z]=tileOf(l,a+reach);
+   if(bridgeAt(x,z)||blocked(x,z,b))n+=6;else if(!wet(x,z,'Overworld')&&(ground(x,z,'Overworld')>deckY-.08||!walkable(x,z,null,false,.05,b.id)))n+=5;
+  }
+  const r=dockRect(b,{...q,lo:q.lo+.06,hi:q.hi-.06}),h=dockPoint(b,k,0,q.back);
+  for(const o of rects)if(r.l<o.r&&r.r>o.l&&r.n<o.f&&r.f>o.n)n+=15;
+  if(n<cost-1e-9){cost=n;best=q}
+ }
+ // The float lands on open water ahead of this place, even by a narrow channel.
+ for(const s of best.slots)s.cast=[1.28,1.05,1.6,.8].map(d=>dockPoint(b,k,s.l,s.a+d)).find(p=>wet(Math.round(p.x),Math.round(p.z),'Overworld')&&!bridgeAt(p.x,p.z))||dockPoint(b,k,s.l,s.a+.8);
+ Object.assign(best,{state:S,key,gate:dockPoint(b,k,0,-1),y:deckY,angle:Math.atan2(...DOCK_TURN[k])});
+ dockLayouts.set(b,best);return best
+}
+function dockCovers(q,l,a,pad=0){return a>-.5-pad&&a<q.front+pad&&(Math.abs(l)<.5+pad&&a<q.front||a>q.back-pad&&l>q.lo-pad&&l<q.hi+pad)}
+// Feet height for anyone on the planks or the landing step, else null.
+function dockDeckHeight(x,z){
+ if(R()!=='Overworld')return null;
+ for(const b of fishDocks()){
+  if(!dockStands(b)||Math.abs(b.x-x)>7||Math.abs(b.z-z)>7)continue;
+  const q=dockLayout(b),{l,a}=dockLocal(b,q.k,{x,z});
+  if(dockCovers(q,l,a)){const X=Math.round(x),Z=Math.round(z),g=ground(X,Z,'Overworld');if(wet(X,Z,'Overworld')?!bridgeAt(X,Z):g<=q.y&&q.y-g<.6)return q.y+.005}
+  else if(a>-.86&&a<=-.5&&Math.abs(l)<.45){const g=supportHeight(q.gate.x,q.gate.z,.1);return g+(q.y+.005-g)*(a+.86)/.36}
+ }
+ return null
+}
+function standHeight(w,military=false){return (w.boatTrip||w.kind==='raid'?null:dockDeckHeight(w.x,w.z))??(military?guardGround(w.x,w.z):supportHeight(w.x,w.z,.33))}
+// Who is on which deck, and which standing place each Fisher holds. Both are
+// rebuilt from positions after a reload, so neither is saved.
+const dockFoot=new WeakMap(),dockBerths=new WeakMap();
+function adoptDock(w){
+ if(w.kind||w.boatTrip||w.insideMineId||R()!=='Overworld'||w.realm!=='Overworld')return null;
+ for(const b of fishDocks()){
+  if(!dockStands(b)||Math.abs(b.x-w.x)>7||Math.abs(b.z-w.z)>7)continue;
+  const q=dockLayout(b),{l,a}=dockLocal(b,q.k,w);
+  if(dockCovers(q,l,a,.3)){clearWorkerRoute(w);return standOnDock(w,b,q)}
+ }
+ return null
+}
+function standOnDock(w,b,q=dockLayout(b)){const f={state:S,id:b.id,bx:b.x,bz:b.z,k:q.k,gate:q.gate,x:w.x,z:w.z,used:true};dockFoot.set(w,f);return f}
+function dockFooting(w){
+ const f=dockFoot.get(w);if(!f)return null;
+ if(f.state!==S||w.realm!=='Overworld'||R()!=='Overworld'||w.boatTrip||w.x!==f.x||w.z!==f.z){dockFoot.delete(w);return null}
+ const b=fishDocks().find(b=>b.id===f.id);
+ if(b&&dockStands(b)&&b.x===f.bx&&b.z===f.bz&&dockLayout(b).k===f.k)return f;
+ // Moved, burned down or demolished beneath them: back to the bank they came from.
+ dockFoot.delete(w);clearWorkerRoute(w);
+ if(walkable(f.gate.x,f.gate.z)){w.x=f.gate.x;w.z=f.gate.z;w.lastSafeLand={x:w.x,z:w.z,realm:R()};w.phase=w.phase==='work'?'seek':w.phase}
+ return null
+}
+function dockDeck(w){return dockFoot.has(w)?dockFooting(w):walkable(w.x,w.z)?null:adoptDock(w)}
+// Route planning from the planks starts at the gateway they will step off from.
+function dockBank(w){const f=dockDeck(w);return f?{...w,x:f.gate.x,z:f.gate.z}:w}
+function holdsBerth(w,b){return w.hp>0&&w.realm===b.realm&&w.workplaceId===b.id&&jobRole(w)==='Fisher'}
+function dockBerth(w,b){
+ const q=dockLayout(b),held=new Set(),busy=new Set(),mine=dockBerths.get(w);
+ for(const v of S.workers)if(v!==w&&holdsBerth(v,b)){
+  const o=dockBerths.get(v);
+  if(o?.state===S&&o.id===b.id)held.add(o.slot);
+  else q.slots.forEach((s,i)=>{if(dist2(s,v)<.3)busy.add(i)})
+ }
+ if(mine?.state===S&&mine.id===b.id&&mine.slot<q.slots.length&&!held.has(mine.slot))return q.slots[mine.slot];
+ const free=q.slots.map((s,i)=>i).filter(i=>!held.has(i)),open=free.filter(i=>!busy.has(i)),from=dockFoot.has(w);
+ const slot=(open.length?open:free).sort((i,j)=>from?dist2(w,q.slots[i])-dist2(w,q.slots[j]):Math.abs(q.slots[i].l)-Math.abs(q.slots[j].l)||i-j)[0];
+ if(slot===undefined){dockBerths.delete(w);return null}
+ dockBerths.set(w,{state:S,id:b.id,slot});return q.slots[slot]
+}
+// Off the planks by the gateway, or beside the dock if that tile was built over.
+function dockExit(b,q){return [[0,-1],[-1,0],[1,0],[-1,-1],[1,-1]].find(([l,a])=>{const p=dockPoint(b,q.k,l,a);return walkable(p.x,p.z)})||[0,-1]}
+function dockWaypoint(q,l,a,slot,exit){
+ const lane=q.slots.length>1?.2:0,near=(u,v)=>Math.abs(u-v)<.02;
+ if(slot){
+  if(near(l,slot.l)&&a>=q.row-.02)return [slot.l,slot.a];
+  if(a>=q.row-.02)return a>q.row+.02?[l,q.row]:[slot.l,q.row];
+  return near(l,lane)?[lane,q.row]:[lane,Math.max(a,-.45)]
+ }
+ if(a>q.row+.02)return [l,q.row];
+ const out=-lane;
+ if(a>-.43)return near(l,out)?[out,exit[1]===0?-.1:-.45]:[out,a];
+ return exit
+}
+function dockStep(w,dt,f,slot=null){
+ const b=fishDocks().find(b=>b.id===f.id),q=dockLayout(b),exit=slot?null:dockExit(b,q),goal=slot?[slot.l,slot.a]:exit;
+ let {l,a}=dockLocal(b,q.k,w),left=dt*DOCK_PACE,moved=0;
+ f.used=true;
+ for(let i=0;i<9&&Math.hypot(goal[0]-l,goal[1]-a)>1e-4;i++){
+  if(left<=0)break;
+  // A side exit leaves the dock tile itself, not the landward step.
+  const p=!slot&&exit[1]===0&&Math.abs(a)<.3&&(Math.abs(a+.1)<.02||Math.abs(l)>.22)?exit:dockWaypoint(q,l,a,slot,exit);
+  const dl=p[0]-l,da=p[1]-a,d=Math.hypot(dl,da),go=Math.min(d,left);
+  if(d>1e-6){l+=dl*go/d;a+=da*go/d;const [s,c]=DOCK_TURN[q.k];if(go>.001)w.angle=Math.atan2(dl*c+da*s,da*c-dl*s);left-=go;moved+=go}
+ }
+ const there=Math.hypot(goal[0]-l,goal[1]-a)<=1e-4,at=there&&slot?slot:dockPoint(b,q.k,l,a);
+ if(moved>0){w.x=at.x;w.z=at.z;w.walkDistance=(w.walkDistance||0)+moved;w.movedAt=S.elapsed}
+ f.x=w.x;f.z=w.z;return there
+}
+function dockWalkOff(w,dt){
+ const f=dockDeck(w);if(!f)return false;
+ if(w.phase==='work')w.phase='seek';
+ if(dockStep(w,dt,f)){dockFoot.delete(w);clearWorkerRoute(w);if(walkable(w.x,w.z))w.lastSafeLand={x:w.x,z:w.z,realm:R()}}
+ return true
+}
+// Anyone on the planks without fishing to do here leaves before their next duty starts.
+function dockDuty(w,f){
+ const b=assignedWorkplace(w);
+ return w.role==='Fisher'&&b?.id===f.id&&!(b.fire>0)&&w.phase!=='return'&&!w.carry&&!nightHours()&&!w.sleepState&&!w.clearOrder&&!w.manualOrder&&
+  !w.ferryOrder&&!w.huntOrder&&!w.regionalDuty&&!w.foodRelief&&!(handlesFire(w)&&activeBuildingFires().length)
+}
+function dockLeaveTick(w,dt){
+ if(!dockFoot.has(w)||w.hp<=0)return false;
+ const f=dockFooting(w);if(!f||dockDuty(w,f))return false;
+ dockWalkOff(w,dt);w.waitReason=w.fishCargo&&w.carry?'Delivering '+w.fishCargo+' fish':'Walking off the fishing dock';return true
+}
 const fishingAccessWait=new WeakMap();
 function fishingRouteBlocked(w,b){const q=fishingAccessWait.get(w);return !!q&&q.dock===b?.id&&q.revision===navRevision&&S.elapsed<q.until}
-function fishWorker(w,dt){let b=assignedWorkplace(w),p=b&&fishingSpot(b);if(!p||!walkable(p.x,p.z)){delete w.fishStage;if(p)waitForWork(w,dt,'Fishing dock access blocked · clear the approach');else idleWander(w,dt,'Needs a fishing dock');return}if(w.fishDock!==b.id){w.fishDock=b.id;w.fishStage='waiting';w.timer=0;delete w.fishBiteAt}
- if(w.fishStage!=='reeling'&&storageIntakeFree('food')<6){waitForWork(w,dt,'Not enough room for fish in storage',workerStorageIssue({food:6}));return}
+function fishWorker(w,dt){let b=assignedWorkplace(w),p=b&&fishingSpot(b),foot=dockDeck(w);
+ const ashore=(reason,issue=null)=>{if(!foot||!dockWalkOff(w,dt))return waitForWork(w,dt,reason,issue);if(w.fishStage==='reeling')w.fishStage='waiting';w.timer=0;delete w.fishBiteAt;w.waitReason=issue?.label||reason};
+ if(foot&&foot.id!==b?.id){dockWalkOff(w,dt);w.waitReason='Walking off the fishing dock';return}
+ if(!p||!walkable(p.x,p.z)){delete w.fishStage;if(p)ashore('Fishing dock access blocked · clear the approach');else idleWander(w,dt,'Needs a fishing dock'+(jobBuildings('Fisher',w.realm).length?' place · every fishing spot is taken':''));return}if(b.fire>0){ashore('Fishing dock on fire · keeping clear');return}if(w.fishDock!==b.id){w.fishDock=b.id;w.fishStage='waiting';w.timer=0;delete w.fishBiteAt}
+ if(w.fishStage!=='reeling'&&storageIntakeFree('food')<6){ashore('Not enough room for fish in storage',workerStorageIssue({food:6}));return}
  const accessReason='Fishing dock access blocked · clear the approach';
- if(fishingRouteBlocked(w,b)){waitForWork(w,dt,accessReason);return}
- if(!walk(w,p,dt)){
+ const between=()=>{if(w.phase==='work')w.phase='seek';w.fishStage='waiting';w.timer=0;delete w.fishBiteAt};
+ if(!foot&&fishingRouteBlocked(w,b)){waitForWork(w,dt,accessReason);return}
+ if(!foot&&!walk(w,p,dt)){
+  between();
   if(w.route===null){fishingAccessWait.set(w,{dock:b.id,revision:navRevision,until:S.elapsed+12});waitForWork(w,dt,accessReason)}
   else w.waitReason='Walking to fishing dock';
   return
  }
  fishingAccessWait.delete(w);
- w.angle=Math.atan2(b.x-w.x,b.z-w.z);w.phase='work';let cap=fishCapacity(levelOf(b));function deliver(){let count=Math.min(cap,fishStored(b),Math.floor(storageIntakeFree('food')/6));if(!count)return false;b.fishStored=fishStored(b)-count;w.carry={food:count*6};w.fishCargo=count;w.phase='return';w.timer=0;w.fishStage='waiting';delete w.fishBiteAt;w.waitReason='Delivering '+count+' fish';clearWorkerRoute(w);objectsDirty=true;return true}if(w.fishStage!=='reeling'&&fishStored(b)>0&&(fishStored(b)>=cap||(fishStored(b)+1)*6>storageIntakeFree('food'))&&deliver())return;if(w.fishStage!=='reeling'&&storageIntakeFree('food')<(fishStored(b)+1)*6){waitForWork(w,dt,'Not enough room for fish in storage',workerStorageIssue({food:(fishStored(b)+1)*6}));return}if(w.fishStage==='reeling'){w.timer+=dt;w.waitReason='Fish on the line!';if(w.timer>=1.05){b.fishStored=fishStored(b)+1;objectsDirty=true;worldSound('fish',w,.8);w.timer=0;w.fishStage='waiting';delete w.fishBiteAt;if(fishStored(b)>=cap)deliver()}return}w.fishStage='waiting';w.waitReason='Waiting for a bite · '+fishStored(b)+'/'+cap+' fish stored';w.fishBiteAt??=5+Math.random()*5;w.timer+=dt;if(w.timer>=w.fishBiteAt){w.timer=0;w.fishStage='reeling';w.waitReason='Fish on the line!'}}
+ const berth=dockBerth(w,b);if(!berth){ashore('Every fishing spot here is taken');return}
+ if(!foot){clearWorkerRoute(w);foot=standOnDock(w,b);w.waitReason='Stepping onto the fishing dock';between();return}
+ if(w.x!==berth.x||w.z!==berth.z){if(!dockStep(w,dt,foot,berth)){between();w.waitReason='Walking along the fishing dock';return}between();w.movedAt=S.elapsed-.2}
+ foot.used=true;w.angle=dockLayout(b).angle;w.phase='work';let cap=fishCapacity(levelOf(b));function deliver(){let count=Math.min(cap,fishStored(b),Math.floor(storageIntakeFree('food')/6));if(!count)return false;b.fishStored=fishStored(b)-count;w.carry={food:count*6};w.fishCargo=count;w.phase='return';w.timer=0;w.fishStage='waiting';delete w.fishBiteAt;w.waitReason='Delivering '+count+' fish';clearWorkerRoute(w);objectsDirty=true;return true}if(w.fishStage!=='reeling'&&fishStored(b)>0&&(fishStored(b)>=cap||(fishStored(b)+1)*6>storageIntakeFree('food'))&&deliver())return;if(w.fishStage!=='reeling'&&storageIntakeFree('food')<(fishStored(b)+1)*6){ashore('Not enough room for fish in storage',workerStorageIssue({food:(fishStored(b)+1)*6}));return}if(w.fishStage==='reeling'){w.timer+=dt;w.waitReason='Fish on the line!';if(w.timer>=1.05){b.fishStored=fishStored(b)+1;objectsDirty=true;worldSound('fish',w,.8);w.timer=0;w.fishStage='waiting';delete w.fishBiteAt;if(fishStored(b)>=cap)deliver()}return}w.fishStage='waiting';w.waitReason='Waiting for a bite · '+fishStored(b)+'/'+cap+' fish stored';w.fishBiteAt??=5+Math.random()*5;w.timer+=dt;if(w.timer>=w.fishBiteAt){w.timer=0;w.fishStage='reeling';w.waitReason='Fish on the line!'}}
 // Bulk clearing is a temporary player-directed job, never a permanent profession.
 const CLEAR_TYPES=new Set(['wood','stone','ore','redstone','quartz','gems','food']);
 function clearableNode(n,ordered=false){return CLEAR_TYPES.has(n.type)&&(own(n.x,n.z)||ordered===true&&resourceOverlapsOwned(n))&&!resourceHidden(n)&&!blocked(n.x,n.z)&&!S.roads.some(r=>onrealm(r)&&dist2(n,r)<1)}
@@ -4099,7 +4272,9 @@ function guardTravelWatch(w){
 }
 function workerTick(w,dt){
  const previous=indoorWork.get(w);if(previous)previous.active=false;
- try{workerDutyTick(w,dt)}finally{
+ if(dockLeaveTick(w,dt))return;
+ const planks=dockFoot.get(w);if(planks)planks.used=false;
+ try{workerDutyTick(w,dt);if(planks&&!planks.used&&dockFoot.get(w)===planks)dockWalkOff(w,dt)}finally{
   const visit=indoorWork.get(w);
   if(visit&&(!visit.active||!currentIndoorWork(w))){
    indoorWork.delete(w);uiDirty=true;lastDynamic=0
@@ -4860,7 +5035,7 @@ function raidBuildingDamage(e,b,damage){
  return protectedRaid(e)&&b.type==='house'?Math.min(damage,Math.max(0,b.hp-45)):damage
 }
 function eventTick(dt,guard){let lostProtection=false;for(let e of S.events.filter(e=>e.realm===R()&&e.hp>0)){e.age+=dt;e.timer-=dt;if(e.netherNative){netherNativeTick(e,dt);continue}if(e.introHazard){townThreatCombat(e,dt);continue}if(e.encounter&&(!guard||guard.hp<=0||guard.role!=='Guard')&&(e.encounter==='starter'||!golemForAttacker(e))){retireScheduledThreat(e,lostProtection?'':'The threat withdrew while the Barracks had no available Guard.');lostProtection=true;continue}if(attackNearbyGolem(e,dt)){if(e.age>(e.encounter==='wanderer'?75:e.mobType?110:protectedRaid(e)?38:65))retireScheduledThreat(e,'The attacker broke off and withdrew.');continue}if(e.encounter==='starter'||e.encounter==='wanderer'){wanderingZombieTick(e,dt,guard);continue}if(mobCombat(e,dt))continue;let targets=buildings().filter(b=>b.hp>0);let t=nearest(e,targets);let p=t||{x:0,z:0};if(e.kind==='dragon'){let a=e.age*.7;e.x=p.x+Math.cos(a)*6;e.z=p.z+Math.sin(a)*6;e.angle=-a;if(e.timer<=0){e.timer=5.5;if(t&&protectedRaid(e)){const n=raidBuildingDamage(e,t,Math.min(5,Math.max(0,t.hp-1)));if(n){t.hp-=n;buildingIncident(t,'Dragon attack','Scorched by a frontier dragon; no building fire started.');objectsDirty=true}}else if(t){const ignite=recordedFireResponse();if(ignite)t.fire=Math.max(t.fire,.75);t.hp=Math.max(0,t.hp-9/buildingArmour(t,.3));if(ignite)t.fireOrigin='Dragon attack';buildingIncident(t,'Dragon attack',t.hp<=0?'Destroyed directly by dragon fire.':ignite?'Struck by a dragon and set alight.':'Scorched by a frontier dragon; no building fire started.');if(t.hp===0){t.fire=0;navRevision++;log(`${specs[t.type].name} destroyed by dragon fire.`)}fx.push({kind:'fire',x:e.x,z:e.z,y:6,tx:t.x,tz:t.z,ty:1.2,ttl:.9,max:.9});log(ignite?`Dragon set ${specs[t.type].name.toLowerCase()} alight!`:`Dragon scorched ${specs[t.type].name.toLowerCase()}.`);objectsDirty=true}else S.r.wood=Math.max(0,S.r.wood-2)}if(e.age>48){e.hp=0;log('The dragon flew away. Repair the damage.')}}else{if(t){let wall=nearest(e,targets.filter(b=>['wall','gate'].includes(b.type)&&dist2(b,e)<3));if(wall)p=wall}if((dist2(e,p)<(t?specs[p.type].size/2+1.5:1.5)||walk(e,p,dt*.57))&&e.timer<=0&&dist2(e,p)<(t?specs[p.type].size/2+1.5:1.5)){e.timer=3.2;e.attackAt=S.elapsed;e.attackingBuilding=t?p.id:null;if(t){const damage=raidBuildingDamage(e,p,(e.mobType?3:protectedRaid(e)?5:12)*difficultySettings().damage/buildingArmour(p,.35));p.hp=Math.max(0,p.hp-damage);if(damage>0){buildingIncident(p,e.mobType?'Hostile mob attack':'Raider attack',p.hp<=0?'Destroyed by '+hostileName(e)+'.':'Damaged by '+hostileName(e)+'.');worldSound('attack',e,.78)}if(p.hp===0){navRevision++;log(`${specs[p.type].name} destroyed by raiders.`)};objectsDirty=true}else{S.r.gold=Math.max(0,S.r.gold-5);S.r.food=Math.max(0,S.r.food-2)}}if(e.age>(e.mobType?110:protectedRaid(e)?38:65)){e.hp=0;log(e.mobType?'The hostile creature wandered away.':'Surviving raiders withdrew.')}}}S.events=S.events.filter(e=>e.hp>0);recordFirstTownRaidResolved()}
-function separateWorkers(dt){let list=workers().filter(w=>!portalDuty(w)&&!w.insideMineId&&!currentIndoorWork(w)&&!w.boatTrip&&!w.station&&!w.perch&&!['indoors','camp'].includes(w.sleepState));if(traderVisible())list.push(S.trader);let bins=new Map();for(let i=0;i<list.length;i++){let w=list[i],k=Math.floor(w.x/2)+','+Math.floor(w.z/2);if(!bins.has(k))bins.set(k,[]);bins.get(k).push(i)}for(let i=0;i<list.length;i++){let a=list[i],cx=Math.floor(a.x/2),cz=Math.floor(a.z/2),near=[];for(let x=cx-1;x<=cx+1;x++)for(let z=cz-1;z<=cz+1;z++)for(let j of bins.get(x+','+z)||[])if(j>i)near.push(j);near.sort((a,b)=>a-b);for(let j of near){let b=list[j],dx=b.x-a.x,dz=b.z-a.z,d=Math.hypot(dx,dz);if(d>=.53)continue;let moving=w=>S.elapsed-(w.movedAt??-99)<.1&&!!w.route?.length;for(let [w,other,sign] of [[a,b,-1],[b,a,1]]){if(w.kind==='trader'&&w.phase==='trading')continue;if(w.herd||w.leisureUntil>S.elapsed||w.idleGoal&&!moving(w)||w.role==='Builder'&&(w.buildProbe||S.elapsed-(w.workingAt??-99)<.15))continue;let active=moving(w),push=Math.min(dt*.8,Math.max(0,(.53-d)*.22)),vx=d>.001?dx/d*sign:Math.cos((a.id+b.id)*2.4)*sign,vz=d>.001?dz/d*sign:Math.sin((a.id+b.id)*2.4)*sign;if(active){let next=w.route[0],mx=next.x-w.x,mz=next.z-w.z,mag=Math.hypot(mx,mz);if(mag<.001)continue;mx/=mag;mz/=mag;let side=vx*mz-vz*mx;if(Math.abs(side)<.05)side=1;vx=mz*Math.sign(side);vz=-mx*Math.sign(side);push=Math.min(push,dt*.4)}let x=w.x+vx*push,z=w.z+vz*push;const nav=navData();if(segmentClear(w.x,w.z,x,z)&&workConnector(nav,constructionAccess(nav,w),w,{x,z})){w.x=x;w.z=z}}}}}
+function separateWorkers(dt){let list=workers().filter(w=>!dockFoot.has(w)&&!portalDuty(w)&&!w.insideMineId&&!currentIndoorWork(w)&&!w.boatTrip&&!w.station&&!w.perch&&!['indoors','camp'].includes(w.sleepState));if(traderVisible())list.push(S.trader);let bins=new Map();for(let i=0;i<list.length;i++){let w=list[i],k=Math.floor(w.x/2)+','+Math.floor(w.z/2);if(!bins.has(k))bins.set(k,[]);bins.get(k).push(i)}for(let i=0;i<list.length;i++){let a=list[i],cx=Math.floor(a.x/2),cz=Math.floor(a.z/2),near=[];for(let x=cx-1;x<=cx+1;x++)for(let z=cz-1;z<=cz+1;z++)for(let j of bins.get(x+','+z)||[])if(j>i)near.push(j);near.sort((a,b)=>a-b);for(let j of near){let b=list[j],dx=b.x-a.x,dz=b.z-a.z,d=Math.hypot(dx,dz);if(d>=.53)continue;let moving=w=>S.elapsed-(w.movedAt??-99)<.1&&!!w.route?.length;for(let [w,other,sign] of [[a,b,-1],[b,a,1]]){if(w.kind==='trader'&&w.phase==='trading')continue;if(w.herd||w.leisureUntil>S.elapsed||w.idleGoal&&!moving(w)||w.role==='Builder'&&(w.buildProbe||S.elapsed-(w.workingAt??-99)<.15))continue;let active=moving(w),push=Math.min(dt*.8,Math.max(0,(.53-d)*.22)),vx=d>.001?dx/d*sign:Math.cos((a.id+b.id)*2.4)*sign,vz=d>.001?dz/d*sign:Math.sin((a.id+b.id)*2.4)*sign;if(active){let next=w.route[0],mx=next.x-w.x,mz=next.z-w.z,mag=Math.hypot(mx,mz);if(mag<.001)continue;mx/=mag;mz/=mag;let side=vx*mz-vz*mx;if(Math.abs(side)<.05)side=1;vx=mz*Math.sign(side);vz=-mx*Math.sign(side);push=Math.min(push,dt*.4)}let x=w.x+vx*push,z=w.z+vz*push;const nav=navData();if(segmentClear(w.x,w.z,x,z)&&workConnector(nav,constructionAccess(nav,w),w,{x,z})){w.x=x;w.z=z}}}}}
 // On narrow bridges agents can pass through each other briefly rather than mutually blocking.
 // The merchant is not a villager: no housing, rations or worker assignment.
 function traderHere(){return R()==='Overworld'&&!nightHours()&&S.trader?.phase==='trading'&&S.trader.realm===R()}
@@ -9594,10 +9769,11 @@ function structureWork(b,stage){
   if(stage>=9)for(let a of [-1,1])cube(x,.08,z+a*2.36,4.75,.17,.18,'#a3a499');
   return;
  }
- if(type==='harbor'||type==='fishdock'){
+ if(type==='fishdock'){fishingDockModel(b,stage);return}
+ if(type==='harbor'){
   for(let a of [-1,1])for(let c of [-1,1])cube(x+a*.39,-.25,z+c*.39,.12,stage<3?.32:.5,.12,'#755331');
   if(stage>=3)for(let i=0;i<Math.min(4,1+Math.floor((stage-3)/2));i++)cube(x,.04,z-.367+i*.245,.98,.15,.235,'#a77b49');
-  if(stage>=9&&type==='harbor')cube(x,.20,z,.15,1.60,.15,'#795331');
+  if(stage>=9)cube(x,.20,z,.15,1.60,.15,'#795331');
   return;
  }
  if(type==='bench'||type==='sign'){
@@ -11344,7 +11520,8 @@ else if(t==='redlamp'){cube(x,0,z,.32,.24,.32,'#85827a');cube(x,.24,z,.14,1.53,.
 else if(t==='ironfarm')ironFarmModel(b);
 else if(t==='grinder')grinderModel(b);
 else if(t==='sign'){cube(x,0,z,.13,1.48,.13,'#795332');cube(x,1.03,z,.92,.45,.12,'#b3844d');cube(x,1.19,z+.07,.64,.04,.03,'#e7c78b')}
-else if(t==='fishdock'||t==='harbor'){cube(x,.04,z,.98,.15,.98,'#a77b49');for(let a of [-1,1])for(let c of [-1,1])cube(x+a*.39,-.25,z+c*.39,.12,.5,.12,'#755331');if(t==='fishdock'&&levelOf(b)>=2){let bx=x+.26,bz=z-.22,wide=levelOf(b)>=3?.56:.44;cube(bx,.19,bz,wide,.34,.38,'#8bafb6');cube(bx,.49,bz,wide+.06,.07,.43,'#dce9e6');cube(bx,.31,bz+.20,.12,.08,.035,'#496775');cube(bx,.25,bz-.19,wide,.055,.025,'#dce9e6')}if(t==='harbor'){cube(x,.2,z,.15,1.6,.15,'#795331');cube(x,.2+1.3,z,.65,.35,.11,'#487c91')}}
+else if(t==='fishdock')fishingDockModel(b);
+else if(t==='harbor'){cube(x,.04,z,.98,.15,.98,'#a77b49');for(let a of [-1,1])for(let c of [-1,1])cube(x+a*.39,-.25,z+c*.39,.12,.5,.12,'#755331');{cube(x,.2,z,.15,1.6,.15,'#795331');cube(x,.2+1.3,z,.65,.35,.11,'#487c91')}}
 else if(t==='lamp'){lamp(x,z,isPowered(b))}
 else if(t==='well'){for(let a=-1;a<=1;a++)for(let c=-1;c<=1;c++)if(a||c)cube(x+a*.54,.03,z+c*.54,.55,.62,.55,pick(stone));cube(x,.21,z,1.05,.05,1.05,'#54aab4');for(let a of [-1,1])for(let c of [-1,1])cube(x+a*.8,.55,z+c*.8,.15,1.5,.15,'#8c5a37');for(let i=0;i<4;i++)cube(x,2+i*.18,z,2.3-i*.49,.2,2.1,'#a66a3c')}
 else if(t==='tower')towerModel(b);
@@ -11358,8 +11535,8 @@ if(levelOf(b)>1){let l=levelOf(b),q=sz*.5-.18;
  else if(['farm','melon','treefarm','pen'].includes(t)){for(let a of [-1,1]){let X=x+a*(q-.45),Z=z-q+.45;cube(X,.10,Z,.70,.45,.62,'#b99a43');for(let k of [-1,1])cube(X+k*.20,.095,Z,.05,.47,.64,'#947032');if(a===1){cube(X,.55,Z,.66,.50,.66,'#876344');for(let k of [.60,.92])cube(X,k,Z,.70,.08,.70,'#626c67');cube(X,1.05,Z,.53,.035,.53,'#67939b')}}if(l===3){let Z=z-q+.50;for(let a of [-1,1])for(let d of [-1,1])cube(x+a*.95,.1,Z+d*.48,.13,1.6,.13,'#775439');for(let i=0;i<3;i++)cube(x,1.68+i*.14,Z,2.23-i*.32,.16,1.28,'#a97b49');cube(x,.1,Z-.49,1.75,.60,.10,'#977044');cube(x-.55,.12,Z,.55,.54,.60,'#a38350')}}
  else if(['ballista','wall','gate'].includes(t)){let y=t==='wall'?2.15:t==='gate'?2.8:4.15;for(let a of [-1,1]){cube(x+a*q*.75,y,z,.28,.32+l*.12,.28,'#a3a69c');if(l===3)cube(x+a*q*.75,y+.55,z,.32,.13,.32,'#6a7773')}}
  else if(t==='lamp'){cube(x,2.4,z,.55,.12,.55,'#a8a18b');if(l===3){cube(x,.2,z,.45,.24,.45,'#80877e');cube(x,1.6,z,.24,.12,.24,'#b9a16e')}}
- else if(t!=='civic'&&t!=='storage'&&t!=='barracks'&&t!=='tower'){for(let a of [-1,1]){cube(x+a*q,.05,z+q,.36,.35*l,.36,'#8f958c');if(l===3)cube(x+a*q,.35*l,z+q,.43,.13,.43,'#baad91')}}
- }if(b.upgrade)constructionTape(b);yOffset=0}
+ else if(!['civic','storage','barracks','fishdock'].includes(t)&&t!=='tower'){for(let a of [-1,1]){cube(x+a*q,.05,z+q,.36,.35*l,.36,'#8f958c');if(l===3)cube(x+a*q,.35*l,z+q,.43,.13,.43,'#baad91')}}
+ }if(b.upgrade&&t!=='fishdock')constructionTape(b);yOffset=0}
 const ROAD_TYPES=new Set(['road','cobble','quartz']);
 let roadLookupCache=null;function roadLookup(){if(roadLookupCache?.state===S&&roadLookupCache.rev===navRevision&&roadLookupCache.realm===R()&&roadLookupCache.move===moveId)return roadLookupCache;const roads=new Map(),pending=new Map(),doors=new Map();for(const r of S.roads)if(onrealm(r))roads.set(r.x+','+r.z,r);for(const b of buildings()){
  if(b.hp>0&&ROAD_TYPES.has(b.type)){pending.set(b.x+','+b.z,b);continue}
@@ -11623,15 +11800,113 @@ function fishingThread(a,b,sag){
   previous=point;
  }
 }
+// Timber fishing dock. Authored in dockLayout's deck coordinates, so the planks,
+// rails and cold store always agree with where the Fishers walk and stand.
+// Nothing above deck height enters the lanes, the cross-walk or a standing place.
+function fishingDockModel(b,stage=BUILD_ASSEMBLY_STEPS){
+ const q=dockLayout(b),lv=clamp(levelOf(b),1,3),gy=yOffset,[s,c]=DOCK_TURN[(q.k-(b.rotation||0))&3],odd=s!==0;
+ const box=(l,y,a,w,h,d,col,top=col)=>cube(b.x+l*c+a*s,y,b.z-l*s+a*c,odd?d:w,h,odd?w:d,col,top);
+ const floorAt=(l,a)=>{const p=dockPoint(b,q.k,l,a),X=Math.round(p.x),Z=Math.round(p.z);return Math.min(.02,ground(X,Z)-gy)};
+ const {lo,hi,back,front}=q,mid=(lo+hi)/2,wide=hi-lo,done=stage>=BUILD_ASSEMBLY_STEPS;
+ const planks=lv===1?['#a57a49','#97693c','#b0844f']:lv===2?['#ad8150','#a07445','#b88c58']:['#b98c57','#aa7d4b','#c39964'];
+ const beam=['#76532f','#6d4c2d','#5f4128'][lv-1],post=['#7c5935','#725031','#62452c'][lv-1],thick=[.13,.16,.18][lv-1];
+ // Piles: land end, then pairs along the pier and under the head.
+ const piles=[[-.40,-.36],[.40,-.36],[lo+.06,back+.12],[hi-.06,back+.12],[lo-.03,front-.12,1],[hi+.03,front-.12,1]];
+ if(back>1)piles.push([-.4,.6],[.4,.6]);
+ if(lv>1)piles.push([mid,front-.14],[mid,back+.12]);
+ if(lv>2)piles.push([lo+wide*.25,front-.14],[hi-wide*.25,front-.14]);
+ const shown=Math.max(2,Math.ceil(piles.length*Math.min(1,(stage+1)/4)));
+ piles.slice(0,shown).forEach(([l,a,tall])=>{
+  const bottom=floorAt(l,a)-.05,top=tall&&stage>=8?DOCK_TOP+.26:.07,h=top-bottom;
+  box(l,bottom,a,thick,h,thick,post);
+  if(tall&&stage>=8){box(l,top,a,thick+.05,.05,thick+.05,lv===3?'#8d9185':'#8f6a41');if(lv>1)box(l,top-.13,a,thick+.035,.06,thick+.035,'#d2bf91')}
+  if(lv===3&&bottom<-.5)box(l,bottom,a,thick+.09,-.40-gy-bottom,thick+.09,'#767c74','#8b9087');
+ });
+ // Tall banks get braced piles instead of bare stilts.
+ for(let y=-.78;stage>=3&&y>-.45-gy;y-=.8){
+  box(mid,y,front-.12,wide,.09,.08,beam);box(mid,y,back+.12,wide,.09,.08,beam);
+  for(const l of [lo+.06,hi-.06])box(l,y+.09,(back+front)/2,.08,.09,front-back-.2,beam)
+ }
+ if(stage<3)return;
+ for(const l of [-.36,.36])box(l,-.03,(front-.6)/2,.11,.10,front+.4,beam);
+ for(const a of [back+.10,front-.10])box(mid,-.03,a,wide-.06,.10,.11,beam);
+ const part=clamp((stage-2)/6,0,1),pier=Math.round((back+.5)/.2),cross=Math.round((front-back)/.2125),laid=Math.ceil((pier+cross)*part);
+ const tone=i=>planks[(i*7+(b.id||0)+Math.floor(i/3))%3];
+ for(let i=0;i<pier&&i<laid;i++){const d=(back+.5)/pier;box(0,.07,-.5+d*(i+.5),i%4===1?.96:1,DOCK_TOP-.07,d-.018,tone(i))}
+ for(let i=0;i<cross&&pier+i<laid;i++){
+  const d=(front-back)/cross,a=back+d*(i+.5),cut=lv===1?null:lo+wide*(i%2?.36:.64);
+  if(cut===null){box(mid,.07,a,wide-(i%3===1?.05:0),DOCK_TOP-.07,d-.018,tone(i+pier));continue}
+  box((lo+cut)/2,.07,a,cut-lo-.014,DOCK_TOP-.07,d-.018,tone(i+pier));box((cut+hi)/2,.07,a,hi-cut-.014,DOCK_TOP-.07,d-.018,tone(i*2+pier+1))
+ }
+ // Landing step down to the bank.
+ const bank=ground(...Object.values(dockPoint(b,q.k,0,-1)).map(Math.round))-gy;
+ box(0,Math.min(0,bank),-.60,.84,Math.max(.04,DOCK_TOP*.55-Math.min(0,bank)),.21,planks[1],planks[2]);
+ if(bank<-.3)box(0,bank,-.76,.84,(DOCK_TOP-bank)*.42,.16,planks[1],planks[2]);
+ if(lv>1&&stage>=7){box(mid,.045,front+.012,wide+.04,.11,.045,beam);for(const l of [lo-.012,hi+.012])box(l,.045,(back+front)/2,.045,.11,front-back,beam)}
+ if(stage<9)return;
+ // Rails guard the landward corners only; the fishing edge stays open.
+ const rails=[[lo,Math.min(hi,-.62)],[Math.max(lo,.62),hi]].filter(([u,v])=>v-u>.22);
+ if(lv>1)for(const [u,v] of rails){
+  const w=v-u,m=(u+v)/2,outer=u===lo?lo:hi,end=back+.72;
+  for(const l of [u+.04,v-.04])box(l,DOCK_TOP,back+.05,.085,.50,.085,post);
+  box(outer===lo?lo+.04:hi-.04,DOCK_TOP,end,.085,.50,.085,post);
+  for(const y of lv===3?[.21,.45]:[.43]){box(m,DOCK_TOP+y,back+.05,w,.065,.055,'#b48a58');box(outer===lo?lo+.04:hi-.04,DOCK_TOP+y,(back+end)/2,.055,.065,end-back,'#b48a58')}
+ }
+ if(!done)return;
+ if(b.upgrade){
+  // Works tape and stacked timber outside the lanes: the dock stays open while it grows.
+  for(const l of [lo-.07,hi+.07])for(let i=0,n=Math.round((front-back-.3)/.2);i<n;i++)box(l,.50,back+.15+(i+.5)*.2,.035,.10,.2,i%2?'#282824':'#f2c64b');
+  for(const l of [lo-.07,hi+.07])for(const a of [back+.12,front-.18])box(l,.05,a,.06,.60,.06,'#65513b');
+ }
+ const stored=b.realm?fishStored(b):0;
+ const fish=(l,y,a,turn=0)=>{turn?box(l,y,a,.07,.20,.10,'#7faeb2','#638e9f'):box(l,y,a,.20,.06,.085,'#7faeb2','#638e9f');turn?box(l,y-.06,a,.035,.07,.12,'#6297a1'):box(l+.12,y,a,.05,.07,.12,'#6297a1')};
+ const crate=(l,a,w,n)=>{
+  box(l,DOCK_TOP,a,w,.05,.30,'#7d5a35');for(const e of [-1,1]){box(l,DOCK_TOP,a+e*.135,w,.21,.035,'#a37a48');box(l+e*(w/2-.018),DOCK_TOP,a,.036,.21,.27,'#94693b')}
+  if(n)for(let i=0;i<Math.min(3,n);i++)fish(l-.03,DOCK_TOP+.10+i*.045,a+(i-1)*.075);else box(l,DOCK_TOP+.05,a,w-.07,.04,.23,'#c5dfe2')
+ };
+ const lantern=(l,a)=>{box(l,DOCK_TOP,a,.085,1.12,.085,post);box(l,DOCK_TOP+1.12,a,.20,.035,.20,'#4c463b');box(l,DOCK_TOP+1.155,a,.14,.16,.14,'#f3c46c','#ffdf95');box(l,DOCK_TOP+1.315,a,.21,.05,.21,'#4c463b')};
+ const sides=rails.sort((u,v)=>(v[1]-v[0])-(u[1]-u[0]));
+ if(lv===1){
+  const e=hi>=-lo?1:-1,far=e>0?hi:lo,other=e>0?lo:hi;crate(far-e*.17,back+.20,.28,stored);
+  if(Math.abs(other)>.7)box(other+e*.10,DOCK_TOP,back+.16,.16,.14,.16,'#8b9b98','#5b9ab2');return
+ }
+ const room=sides[0]?sides[0][1]-sides[0][0]:0,right=sides[0]?.[1]===hi,edge=right?hi:lo,dir=right?-1:1;
+ if(room<.4)return;
+ // Cold store against the rail; the lid and frost trim read from any angle.
+ const cw=lv===3?Math.min(.80,room-.1):.40,cd=.32,ch=lv===3?.64:.36,cl=edge+dir*(.09+cw/2),ca=back+.10+cd/2;
+ box(cl,DOCK_TOP,ca,cw,.06,cd,'#5e6f70');box(cl,DOCK_TOP+.06,ca,cw-.03,ch-.06,cd-.03,'#8bafb6','#9cc0c6');
+ for(const e of [-1,1])box(cl+e*(cw/2-.025),DOCK_TOP+.04,ca,.05,ch-.04,cd,'#dce9e6');
+ box(cl,DOCK_TOP+ch,ca,cw+.05,.06,cd+.04,'#dce9e6','#eef6f3');
+ box(cl,DOCK_TOP+ch*.62,ca+cd/2,.13,.06,.03,'#496775');
+ if(lv===3){
+  box(cl,DOCK_TOP+ch+.06,ca,cw+.10,.07,cd+.10,'#3f7480','#4b8895');box(cl,DOCK_TOP+ch+.13,ca,cw*.96,.07,cd*.62,'#4b8895','#5c9ba6');
+  box(cl-cw*.23,DOCK_TOP+.10,ca+cd/2-.005,.22,ch*.62,.025,'#c8dcdd');box(cl+cw*.23,DOCK_TOP+.10,ca+cd/2-.005,.22,ch*.62,.025,'#c8dcdd')
+ }
+ const other=sides[1]&&sides[1][1]-sides[1][0]>=.4?sides[1]:null;
+ if(other){
+  const far=other[1]===hi?hi:lo,turn=far===hi?-1:1;
+  if(lv===2)crate(far+turn*.27,back+.25,.34,stored);
+  else{
+   // Drying rack, then the open catch crate below it.
+   const ol=far+turn*.45;
+   for(const e of [-1,1])box(ol+e*.37,DOCK_TOP,back+.16,.065,1.0,.065,post);
+   box(ol,DOCK_TOP+.97,back+.16,.86,.06,.06,'#9a7245');
+   for(const e of [-1,0,1]){box(ol+e*.23,DOCK_TOP+.85,back+.16,.018,.12,.018,'#d2bf91');fish(ol+e*.23,DOCK_TOP+.65,back+.16,1)}
+   crate(ol,back+.24,.42,stored)
+  }
+ }
+ lantern(edge+dir*.04,back+.05);
+ if(lv===3&&other)lantern((other[1]===hi?hi-.04:lo+.04),back+.05);
+}
 function fishingVisual(w,x,base,z,yaw,shoulder){
- const b=assignedWorkplace(w),d=b&&shoreDirection(b.x,b.z);
- if(!d)return;
+ const b=assignedWorkplace(w);if(!b)return;
+ const deck=dockLayout(b),spot=deck.slots.reduce((m,s)=>dist2(s,w)<dist2(m,w)?s:m);
  yOffset=0;
- const [dx,dz]=d,tip=fishingRodTip(x,base,z,yaw,shoulder);
+ const [dx,dz]=DOCK_TURN[deck.k],tip=fishingRodTip(x,base,z,yaw,shoulder);
  const reel=w.fishStage==='reeling',gentle=fisherMotion.matches;
  const p=reel?clamp(w.timer/1.05,0,1):gentle?1:clamp(w.timer/.56,0,1);
- const ease=p*p*(3-2*p),reach=1.17;
- const bx=b.x+dx*reach,bz=b.z+dz*reach;
+ const ease=p*p*(3-2*p);
+ const bx=spot.cast.x,bz=spot.cast.z;
  let fx=bx,fy=-.45,fz=bz;
  if(reel){
   const inwards=ease*.88;fx=bx+(tip[0]-bx)*inwards;fz=bz+(tip[2]-bz)*inwards;
@@ -11795,7 +12070,7 @@ function climbLimbs(p,b,at,[sleeve,fore,fist],leg='#474e4e',boot='#624b36'){
   cartRod(vecAdd(vecAdd(toe,{x:0,y:.065,z:0}),ahead,-.13),vecAdd(vecAdd(toe,{x:0,y:.065,z:0}),ahead,.2),.14,boot)
  }
 }
-const poseCache=new Map();function actor(w,now,station=null,rest=0,driver=null,workstation=null){if(w.kind!=='raid')ensureIdentity(w);let actorStart=v.length,key=(w.kind||'worker')+w.id,old=poseCache.get(key),mounted=!rest&&mountedScout(w),moving=!rest&&!driver&&!workstation&&(w.kind==='visitor'?w.moving:speed>0&&S.elapsed-(w.movedAt??-100)<.14&&!station),working=!rest&&!driver&&speed>0&&!moving&&(workstation||w.phase==='work'||w.role==='Builder'&&S.elapsed-(w.workingAt??-99)<.16||w.role==='Smith'&&w.route?.length===0||w.role==='Firefighter'&&w.route?.length===0),heading=w.angle||0,attacking=S.elapsed-(w.attackAt??-99)<.5;if(attacking&&Number.isFinite(w.attackAngle))heading=w.attackAngle;if(working&&w.role!=='Builder'&&w.target)heading=Math.atan2(w.target.x-w.x,w.target.z-w.z);const perched=!rest&&w.perch?w.perch:null,bow=!rest&&!driver&&!mounted&&!workstation&&w.role==='Archer'&&!w.huntOrder?bowState(w):null;if(bow)heading=Math.atan2(bow.x-w.x,bow.z-w.z);if(station){let e=nearest(station,S.events.filter(e=>e.realm===R()&&e.hp>0));if(e)heading=Math.atan2(e.x-station.x,e.z-station.z)}let x=workstation?workstation.x:driver?driver.seat.x:rest?0:station?station.x:w.x,z=workstation?workstation.z:driver?driver.seat.z:rest?0:station?station.z:w.z,entry=!rest&&w.mineEntry&&buildings().find(b=>b.id===w.mineEntry.id&&complete(b));if(entry){const start=fieldLocalPoint(entry,x,z),f=clamp(w.mineEntry.progress||0,0,1),front=start.z+(1.15-start.z)*f,merge=clamp((MINE_FRONT_INNER-front)/.64,0,1),p=fieldWorldPoint(entry,start.x*(1-merge),front);x=p.x;z=p.z}let gy=workstation?workstation.y:driver?driver.seat.y-.53:rest?0:perched?perchHeight(w)??ground(x,z):station?ground(x,z)+3.9:entry?(mineStairSurface(x,z)??(foundationHeight(entry.x,entry.z,structureSize(entry))+.055)):w.herd?herderHeight(w):['Guard','Archer'].includes(w.role)?guardGround(x,z):supportHeight(x,z,.33);let dt=old?clamp(now-old.t,0,.12):.04,a=workstation?workstation.a:driver?driver.a:rest?0:old?old.a+Math.atan2(Math.sin(heading-old.a),Math.cos(heading-old.a))*Math.min(1,dt*15):heading,base=w.kind==='visitor'?w.y:gy+(mounted?.70:0);if(!rest)poseCache.set(key,{a,y:base,t:now,x,z});let phase=(w.walkDistance||0)*6.8, swing=moving&&!mounted?Math.sin(phase)*.59:0, bob=moving?Math.abs(Math.cos(phase))*.035:0, work=working?(w.role==='Fisher'?(w.fishStage==='reeling'?-0.65-1.15*Math.sin(Math.PI*clamp(w.timer/1.05,0,1)):-.65):-.65-.72*Math.sin(S.elapsed*7)):0;let military=['Guard','Archer'].includes(w.role),shirt=w.kind==='trader'?'#345e91':w.kind==='raid'?(w.mobType==='zombie'?'#497d64':w.mobType==='skeleton'?'#c9c5b3':'#824b43'):military?w.equip?'#a4b5bf':'#68796b':actorUniforms[fireDuty.has(w)?'Firefighter':w.role]||'#b7a27d',skin=w.mobType==='zombie'?'#79965d':w.mobType==='skeleton'?'#ddd8c5':actorSkins[w.skinTone??w.id%5],hair=actorHair[w.hairColor??w.id%5];let aside=bow?bow.k*1.3:0,co=Math.cos(a+aside),si=Math.sin(a+aside);yOffset=0;
+const poseCache=new Map();function actor(w,now,station=null,rest=0,driver=null,workstation=null){if(w.kind!=='raid')ensureIdentity(w);let actorStart=v.length,key=(w.kind||'worker')+w.id,old=poseCache.get(key),mounted=!rest&&mountedScout(w),moving=!rest&&!driver&&!workstation&&(w.kind==='visitor'?w.moving:speed>0&&S.elapsed-(w.movedAt??-100)<.14&&!station),working=!rest&&!driver&&speed>0&&!moving&&(workstation||w.phase==='work'||w.role==='Builder'&&S.elapsed-(w.workingAt??-99)<.16||w.role==='Smith'&&w.route?.length===0||w.role==='Firefighter'&&w.route?.length===0),heading=w.angle||0,attacking=S.elapsed-(w.attackAt??-99)<.5;if(attacking&&Number.isFinite(w.attackAngle))heading=w.attackAngle;if(working&&w.role!=='Builder'&&w.target)heading=Math.atan2(w.target.x-w.x,w.target.z-w.z);const perched=!rest&&w.perch?w.perch:null,bow=!rest&&!driver&&!mounted&&!workstation&&w.role==='Archer'&&!w.huntOrder?bowState(w):null;if(bow)heading=Math.atan2(bow.x-w.x,bow.z-w.z);if(station){let e=nearest(station,S.events.filter(e=>e.realm===R()&&e.hp>0));if(e)heading=Math.atan2(e.x-station.x,e.z-station.z)}let x=workstation?workstation.x:driver?driver.seat.x:rest?0:station?station.x:w.x,z=workstation?workstation.z:driver?driver.seat.z:rest?0:station?station.z:w.z,entry=!rest&&w.mineEntry&&buildings().find(b=>b.id===w.mineEntry.id&&complete(b));if(entry){const start=fieldLocalPoint(entry,x,z),f=clamp(w.mineEntry.progress||0,0,1),front=start.z+(1.15-start.z)*f,merge=clamp((MINE_FRONT_INNER-front)/.64,0,1),p=fieldWorldPoint(entry,start.x*(1-merge),front);x=p.x;z=p.z}let gy=workstation?workstation.y:driver?driver.seat.y-.53:rest?0:perched?perchHeight(w)??ground(x,z):station?ground(x,z)+3.9:entry?(mineStairSurface(x,z)??(foundationHeight(entry.x,entry.z,structureSize(entry))+.055)):w.herd?herderHeight(w):standHeight(w,['Guard','Archer'].includes(w.role));let dt=old?clamp(now-old.t,0,.12):.04,a=workstation?workstation.a:driver?driver.a:rest?0:old?old.a+Math.atan2(Math.sin(heading-old.a),Math.cos(heading-old.a))*Math.min(1,dt*15):heading,base=w.kind==='visitor'?w.y:gy+(mounted?.70:0);if(!rest)poseCache.set(key,{a,y:base,t:now,x,z});let phase=(w.walkDistance||0)*6.8, swing=moving&&!mounted?Math.sin(phase)*.59:0, bob=moving?Math.abs(Math.cos(phase))*.035:0, work=working?(w.role==='Fisher'?(w.fishStage==='reeling'?-0.65-1.15*Math.sin(Math.PI*clamp(w.timer/1.05,0,1)):-.65):-.65-.72*Math.sin(S.elapsed*7)):0;let military=['Guard','Archer'].includes(w.role),shirt=w.kind==='trader'?'#345e91':w.kind==='raid'?(w.mobType==='zombie'?'#497d64':w.mobType==='skeleton'?'#c9c5b3':'#824b43'):military?w.equip?'#a4b5bf':'#68796b':actorUniforms[fireDuty.has(w)?'Firefighter':w.role]||'#b7a27d',skin=w.mobType==='zombie'?'#79965d':w.mobType==='skeleton'?'#ddd8c5':actorSkins[w.skinTone??w.id%5],hair=actorHair[w.hairColor??w.id%5];let aside=bow?bow.k*1.3:0,co=Math.cos(a+aside),si=Math.sin(a+aside);yOffset=0;
 const ladder=perched&&!perched.loose&&perched.i===1?S.buildings.find(b=>b.id===perched.b):null,bodyAt=(X,Y,Z)=>({x:x+X*co+Z*si,y:base+bob+Y,z:z-X*si+Z*co});
 function part(X,Y,Z,W,H,D,C,pivot=null,rot=0){let start=v.length;cube(X,Y,Z,W,H,D,C);let cr=Math.cos(rot),sr=Math.sin(rot);for(let i=start;i<v.length;i+=9){let lx=v[i],ly=v[i+1],lz=v[i+2],nx=v[i+3],ny=v[i+4],nz=v[i+5];if(pivot){let yy=ly-pivot[0],zz=lz-pivot[1];ly=pivot[0]+yy*cr-zz*sr;lz=pivot[1]+yy*sr+zz*cr;let nY=ny*cr-nz*sr;nz=ny*sr+nz*cr;ny=nY}v[i]=x+lx*co+lz*si;v[i+1]=base+ly+bob;v[i+2]=z-lx*si+lz*co;v[i+3]=nx*co+nz*si;v[i+4]=ny;v[i+5]=-nx*si+nz*co}}
 if(mounted){
@@ -12261,7 +12536,7 @@ function campSleepBounds(w){
 function farWorker(w){
  ensureIdentity(w);
  const military=w.role==='Guard'||w.role==='Archer',
-       y=military?guardGround(w.x,w.z):supportHeight(w.x,w.z,.33),
+       y=standHeight(w,military),
        c=military?'#a4b5bf':actorUniforms[w.role]||'#b7a27d',
        skin=actorSkins[w.skinTone??w.id%5],hair=military?c:actorHair[w.hairColor??w.id%5],
        q=isChild(w)?.63:1,st=v.length;
@@ -13448,6 +13723,7 @@ function simulationAllowed(){if(!cloudCanPlay())return false;return speed>0&&!lo
 function runSimulation(seconds,wallSeconds=seconds/Math.max(1,speed)){if(!simulationAllowed()||seconds<=0)return;farmOutputRealStep(wallSeconds);let remaining=seconds,started=performance.now();while(remaining>1e-8){let step=Math.min(.05,remaining);sim(step);remaining-=step;if(performance.now()-started>8)break}for(let f of fx)f.ttl-=seconds-remaining;fx=fx.filter(f=>f.ttl>0)}
 function offlineBudget(seconds){return seconds>=120?Math.min(60,seconds/120):0}
 function offlinePath(a,b){
+ if(a.role&&!walkable(a.x,a.z))a=dockBank(a);
  let distance=dist2(a,b);if(distance>28||!walkable(b.x,b.z)||!segmentClear(a.x,a.z,b.x,b.z))return false;
  let steps=Math.max(1,Math.ceil(distance*2)),prev=ground(Math.round(a.x),Math.round(a.z));
  for(let i=1;i<=steps;i++){let x=Math.round(a.x+(b.x-a.x)*i/steps),z=Math.round(a.z+(b.z-a.z)*i/steps),h=ground(x,z);if(Math.abs(h-prev)>1.05&&!bridgeAt(x,z))return false;prev=h}return true
