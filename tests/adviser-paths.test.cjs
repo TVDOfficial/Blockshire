@@ -100,3 +100,46 @@ test('A Village adviser builds two-wide local roads and repairs within approved 
  await p.getByText(/Saving wood and stone for repairs/).waitFor();
  assert.deepEqual(errors,[]);
 });
+
+test('Adviser joins the actual bridge mouths: 3 tiles then 2, two stay two, and one stays dry',{timeout:90000},async t=>{
+ const {p,errors}=await launch(t);
+ const cases=await p.evaluate(()=>{
+  speed=0;closeModal();S.progression.chapter=2;kingdomState().rank=1;S.day=2;S.time=10;S.events=[];S.terrainVersion=1;delete S.overworldBiomesVersion;
+  S.r={...S.r,wood:200,stone:200,food:200,gold:160};S.terrainEdits={};
+  S.owned.Overworld=[];for(let x=-4;x<=4;x++)for(let z=-4;z<=4;z++)S.owned.Overworld.push(x+','+z);worldBounds();
+  for(const n of makeNodes(R()))if(n.type!=='animals')permanentlyClear(n);
+  const cases=[];
+  for(const axis of ['z','x'])for(const width of [1,2,3])for(const constrained of [false,true]){
+   const xy=(along,cross)=>axis==='z'?{x:cross,z:along}:{x:along,z:cross},pos=q=>axis==='z'?q.z:q.x,lat=q=>axis==='z'?q.x:q.z;
+   const cross=[0,1,2].slice(0,width).map(i=>i+2),from=axis==='z'?5:-34,to=axis==='z'?25:-23;
+   const spans=[];
+   for(let a=from;a<=to;a++)if(cross.some(c=>{const q=xy(a,c);return wet(q.x,q.z)}))spans.push(a);
+   const near=Math.min(...spans)-1,far=Math.max(...spans)+1,center=cross[Math.floor(cross.length/2)],roads=[];
+   const road=(a,c,type='road')=>({...xy(a,c),type,realm:R()});
+   for(let a=near;a<=far;a++)for(const c of cross)roads.push(road(a,c,'bridge'));
+   for(let a=near-6;a<near;a++)roads.push(road(a,center));
+   const touching=road(far,cross[0]-1);roads.push(touching);
+   S.townPosition={...xy(near-9,center),rotation:axis==='z'?0:1};
+   for(let a=near-9;a<=far+12;a++)for(let c=-3;c<=9;c++){
+    const q=xy(a,c);S.terrainEdits[R()+':'+q.x+','+q.z]=0
+   }
+   const hall={...S.townPosition,type:'civic',id:990,level:1,realm:R(),progress:1,hp:100};
+   const home={...xy(far+8,center),type:'house',id:991,level:1,realm:R(),progress:1,hp:100,rotation:axis==='z'?2:3};
+   const wall=(a,c,i)=>({...xy(a,c),type:'wall',id:1000+i,realm:R(),progress:1,hp:100});
+   S.buildings=[hall,home];S.roads=roads;navRevision++;
+   if(constrained)S.buildings.push(...cross.filter(c=>c!==center).map((c,i)=>wall(far+2,c,i)),wall(far+4,center-1,8),wall(far+4,center+1,9));
+   navRevision++;
+   const network=adviserRoadNetwork(roads),report={},plan=mayorAccessPlan('house',home,false,true,report)||[];
+   function row(a){return plan.filter(q=>pos(q)===a).map(lat).sort((a,b)=>a-b)}
+   cases.push({axis,width,constrained,first:row(far+1),taper:row(far+2),choke:row(far+4),center,cross,cornerConnected:network.has(adviserRoadKey(touching)),allDry:plan.every(q=>!wet(q.x,q.z)),geometry:plan.every(q=>!canBuild(q.type,q.x,q.z)),duplicate:plan.some(q=>roads.some(r=>r.x===q.x&&r.z===q.z)),actualMouths:adviserBridgeMouths(roads).runs.map(r=>r.map(v=>[pos(v.deck),lat(v.deck)])),chains:plan.length});
+  }
+  return cases;
+ });
+ for(const c of cases){
+  const desc=JSON.stringify(c);assert.deepEqual(c.first,c.cross,desc);
+  assert.equal(c.taper.length,c.constrained?1:Math.min(2,c.width),desc);
+  if(c.constrained)assert.deepEqual(c.choke,[c.center],desc);
+  assert.ok(c.allDry&&c.geometry&&!c.duplicate&&!c.cornerConnected,desc);
+ }
+ assert.deepEqual(errors,[]);
+});
