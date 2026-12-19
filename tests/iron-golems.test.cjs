@@ -141,8 +141,10 @@ test('Archers use local day and night shifts, rest off-station, and wake only fo
   Object.assign(a,post,{role:'Archer',primaryRole:'Archer',workplaceId:tower.id,station:tower.id,timer:0,phase:'seek'});
   S.events=[];S.r.arrows=20;S.time=10;
   const soloDay=archerShift(a)==='Day'&&archerDuty(a)==='patrol'&&archerPostStatus(tower).includes('On station');
-  S.time=22;workerTick(a,.1);
-  const soloNight=!!a.sleepState&&a.station==null&&sleepReadiness().sleepers.includes(a)&&S.r.arrows===20&&archerPostStatus(tower).includes('Resting off duty');
+  // Leaving the platform is a real climb down the ladder, so rest starts once the archer is on the ground.
+  const climbDown=w=>{let ticks=0;while((w.perch||w.station!=null)&&ticks<400){const h=perchHeight(w);workerTick(w,.05);ticks++;if(h!==null&&w.perch&&Math.abs(w.perch.h-h)>.11)throw Error('Archer skipped part of the ladder')}return ticks};
+  S.time=22;const descent=climbDown(a);workerTick(a,.1);
+  const soloNight=descent>40&&!!a.sleepState&&a.station==null&&sleepReadiness().sleepers.includes(a)&&S.r.arrows===20&&archerPostStatus(tower).includes('Resting off duty');
   S.events=[{id:411,x:a.x+30,z:a.z,realm:'Overworld',kind:'raid',hp:30,timer:0}];workerTick(a,.05);
   const ignoredDistant=!!a.sleepState&&a.station==null&&S.r.arrows===20;
   S.events=[{id:412,x:a.x+.8,z:a.z,realm:'Overworld',kind:'raid',hp:30,timer:0}];workerTick(a,.05);
@@ -158,7 +160,7 @@ test('Archers use local day and night shifts, rest off-station, and wake only fo
   S.buildings.push(other,outpost);S.workers.push(q);
   const isolated=archerShift(q)==='Day'&&archerDuty(q)==='rest';
   b.regionalDuty='scout';const absent=archerShift(a)==='Day'&&!sleepReadiness().archers.includes(b);delete b.regionalDuty;
-  S.time=8;workerTick(b,.05);
+  S.time=8;climbDown(b);workerTick(b,.05);
   const morningRest=archerDuty(b)==='rest'&&!!b.sleepState&&b.station==null;
   S.time=13;workerTick(b,.05);
   const afternoonOff=archerDuty(b)==='off'&&!b.sleepState&&b.station==null;
