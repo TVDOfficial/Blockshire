@@ -271,3 +271,69 @@ test('An empty Woodcutter at the reported storage-door coordinates walks a real 
  assert.equal(result.local,false);assert.equal(result.selected,true,JSON.stringify(result));assert.ok(result.range>=44);
  assert.ok(result.maxStep<=.35,JSON.stringify(result));assert.ok(result.gain>=7,JSON.stringify(result));assert.deepEqual(errors,[]);
 });
+
+for(const mobile of [false,true])test((mobile?'Phone':'Desktop')+' timber wait stages safely and shows the real Tree Farm and Backup controls',async t=>{
+ const {p,errors}=await start(t,mobile,false),act=l=>mobile?l.tap():l.click();
+ const parked=await p.evaluate(async()=>{
+  const w=S.workers[0];const stock=S.r.wood;S.time=12;S.events=[];S.progression.chapter=1;
+  S.buildings=S.buildings.filter(b=>b.type!=='storage');
+  S.buildings.push({id:402,type:'storage',x:-6.5,z:-5.5,realm:R(),level:2,hp:100,progress:1,rotation:0});
+  const farm={id:403,type:'treefarm',x:-12,z:-1.5,realm:R(),level:1,hp:100,progress:1,rotation:0,timberReady:S.elapsed+800};
+  S.buildings.push(farm);for(const n of baseNodes('Overworld'))S.cleared[n.id]=true;navRevision++;
+  Object.assign(w,{x:-5.444939290802783,z:-3.21,role:'Woodcutter',primaryRole:'Woodcutter',backupRole:null,carry:null,target:null,phase:'seek'});clearWorkerRoute(w);
+  const from={x:w.x,z:w.z};let maxStep=0,walked=false;
+  for(let i=0;i<400&&!timberWaiting.get(w)?.parked;i++){
+   const prev={x:w.x,z:w.z};S.elapsed+=.10;workerTick(w,.10);
+   maxStep=Math.max(maxStep,dist2(w,prev));walked||=!!timberWaiting.get(w)?.point;
+   if(i%3===0)await new Promise(r=>setTimeout(r,3))
+  }
+  inspectWorker(w.id);
+  return {stock,after:S.r.wood,carry:w.carry,parked:!!timberWaiting.get(w)?.parked,walked,step:maxStep,d:dist2(from,w),civic:dist2(w,townPosition()),depot:dist2(w,depotFrontApproaches(buildings().find(b=>b.id===402))[0]),id:w.id};
+ });
+ assert.ok(parked.walked&&parked.parked&&parked.step<=.35&&parked.d>2&&parked.civic<8&&parked.depot>=2.2,JSON.stringify(parked));
+ assert.equal(parked.after,parked.stock);assert.equal(parked.carry,null);
+ const panel=p.locator('#selection');
+ await panel.getByText('No available timber source in gathering range.',{exact:true}).waitFor();
+ await panel.getByText('Waiting beside the town square.',{exact:true}).waitFor();
+ await panel.getByText(/Tree Farm regrowing/).waitFor();
+ await act(panel.getByRole('button',{name:'Locate Tree Farm',exact:true}));assert.equal(await p.evaluate(()=>selected.id),403);
+ await p.evaluate(id=>inspectWorker(id),parked.id);
+ await act(panel.getByRole('button',{name:'No backup · Choose backup',exact:true}));
+ assert.equal(await panel.locator('[data-job-control=backup]').getAttribute('aria-pressed'),'true');
+ const after=await p.evaluate(async ({id,stock})=>{
+  const w=S.workers.find(v=>v.id===id);buildings().find(b=>b.id===403).timberReady=S.elapsed-.01;
+  let target=false;
+  for(let i=0;i<550&&S.r.wood===stock;i++){S.elapsed+=.12;workerTick(w,.12);target||=w.target?.building==='treefarm';if(i%3===0)await new Promise(r=>setTimeout(r,3))}
+  return {target,stock:S.r.wood,waiting:timberWaiting.has(w),cargo:w.carry};
+ },{id:parked.id,stock:parked.stock});
+ assert.ok(after.target&&after.stock>parked.stock&&!after.waiting&&!after.cargo,JSON.stringify(after));
+ await p.evaluate(id=>{const w=S.workers.find(v=>v.id===id);w.backupRole='Forager';switchBackup(w,'Forager');inspectWorker(id)},parked.id);
+ await panel.getByText(/Working backup: Forager/).first().waitFor();
+ assert.deepEqual(errors,[]);
+});
+
+test('An actually available manual backup starts before civic staging and mature timber restores the primary role',async t=>{
+ const {p,errors}=await start(t,false,false);
+ const result=await p.evaluate(async()=>{
+  const w=S.workers[0],farm=buildings().find(b=>b.type==='farm');
+  S.time=12;S.events=[];S.progression.chapter=1;S.r.food=10;
+  for(const n of baseNodes('Overworld'))S.cleared[n.id]=true;
+  seedWheat(farm,S.elapsed-3*DAY_SECONDS);farm.wheat.readyAt=S.elapsed-.01;
+  Object.assign(w,{role:'Woodcutter',primaryRole:'Woodcutter',backupManual:true,backupRole:'Farmer',carry:null,target:null,phase:'seek'});navRevision++;
+  let wantedPark=false;
+  for(let i=0;i<320&&!w.backupActive;i++){
+   S.elapsed+=.10;workerTick(w,.10);wantedPark||=!!(timberWaiting.get(w)?.parked||timberWaiting.get(w)?.point);
+   if(i%5===0)await new Promise(r=>setTimeout(r,4))
+  }
+  const worked=[w.role,w.primaryRole,w.backupActive],start=timberWaiting.get(w)?.since;
+  const tree={id:805,type:'treefarm',x:-12,z:-1.5,realm:R(),progress:1,hp:100,rotation:0,level:1,timberReady:S.elapsed-.01};
+  S.buildings.push(tree);navRevision++;let gotTimber=false;
+  for(let i=0;i<560&&!gotTimber;i++){
+   S.elapsed+=.12;workerTick(w,.12);gotTimber=w.role==='Woodcutter'&&w.target?.building==='treefarm';
+   if(i%4===0)await new Promise(r=>setTimeout(r,4))
+  }
+  return {wantedPark,worked,knowsBackup:start!=null,gotTimber,returned:w.role,primary:w.primaryRole}
+ });
+ assert.deepEqual(result,{wantedPark:false,worked:['Farmer','Woodcutter',true],knowsBackup:true,gotTimber:true,returned:'Woodcutter',primary:'Woodcutter'});
+ assert.deepEqual(errors,[]);
+});

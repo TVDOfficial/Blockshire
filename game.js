@@ -2038,6 +2038,57 @@ function wildJobStatus(w,role){
  if(w.role===role&&w.target?.approach)return 'ready';
  return probeGatheringJob(w,gatheringCandidates(w,role),role).status
 }
+const timberWaiting=new WeakMap();
+function timberWaitAllowed(w){
+ return R()==='Overworld'&&w.role==='Woodcutter'&&(w.primaryRole||jobRole(w))==='Woodcutter'&&!w.carry&&!w.target&&!w.manualOrder&&!w.clearOrder&&!w.regionalDuty&&!w.boatTrip&&!w.ferryOrder&&!w.sleepState&&!activeHostiles()&&!townThreatType()
+}
+function timberWaitStaging(w,dt,offer=false){
+ if(!timberWaitAllowed(w)){timberWaiting.delete(w);return false}
+ let q=timberWaiting.get(w);
+ if(!q){if(!offer)return false;timberWaiting.set(w,{since:S.elapsed});return false}
+ if(q.point){
+  const p=q.point;
+  if(!own(p.x,p.z)||wet(p.x,p.z)||!walkable(p.x,p.z)||S.elapsed-(q.progressAt??q.since)>12){delete q.point;q.retryAt=S.elapsed+8;return false}
+  if(dist2(w,p)<.20||walk(w,p,dt,false,p.radius)){
+   q.parked=true;delete q.point;clearWorkerRoute(w);uiDirty=true;return false
+  }
+  if(!q.last||dist2(w,q.last)>.22){q.last={x:w.x,z:w.z};q.progressAt=S.elapsed}
+  return true
+ }
+ // Give the normal backup scheduler first refusal; waiting must not hide real work.
+ if(!offer||q.parked||S.elapsed-q.since<(w.backupRole?24:9)||S.elapsed<(q.retryAt||0))return false;
+ const centre=townPosition(),near=dist2(w,centre)<=20;
+ if(!near){q.retryAt=S.elapsed+8;return false}
+ const depots=buildings().filter(b=>complete(b)&&['storage','lumber','warehouse','outpost'].includes(b.type)).flatMap(depotFrontApproaches);
+ const opts=[[-4.5,3],[4.5,3],[-5.5,4],[5.5,4],[-3,5],[3,5],[-4.5,-3],[4.5,-3]].map(([x,z])=>townLocal(x,z,centre));
+ const start=Math.abs(w.id)%opts.length;
+ let checking=false;
+ for(let j=0;j<opts.length;j++){
+  const p=opts[(start+j)%opts.length];
+  if(!own(p.x,p.z)||wet(p.x,p.z)||!walkable(p.x,p.z)||depots.some(v=>dist2(v,p)<2.2)||
+   workers().some(o=>o!==w&&(dist2(o,p)<.70||timberWaiting.get(o)?.point&&dist2(timberWaiting.get(o).point,p)<.70)))continue;
+  const route=requestLandRoute(w,p,SETTLEMENT_DETOUR_RADIUS);
+  if(!route?.done){checking=true;break}
+  if(!route.result?.final||dist2(route.result.route.at(-1)||w,p)>=.22)continue;
+  q.point={...p,radius:SETTLEMENT_DETOUR_RADIUS};q.progressAt=S.elapsed;q.last={x:w.x,z:w.z};q.reason=w.waitReason;clearWorkerRoute(w);uiDirty=true;return true
+ }
+ q.retryAt=S.elapsed+(checking?.25:8);return false
+}
+function timberWaitMarkup(w){
+ if(displayedRole(w)!=='Woodcutter')return '';
+ if(w.backupActive&&w.role!==w.primaryRole)return '<p class="muted">Working backup: '+escapeText(professionLabel(w.role))+'. Returns to timber when it is available.</p>';
+ const q=timberWaiting.get(w);
+ if(!q||w.carry||w.target||!timberWaitAllowed(w))return '';
+ const farm=buildings().filter(b=>b.type==='treefarm'&&complete(b)&&b.timberReady>S.elapsed).sort((a,b)=>a.timberReady-b.timberReady)[0];
+ const travel=q.point?'Walking to a waiting spot by the town square.':q.parked?'Waiting beside the town square.':'';
+ const reason=/no safe route/i.test(w.waitReason||'')?'Trees remain, but no safe walking route was found.':/no reachable storage/i.test(w.waitReason||'')?'There is no verified route back to storage.':/no available/i.test(w.waitReason||'')?'No available timber source in gathering range.':'';
+ const backup=w.backupRole?'<p class="muted">Backup: '+escapeText(professionLabel(w.backupRole))+'. It starts when that job has work.</p>':'<button type="button" onclick="openWorkerBackup('+w.id+')">No backup · Choose backup</button>';
+ return (reason?'<p>'+reason+'</p>':'')+(travel?'<p>'+travel+'</p>':'')+(farm?'<p>Tree Farm regrowing · about '+Math.ceil((farm.timberReady-S.elapsed)/60)+' min at normal speed.</p><button type="button" onclick="locateWaitingTreeFarm('+farm.id+')">Locate Tree Farm</button>':'')+backup
+}
+window.locateWaitingTreeFarm=id=>{
+ const b=buildings().find(b=>b.id===id&&b.type==='treefarm'&&complete(b));if(!b)return;
+ stopFollowing();target=[b.x,Math.max(0,ground(b.x,b.z)),b.z];distance=16;selectBuilding(b.id);
+};
 function nextGatheringJob(w,candidates){
  if(S.elapsed<(w.jobRetryAt||0))return null;
  if(routedWildJob(w)){
@@ -2475,14 +2526,15 @@ if(w.role==='Smith'&&w.phase!=='return'){let b=assignedWorkplace(w);if(b)smithRe
 if(w.phase==='return'){let p=dropPoint(w);if(!p){w.waitReason=w.dropChecking?'Checking routes to storage':'Storage route blocked · clear a path or bridge';if(!w.dropChecking)debugLog('worker','No accessible drop-off',{worker:w.id,name:w.name,cargo:w.carry},'drop-blocked-'+w.id,10);return}w.waitReason='Delivering to '+deliveryLabel(p)+(w.transport?.stage==='ready'?' · '+TRANSPORT_ITEMS[w.transport.kind].name:'');w.dropAttempted=true;let watch=w.deliveryWatch;if(!watch||dist2(w,watch)>.35||watch.key!==routeKeyFor(p))watch=w.deliveryWatch={x:w.x,z:w.z,key:routeKeyFor(p),since:S.elapsed};if(S.elapsed-watch.since>12){w.dropFailures??={};w.dropFailures[[p.depot||'camp',p.x,p.z].join('|')]=S.elapsed+20;delete w.dropChoice;delete w.deliveryWatch;clearWorkerRoute(w);w.waitReason='Storage route stalled · finding another entrance';debugLog('worker','Delivery approach timed out',{worker:w.id,name:w.name,drop:p},'delivery-retry-'+w.id,5);return}if(walk(w,p,dt,true,p.full)&&dist2(w,p)<.4){delete w.deliveryWatch;if(w.carry){if(p.chest){S.chestOpenedAt=S.elapsed;objectsDirty=true}let depot=buildings().find(b=>b.id===p.depot&&complete(b));if(p.front&&depot)w.angle=Math.atan2(depot.x-w.x,depot.z-w.z);let receipt={};depositCargo(w,depot,receipt);if(Object.keys(receipt.gains).length){debugLog('worker','Delivery completed',{worker:w.id,name:w.name,cargo:receipt.gains,storage:deliveryLabel(p)});w.lastDeliveryAt=S.elapsed;S.harvest++;worldSound('deposit',w,.6)}if(receipt.gains.animals){let pen=assignedWorkplace(w);if(pen){pen.animals=Math.min(5+5*levelOf(pen),(pen.animals||0)+1);objectsDirty=true}}}w.carry=null;delete w.fishCargo;w.phase='seek';w.target=null;w.timer=0;w.waitReason=null;delete w.dropChoice;delete w.dropRetry;delete w.dropFailures;delete w.dropAttempted;uiDirty=true;finishManual(w)}return}
 let role=w.role;if(![...WILD_ROLES,'Herder','Farmer'].includes(role))return;if(role==='Herder'){let pen=assignedWorkplace(w);if(!pen||(pen.animals||0)>=5+5*levelOf(pen))return;}
 let storageState={},candidates=gatheringCandidates(w,role,storageState);
+if(role==='Woodcutter'&&!storageState.limited&&timberWaitStaging(w,dt))return;
 if(w.manualOrder&&!candidates.length){finishManual(w);uiDirty=true;return}
-if(!w.target?.approach||!candidates.find(n=>n.id===w.target.id&&(!cropField(n.building)||dist2(n,w.target)<.08))){w.target=nextGatheringJob(w,candidates);w.timer=0;w.phase='seek'}if(!w.target){if(storageState.limited){w.waitReason='Not enough room for an available harvest · check material limits';return}if(w.manualOrder&&!nightHours()){
+if(!w.target?.approach||!candidates.find(n=>n.id===w.target.id&&(!cropField(n.building)||dist2(n,w.target)<.08))){w.target=nextGatheringJob(w,candidates);w.timer=0;w.phase='seek'}if(!w.target){if(storageState.limited){if(role==='Woodcutter')timberWaiting.delete(w);w.waitReason='Not enough room for an available harvest · check material limits';return}if(w.manualOrder&&!nightHours()){
  w.manualBlockedSince??=S.elapsed;
  if(S.elapsed-w.manualBlockedSince>20){
   manualHarvestScan=null;
   delete w.manualBlockedSince;finishManual(w);toast('No safe gathering route. Clear a path or try another worker.');uiDirty=true;return
  }
-}if(role==='Farmer'&&cropField(assignedWorkplace(w)?.type)&&wheatStage(assignedWorkplace(w))<3){w.waitReason=assignedWorkplace(w).type==='melon'?'Waiting for garden crops to ripen':'Waiting for wheat to ripen';return}if(!routedWildJob(w))w.waitReason=candidates.length?'Searching for a reachable resource · retrying':'No available resources for this job';debugLog('worker',w.waitReason,{worker:w.id,name:w.name,role:w.role,candidates:candidates.length},'gather-wait-'+w.id,12);return}w.waitReason=null;w.idleGoal=null;if(role==='Herder'){let p=candidates.find(n=>n.id===w.target.id);if(p)w.target=p}let arrived=gatherTravel(w,dt);if(arrived){delete w.manualBlockedSince;w.phase='work';w.waitReason=cropField(w.target.building)?(w.target.building==='melon'?(w.timer>=1.4?'Reseeding garden beds':'Picking garden crops'):(w.timer>=1.4?'Sowing new wheat':'Reaping wheat')):w.target.type==='wood'?'Chopping timber':w.target.type==='food'?'Gathering food':'Mining surface deposit';w.timer+=dt*(role==='Farmer'?cropRate():1);if(w.timer>=((role==='Farmer'&&w.target.building)?2.4/(1+.20*(levelOf(assignedWorkplace(w)||{level:1})-1)):2.4)){let t=w.target,cargo=transportCargo(w,gatheringOutput(t));const limit=storageGatherFailure(cargo);
+}if(role==='Farmer'&&cropField(assignedWorkplace(w)?.type)&&wheatStage(assignedWorkplace(w))<3){w.waitReason=assignedWorkplace(w).type==='melon'?'Waiting for garden crops to ripen':'Waiting for wheat to ripen';return}if(!routedWildJob(w))w.waitReason=candidates.length?'Searching for a reachable resource · retrying':'No available resources for this job';debugLog('worker',w.waitReason,{worker:w.id,name:w.name,role:w.role,candidates:candidates.length},'gather-wait-'+w.id,12);if(role==='Woodcutter'&&/no safe route|no available|no reachable storage/i.test(w.waitReason||''))timberWaitStaging(w,dt,true);return}if(role==='Woodcutter')timberWaiting.delete(w);w.waitReason=null;w.idleGoal=null;if(role==='Herder'){let p=candidates.find(n=>n.id===w.target.id);if(p)w.target=p}let arrived=gatherTravel(w,dt);if(arrived){delete w.manualBlockedSince;w.phase='work';w.waitReason=cropField(w.target.building)?(w.target.building==='melon'?(w.timer>=1.4?'Reseeding garden beds':'Picking garden crops'):(w.timer>=1.4?'Sowing new wheat':'Reaping wheat')):w.target.type==='wood'?'Chopping timber':w.target.type==='food'?'Gathering food':'Mining surface deposit';w.timer+=dt*(role==='Farmer'?cropRate():1);if(w.timer>=((role==='Farmer'&&w.target.building)?2.4/(1+.20*(levelOf(assignedWorkplace(w)||{level:1})-1)):2.4)){let t=w.target,cargo=transportCargo(w,gatheringOutput(t));const limit=storageGatherFailure(cargo);
 if(limit){w.waitReason=limit;w.timer=2.4;return}
 if(cropField(t.building)){const field=assignedWorkplace(w);if(!field||wheatStage(field)!==3){resetGatherRoute(w,'Waiting for crops to ripen',false);return}seedWheat(field)}
  w.carry=cargo;farmOutputMarkOrigin(w,t.building&&buildings().find(b=>'b'+b.id===t.id),cargo);if(t.building==='treefarm'){let b=buildings().find(b=>'b'+b.id===t.id);if(b){b.timberReady=S.elapsed+3*DAY_SECONDS;objectsDirty=true}}else if(!t.building){depleteNode(t,!!w.manualOrder)}markCarriedSource(w.carry,t.type==='food'&&!t.building?(w.manualOrder?'brush':'berries'):t.type);debugLog('worker','Resource gathered',{worker:w.id,name:w.name,cargo:{...w.carry},target:t.id});delete w.gatherWatch;w.phase='return';w.timer=0;w.target=null}}}
@@ -5150,7 +5202,7 @@ function workerInspectorMarkup(w,child,suggestion){
   return '<div class="building-details worker-inspector">'+description+professionPicker(w,suggestion)+backupControls(w)+'</div>'+footer
  }
  let why=t.blocked?(/no available/i.test(t.status)?'No eligible supplies in range. Try another profession, or wait for resources to regrow.':/storage route/i.test(t.status)?'Connect a path or bridge to a storage entrance. The villager keeps the load.':/no reachable storage/i.test(t.status)?'Build a reachable depot or connect the work area to existing storage.':/storage/i.test(t.status)?'Check storage space and access.':'The villager is retrying access. Check nearby terrain.'):'';
- const watchLabel=defenderShiftLabel(w);let activity='<section class="compact-activity '+(t.blocked?'activity-warning':'')+'" data-inspector-part="activity"><small>CURRENT ACTIVITY</small><b>'+escapeText(t.status)+'</b>'+(watchLabel?'<p>'+escapeText(watchLabel)+'</p>':'')+(why?'<p>'+escapeText(why)+'</p>':'')+'<details data-inspector-section="task-details"><summary>Task details</summary><div class="task-grid"><span>Target</span><span>'+escapeText(t.name)+'</span><span>Carrying</span><span>'+escapeText(t.cargo)+'</span><span>Drop-off</span><span>'+escapeText(t.drop)+'</span></div></details></section>';
+ const watchLabel=defenderShiftLabel(w);let activity='<section class="compact-activity '+(t.blocked?'activity-warning':'')+'" data-inspector-part="activity"><small>CURRENT ACTIVITY</small><b>'+escapeText(t.status)+'</b>'+(watchLabel?'<p>'+escapeText(watchLabel)+'</p>':'')+(why?'<p>'+escapeText(why)+'</p>':'')+timberWaitMarkup(w)+'<details data-inspector-section="task-details"><summary>Task details</summary><div class="task-grid"><span>Target</span><span>'+escapeText(t.name)+'</span><span>Carrying</span><span>'+escapeText(t.cargo)+'</span><span>Drop-off</span><span>'+escapeText(t.drop)+'</span></div></details></section>';
  let extras='<div class="worker-advanced" data-inspector-part="advanced"><details class="inspector-extra" data-inspector-section="household"><summary>Household &amp; wellbeing</summary>'+familyInfo(w)+needsInspector(w)+'</details>'+'<details class="inspector-extra" data-inspector-section="orders"><summary>Work orders</summary>'+clearingControls(w)+clearingButtons(w)+'</details></div>';
  let footer='<div class="building-actions worker-footer"><button onclick="peekWorker('+w.id+')">Focus</button><button class="'+(followedWorkerId===w.id?'gold':'')+'" onclick="worldFollowWorker('+w.id+')" aria-pressed="'+(followedWorkerId===w.id)+'">'+(followedWorkerId===w.id?'Unfollow':'Follow')+'</button><button onclick="openWorkerHelp('+w.id+')">Help</button></div>';
  const roleAssigned=!unassignedAdult(w),scoutControl=child?'':scoutInspectorControls(w);
