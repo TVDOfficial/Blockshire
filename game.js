@@ -8632,42 +8632,76 @@ const ROAD_GROUND_ART={
  cobble:['#586261','#82928e','#929f9a','#74847f','#a5b0a6'],
  quartz:['#aaa69c','#d6d2ca','#ede8e0','#dfddd5','#f5f1e9']
 };
-function roadLanding(r,y){
- const {x,z,type}=r,col=ROAD_GROUND_ART[type],roads=roadLookup().roads;
- const linked=(dx,dz)=>{let q=roads.get((x+dx)+','+(z+dz));return !!q&&(ROAD_TYPES.has(q.type)||isBridge(q.type));};
- const left=linked(-1,0)?-.5:-.393,right=linked(1,0)?.5:.393,near=linked(0,-1)?-.5:-.393,far=linked(0,1)?.5:.393;
- // Matching insets create a clear connected strip across corners/tees and preserve full-width joins.
- const cx=x+(left+right)*.5,cz=z+(near+far)*.5,w=right-left,d=far-near;
- cube(cx,y+.006,cz,w,.026,d,col[0]);
+const ROAD_SHOULDER=.393;
+// Every seam has the same width in both tiles. Only a fully paved 2x2 corner
+// fills its outside quadrants; an L or T never stretches toward a bare diagonal.
+function roadPavingShape(r,y){
+ const {x,z}=r,roads=roadLookup().roads,h=ROAD_SHOULDER;
+ const cell=(dx,dz)=>roads.get((x+dx)+','+(z+dz));
+ const edge=(dx,dz)=>{
+  const q=cell(dx,dz);if(!q)return false;
+  if(ROAD_TYPES.has(q.type))return true;
+  if(!isBridge(q.type))return false;
+  const bridge=bridgeProfile(q.x,q.z);
+  return !bridge||((dx&&bridge.dx)||(dz&&bridge.dz));
+ };
+ const flat=(dx,dz)=>{
+  const q=cell(dx,dz);
+  return !!q&&(ROAD_TYPES.has(q.type)&&Math.abs(ground(q.x,q.z)-y)<.06||isBridge(q.type)&&Math.abs(bridgeDeckHeight(q.x,q.z)-(y+.045))<.06)
+ };
+ const west=edge(-1,0),east=edge(1,0),north=edge(0,-1),south=edge(0,1),bands=[];
+ const corner=(dx,dz)=>flat(dx,0)&&flat(0,dz)&&flat(dx,dz);
+ const add=(left,right,near,far)=>{
+  const prev=bands.at(-1);
+  if(prev&&prev[0]===left&&prev[1]===right&&prev[3]===near)prev[3]=far;
+  else bands.push([left,right,near,far]);
+ };
+ if(north)add(west&&corner(-1,-1)?-.5:-h,east&&corner(1,-1)?.5:h,-.5,-h);
+ add(west?-.5:-h,east?.5:h,-h,h);
+ if(south)add(west&&corner(-1,1)?-.5:-h,east&&corner(1,1)?.5:h,h,.5);
+ return {bands,edge};
+}
+function roadPavingPiece(x,z,y,x0,x1,z0,z1,h,color){
+ if(x1-x0>.004&&z1-z0>.004)cube(x+(x0+x1)*.5,y,z+(z0+z1)*.5,x1-x0,h,z1-z0,color)
+}
+function roadLanding(r,y,shape=roadPavingShape(r,y)){
+ const {x,z,type}=r,col=ROAD_GROUND_ART[type],{bands}=shape;
+ for(const p of bands)roadPavingPiece(x,z,y+.006,...p,.026,col[0]);
  if(type==='road'){
-  // Broken, compact soil flecks, never long parallel boards or tile seams.
   for(let i=0;i<5;i++){
-   const px=hash(x*13+i,z,116),pz=hash(x,z*13+i,117),sw=.035+hash(x+i,z,118)*.115,sd=.025+hash(x+i,z,119)*.095;
-   cube(cx+(px-.5)*(w-.19),y+.032,cz+(pz-.5)*(d-.19),sw,.004,sd,col[1+i%4]);
+   const px=(hash(x*13+i,z,116)-.5)*.60,pz=(hash(x,z*13+i,117)-.5)*.60,sw=.035+hash(x+i,z,118)*.115,sd=.025+hash(x+i,z,119)*.095;
+   cube(x+px,y+.032,z+pz,sw,.004,sd,col[1+i%4]);
   }
- }else if(type==='quartz'){
-  for(let a of [-1,1])for(let b of [-1,1])cube(cx+a*w/4,y+.033,cz+b*d/4,w/2-.021,.011,d/2-.019,col[1+Math.floor(hash(x*5+a,z*5+b,111)*4)]);
+  return
+ }
+ // Keep paver joints on a world-aligned lattice, clipping them to the shoulder
+ // rather than rescaling each tile (which made each arm look a different width).
+ const tile=(u,U,d,D,paint)=>{
+  for(const [a,A,b,B] of bands)roadPavingPiece(x,z,y+.032,Math.max(a,u+.008),Math.min(A,U-.008),Math.max(b,d+.008),Math.min(B,D-.008),.011,paint);
+ };
+ if(type==='quartz'){
+  for(let a=0;a<2;a++)for(let b=0;b<2;b++)tile(-.5+a*.5,a*.5,-.5+b*.5,b*.5,col[1+Math.floor(hash(x*2+a,z*2+b,111)*4)]);
  }else{
   for(let row=0;row<3;row++){
-   const flip=hash(x,z+row,113)>.5,split=flip?[.26,.32,.42]:[.42,.30,.28];let off=0;
-   for(let i=0;i<3;i++){const f=split[i];
-    cube(cx-w/2+(off+f/2)*w,y+.033,cz+(row-1)*d/3,f*w-.020,.010,d/3-.022,col[1+Math.floor(hash(x*5+i,z*5+row,114)*4)]);
-    off+=f;
-   }
+   const z0=-.5+row/3,z1=-.5+(row+1)/3,shift=(Math.abs(z*3+row)%2)*.066;
+   const bounds=[-.5,-.20+shift,.13+shift,.5];
+   for(let i=0;i<3;i++)tile(bounds[i],bounds[i+1],z0,z1,col[1+Math.floor(hash(x*3+i,z*3+row,114)*4)]);
   }
  }
 }
-function roadDoorstep(r,y){
+function roadDoorstep(r,y,shape=roadPavingShape(r,y)){
  const door=roadLookup().doors.get(r.x+','+r.z);
  if(!door)return;
- const {dx,dz,length,cx,cz}=door,start=.28,mid=(start+length)*.5,col=ROAD_GROUND_ART[r.type];
- const x=r.x-dx*mid+(dx?0:clamp(cx-r.x,-.25,.25)),z=r.z-dz*mid+(dz?0:clamp(cz-r.z,-.25,.25));
- cube(x,y+.013,z,dx?length-start:.57,.026,dz?length-start:.57,col[0]);
- cube(x,y+.039,z,dx?length-start-.014:.53,.006,dz?length-start-.014:.53,col[1]);
+ const {dx,dz,length,cx,cz}=door,start=shape.edge(-dx,-dz)?.5:ROAD_SHOULDER,col=ROAD_GROUND_ART[r.type];
+ const lane=length-start;if(lane<=.006)return;
+ const mid=(start+length)*.5,x=r.x-dx*mid+(dx?0:clamp(cx-r.x,-.11,.11)),z=r.z-dz*mid+(dz?0:clamp(cz-r.z,-.11,.11));
+ // The apron starts where the paving ends; no stacked stone at the same height.
+ cube(x,y+.006,z,dx?lane:.56,.026,dz?lane:.56,col[0]);
+ if(lane>.024)cube(x,y+.032,z,dx?lane-.016:.534,.011,dz?lane-.016:.534,col[1]);
 }
 function roadSurface(r){let x=r.x,z=r.z,y=ground(x,z),st=stairDirection(r),colors=r.type==='road'?['#a88754','#b39565','#ae8e58','#9d7e4e']:r.type==='cobble'?['#82877d','#9da096','#737b73','#a9aaa0']:['#dfdbcd','#f0ede2','#c9c7bf','#e7e2d6'];stableSeed(x,z,72);yOffset=0;
  if(st){let {dx,dz,rise}=st;for(let i=0;i<4;i++){let p=(i+.5)/4-.5,top=rise*(i+1)/4;cube(x+dx*p,y-.012,z+dz*p,dx?.25:1,top+.034,dz?.25:1,pick(colors));for(let j=0;j<3;j++){let u=(j-1)/3;cube(x+dx*p+dz*u,y+top+.023,z+dz*p+dx*u,dx?.245:.32,.012,dz?.245:.32,pick(colors))}}}
- else {roadLanding(r,y);roadDoorstep(r,y);}
+ else {const shape=roadPavingShape(r,y);roadLanding(r,y,shape);roadDoorstep(r,y,shape);}
  yOffset=0}
 function roadStepHeight(x,z){let X=Math.round(x),Z=Math.round(z),r=roadLookup().roads.get(X+','+Z);if(!r||!ROAD_TYPES.has(r.type))return null;let st=stairDirection(r);return st?ground(X,Z)+st.rise*Math.min(1,Math.max(0,Math.floor(((x-X)*st.dx+(z-Z)*st.dz+.5)*4)+1)/4)+.045:null}
 const SCENERY_KEYS=Array.from({length:16},(_,i)=>'scenery'+i),SCENE_SLOTS=['terrain','objects',...SCENERY_KEYS,'water','dynamic','placement','bridgeGhost'];
