@@ -3537,7 +3537,7 @@ function traderGlowGuest(){
  const t=S.trader,x=Math.round(t.x),z=Math.round(t.z);
  return own(x,z)&&!wet(x,z)&&!t.sleepState&&!t.insideMayorHall?t:null
 }
-function traderLabel(){if(R()!=='Overworld')return 'Visits the Overworld only';let t=S.trader;if(t?.phase==='camping')return 'Camping outside town · trade resumes after sunrise';if(t?.phase==='campWalk')return 'Heading to camp · trade closed';if(t?.phase==='waitingDawn')return 'Sheltering until daylight · trade closed';if(t?.phase==='campReturn')return 'Returning from camp · walking to the trading spot';if(!t&&nightHours())return 'No visits after bedtime';if(!t)return S.nextMerchant<=S.elapsed?'Searching for a safe road':'Next visit expected in '+Math.max(1,Math.ceil((S.nextMerchant-S.elapsed)/DAY_SECONDS))+' game day(s)';return t.phase==='arriving'?'Walking into town':t.phase==='trading'?(t.specialist?t.specialist+' visiting · available to trade':t.roamGoal?'Exploring the village · available to trade':'Trading in town'):t.phase==='leaving'?'Departing the village':'Waiting for a clear route'}
+function traderLabel(){if(R()!=='Overworld')return 'Visits the Overworld only';let t=S.trader;if(t?.phase==='camping')return 'Camping outside town · trade resumes after sunrise';if(t?.phase==='campWalk')return 'Heading to camp · trade closed';if(t?.phase==='waitingDawn')return 'Sheltering until daylight · trade closed';if(t?.phase==='campReturn')return 'Returning from camp · walking to the trading spot';if(!t&&nightHours())return 'No visits after bedtime';if(!t)return traderEntryPlan?.world===S||S.nextMerchant<=S.elapsed?'Searching for a safe road':'Next visit expected in '+Math.max(1,Math.ceil((S.nextMerchant-S.elapsed)/DAY_SECONDS))+' game day(s)';return t.phase==='arriving'?'Walking into town':t.phase==='trading'?(t.specialist?t.specialist+' visiting · available to trade':t.roamGoal?'Exploring the village · available to trade':'Trading in town'):t.phase==='leaving'?'Departing the village':'Waiting for a clear route'}
 function traderStops(){let markets=buildings().filter(b=>b.type==='market'&&complete(b));let p=[];for(let b of markets){let d=structureSize(b)/2+1;for(let [dx,dz] of [[0,d],[d,0],[-d,0],[0,-d]])p.push({x:b.x+dx,z:b.z+dz})}p.push(...[[0,2.6],[2.6,0],[-2.6,0],[0,-2.6]].map(([x,z])=>townLocal(x,z)));return p.filter(p=>own(p.x,p.z)&&walkable(p.x,p.z))}
 function traderEntrances(){let p=[];for(let x of [0,-6,6,-14,14,-22,22,-32,32])p.push({x,z:MIN+2});for(let z of [-8,-18,-28,0])p.push({x:MAX-2,z},{x:MIN+2,z});return p.filter(p=>walkable(p.x,p.z))}
 const CLAIM_TRADER_DELAY=8;
@@ -3559,7 +3559,57 @@ function syncClaimTrader(){
  if(!S.trader)S.nextMerchant=Math.min(story.claimTrader.previousDue,S.elapsed+CLAIM_TRADER_DELAY);
  return true
 }
-function beginVisit(){if(R()!=='Overworld'||S.trader)return false;let stops=traderStops(),entries=traderEntrances();for(let stop of stops){let candidates=entries.slice().sort((a,b)=>dist2(a,stop)-dist2(b,stop));for(let entry of candidates){let t={id:S.seq,kind:'trader',role:'Trader',...identity(),realm:'Overworld',phase:'arriving',x:entry.x,z:entry.z,entry:{...entry},stop:{...stop},angle:0,walkDistance:0,arrivalStart:S.elapsed,routeKey:null,route:null,saleGoldSpent:0};let route=pathfind(t,stop);if(!route||!route.length)continue;S.seq++;t.route=route;t.routeKey=null;S.trader=t;S.tutorialTraderUsed=true;log('A wandering trader is approaching the village.');if(!S.progression?.claimTrader)toast('A trader is on the road. Select the merchant marker to follow.');return true}}S.nextMerchant=S.elapsed+DAY_SECONDS*.5;log('The trader could not find a safe route. Open a gate or clear a path.');return false}
+// This visitor must physically walk into town. Pending and partial route
+// tickets are not valid entry points; consider other sides of the map.
+let traderEntryPlan=null;
+function traderEntryPairs(stops){
+ const rim=traderEntrances(),pairs=[];
+ for(const stop of stops.slice(0,5)){
+  const outside=[];
+  for(let d of [30,24,18])for(let [dx,dz] of [[0,-1],[1,0],[-1,0],[0,1],[1,-1],[-1,-1]]){
+   const x=Math.round(stop.x+d*dx),z=Math.round(stop.z+d*dz),q={x,z};
+   if(!inside(x,z)||own(x,z)||wet(x,z)||!walkable(x,z)||bridgeAt(x,z)||dist2(q,stop)<18||
+    workers().some(w=>w.hp>0&&dist2(w,q)<2)||activeHostiles('Overworld'))continue;
+   outside.push(q)
+  }
+  for(const entry of rim.slice().sort((a,b)=>dist2(a,stop)-dist2(b,stop)))pairs.push({entry,stop,rim:true});
+  for(const entry of outside)pairs.push({entry,stop,rim:false});
+ }
+ return pairs.sort((a,b)=>Number(b.rim)-Number(a.rim));
+}
+function beginVisit(){
+ if(R()!=='Overworld'||S.trader||nightHours())return false;
+ let plan=traderEntryPlan;
+ if(plan?.world!==S||plan.rev!==navRevision){
+  plan=traderEntryPlan={world:S,rev:navRevision,pairs:traderEntryPairs(traderStops()),pending:[],index:0,started:S.elapsed};
+ }
+ for(let i=0;i<plan.pending.length;){
+  const {ticket,entry,stop}=plan.pending[i];
+  if(!ticket.done){i++;continue}
+  plan.pending.splice(i,1);const result=ticket.result;
+  if(!result?.final||!result.route.length||dist2(result.route.at(-1),stop)>.22||!walkable(entry.x,entry.z)||
+   wet(entry.x,entry.z)||workers().some(w=>w.hp>0&&dist2(w,entry)<1))continue;
+  let t={id:S.seq++,kind:'trader',role:'Trader',...identity(),realm:'Overworld',phase:'arriving',x:entry.x,z:entry.z,
+   entry:{...entry},stop:{...stop},angle:0,walkDistance:0,arrivalStart:S.elapsed,routeKey:routeKeyFor(stop),
+   route:result.route.map(p=>({...p})),routePartial:false,saleGoldSpent:0};
+  traderEntryPlan=null;S.trader=t;S.tutorialTraderUsed=true;
+  log('A wandering trader is approaching the village.');
+  if(!S.progression?.claimTrader)toast('A trader is on the road. Select the merchant marker to follow.');
+  saveGame(true);return true
+ }
+ while(plan.pending.length<4&&plan.index<plan.pairs.length){
+  const pair=plan.pairs[plan.index],d=dist2(pair.entry,pair.stop);
+  if(d>SETTLEMENT_MAX_ROUTE_RADIUS-1){plan.index++;continue}
+  const ticket=requestLandRoute({...pair.entry,kind:'trader'},pair.stop,SETTLEMENT_MAX_ROUTE_RADIUS);
+  if(!ticket)break;
+  plan.index++;plan.pending.push({...pair,ticket});
+ }
+ if((!plan.pending.length&&plan.index===plan.pairs.length)||S.elapsed-plan.started>18){
+  traderEntryPlan=null;S.nextMerchant=S.elapsed+DAY_SECONDS*.5;
+  log('The trader could not find a safe walking route. Open a gate or clear a path.');
+ }
+ return false
+}
 function endVisit(){S.trader=null;S.nextMerchant=S.elapsed+visitDelay(2,3);log('The wandering trader left the region.');if(selected?.kind==='trader')selected=null;uiDirty=true}
 function traderRoam(t,dt){if(t.roamGoal){if(walk(t,t.roamGoal,dt*.63)||S.elapsed>(t.roamDeadline??0)){t.roamGoal=null;t.routeKey=null;t.roamNext=S.elapsed+5+Math.random()*7}return}if(S.elapsed<(t.roamNext??0))return;let choices=[];for(let b of buildings().filter(complete)){let q=structureSize(b)/2+1.15;for(let [dx,dz] of [[q,0],[-q,0],[0,q],[0,-q]])choices.push({x:b.x+dx,z:b.z+dz})}for(let i=0;i<16;i++){let a=Math.random()*Math.PI*2,d=3+Math.random()*6;choices.push({x:Math.round(t.stop.x+Math.sin(a)*d),z:Math.round(t.stop.z+Math.cos(a)*d)})}choices=choices.filter(p=>own(p.x,p.z)&&walkable(p.x,p.z)&&dist2(t,p)>1.8&&dist2(t,p)<18).sort(()=>Math.random()-.5);for(let p of choices.slice(0,10)){let route=pathfind(t,p);if(route?.length){t.roamGoal=p;t.route=route;t.routeKey=null;t.roamDeadline=S.elapsed+35;return}}t.roamNext=S.elapsed+5}
 function merchantCampSafe(p){
@@ -3625,12 +3675,12 @@ function drawMerchantTent(){
  cube(0,1.025,0,.085,.088,1.61,'#594332');cube(.80,.04,.49,.21,.18,.25,'#72563b');
  transformGeometry(start,p.x,ground(p.x,p.z),p.z,0);yOffset=0
 }
-function traderTick(dt){if(R()!=='Overworld'){S.nextMerchant+=dt;if(S.trader){let t=S.trader;for(let k of ['leaveAt','arrivalStart','retryAt','departureStart','roamNext','roamDeadline','campClock','campRetryAt'])if(Number.isFinite(t[k]))t[k]+=dt}return}const holding=syncClaimTrader();let t=S.trader;if(!t){if(!nightHours()&&S.elapsed>=S.nextMerchant)beginVisit();return}
+function traderTick(dt){if(R()!=='Overworld'){S.nextMerchant+=dt;if(S.trader){let t=S.trader;for(let k of ['leaveAt','arrivalStart','retryAt','departureStart','roamNext','roamDeadline','campClock','campRetryAt'])if(Number.isFinite(t[k]))t[k]+=dt}return}const holding=syncClaimTrader();let t=S.trader;if(!t){if(!nightHours()&&(S.elapsed>=S.nextMerchant||traderEntryPlan?.world===S))beginVisit();return}
  if(merchantNightTick(t,holding,dt))return;
  if(holding&&!nightHours()&&t.phase==='leaving'&&!t.claimTriedReturn){
   t.claimTriedReturn=true;t.phase='arriving';t.arrivalStart=S.elapsed;t.routeKey=null;t.roamGoal=null;
  }
- if(t.phase==='arriving'){if(walk(t,t.stop,dt*.82)&&dist2(t,t.stop)<.45){t.phase='trading';if(!t.claimTriedReturn)lifeVisit(t);t.leaveAt=S.elapsed+visitDelay(.75,1.25);t.roamNext=S.elapsed+5;t.routeKey=null;log('The wandering trader has arrived and opened for trade.');toast('Trader in town — select the blue merchant or open Trading.');return}if(S.elapsed-t.arrivalStart>DAY_SECONDS*1.5){t.phase='leaving';t.departureStart=S.elapsed;t.routeKey=null;log('The trader could not reach the trading spot and is turning back.')}return}if(t.phase==='trading'){if(!holding&&S.elapsed>=t.leaveAt){t.phase='leaving';t.departureStart=S.elapsed;t.routeKey=null;t.roamGoal=null;log('The trader packed up and is heading out.')}else traderRoam(t,dt);return}if(t.phase==='leaving'){if(S.elapsed-(t.departureStart??S.elapsed)>180&&S.elapsed-(t.movedAt??t.departureStart??S.elapsed)>45){debugLog('navigation','Stuck merchant departed after timeout',{id:t.id,x:t.x,z:t.z});endVisit();if(holding)S.nextMerchant=S.elapsed+60;return}if(walk(t,t.entry,dt*.82)&&dist2(t,t.entry)<.45){endVisit();return}if(S.elapsed-t.departureStart>DAY_SECONDS&&S.elapsed>=(t.retryAt||0)){t.retryAt=S.elapsed+12;for(let p of traderEntrances().sort((a,b)=>dist2(a,t)-dist2(b,t))){let route=pathfind(t,p);if(route){t.entry={...p};t.routeKey=null;break}}}}}
+ if(t.phase==='arriving'){if(walk(t,t.stop,dt*.82,false,SETTLEMENT_MAX_ROUTE_RADIUS)&&dist2(t,t.stop)<.45){t.phase='trading';if(!t.claimTriedReturn)lifeVisit(t);t.leaveAt=S.elapsed+visitDelay(.75,1.25);t.roamNext=S.elapsed+5;t.routeKey=null;log('The wandering trader has arrived and opened for trade.');toast('Trader in town — select the blue merchant or open Trading.');return}if(S.elapsed-t.arrivalStart>DAY_SECONDS*1.5){t.phase='leaving';t.departureStart=S.elapsed;t.routeKey=null;log('The trader could not reach the trading spot and is turning back.')}return}if(t.phase==='trading'){if(!holding&&S.elapsed>=t.leaveAt){t.phase='leaving';t.departureStart=S.elapsed;t.routeKey=null;t.roamGoal=null;log('The trader packed up and is heading out.')}else traderRoam(t,dt);return}if(t.phase==='leaving'){if(S.elapsed-(t.departureStart??S.elapsed)>180&&S.elapsed-(t.movedAt??t.departureStart??S.elapsed)>45){debugLog('navigation','Stuck merchant departed after timeout',{id:t.id,x:t.x,z:t.z});endVisit();if(holding)S.nextMerchant=S.elapsed+60;return}if(walk(t,t.entry,dt*.82)&&dist2(t,t.entry)<.45){endVisit();return}if(S.elapsed-t.departureStart>DAY_SECONDS&&S.elapsed>=(t.retryAt||0)){t.retryAt=S.elapsed+12;for(let p of traderEntrances().sort((a,b)=>dist2(a,t)-dist2(b,t))){let route=pathfind(t,p);if(route){t.entry={...p};t.routeKey=null;break}}}}}
 window.focusTrader=()=>{if(!traderVisible())return toast('The trader is not in this realm.');let t=S.trader;target=[t.x,Math.max(0,ground(t.x,t.z)),t.z];distance=12;selected={kind:'trader'};mode=null;closeModal();renderUI()};
 window.openTrader=()=>tradeUI();
 function dailyFoodNeeded(){return Math.ceil((adults().length*5+S.workers.filter(isChild).length*3)*(seasonName()==='Winter'?1.25:1))}
@@ -3973,7 +4023,7 @@ function tradeUI(keep=false){
  if(active)refreshTradeOffers();onboardingComplete()
 }
 window.doTrade=(a,n,b,m)=>{if(!traderHere()||(S.r[a]||0)<n||!traderQuotes().some(q=>q[1]===a&&q[2]===n&&q[3]===b&&q[4]===m))return;if(!storageCanExchange(a,n,b,m))return toast('Not enough room for that material in storage.');if(b==='gold'){const block=traderSaleBlock(a,n,m);if(block)return toast(block);if(!settleTraderSale(a,n,m))return}else{pay({[a]:n});add(b,m);lifeTrade(b,true,m)}log(`Traded ${n} ${a} for ${m} ${b}.`);saveGame(true);renderUI()};
-window.callMerchant=()=>{if(S.tutorialTraderUsed||S.trader||R()!=='Overworld')return;if(beginVisit()){S.tutorialTraderUsed=true;closeModal();if(!speed){speed=1;document.querySelectorAll('[data-speed]').forEach(b=>b.classList.toggle('active',+b.dataset.speed===1))}focusTrader();saveGame(true)}else tradeUI();renderUI()};
+window.callMerchant=()=>{if(S.tutorialTraderUsed||S.trader||R()!=='Overworld')return;if(!nightHours()){S.nextMerchant=Math.min(S.nextMerchant??S.elapsed,S.elapsed);beginVisit();if(!speed){speed=1;document.querySelectorAll('[data-speed]').forEach(b=>b.classList.toggle('active',+b.dataset.speed===1))}}tradeUI();renderUI()};
 const PORTAL_REALMS={Nether:'nether',End:'end'};
 function eyeCraftBlock(){
  if(!relicsDiscovered())return 'Enter the Nether first.';
