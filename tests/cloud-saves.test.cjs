@@ -1,0 +1,139 @@
+
+const {test}=require('node:test'),A=require('node:assert/strict'),http=require('node:http'),fs=require('node:fs'),path=require('node:path');
+const {chromium}=require('playwright');
+const root=path.join(__dirname,'..'),seed=require('./fixtures/camp-road-pocket.json').snapshot;
+const user={id:'test-villager',name:'Account Tester',email:'harness@example.test'};
+const saved=(day,wood)=>({...structuredClone(seed),day,elapsed:600,offlineAt:Date.now(),offlineEligible:false,r:{...seed.r,wood},progression:{...seed.progression,guideWelcome:true,tutorialDismissed:true}});
+const type={js:'text/javascript',css:'text/css',html:'text/html',svg:'image/svg+xml',mp3:'audio/mpeg'};
+async function fixture(t,initial){
+ const store={save:initial,revision:initial?1:0,gen:0,holder:null,writes:[],reads:0,claims:0,switches:0,renewals:0};
+ const json=(res,code,data,headers={})=>res.writeHead(code,{'Content-Type':'application/json','Cache-Control':'no-store',...headers}).end(JSON.stringify(data));
+ const server=http.createServer(async(req,res)=>{
+  const p=new URL(req.url,'http://localhost').pathname,method=req.method,account=req.headers.cookie?.includes('mockAccount=1');
+  if(p==='/oauth/fixture'){res.writeHead(302,{'Set-Cookie':'mockAccount=1; Path=/; HttpOnly; SameSite=Lax',Location:'/'}).end();return}
+  if(p.startsWith('/api/')){
+   let b={};try{let raw='';for await(const chunk of req)raw+=chunk;if(raw)b=JSON.parse(raw)}catch(_){return json(res,400,{error:'invalid'})}
+   const status=()=>({generation:store.gen,expiresAt:new Date(Date.now()+180000).toISOString(),revision:store.revision,updatedAt:new Date().toISOString()});
+   if(p==='/api/cloud-session'){
+    if(method==='GET')return json(res,200,{user:account?user:null});
+    if(b.action==='sign-in')return json(res,200,{url:'/oauth/fixture'});
+    if(b.action==='sign-out')return json(res,200,{user:null},{'Set-Cookie':'mockAccount=; Path=/; Max-Age=0; HttpOnly'});
+   }
+   if(!account)return json(res,401,{error:'unauthorized'});
+   if(p==='/api/cloud-lease'){
+    if(method==='GET'){store.reads++;return req.headers['x-blockshire-client']===store.holder&&Number(req.headers['x-blockshire-generation'])===store.gen?json(res,200,status()):json(res,409,{error:'lease_lost',...status()})}
+    if(b.action==='claim'){store.claims++;if(store.holder&&store.holder!==b.clientId)return json(res,409,{error:'already_playing',...status()});if(!store.holder){store.holder=b.clientId;store.gen++}return json(res,200,status())}
+    if(b.action==='switch'){store.switches++;store.holder=b.clientId;store.gen++;return json(res,200,status())}
+    if(!b.clientId||b.clientId!==store.holder||b.generation!==store.gen)return json(res,409,{error:'lease_lost',...status()});
+    if(b.action==='renew'){store.renewals++;return json(res,200,status())}
+    if(b.action==='release'){store.holder=null;return res.writeHead(204).end()}
+   }
+   if(p==='/api/cloud-save'){
+    if(method==='GET')return store.save?json(res,200,{...status(),save:store.save}):json(res,404,{error:'no_save'});
+    if(!b.clientId||b.clientId!==store.holder||b.generation!==store.gen)return json(res,409,{error:'lease_lost',...status()});
+    if(b.baseRevision!==store.revision)return json(res,409,{error:'revision_conflict',...status()});
+    if(store.rateLimitOnce){store.rateLimitOnce=false;return json(res,429,{error:'rate_limited'},{'Retry-After':'40'})}
+    store.writes.push({base:b.baseRevision,who:b.clientId,wood:b.save.r.wood,body:b.save});store.save=b.save;store.revision++;
+    return json(res,200,status())
+   }
+   return json(res,404,{error:'unknown'})
+  }
+  const file=p==='/'?'index.html':p.slice(1);if(!/^(?:music\/)?[a-z0-9.-]+\.(?:html|js|css|svg|mp3)$/i.test(file))return res.writeHead(404).end();
+  const local=path.join(root,file);if(!fs.existsSync(local))return res.writeHead(404).end();
+  res.writeHead(200,{'Content-Type':type[file.split('.').at(-1)]});fs.createReadStream(local).pipe(res)
+ });
+ await new Promise(ok=>server.listen(0,'127.0.0.1',ok));const origin='http://127.0.0.1:'+server.address().port;
+ const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH,headless:true,args:['--disable-gpu','--disable-background-networking']});
+ t.after(async()=>{await browser.close();await new Promise(ok=>{server.close(ok);server.closeAllConnections()})});
+ async function start({login=true,mobile=false,guest}={}){
+  const ctx=await browser.newContext({viewport:mobile?{width:390,height:820}:{width:1120,height:720},hasTouch:mobile,isMobile:mobile,serviceWorkers:'block'});
+  await ctx.route('**/*',r=>new URL(r.request().url()).origin===origin?r.continue():r.abort());
+  if(login)await ctx.addCookies([{name:'mockAccount',value:'1',url:origin,httpOnly:true,sameSite:'Lax'}]);
+  await ctx.addInitScript(guest=>{
+   localStorage.setItem('blockshire-audio-v1','{"music":false,"effects":false}');
+   if(guest&&!localStorage.getItem('blockshire-save-v2'))localStorage.setItem('blockshire-save-v2',JSON.stringify(guest))
+  },guest);
+  const page=await ctx.newPage(),errors=[];page.on('pageerror',e=>errors.push(e.message));
+  await page.goto(origin+'/?cpu=1',{waitUntil:'domcontentloaded'});
+  const ready=()=>page.locator('#loading.hidden').waitFor({state:'attached',timeout:35000});
+  await ready();
+  return {page,ctx,errors,ready}
+ }
+ return {store,start}
+}
+test('Existing account save wins, autosave coalesces meaningful changes, and explicit phone takeover stops PC', {timeout:120000},async t=>{
+ const {store,start}=await fixture(t,saved(5,78));
+ const pc=await start({guest:saved(27,777)}),p=pc.page;
+ await p.evaluate(()=>{speed=0;closeModal();openCloudSaves()});
+ A.equal(await p.evaluate(()=>S.r.wood),78);A.equal(await p.evaluate(()=>JSON.parse(localStorage.getItem(KEY)).r.wood),777);
+ await p.getByText('Synced to your account.',{exact:true}).waitFor();
+ await p.evaluate(async()=>{
+  S.elapsed+=5;S.workers[0].x+=.1;saveGame(true);await cloudWrite();
+ });
+ A.equal(store.writes.length,0);
+ await p.evaluate(async()=>{S.r.wood+=3;saveGame(true);S.r.wood+=2;saveGame(true);await cloudWrite()});
+ A.equal(store.writes.length,1);A.equal(store.writes[0].wood,83);
+ A.equal(Object.hasOwn(store.writes[0].body,'diagnosticLog'),false);
+ await p.evaluate(async()=>{S.r.wood+=7;saveGame(true);await cloudWrite()});
+ A.equal(store.writes.length,1); // The latest seven are local only.
+ const phone=await start({mobile:true}),q=phone.page;
+ await q.getByRole('heading',{name:'Already playing on another device',exact:true}).waitFor();
+ await q.getByRole('button',{name:'Cancel',exact:true}).tap();
+ A.equal(store.switches,0);
+ A.equal(await q.evaluate(()=>{const before=S.elapsed;sim(.5);return S.elapsed-before}),0);
+ await q.getByRole('button',{name:'Switch to this device',exact:true}).tap();
+ await q.waitForFunction(()=>typeof cloud!=='undefined'&&cloud.ready&&S.r.wood===83);
+ await phone.ready();A.equal(store.switches,1);
+ await p.evaluate(async()=>{cloud.pollAt=0;await cloudPoll({focus:true})});
+ await p.getByRole('heading',{name:'Play paused on this device',exact:true}).waitFor();
+ A.deepEqual(await p.evaluate(()=>{
+  const before=S.elapsed;sim(.5);
+  return [S.elapsed-before,JSON.parse(localStorage.getItem(cloudKey()+'-unsynced')).r.wood]
+ }),[0,90]);
+ await p.getByRole('button',{name:'Export unsynced village',exact:true}).waitFor();
+ await p.evaluate(async()=>{cloud.lastWrite=-Infinity;await cloudWrite()});
+ A.equal(store.writes.length,1);A.equal(store.save.r.wood,83);A.ok(store.reads>0);A.equal(store.renewals,0);
+ A.deepEqual(pc.errors,[]);A.deepEqual(phone.errors,[]);
+});
+test('A first account asks before adopting local progress and preserves guest; a rate limit waits', {timeout:120000},async t=>{
+ const {store,start}=await fixture(t,null);const {page:p,ready,errors}=await start({login:false,guest:saved(9,155)});
+ await p.evaluate(()=>{speed=0;closeModal();openCloudSaves()});
+ await p.getByRole('button',{name:'Sign in with Google',exact:true}).click();
+ await p.getByRole('button',{name:'Use this browser’s village',exact:true}).waitFor({timeout:40000});
+ await ready();
+ A.equal(store.writes.length,0);
+ await p.getByRole('button',{name:'Use this browser’s village',exact:true}).click();
+ await p.waitForFunction(()=>cloud.ready&&cloud.revision===1);
+ A.equal(store.writes.length,1);A.equal(store.writes[0].base,0);A.equal(store.save.r.wood,155);
+ const before=await p.evaluate(()=>JSON.parse(localStorage.getItem(KEY)).r.wood);A.equal(before,155);
+ store.rateLimitOnce=true;
+ await p.evaluate(async()=>{speed=0;S.r.wood+=15;saveGame(true);cloud.lastWrite=-Infinity;await cloudWrite()});
+ A.equal(store.writes.length,1);
+ const retry=await p.evaluate(async()=>{const remaining=cloud.retryAt-Date.now();cloud.lastWrite=-Infinity;await cloudWrite();return remaining});
+ A.ok(retry>30000&&retry<=40000);A.equal(store.writes.length,1);
+ await p.evaluate(async()=>{cloud.retryAt=0;cloud.lastWrite=-Infinity;await cloudWrite()});
+ A.equal(store.writes.length,2);A.equal(store.save.r.wood,170);
+ A.equal(await p.evaluate(()=>JSON.parse(localStorage.getItem(KEY)).r.wood),155);
+ A.deepEqual(errors,[]);
+});
+
+
+test('Small page-hide saves once; oversized keepalive defers; a conflicting account save is never overwritten',{timeout:110000},async t=>{
+ const {store,start}=await fixture(t,saved(6,71));
+ const {page:p,ready,errors}=await start();
+ await p.evaluate(()=>{speed=0;S.r.wood=72;saveGame(true);window.dispatchEvent(new PageTransitionEvent('pagehide'))});
+ await p.waitForFunction(()=>cloud.revision===2);
+ A.equal(store.writes.length,1);A.equal(store.save.r.wood,72);
+ await p.evaluate(async()=>{
+  cloud.lastWrite=-Infinity;S.testPadding='x'.repeat(68*1024);S.r.wood=75;saveGame(true);await cloudWrite({leaving:true})
+ });
+ A.equal(store.writes.length,1);
+ // Simulate a canonical revision written since this device last read.
+ store.save=saved(8,97);store.revision++;
+ await p.evaluate(()=>{cloud.lastWrite=-Infinity;void cloudWrite()}).catch(()=>{});
+ await p.waitForFunction(()=>typeof cloud!=='undefined'&&cloud.ready&&S.r.wood===97,{},{timeout:40000});
+ await ready();
+ A.equal(store.writes.length,1);A.equal(store.save.r.wood,97);
+ const preserved=await p.evaluate(()=>JSON.parse(localStorage.getItem(cloudKey()+'-unsynced')).r.wood);
+ A.equal(preserved,75);A.deepEqual(errors,[]);
+});
