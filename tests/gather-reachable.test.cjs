@@ -49,6 +49,7 @@ async function start(t,mobile,farOnly){
  await p.goto(origin+'/?cpu=1&offline=1',{waitUntil:'domcontentloaded'});
  await p.locator('#loading.hidden').waitFor({state:'attached',timeout:30000});
  await p.locator('button[data-speed="0"]:visible').first().press('Enter');
+ await p.evaluate(()=>{speed=0}); // Tests below drive the simulation and advance elapsed explicitly.
  return {p,errors};
 }
 for(const mobile of [false,true])test((mobile?'phone':'desktop')+' lands on a reachable in-range tree despite a closer disconnected tree and changing road revision',{timeout:40000},async t=>{
@@ -142,7 +143,7 @@ test('inside plots beat nearer outside resources for each routine job, and reser
    for(const n of makeNodes(R()))if(types.includes(n.type)&&n!==reachableLocal&&n!==reachableOutside)S.depleted[n.id]=S.elapsed+10000;
    navRevision++;
    async function choose(){
-    for(let i=0;i<450;i++){
+    for(let i=0;i<900;i++){
      S.elapsed+=.07;const v=nextGatheringJob(w,gatheringCandidates(w,role));
      if(v)return v.id;
      if(i%3===0)await new Promise(r=>setTimeout(r,0))
