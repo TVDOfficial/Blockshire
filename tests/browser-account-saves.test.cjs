@@ -49,8 +49,8 @@ async function fixture(t,initial){
  let browser;
  t.after(async()=>{if(browser)await browser.close();await new Promise(ok=>{server.close(ok);server.closeAllConnections()})});
  browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH,headless:true,args:['--disable-gpu','--disable-background-networking']});
- async function start({login=true,mobile=false,guest,hosted=false}={}){
-  const ctx=await browser.newContext({viewport:mobile?{width:390,height:820}:{width:1120,height:720},hasTouch:mobile,isMobile:mobile,serviceWorkers:'block'});
+ async function start({login=true,mobile=false,guest,hosted=false,width=390}={}){
+  const ctx=await browser.newContext({viewport:mobile?{width,height:width===320?568:820}:{width:1120,height:720},hasTouch:mobile,isMobile:mobile,serviceWorkers:'block'});
   const gameOrigin=hosted?'https://blockshire.invalid':origin;
   await ctx.route('**/*',async r=>{
    const dest=new URL(r.request().url());
@@ -197,4 +197,42 @@ test('A hosted URL cannot use the local offline switch to bypass sign-in',{timeo
  A.equal(await p.evaluate(()=>cloudCanPlay()),false);
  A.equal(store.writes.length,0);
  A.deepEqual(errors,[]);
+});
+
+for(const mobile of [false,true])test('Settings opens a real Account screen and sign-out preserves the synced village · '+(mobile?'320px phone':'desktop'),{timeout:65000},async t=>{
+ const {store,start}=await fixture(t,saved(9,129)),v=await start({mobile,width:320,guest:saved(40,800)}),p=v.page;
+ await v.ready();
+ await p.evaluate(()=>{speed=0;closeModal()});
+ const act=locator=>mobile?locator.tap():locator.click();
+ if(mobile){await act(p.locator('#mobileNav [data-mobile-tab=tools]'));await act(p.locator('#phoneMenuSettings'))}
+ else await act(p.locator('#quickSettings'));
+ const menu=p.getByRole('dialog',{name:'Settings',exact:true});
+ await menu.getByRole('heading',{name:'Account',exact:true}).waitFor();
+ await act(menu.getByRole('button',{name:/Manage account/}));
+ const screen=p.getByRole('dialog',{name:'Account',exact:true});
+ await screen.getByRole('heading',{name:'Google account',exact:true}).waitFor();
+ A.equal(await screen.getByText(user.name,{exact:true}).count(),1);
+ A.equal(await screen.getByText(user.email,{exact:true}).count(),1);
+ A.equal(await screen.locator('#accountDeviceStatus').textContent(),'Playing on this device');
+ A.equal(await screen.locator('#cloudSaveStatus').getAttribute('data-sync-state'),'ready');
+ A.ok(Number.isFinite(Date.parse(await screen.locator('#accountLastSync').getAttribute('datetime'))));
+ A.equal(await screen.getByRole('button',{name:/import|reset|switch to this device/i}).count(),0);
+ const geometry=await screen.evaluate(el=>{
+  const card=el.querySelector('.account-card'),r=card.getBoundingClientRect(),sign=el.querySelector('button[onclick="cloudSignOut()"]');
+  return [r.left>=0&&r.right<=innerWidth,card.scrollWidth<=card.clientWidth+1,sign.getBoundingClientRect().height]
+ });
+ A.ok(geometry[0]&&geometry[1]&&geometry[2]>=(mobile?44:42),JSON.stringify(geometry));
+ await p.evaluate(()=>{S.r.wood+=5;saveGame(true)});
+ await screen.getByText('Changes saved in this browser. Cloud sync is pending.',{exact:true}).waitFor();
+ await p.evaluate(async()=>{cloud.lastWrite=-Infinity;await cloudWrite()});
+ await screen.getByText('Synced to your account.',{exact:true}).waitFor();
+ await act(screen.getByRole('button',{name:'Back to settings',exact:true}));
+ await act(menu.getByRole('button',{name:/Manage account/}));
+ await act(screen.getByRole('button',{name:'Sign out',exact:true}));
+ await p.getByRole('button',{name:'Continue with Google',exact:true}).waitFor();
+ A.equal(store.holder,null);
+ A.equal(store.save.r.wood,134);
+ A.equal((await v.ctx.cookies()).some(c=>c.name==='mockAccount'),false);
+ A.equal(await p.evaluate(()=>JSON.parse(localStorage.getItem(KEY)).r.wood),800);
+ A.deepEqual(v.errors,[]);
 });

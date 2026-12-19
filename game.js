@@ -163,12 +163,32 @@ function cloudRenderGate(focus=false){
 }
 function cloudRefreshPanel(){
  cloudRenderGate();
- const el=$('cloudSaveStatus');if(el)el.textContent=cloudStatus();
- const settings=$('dialog')?.querySelector('button[onclick="openCloudSaves()"] small');if(settings)settings.textContent=cloudStatus()
+ const el=$('cloudSaveStatus'),label=cloudStatus(),kind=cloudAccountTone();
+ if(el){if(el.textContent!==label)el.textContent=label;el.dataset.syncState=kind}
+ const sync=$('accountLastSync');
+ if(sync){const stamp=cloudAccountTime();sync.textContent=stamp.label;sync.dateTime=stamp.iso;sync.parentElement.hidden=!cloud.user||!stamp.iso}
+ const device=$('accountDeviceStatus');if(device)device.textContent=cloudDeviceStatus();
+ const settings=$('settingsAccountStatus');if(settings&&settings.textContent!==label)settings.textContent=label
+}
+function cloudAccountTone(){
+ if(cloudCanPlay()&&cloud.mode==='ready'&&!cloud.error&&!cloud.pending&&!cloud.writing)return 'ready';
+ if(['blocked','cancelled','revoked','offline'].includes(cloud.mode)||cloud.error)return 'attention';
+ return 'idle'
+}
+function cloudAccountTime(){
+ const ms=Date.parse(cloud.updatedAt),d=Number.isFinite(ms)?new Date(ms):null;
+ return d?{label:d.toLocaleString(undefined,{dateStyle:'medium',timeStyle:'short'}),iso:d.toISOString()}:{label:'Not synced yet',iso:''}
+}
+function cloudDeviceStatus(){
+ if(!cloud.user)return cloud.localOnly?'Local preview':'Not signed in';
+ if(cloud.mode==='ready'&&cloudCanPlay())return 'Playing on this device';
+ if(['blocked','cancelled','revoked'].includes(cloud.mode))return 'Another device is playing';
+ if(cloud.mode==='offline')return 'Paused while offline';
+ return 'Checking this device'
 }
 function cloudStatus(){
  if(cloud.mode==='checking')return 'Checking your account…';
- if(cloud.mode==='guest')return cloud.error||'This village is saved in this browser.';
+ if(cloud.mode==='guest')return cloud.error||(cloud.localOnly?'Local preview · cloud sync is off.':'Sign in with Google to play and sync.');
  if(cloud.mode==='blocked'||cloud.mode==='cancelled')return 'Already playing on another device.';
  if(cloud.mode==='revoked')return 'Play stopped. Your account is active on another device.';
  if(cloud.mode==='offline')return cloud.error||'Cloud connection unavailable. Play is paused until your session is verified.';
@@ -371,23 +391,32 @@ function installCloudWatch(){
  window.addEventListener('pagehide',cloudOnExit);
 }
 window.openCloudSaves=()=>{
- const conflict=['blocked','cancelled','revoked'].includes(cloud.mode),offline=cloud.mode==='offline';
+ const conflict=['blocked','cancelled','revoked'].includes(cloud.mode),offline=cloud.mode==='offline',ready=cloudCanPlay();
  const account=cloud.user?.name||cloud.user?.email||'Google account';
+ const email=cloud.user?.email&&cloud.user.email!==account?cloud.user.email:'';
  const note=cloud.user&&cloudRead(cloudKey()+'-notice'),exportable=cloud.user&&cloudRead(cloudKey()+'-unsynced');
- const title=cloud.mode==='blocked'?'Already playing on another device':cloud.mode==='revoked'?'Play paused on this device':'Account saves';
- const button=(caption,action,primary=false)=>'<button type="button" class="'+(primary?'gold':'')+'" onclick="'+action+'">'+caption+'</button>';
- const actions=!cloud.user?button('Sign in with Google','cloudSignIn()',true):
-  conflict?button('Switch to this device','cloudSwitchDevice()',true)+(cloud.mode==='blocked'?button('Cancel','cloudCancelDevice()'):''):
-  offline?button('Retry connection','cloudRetryDevice()',true):'';
- modal('<div class="eyebrow">Save &amp; recovery</div><h1>'+title+'</h1>'+
-  (cloud.user?'<p>Signed in as <b>'+escapeText(account)+'</b>.</p>':'<p>Use your Google account to play and keep your village synced.</p>')+
-  '<p id="cloudSaveStatus" role="status" aria-live="polite">'+escapeText(cloudStatus())+'</p>'+
-  (conflict?'<p>Switching stops play on the other device and opens the latest confirmed cloud save. Changes that haven’t synced there won’t transfer.</p>':'')+
+ const title=cloud.mode==='blocked'?'Already playing on another device':cloud.mode==='revoked'?'Play paused on this device':'Account';
+ const button=(caption,action,style='')=>'<button type="button" class="'+style+'" onclick="'+action+'">'+caption+'</button>';
+ const actions=cloud.localOnly?'':!cloud.user?button('Sign in with Google','cloudSignIn()','gold'):
+  conflict?(!cloud.preserveFailed?button('Switch to this device','cloudSwitchDevice()','gold'):'')+(cloud.mode==='blocked'?button('Cancel','cloudCancelDevice()'):''):
+  offline&&!cloud.preserveFailed?button('Retry connection','cloudRetryDevice()','gold'):'';
+ const timestamp=cloudAccountTime();
+ modal('<div class="eyebrow">'+(ready?'Settings':'Blockshire account')+'</div><h1>'+title+'</h1><div class="account-settings">'+
+  '<section class="account-card" aria-labelledby="accountProfileHeading"><h2 id="accountProfileHeading">Google account</h2>'+
+  (cloud.user?'<b class="account-profile-name">'+escapeText(account)+'</b>'+(email?'<p class="muted account-profile-email">'+escapeText(email)+'</p>':''):
+  '<p class="muted">'+(cloud.localOnly?'This local preview isn’t connected to an account.':'Sign in with Google to play and keep your village synced.')+'</p>')+'</section>'+
+  '<section class="account-card" aria-labelledby="accountSyncHeading"><h2 id="accountSyncHeading">Cloud sync</h2>'+
+  '<p id="cloudSaveStatus" class="account-sync-state" data-sync-state="'+cloudAccountTone()+'" role="status" aria-live="polite">'+escapeText(cloudStatus())+'</p>'+
+  '<dl class="account-status-grid"><div><dt>Device session</dt><dd id="accountDeviceStatus">'+cloudDeviceStatus()+'</dd></div>'+
+  '<div'+(cloud.user&&timestamp.iso?'':' hidden')+'><dt>Last synced</dt><dd><time id="accountLastSync" datetime="'+timestamp.iso+'">'+escapeText(timestamp.label)+'</time></dd></div></dl>'+
+  (conflict?'<p>Switching pauses the other device and opens the latest confirmed cloud save. Changes that haven’t synced there won’t transfer.</p>':
+   cloud.user?'<p>Progress saves automatically. Only one device can play at a time.</p>':'')+
   (note?'<p class="muted">'+escapeText(note)+'</p>':'')+
   (cloud.preserveFailed?'<p class="bad">Browser storage is full. Export this device’s village before switching.</p>':'')+
-  '<div class="goal-actions">'+actions+(exportable||cloud.preserveFailed?button('Export unsynced village','cloudExportUnsynced()'):'')+
-  (cloud.user?button('Sign out','cloudSignOut()'):'')+(cloudCanPlay()?button('Back to game','closeModal()'):'')+'</div>',
-  {kind:cloudCanPlay()?'cloud-saves':'cloud-device-lock',pauseWorld:!cloudCanPlay()})
+  '<div class="account-actions">'+actions+(exportable||cloud.preserveFailed?button('Export unsynced village','cloudExportUnsynced()'):'')+'</div></section>'+
+  (cloud.user?'<section class="account-card account-session" aria-labelledby="accountSignOutHeading"><h2 id="accountSignOutHeading">Sign out</h2><p class="muted">This device returns to sign-in. Your latest synced village stays in your account.</p>'+button('Sign out','cloudSignOut()')+'</section>':'')+
+  '</div>'+(ready?'<footer class="window-actions">'+button('Back to settings','gameMenu()')+button('Back to game','closeModal()','gold')+'</footer>':''),
+  {kind:ready?'cloud-saves':'cloud-device-lock',pauseWorld:!ready,focus:ready?'button[onclick="gameMenu()"]':undefined})
 };
 window.cloudSignIn=async()=>{
  if(cloud.mode!=='guest')return;
@@ -5771,7 +5800,7 @@ function helpUI(){modal('<div class="eyebrow">Field guide</div><h1>Controls</h1>
 function titleScreen(){let existing=S.tutorialIntroduced||S.day>1||S.elapsed>1||S.buildings.some(b=>b.type==='house');modal('<div class="title-menu"><img src="logo.svg" alt=""><div class="title-kicker">KINGDOMS &amp; CONQUEST</div><h1>Blockshire</h1><div class="title-rule"></div><div class="title-actions"><button class="gold" onclick="enterKingdom()">'+(existing?'Continue':'Start playing')+'</button>'+(existing?'<button onclick="resetGame()">New game</button>':'')+'</div></div>');$('dialog').classList.add('title-screen')}
 window.enterKingdom=()=>{S.tutorialIntroduced=true;saveGame(true);closeModal();renderUI()};
 function menuRow(icon,title,desc,action){return '<button class="menu-row" onclick="'+action+'"><span class="menu-symbol" aria-hidden="true">'+icon+'</span><span class="menu-label"><b>'+title+'</b><small>'+desc+'</small></span><span class="menu-chevron" aria-hidden="true">›</span></button>'}
-window.gameMenu=()=>{modal('<h1>Settings</h1><div class="pause-summary"><img src="logo.svg" alt=""><div><b>Blockshire</b><small>'+escapeText(tier())+' · Day '+S.day+'</small></div><span class="pause-tag">'+(speed===0?'Paused':'Running')+'</span></div><button id="resumeSettings" class="gold resume-game" onclick="closeModal()">Back to game</button>'+audioControls()+'<section class="menu-section settings-quick"><h3>Save &amp; recovery</h3>'+(cloud.user?menuRow('☁','Account saves',escapeText(cloudStatus()),'openCloudSaves()')+menuRow('↓','Export save','Download a backup of this kingdom','exportKingdom()'):menuRow('↓','Save game','Save your current kingdom','saveGame();closeModal()')+menuRow('↗','Save & world management','Export, import and recover a world','openSaveManagement()'))+'</section><section class="menu-section"><h3>Gameplay & preferences</h3>'+menuRow('◷','Gameplay · Offline progress','Work while you are away','openOfflineSettings()')+menuRow('♜','Leadership','Settlement governance and assistant controls','openGovernance()')+menuRow('▣','Graphics','Visual quality and performance','graphicsSettings()')+menuRow('⌨','Controls & tutorials','Camera, building and tutorial tips','helpUI()')+'</section><section class="menu-section"><h3>Support</h3>'+menuRow('≡','Diagnostics','Game logs, worker status and performance','openDiagnostics()')+'</section>'+'<details class="menu-section advanced-world"><summary>Reset options</summary><button class="menu-row danger reset-world-row" onclick="resetGame()"><span class="menu-symbol" aria-hidden="true">↻</span><span class="menu-label"><b>Reset world</b><small>Start again from day one · backup retained</small></span><span class="menu-chevron" aria-hidden="true">›</span></button></details>'+'<footer class="settings-app-version" aria-label="Blockshire application version">Version <span id="gameApplicationVersion">'+escapeText(APP_VERSION)+'</span></footer>',{kind:'settings',focus:'#resumeSettings'})};
+window.gameMenu=()=>{modal('<h1>Settings</h1><div class="pause-summary"><img src="logo.svg" alt=""><div><b>Blockshire</b><small>'+escapeText(tier())+' · Day '+S.day+'</small></div><span class="pause-tag">'+(speed===0?'Paused':'Running')+'</span></div><button id="resumeSettings" class="gold resume-game" onclick="closeModal()">Back to game</button>'+'<section class="menu-section settings-quick"><h3>Account</h3>'+menuRow('☁','Manage account',escapeText(cloudStatus()),'openCloudSaves()').replace('<small>','<small id="settingsAccountStatus">')+'</section>'+audioControls()+'<section class="menu-section settings-quick"><h3>Save &amp; recovery</h3>'+(cloud.user?menuRow('↓','Export save','Download a backup of this kingdom','exportKingdom()'):menuRow('↓','Save game','Save your current kingdom','saveGame();closeModal()')+menuRow('↗','Save & world management','Export, import and recover a world','openSaveManagement()'))+'</section><section class="menu-section"><h3>Gameplay & preferences</h3>'+(!cloud.user?menuRow('◷','Gameplay · Offline progress','Work while you are away','openOfflineSettings()'):'')+menuRow('♜','Leadership','Settlement governance and assistant controls','openGovernance()')+menuRow('▣','Graphics','Visual quality and performance','graphicsSettings()')+menuRow('⌨','Controls & tutorials','Camera, building and tutorial tips','helpUI()')+'</section><section class="menu-section"><h3>Support</h3>'+menuRow('≡','Diagnostics','Game logs, worker status and performance','openDiagnostics()')+'</section>'+(!cloud.user?'<details class="menu-section advanced-world"><summary>Reset options</summary><button class="menu-row danger reset-world-row" onclick="resetGame()"><span class="menu-symbol" aria-hidden="true">↻</span><span class="menu-label"><b>Reset world</b><small>Start again from day one · backup retained</small></span><span class="menu-chevron" aria-hidden="true">›</span></button></details>':'')+'<footer class="settings-app-version" aria-label="Blockshire application version">Version <span id="gameApplicationVersion">'+escapeText(APP_VERSION)+'</span></footer>',{kind:'settings',focus:'#resumeSettings'})};
 const saveTransferOptions=()=>({modal:(html,options)=>modal(html,{...options,pauseWorld:true}),back:window.openSaveManagement,storage:()=>{try{return window.localStorage}catch{return null}},key:KEY,current:()=>S,mapOptions:{building:type=>Object.hasOwn(specs,type)?specs[type]:null,surface:(save,x,z)=>wet(x,z,'Overworld',save)?null:ground(x,z,'Overworld',save)},rules:{buildings:new Set(Object.keys(specs)),roles:new Set(roles)},reopen:()=>{loadingReplacementSave=true;location.reload()}});
 window.openSaveTransfer=()=>{if(cloudReplacementAllowed())window.BlockshireSaveTransfer?.open(saveTransferOptions())};
 window.restoreSaveTransfer=()=>{if(cloudReplacementAllowed())window.BlockshireSaveTransfer?.restore(saveTransferOptions())};
