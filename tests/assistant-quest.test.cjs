@@ -222,6 +222,10 @@ for(const mobile of [false,true])test('Town Square shows exact resource shortfal
  await journal(p);
  await act(p.locator('#dialog').getByRole('button',{name:/Establish your Town Hall/}));
  await act(p.locator('#dialog').getByRole('button',{name:'Town Square',exact:true}));
+ assert.equal(await p.evaluate(()=>selected?.kind==='town'),false,'Teaching link locates the Square but does not open it');
+ await act(p.getByRole('button',{name:'Build',exact:true}));
+ const village=p.locator('#tabs').getByRole('button',{name:'Village',exact:true});if(await village.isVisible())await act(village);
+ await act(p.locator('#tiles button.build-shortcut[onclick="selectTownCore()"]'));
  const upgrade=p.locator('[onclick="upgradeTownCore()"]').filter({visible:true}).first(),shortfall=p.locator('#civicUpgradeShortage').filter({visible:true});
  await shortfall.waitFor({state:'visible'});
  assert.equal(await shortfall.innerText(),'Need 6 more stone · Need 2 more gold');
@@ -320,12 +324,12 @@ test('Delegation copy follows the appointed role on desktop and touch',async t=>
   await hall();
   await act(p.getByRole('button',{name:'Appoint an Adviser',exact:true}));
   await p.getByText('Appoint a villager to help with everyday work.',{exact:false}).waitFor();
-  assert.match(await p.locator('.gov-metrics').innerText(),/Available policies enabled\s+0 of 7/);
+  assert.match(await p.locator('.gov-metrics').innerText(),/Available policies enabled\s+0 of 8/);
   await act(p.getByRole('button',{name:'Appoint',exact:true}));
   const id=await p.evaluate(()=>electedMayor()?.id);
   assert(Number.isFinite(id));
   await act(p.getByRole('button',{name:'Close window',exact:true}));
-  for(const [rank,role,available,second] of [[1,'Adviser',7,false],[2,'Deputy Mayor',7,false],[3,'Deputy Mayor',7,false],[3,'Deputy Mayor',16,true],[4,'Capital Mayor',16,false]]){
+  for(const [rank,role,available,second] of [[1,'Adviser',8,false],[2,'Deputy Mayor',8,false],[3,'Deputy Mayor',8,false],[3,'Deputy Mayor',17,true],[4,'Capital Mayor',17,false]]){
    await p.evaluate(([rank,second])=>{
     kingdomState().rank=rank;
     const remote=regionalWorld().factions[0];remote.status=second?'annexed':'neutral';remote.loyalty=100;
@@ -342,13 +346,14 @@ test('Delegation copy follows the appointed role on desktop and touch',async t=>
    assert(text.includes('You lead the settlement.'));
    assert(text.includes('your '+role.toLowerCase()+' handles'));
    assert.doesNotMatch(text,/Mayor authority|Village mayor|Your mayor manages|of 23/i);
-   // Newly eligible defaults activate once, but backups always start off.
-   assert.match(text,new RegExp('Available policies enabled\\s+'+(available-1)+' of '+available));
-   assert.equal(await p.getByRole('button',{name:'Local steward',exact:true}).count(),available===16?1:0);
+   // Both backup management and unsolicited street proposals start off.
+   assert.match(text,new RegExp('Available policies enabled\\s+'+(available-2)+' of '+available));
+   assert.equal(await p.getByRole('button',{name:'Local steward',exact:true}).count(),available===17?1:0);
    await act(p.getByRole('button',{name:'Policies',exact:true}));
    await p.getByText('Choose which tasks your '+role.toLowerCase()+' may handle.',{exact:false}).waitFor();
    assert.equal(await p.getByRole('switch').count(),available);
    assert.equal(await p.getByRole('switch',{name:'Manage backup professions'}).getAttribute('aria-checked'),'false');
+   assert.equal(await p.getByRole('switch',{name:'Suggest new streets'}).getAttribute('aria-checked'),'false');
    assert.equal(await p.locator('.gov-group h3 span').evaluateAll(nodes=>nodes.reduce((n,e)=>n+Number(e.textContent.split('/')[1]),0)),available);
    assert.equal(await p.getByRole('switch',{name:'Reorganise existing buildings'}).count(),0);
    await act(p.getByRole('button',{name:'Planning',exact:true}));
