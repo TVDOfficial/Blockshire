@@ -120,3 +120,74 @@ for(const phone of [false,true])test('Move Mine validates the actual north appro
  A.deepEqual(after.moved,{...dest,rotation:2,level:2});A.equal(after.stock,200);A.equal(after.terrain,2.5);
  A.ok(after.seat&&after.seat.z<dest.z-2);A.equal(after.selected,id);A.deepEqual(o.errors,[])
 });
+
+test('early Mining keeps two jobs, then Chapter III lets a second Mine or upgrade add positions and teaches renewable wood',{timeout:110000},async t=>{
+ const {page:p,errors}=await boot(t,real,{viewport:{width:1200,height:800}});
+ const result=await p.evaluate(()=>{
+  speed=0;closeModal();S.time=11;S.events=[];S.roads=[];S.progression.chapter=1;
+  S.buildings=[{id:901,type:'mine',x:-6.5,z:2.5,realm:'Overworld',rotation:0,hp:100,level:1,progress:1},{id:902,type:'civic',x:0,z:0,realm:'Overworld',rotation:0,hp:100,level:1,progress:1}];
+  S.workers=Array.from({length:5},(_,i)=>({...newWorker(i),x:1+i*.15,z:4}));
+  S.r.wood=150;S.r.stone=140;S.r.gold=200;
+  kingdomState().rank=1;navRevision++;syncJobs();uiDirty=true;
+  const early=[setRole(S.workers[0],'Miner'),setRole(S.workers[1],'Miner'),setRole(S.workers[2],'Miner'),jobCapacity('Miner'),jobError(S.workers[2],'Miner'),villagePracticeVisible(MINER_EXPANSION),treeFarmPracticePending()];
+  const count=storyQuests().filter(q=>q.chapter===2).length;
+  S.progression.chapter=2;delete S.progression.journal?.villagePractice_mineExpansion;
+  renderUI();window.openAvailableOptionalQuests();
+  return {early,count,limit:buildLimit('mine'),tree:treeFarmPracticePending()}
+ });
+ A.deepEqual(result.early.slice(0,4),[true,true,false,2]);
+ A.match(result.early[4],/filled \(2\/2\).*another Mine or upgrade/); A.equal(result.early[5],false);A.equal(result.early[6],false);
+ A.ok(result.count>=4);A.equal(result.limit,'');A.equal(result.tree,true);
+ const dialog=p.locator('#dialog');
+ A.equal(await dialog.getByRole('button',{name:/Plant a Tree Farm/}).count(),1);
+ await dialog.getByRole('button',{name:/Expand your mines/}).click();
+ A.match(await dialog.innerText(),/Build → Production → Mine/);
+ A.match(await dialog.innerText(),/Level 2 Mine has four positions/);
+ await dialog.getByRole('button',{name:'Open Production menu'}).click();
+ A.ok(await p.locator('#tiles').getByRole('button',{name:/^Mine,/}).isVisible());
+ const grown=await p.evaluate(()=>{
+  const second={id:903,type:'mine',x:6.5,z:3.5,realm:'Overworld',rotation:0,hp:100,level:1,progress:.7};
+  S.buildings.push(second);const pending=jobCapacity('Miner');finishBuilding(second);
+  const completed=[jobCapacity('Miner'),setRole(S.workers[2],'Miner'),!!S.progression.journal.villagePractice_mineExpansion];
+  second.hp=0;S.buildings[0].level=2;navRevision++;syncJobs();
+  return {pending,completed,upgraded:jobCapacity('Miner'),available:jobError(S.workers.find(w=>w.id!==governance().mayorId&&w.role==='Idle'),'Miner'),end:jobCapacity('Miner','End')};
+ });
+ A.deepEqual(grown,{pending:2,completed:[4,true,true],upgraded:4,available:'',end:0});
+ A.deepEqual(errors,[]);
+});
+
+test('miners prefer a reachable completed shaft, keep cargo and accept explicit surface orders',{timeout:70000},async t=>{
+ const {page:p,errors}=await boot(t,real,{viewport:{width:1150,height:780}});
+ const facts=await p.evaluate(()=>{
+  speed=0;closeModal();S.time=11;S.events=[];S.roads=[];S.terrainEdits={};S.progression.chapter=2;
+  S.owned.Overworld=['0,0','-1,0','1,0','0,1','0,-1'];worldBounds();
+  const person=(i,x,z,role)=>({...newWorker(i),x,z,role,primaryRole:role});
+  const mine=(id,x,z)=>({id,type:'mine',x,z,realm:'Overworld',rotation:0,hp:100,level:1,progress:1,mineEntranceVersion:1});
+  const first=mine(901,-6.5,2.5),second=mine(902,6.5,2.5);
+  const wall=(id,x,z)=>({id,type:'wall',x,z,realm:'Overworld',rotation:0,hp:100,level:1,progress:1});
+  const barriers=b=>[-1,0,1].map((d,i)=>wall(b.id*10+i,Math.round(b.x)+d,Math.round(b.z+2.68)));
+  const w=person(0,3,3,'Miner'),f=person(1,4,3.5,'Miner'),g=person(2,4.5,3,'Miner');
+  S.workers=[w,f,g];S.buildings=[first,second,...barriers(first)];for(const k of ['wood','stone','ore','redstone'])S.r[k]=0;
+  w.workplaceId=first.id;navRevision++;
+  const preferred=preferredMinerSite(w)?.id;
+  f.workplaceId=second.id;g.workplaceId=first.id;navRevision++;
+  const full=preferredMinerSite(g)?.id??null,keeps=g.workplaceId;
+  f.workplaceId=null;S.buildings=S.buildings.filter(b=>b.type!=='wall');S.buildings.push(...barriers(first),...barriers(second));navRevision++;
+  const fallback=preferredMinerSite(g)?.id??null,surface=gatheringCandidates(g,'Miner').some(n=>!n.building);
+  const rock=gatheringCandidates(g,'Miner').find(n=>!n.building);
+  if(!rock)throw Error('Need a real surface deposit');
+  g.manualOrder={id:rock.id,previous:'Miner'};const manual=gatheringCandidates(g,'Miner').map(n=>n.id);
+  g.carry={stone:3};g.phase='return';S.elapsed+=.2;
+  const holdBefore=[g.carry.stone,g.workplaceId,g.phase];
+  workerTick(g,.01);
+  const holdAfter=[g.carry?.stone,g.workplaceId,g.phase];
+  S.buildings=S.buildings.filter(b=>b.type!=='wall');navRevision++;
+  g.manualOrder=null;g.carry=null;g.phase='seek';g.workplaceId=first.id;g.x=-4;g.z=5.6;clearWorkerRoute(g);
+  const stand=mineEntranceLanes(first).candidates[0];Object.assign(g,{x:stand.x,z:stand.z});
+  return {preferred,full,keeps,fallback,surface,manual,rock:rock.id,holdBefore,holdAfter};
+ });
+ A.equal(facts.preferred,902,JSON.stringify(facts)); A.equal(facts.full,null);A.equal(facts.keeps,901);
+ A.equal(facts.fallback,null);A.equal(facts.surface,true);A.deepEqual(facts.manual,[facts.rock]);A.deepEqual(facts.holdAfter,facts.holdBefore);
+ await p.waitForFunction(()=>{const g=S.workers[2];for(let i=0;i<5&&!g.insideMineId;i++){S.elapsed+=.05;workerTick(g,.05)}return g.insideMineId===901},{},{timeout:20000});
+ A.deepEqual(errors,[]);
+});
