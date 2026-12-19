@@ -66,3 +66,43 @@ for(const mobile of [false,true])test('A real visit shares one persistent finite
  assert.equal(final.spent+final.left,75);assert.ok(final.left<final.price);assert.equal(await wood.isDisabled(),true);assert.equal(final.food,final.reserve);
  assert.deepEqual(errors,[]);
 });
+
+for(const mobile of [false,true])test('Wandering trader puts executable sales first across pages on '+(mobile?'touch':'desktop'),{timeout:60000},async t=>{
+ const {p,errors}=await launch(t,mobile),act=l=>mobile?l.tap():l.click();p.setDefaultTimeout(8000);
+ await p.evaluate(()=>{
+  S.time=10;S.day=2;S.progression={chapter:0,goals:{},guideWelcome:true,guideSeen:{trade:true}};for(const q of chapterGoals){if(q.id==='territory')break;S.progression.goals[q.id]=true}S.unlocks=['Overworld','Nether'];Object.assign(S.r,{wood:10,stone:5,food:8,grain:0,ore:3,amber:0,emerald:0,redstone:0,arrows:0,gear:5,quartz:5,blazeRod:0,enderPearl:0,eyeOfEnder:0,gold:60});
+  S.trader={id:990,kind:'trader',role:'Trader',realm:'Overworld',phase:'trading',x:0,z:2.6,stop:{x:0,z:2.6},entry:{x:0,z:-40},leaveAt:S.elapsed+400,roamNext:S.elapsed+400};
+  renderUI();
+ });
+ await act(p.locator('#mobileNav [data-mobile-tab=kingdom]'));
+ await act(p.locator('#managementDock [onclick="openTrader()"]'));
+ const box=p.locator('#dialog'),offers=box.locator('#tradeOffers'),row=k=>offers.locator('[data-trade-offer="'+k+':gold"]'),buy=k=>offers.locator('[data-trade-offer="gold:'+k+'"] button'),keys=()=>offers.locator('[data-trade-offer]').evaluateAll(es=>es.map(e=>[e.dataset.tradeOffer.split(':')[0],e.querySelector('button').disabled]));
+ const next=box.getByRole('button',{name:'Next',exact:true}),prev=box.getByRole('button',{name:'Previous',exact:true});
+ await box.getByRole('heading',{name:'Trading post',exact:true}).waitFor();
+ assert.deepEqual(await keys(),[['wood',false],['ore',false],['gear',false],['quartz',false],['blazeRod',true],['enderPearl',true]]);
+ assert.match(await box.getByRole('navigation',{name:'Trade pages'}).innerText(),/Page 1 of 3 · 1–6 of 13 offers/);
+ const ore=row('ore').locator('button');const old=await ore.elementHandle();
+ await act(row('wood').locator('button'));
+ assert.deepEqual(await keys(),[['ore',false],['gear',false],['quartz',false],['blazeRod',true],['enderPearl',true],['eyeOfEnder',true]]);
+ assert.equal(await old.evaluate(n=>n.isConnected),true);
+ if(!mobile)assert.equal(await p.evaluate(()=>document.activeElement.closest('[data-trade-offer]')?.dataset.tradeOffer),'ore:gold');
+ assert.equal(await p.evaluate(()=>S.r.wood),0);
+ await act(next);
+ assert.deepEqual(await keys(),[['wood',true],['stone',true],['food',true],['emerald',true],['redstone',true],['arrows',true]]);
+ await act(next);assert.deepEqual(await keys(),[['grain',true]]);assert.equal(await next.isDisabled(),true);
+ const retained=await p.evaluate(()=>{S.r.food=100;S.trader.saleGoldSpent=69;renderUI();return tradePage;});
+ assert.equal(retained,2);
+ await act(prev);await act(prev);
+ // A chronologically first quote can be unavailable even in stock because its price exceeds the purse.
+ assert.equal((await keys())[0][0],'food');
+ assert.equal((await keys()).some(([k,disabled])=>k==='ore'&&!disabled),false);
+ const tab=box.getByRole('button',{name:'Buy',exact:true}).first();
+ await act(tab);await buy('wood').waitFor();
+ assert.match(await box.locator('#tradePageCount').innerText(),/Page 1 of 1/);
+ const gold=await p.evaluate(()=>S.r.gold);await act(buy('wood'));
+ assert.ok(await p.evaluate(before=>S.r.wood===10&&S.r.gold<before,gold));
+ await act(box.locator('[data-trade-tab=sell]'));
+ assert.match(await box.locator('#tradePageCount').innerText(),/Page 1 of 3/);
+ assert.equal(await p.evaluate(()=>traderPurchaseGold()),6);
+ assert.deepEqual(errors,[]);
+});
