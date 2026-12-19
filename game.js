@@ -6368,8 +6368,9 @@ function transportInUse(b,kind){return S.workers.filter(w=>w.transport?.shop===b
 const TRANSPORT_RESERVE={wood:30,stone:20,ore:8};
 function transportAutoPolicy(b,kind){
  const cap=transportCapacity(b,kind),p=b.transportStock?.[kind];
- const max=Number.isSafeInteger(p?.max)?clamp(p.max,0,cap):cap;
- return {max,min:Number.isSafeInteger(p?.min)?clamp(p.min,0,max):0,refill:p?.refill===true};
+ // Start with one of each, even in a workshop placed before stock settings existed.
+ const max=Number.isSafeInteger(p?.max)?clamp(p.max,0,cap):Math.min(cap,1);
+ return {max,min:Number.isSafeInteger(p?.min)?clamp(p.min,0,max):Math.min(max,1),refill:p?.refill===true};
 }
 function makeTransport(b,kind){
  pay(TRANSPORT_ITEMS[kind].cost);b.vehicles??={};b.vehicles[kind]=transportCount(b,kind)+1;
@@ -6377,15 +6378,15 @@ function makeTransport(b,kind){
 function tickTransportStock(){
  // Count every crafted unit, including those checked out, against the target and the bay limit.
  for(const b of S.buildings){
-  if(b.type!=='cartwright'||!b.transportStock||!complete(b)||b.relocating||b.fire>0)continue;
+  if(b.type!=='cartwright'||!complete(b)||b.relocating||b.fire>0)continue;
   for(const [kind,item] of Object.entries(TRANSPORT_ITEMS)){
-   const saved=b.transportStock[kind];if(!saved||typeof saved!=='object')continue;
+   const settings=b.transportStock?.[kind],saved=settings&&typeof settings==='object'?settings:null;
    const p=transportAutoPolicy(b,kind),made=transportCount(b,kind);
-   if(!p.min||made>=p.max){if(saved.refill)delete saved.refill;continue}
+   if(!p.min||made>=p.max){if(saved?.refill)delete saved.refill;continue}
    if(made>=p.min&&!p.refill)continue;
-   saved.refill=true;
+   if(saved&&p.max>1)saved.refill=true;
    if(!Object.entries(item.cost).every(([k,v])=>(S.r[k]||0)-v>=TRANSPORT_RESERVE[k]))continue;
-   makeTransport(b,kind);if(made+1>=p.max)delete saved.refill;
+   makeTransport(b,kind);if(saved&&made+1>=p.max)delete saved.refill;
    log(item.name+' stocked at the Cartwright.');
   }
  }

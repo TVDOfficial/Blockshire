@@ -17,18 +17,19 @@ before(async()=>{
  browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH,args:['--disable-gpu','--disable-background-networking','--disable-dev-shm-usage']});
 });
 after(async()=>{await browser?.close();if(server)await new Promise(r=>{server.close(r);server.closeAllConnections()})});
-async function launch(t,{mobile=false,width=mobile?844:520,height=mobile?390:350}={}){
+async function launch(t,{mobile=false,width=mobile?844:520,height=mobile?390:350,existingShop=false}={}){
  const ctx=await browser.newContext({viewport:{width,height},isMobile:mobile,hasTouch:mobile,deviceScaleFactor:1,serviceWorkers:'block'});
  t.after(()=>ctx.close());
  const errors=[],external=[];
  await ctx.route('**/*',r=>{if(new URL(r.request().url()).origin===origin)return r.continue();external.push(r.request().url());return r.abort()});
- await ctx.addInitScript(seed=>{
+ await ctx.addInitScript(({seed,existingShop})=>{
    if(localStorage.getItem('blockshire-save-v2'))return;
    Object.assign(seed,{offlineAt:Date.now(),offlineEligible:false,time:9,seq:100,realm:'Overworld',realmGovernment:{rank:1}});
    Object.assign(seed.r,{wood:42,stone:20,food:30,gold:20});
    Object.assign(seed.progression,{chapter:1,tutorialDismissed:true});
    seed.owned.Overworld=['0,0'];
    seed.buildings=[{id:11,type:'civic',realm:'Overworld',x:0,z:-5,progress:1,hp:100,level:1,rotation:0}];
+   if(existingShop)seed.buildings.push({id:93,type:'cartwright',x:5,z:0,realm:'Overworld',progress:1,hp:100,level:1,rotation:0,fire:0});
    const make=(id,name,role,x,z)=>({...seed.workers[0],id,name,role,primaryRole:role,x,z,homeId:null,phase:'seek',carry:null,autoBuild:false,previous:null,walkDistance:0,ageStage:'adult',parents:[],children:[],partnerId:null,sleepState:null});
    seed.workers=[make(1,'Ada','Woodcutter',2,0),make(2,'Arthur','Forager',-2,0)];
    for(let x=-22;x<=22;x++)for(let z=-4;z<=5;z++){
@@ -37,7 +38,7 @@ async function launch(t,{mobile=false,width=mobile?844:520,height=mobile?390:350
    }
    localStorage.setItem('blockshire-save-v2',JSON.stringify(seed));
    localStorage.setItem('blockshire-audio-v1','{"music":false,"effects":false}');
- },fixture);
+ },{seed:fixture,existingShop});
  const p=await ctx.newPage();p.setDefaultTimeout(30000);p.on('pageerror',e=>errors.push(e.message));
  const ready=()=>p.locator('#loading.hidden').waitFor({state:'attached',timeout:30000});
  await p.goto(origin+'/?cpu=1&offline=1',{waitUntil:'domcontentloaded'});await ready();
@@ -210,11 +211,12 @@ test('main and asynchronous cart crossing checks use the same geometry',()=>{
 });
 
 for(const mobile of [false,true])test('Workshop stock limits protect supplies and leases ('+(mobile?'touch':'desktop')+')',{timeout:120000},async t=>{
- const f=await launch(t,mobile?{mobile,width:390,height:844}:{width:1100,height:720}),{p,click}=f;
+ const f=await launch(t,mobile?{mobile,width:390,height:844,existingShop:true}:{width:1100,height:720,existingShop:true}),{p,click}=f;
  await p.evaluate(()=>{
   speed=0;S.time=11;S.progression.chapter=2;S.workers=S.workers.slice(0,1);S.workers[0].role='Idle';S.workers[0].primaryRole='Idle';
-  const shop={id:93,type:'cartwright',x:5,z:0,realm:R(),progress:1,hp:100,level:1,rotation:0,fire:0};S.buildings.push(shop);
-  Object.assign(S.r,{wood:40,stone:22,ore:8});tickTransportStock();if(shop.vehicles)throw Error('Legacy saves must not start auto-crafting');
+  const shop=S.buildings.find(b=>b.id===93);
+  if(shop.transportStock)throw Error('Legacy workshop should have no settings');
+  Object.assign(S.r,{wood:40,stone:22,ore:8});
   selectBuilding(shop.id);
  });
  await click(p.getByRole('button',{name:'Set stock limits'}));
@@ -222,15 +224,18 @@ for(const mobile of [false,true])test('Workshop stock limits protect supplies an
  const cartMin=p.locator('#transport-cart-min'),cartMax=p.locator('#transport-cart-max');
  assert.deepEqual(await wheelMax.locator('option').allTextContents(),['0','1','2']);
  assert.deepEqual(await cartMax.locator('option').allTextContents(),['0','1']);
- await wheelMin.selectOption('1');await cartMin.selectOption('1');
+ assert.deepEqual(await Promise.all([wheelMin,wheelMax,cartMin,cartMax].map(l=>l.inputValue())),['1','1','1','1']);
  const save=p.getByRole('button',{name:'Save stock limits',exact:true});
- await click(save);
+ await click(p.getByRole('button',{name:'Close window'}));
  async function state(){
   return p.evaluate(()=>{const b=S.buildings.find(b=>b.id===93);return {stock:b.vehicles||{},r:[S.r.wood,S.r.stone,S.r.ore],policy:b.transportStock,lease:S.workers[0].transport?.kind||null}});
  }
  await p.evaluate(()=>{S.elapsed=4.99;sim(.08);renderUI()});
  assert.deepEqual((await state()).stock,{wheelbarrow:1});
  assert.deepEqual((await state()).r,[33,20,8]);
+ await p.evaluate(()=>selectBuilding(93));
+ await click(p.getByRole('button',{name:'Set stock limits'}));
+ await wheelMax.selectOption('2');await wheelMin.selectOption('2');await click(save);
  await p.evaluate(()=>{
   S.workers[0].transport={shop:93,kind:'wheelbarrow',stage:'ready'};
   Object.assign(S.r,{wood:50,stone:24,ore:10});tickTransportStock();tickTransportStock();renderUI();
@@ -251,5 +256,15 @@ for(const mobile of [false,true])test('Workshop stock limits protect supplies an
  await p.reload({waitUntil:'domcontentloaded'});await f.ready();
  assert.equal((await state()).policy.wheelbarrow.max,0);
  assert.deepEqual((await state()).stock,{wheelbarrow:3,cart:1});
+ const fresh=await p.evaluate(()=>{
+  speed=0;const b={id:96,type:'cartwright',x:0,z:5,realm:R(),progress:.5,hp:100,level:2};S.buildings.push(b);
+  Object.assign(S.r,{wood:80,stone:30,ore:20});tickTransportStock();const before=b.vehicles||{};
+  b.progress=1;tickTransportStock();tickTransportStock();
+  return {before,after:b.vehicles,policy:[transportAutoPolicy(b,'wheelbarrow'),transportAutoPolicy(b,'cart')],old:S.buildings.find(b=>b.id===93).transportStock};
+ });
+ assert.deepEqual(fresh.before,{});
+ assert.deepEqual(fresh.after,{wheelbarrow:1,cart:1});
+ assert.deepEqual(fresh.policy,[{min:1,max:1,refill:false},{min:1,max:1,refill:false}]);
+ assert.deepEqual(fresh.old,{wheelbarrow:{min:0,max:0},cart:{min:1,max:1}});
  f.check();
 });
