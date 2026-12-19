@@ -38,6 +38,7 @@ pistonblock:{name:'Piston block',icon:'■',cat:'Redstone',cost:{stone:2},size:1
 pistonpanel:{name:'Sliding gate',icon:'▥',cat:'Redstone',cost:{wood:4,stone:2},size:1,time:3,desc:'Blocks a passage until moved out of the way by a piston. Use a sticky piston to bring it back.',tech:'redstone'},
 spiketrap:{name:'Retracting spike trap',icon:'▲',cat:'Redstone',cost:{wood:2,stone:3,ore:1,redstone:2},size:1,time:4,desc:'When powered, rising spikes damage one hostile ground mob at a time. Villagers and players are safe.',tech:'redstone'},
 repeater:{name:'Redstone repeater',icon:'⇥',cat:'Redstone',cost:{stone:2,redstone:3},size:1,time:3,desc:'Takes power in at the back and sends a full-strength signal out the arrow end after a delay.',tech:'redstone'},
+redbutton:{name:'Redstone button',icon:'◆',cat:'Redstone',cost:{stone:1,redstone:1},size:1,time:2,desc:'Press to send a one-second pulse. Use from the inspector or while walking.',tech:'redstone'},
 pressureplate:{name:'Pressure plate',icon:'▰',cat:'Redstone',cost:{stone:2,redstone:1},size:1,time:2,desc:'Sends power while a villager, player or ground enemy stands on it. Can sit on top of a path.',tech:'redstone'},
 daylightsensor:{name:'Daylight sensor',icon:'☀',cat:'Redstone',cost:{wood:2,stone:2,redstone:2},size:1,time:3,desc:'Makes power in daylight or after dark. Place on the ground or directly on top of a finished lamp.',tech:'redstone'},
 autofarm:{name:'Automatic crop farm',icon:'▦',cat:'Redstone',cost:{wood:24,stone:35,iron:3,redstone:15,gold:38},size:5,time:12,desc:'Grows a mix of irrigated crops. Deliver three kits from a Redstone Workshop, then supply power for automatic harvests.'},
@@ -223,12 +224,12 @@ window.togglePlacementGrid=()=>{placementGrid=!placementGrid;savePlacement();ove
 window.togglePlacementSnap=()=>{placementSnap=!placementSnap;savePlacement();overlayKey='';placementCache.key='';updatePlacementControls()};
 // A front entrance keeps a single usable landing, not a ring around the building.
 // Low redstone hardware and a dry road occupy different layers of the same tile.
-const ROAD_MOUNT_TYPES=new Set(['lever','redwire','repeater','pressureplate','spiketrap','daylightsensor']);
+const ROAD_MOUNT_TYPES=new Set(['lever','redbutton','redwire','repeater','pressureplate','spiketrap','daylightsensor']);
 function roadMountPair(a,b,x,z){
  return b.x===x&&b.z===z&&(ROAD_TYPES.has(a)&&ROAD_MOUNT_TYPES.has(b.type)||ROAD_MOUNT_TYPES.has(a)&&ROAD_TYPES.has(b.type))
 }
-const OPEN_DOOR_TILES=new Set(['road','cobble','quartz','bridge','cobblebridge','quartzbridge','redwire','lever','daylightsensor','pressureplate','repeater','spiketrap']);
-const NO_FRONT_DOOR=new Set(['townmove','road','cobble','quartz','bridge','cobblebridge','quartzbridge','redwire','lever','redlamp','daylightsensor','pressureplate','repeater','piston','stickypiston','pistonblock','pistonpanel','spiketrap','lamp','sign','bench','flowerbed','fountain','park','well','wall','gate','farm','melon','autofarm','treefarm','pen','fishdock','harbor','ballista']);
+const OPEN_DOOR_TILES=new Set(['road','cobble','quartz','bridge','cobblebridge','quartzbridge','redwire','lever','redbutton','daylightsensor','pressureplate','repeater','spiketrap']);
+const NO_FRONT_DOOR=new Set(['townmove','road','cobble','quartz','bridge','cobblebridge','quartzbridge','redwire','lever','redbutton','redlamp','daylightsensor','pressureplate','repeater','piston','stickypiston','pistonblock','pistonpanel','spiketrap','lamp','sign','bench','flowerbed','fountain','park','well','wall','gate','farm','melon','autofarm','treefarm','pen','fishdock','harbor','ballista']);
 function doorBlocker(b){return b.hp!==0&&!OPEN_DOOR_TILES.has(b.type)}
 function doorPointInside(b,p,padding=0){const size=structureSize(b)/2+padding;return Math.abs(b.x-p.x)<size-PLACE_EPS&&Math.abs(b.z-p.z)<size-PLACE_EPS}
 function entranceStandingClear(p,ignore=null,ignoreCamp=false){
@@ -900,9 +901,32 @@ function fieldFenceObstacles(b){
 }
 function cropGateVisible(b){return !adjoiningFieldIntervals(b)[0].some(e=>e.lo<.75&&e.hi>-.75)}
 let netherBridgeDeckOpen=false;
+function portalFrameNav(b){
+ const rotated=((b.rotation||0)%2)!==0,axis=rotated?[0,1]:[1,0];
+ // Match the rendered portal uprights instead of treating its entire
+ // foundation and its open front landing as a three-block wall.
+ return [-1,1].map(side=>({x:b.x+axis[0]*side*1.3,z:b.z+axis[1]*side*1.3,
+  rx:rotated?.30:.25,rz:rotated?.25:.30,buildingId:b.id,buildingType:b.type}))
+}
+let portalPadMemo=null;
+function portalPadHeight(x,z){
+ if(portalPadMemo?.state!==S||portalPadMemo.realm!==R()||portalPadMemo.rev!==navRevision)
+  portalPadMemo={state:S,realm:R(),rev:navRevision,pads:buildings().filter(b=>b.type==='nether'&&complete(b)&&!b.relocating)
+   .map(b=>({x:b.x,z:b.z,height:foundationHeight(b.x,b.z,structureSize(b))+.02}))};
+ const pad=portalPadMemo.pads.find(p=>Math.abs(p.x-x)<=1.43&&Math.abs(p.z-z)<=1.43);
+ return pad?.height??null
+}
+function portalApronApproaches(actor,b){
+ const yaw=(b.rotation||0)*Math.PI/2,dx=Math.round(Math.sin(yaw)),dz=Math.round(Math.cos(yaw)),points=[];
+ for(const side of [1,-1])for(const lateral of [0,-.55,.55]){
+  const p={x:b.x+dx*side*1.07+dz*lateral,z:b.z+dz*side*1.07-dx*lateral};
+  if(own(Math.round(p.x),Math.round(p.z))&&walkable(p.x,p.z))points.push(p)
+ }
+ return points.sort((a,b)=>dist2(actor,a)-dist2(actor,b))
+}
 function cottageRubble(b){return b.type==='house'&&b.hp<=0}
 function cottageRubbleHalf(b){return structureSize(b)*.5-.08}
-function navData(){if(navCache?.revision===navRevision&&navCache.realm===R()&&navCache.state===S)return navCache;const local=buildings();let obs=local.filter(b=>b.hp>0&&!ROAD_TYPES.has(b.type)&&!isBridge(b.type)&&!(['redwire','lever','daylightsensor','pressureplate','repeater','spiketrap'].includes(b.type)&&complete(b))).flatMap(b=>farmEnclosure(b.type)&&complete(b)?fieldFenceObstacles(b):[{x:b.x,z:b.z,rx:structureSize(b)*.5,rz:structureSize(b)*.5,gate:b.type==='gate'&&complete(b),rotation:b.rotation||0,buildingId:b.id,buildingType:b.type}]);const rubble=local.filter(cottageRubble);for(const b of rubble){const half=cottageRubbleHalf(b);obs.push({x:b.x,z:b.z,rx:half,rz:half,buildingId:b.id,buildingType:'cottage-rubble',rubble:true})}for(const b of local)if(pistonHead(b))obs.push({x:b.pistonStroke.x,z:b.pistonStroke.z,rx:.48,rz:.48,buildingId:b.id,buildingType:'piston-head'});let roads=new Map(S.roads.filter(onrealm).map(r=>[r.x+','+r.z,r.type]));let resource=new Map();for(let n of makeNodes(R()))if(!resourceHidden(n)&&(!S.depleted[n.id]||n.type==='wood'&&growStage(n)>=2)&&!blocked(n.x,n.z)&&!roads.has(n.x+','+n.z)&&['wood','food','stone','ore','quartz','gems','redstone'].includes(n.type)){const radius=n.type==='wood'?.24:n.type==='food'?.41:.46;resource.set(n.x+','+n.z,{x:n.x,z:n.z,rx:radius,rz:radius})}let buckets=new Map();for(let o of [...obs,...netherFortressBoxes(),...campObstacles().map(o=>({...o,campObstacle:true})),...resource.values()])for(let x=Math.floor(o.x-o.rx-1);x<=Math.ceil(o.x+o.rx+1);x++)for(let z=Math.floor(o.z-o.rz-1);z<=Math.ceil(o.z+o.rz+1);z++){let k=x+','+z;if(!buckets.has(k))buckets.set(k,[]);buckets.get(k).push(o)}navCache={revision:navRevision,realm:R(),state:S,roads,buckets,hasRubble:rubble.length>0,work:new Set(),burning:R()==='Nether'?new Set(S.roads.filter(r=>netherTimberBridge(r)&&r.burning).map(r=>r.x+','+r.z)):new Set()};navCache.work=pathWorkBypasses();navCache.workGroups=constructionWorkGroups(navCache);navCache.bridgeProofCells=bridgeWorkPlan().cells;return navCache}
+function navData(){if(navCache?.revision===navRevision&&navCache.realm===R()&&navCache.state===S)return navCache;const local=buildings();let obs=local.filter(b=>b.hp>0&&!ROAD_TYPES.has(b.type)&&!isBridge(b.type)&&!(['redwire','lever','daylightsensor','redbutton','pressureplate','repeater','spiketrap'].includes(b.type)&&complete(b))).flatMap(b=>b.type==='nether'&&complete(b)&&!b.relocating?portalFrameNav(b):farmEnclosure(b.type)&&complete(b)?fieldFenceObstacles(b):[{x:b.x,z:b.z,rx:structureSize(b)*.5,rz:structureSize(b)*.5,gate:b.type==='gate'&&complete(b),rotation:b.rotation||0,buildingId:b.id,buildingType:b.type}]);const rubble=local.filter(cottageRubble);for(const b of rubble){const half=cottageRubbleHalf(b);obs.push({x:b.x,z:b.z,rx:half,rz:half,buildingId:b.id,buildingType:'cottage-rubble',rubble:true})}for(const b of local)if(pistonHead(b))obs.push({x:b.pistonStroke.x,z:b.pistonStroke.z,rx:.48,rz:.48,buildingId:b.id,buildingType:'piston-head'});let roads=new Map(S.roads.filter(onrealm).map(r=>[r.x+','+r.z,r.type]));let resource=new Map();for(let n of makeNodes(R()))if(!resourceHidden(n)&&(!S.depleted[n.id]||n.type==='wood'&&growStage(n)>=2)&&!blocked(n.x,n.z)&&!roads.has(n.x+','+n.z)&&['wood','food','stone','ore','quartz','gems','redstone'].includes(n.type)){const radius=n.type==='wood'?.24:n.type==='food'?.41:.46;resource.set(n.x+','+n.z,{x:n.x,z:n.z,rx:radius,rz:radius})}let buckets=new Map();for(let o of [...obs,...netherFortressBoxes(),...campObstacles().map(o=>({...o,campObstacle:true})),...resource.values()])for(let x=Math.floor(o.x-o.rx-1);x<=Math.ceil(o.x+o.rx+1);x++)for(let z=Math.floor(o.z-o.rz-1);z<=Math.ceil(o.z+o.rz+1);z++){let k=x+','+z;if(!buckets.has(k))buckets.set(k,[]);buckets.get(k).push(o)}navCache={revision:navRevision,realm:R(),state:S,roads,buckets,hasRubble:rubble.length>0,work:new Set(),burning:R()==='Nether'?new Set(S.roads.filter(r=>netherTimberBridge(r)&&r.burning).map(r=>r.x+','+r.z)):new Set()};navCache.work=pathWorkBypasses();navCache.workGroups=constructionWorkGroups(navCache);navCache.bridgeProofCells=bridgeWorkPlan().cells;return navCache}
 // Only tape off a component whose entire exterior ring is dry, walkable and grade-connected.
 const PATH_WORK_STEPS=[[1,0],[-1,0],[0,1],[0,-1]];
 function pathWorkBypasses(){
@@ -4339,7 +4363,7 @@ function netherLanding(origin){
   const occupied=netherFortressConflict(gate.x,gate.z,q/2)||footprintCells(gate.x,gate.z,q).some(p=>wet(p.x,p.z))||
    buildings().some(b=>b!==gate&&b.hp>0&&Math.abs(b.x-gate.x)<(structureSize(b)+q)/2-PLACE_EPS&&Math.abs(b.z-gate.z)<(structureSize(b)+q)/2-PLACE_EPS);
   const y=foundationHeight(gate.x,gate.z,q);
-  if(!occupied)result.spot=accessibleApproaches(gate,gate).find(p=>{
+  if(!occupied)result.spot=[...portalApronApproaches(gate,gate),...accessibleApproaches(gate,gate)].find(p=>{
    if(!own(Math.round(p.x),Math.round(p.z))||Math.abs(ground(Math.round(p.x),Math.round(p.z))-y)>1.05)return false;
    return PATH_WORK_STEPS.some(([dx,dz])=>own(Math.round(p.x+dx),Math.round(p.z+dz))&&portalSegmentClear(p,{x:p.x+dx,z:p.z+dz}))
   })||null;
@@ -4401,7 +4425,7 @@ function portalStep(w,t,target,dt){
 }
 function portalLandPath(from,to){return portalRoute(from,to)!==null}
 function portalEntrance(portal,from,skip=null){
- return withRealm('Overworld',()=>accessibleApproaches(from,portal).filter(q=>!skip||dist2(q,skip)>.22).slice(0,10).find(q=>portalLandPath(from,q))||null)
+ return withRealm('Overworld',()=>[...(portal.type==='nether'?portalApronApproaches(from,portal):[]),...accessibleApproaches(from,portal).slice(0,10)].filter(q=>!skip||dist2(q,skip)>.22).find(q=>portalLandPath(from,q))||null)
 }
 function outpostCottage(realm){
  const cottages=S.buildings.filter(b=>b.type==='house'&&b.realm===realm&&b.hp>0);
@@ -5018,7 +5042,7 @@ const chapterGoals=[
 const CHAPTERS=[
  {name:'I · A New Home',population:6,plots:3,homes:6,production:2,unlocks:['house','farm','well','storage','lumber','mine','barracks','tower','wall','gate','road','bridge','lamp','bench','fishdock']},
  {name:'II · The Village',population:16,plots:8,homes:12,production:4,unlocks:['market','forge','pen','melon','treefarm','cobble','sign','flowerbed','park','harbor']},
- {name:'III · A Growing Town',population:32,plots:20,homes:24,production:8,unlocks:['fountain','ballista','redstoneworkshop','redwire','lever','redlamp','daylightsensor','pressureplate','repeater','piston','stickypiston','pistonblock','pistonpanel','spiketrap']},
+ {name:'III · A Growing Town',population:32,plots:20,homes:24,production:8,unlocks:['fountain','ballista','redstoneworkshop','redwire','lever','redbutton','redlamp','daylightsensor','pressureplate','repeater','piston','stickypiston','pistonblock','pistonpanel','spiketrap']},
  {name:'IV · The City',population:64,plots:45,homes:48,production:16,unlocks:['quartz','outpost','castle','ironfarm','grinder','nether']},
  {name:'V · The Kingdom',population:150,plots:100,homes:100,production:32,unlocks:['palace']},
  {name:'VI · The Empire',population:300,plots:225,homes:200,production:64,unlocks:['end']}
@@ -7409,8 +7433,8 @@ function berryShrub(n,detailed=true){
 }
 function crystal(x,z,h,c){cube(x,0,z,.6,h,.6,c);cube(x+.35,0,z+.3,.35,h*.57,.38,c);cube(x-.4,0,z-.2,.3,h*.73,.3,c)}
 function batches(fn){v=[];seed=2048;yOffset=0;fn();let a=new Float32Array(v);v=[];yOffset=0;return a}
-function guardGround(x,z){const stair=mineStairSurface(x,z);if(stair!==null)return stair;let step=roadStepHeight(x,z);if(step!==null)return step;return bridgeAt(x,z)?bridgeDeckHeight(x,z):ground(Math.round(x),Math.round(z))+.025}
-function supportHeight(x,z,r=.32){const stair=mineStairSurface(x,z);if(stair!==null)return stair;let p=townPosition();if(R()==='Overworld'&&S.townPosition&&Math.abs(x-p.x)<2&&Math.abs(z-p.z)<2)return townHeight(p)+.075;let step=roadStepHeight(x,z);if(step!==null)return step;if(bridgeAt(x,z))return bridgeDeckHeight(x,z);let m=ground(Math.round(x),Math.round(z));for(let a of [-r,r])for(let b of [-r,r])m=Math.max(m,ground(Math.round(x+a),Math.round(z+b)));return m+.025}
+function guardGround(x,z){const pad=portalPadHeight(x,z);if(pad!==null)return pad;const stair=mineStairSurface(x,z);if(stair!==null)return stair;let step=roadStepHeight(x,z);if(step!==null)return step;return bridgeAt(x,z)?bridgeDeckHeight(x,z):ground(Math.round(x),Math.round(z))+.025}
+function supportHeight(x,z,r=.32){const pad=portalPadHeight(x,z);if(pad!==null)return pad;const stair=mineStairSurface(x,z);if(stair!==null)return stair;let p=townPosition();if(R()==='Overworld'&&S.townPosition&&Math.abs(x-p.x)<2&&Math.abs(z-p.z)<2)return townHeight(p)+.075;let step=roadStepHeight(x,z);if(step!==null)return step;if(bridgeAt(x,z))return bridgeDeckHeight(x,z);let m=ground(Math.round(x),Math.round(z));for(let a of [-r,r])for(let b of [-r,r])m=Math.max(m,ground(Math.round(x+a),Math.round(z+b)));return m+.025}
 function foundationHeight(x,z,size){return Math.max(...footprintCells(x,z,size).map(p=>ground(p.x,p.z)))}
 function groundBlock(x,z,y,side,top){for(let [n,pts] of faces){if(n[1]<0)continue;let ny=n[1]===0&&inside(x+n[0],z+n[2])?ground(x+n[0],z+n[2]):-1.8;if(n[1]===0&&ny>=y-.001)continue;let c=color(n[1]>0?top:side);for(let i of [0,1,2,0,2,3]){let p=pts[i];v.push(x+p[0]-.5,n[1]>0?y:p[1]?y:ny,z+p[2]-.5,...n,...c)}}}
 let detailOrigin=[0,0],treeView=null;let lastSceneryBuild=0,adaptiveActorBudget=36;
@@ -8119,6 +8143,7 @@ function structureWork(b,stage){
   return;
  }
  if(type==='repeater'){cube(x,.022,z,.73,.085,.61,'#72746d');if(stage>=5)cube(x,.105,z,.53,.035,.09,'#875544');return}
+ if(type==='redbutton'){cube(x,.035,z,.36,.07,.36,'#706960');if(stage>=5)cube(x,.11,z,.22,.075,.22,'#a34238');return}
  if(type==='pressureplate'){cube(x,.032,z,.68,.055,.68,'#696c63');if(stage>=5)cube(x,.09,z,.55,.04,.55,'#a5a293');return}
  if(type==='daylightsensor'){
   const lift=daylightRoof(b);cube(x,lift+.025,z,.56,.09,.56,'#666c60');
@@ -8375,7 +8400,7 @@ function pistonHead(b){
  const {x,z}=pistonStep(b);
  return b.pistonStroke.x===x&&b.pistonStroke.z===z&&inside(x,z)&&own(x,z)&&!wet(x,z)
 }
-function electrical(b){return ['redwire','lever','redlamp','lamp','daylightsensor','pressureplate','repeater','piston','stickypiston','spiketrap','grinder','ironfarm','autofarm'].includes(b.type)}
+function electrical(b){return ['redwire','lever','redbutton','redlamp','lamp','daylightsensor','pressureplate','repeater','piston','stickypiston','spiketrap','grinder','ironfarm','autofarm'].includes(b.type)}
 function pistonBlocker(p,ignored){
  if(!inside(p.x,p.z)||!own(p.x,p.z)||wet(p.x,p.z))return true;
  if(buildings().some(t=>t!==ignored&&t.hp>0&&doorPointInside(t,p,0)))return true;
@@ -8589,7 +8614,8 @@ function tickRedstoneHardware(){
   if(mob){mob.hp=Math.max(0,mob.hp-3);if(mob.hp===0&&mob.netherNative)recordNetherDrop(mob);b.spikeReadyAt=S.elapsed+1.35;objectsDirty=uiDirty=true}
  }
 }
-function circuitSource(b){return b.type==='lever'?!!b.on:b.type==='daylightsensor'?daylightSourceOn(b):b.type==='pressureplate'?plateFrame?.ids.has(b.id):b.type==='repeater'&&repeaterState(b).on}
+const redButtonPulse=new WeakMap();
+function circuitSource(b){return b.type==='lever'?!!b.on:b.type==='redbutton'?(redButtonPulse.get(b)??0)>performance.now():b.type==='daylightsensor'?daylightSourceOn(b):b.type==='pressureplate'?plateFrame?.ids.has(b.id):b.type==='repeater'&&repeaterState(b).on}
 const REDSTONE_AXES=[[1,0],[0,-1],[-1,0],[0,1]];
 const WIRE_LAYOUTS=[['Straight',5],['Corner',3],['T-junction',7],['Cross',15]];
 function wireLocalPorts(b){return Number.isInteger(b.wirePorts)&&b.wirePorts>0&&b.wirePorts<16?b.wirePorts:5}
@@ -8634,8 +8660,8 @@ function circuitPower(){
   const [b,n,source]=q[i];
   if((best.get(b.id)??-1)>=n)continue;
   best.set(b.id,n);sources.set(b.id,source);ids.add(b.id);
-  if(n<=0||!['lever','redwire','daylightsensor','pressureplate','repeater'].includes(b.type))continue;
-  for(const c of parts)if(c!==b&&!['lever','daylightsensor','pressureplate'].includes(c.type)&&redstoneJoined(b,c)){
+  if(n<=0||!['lever','redwire','daylightsensor','redbutton','pressureplate','repeater'].includes(b.type))continue;
+  for(const c of parts)if(c!==b&&!['lever','redbutton','daylightsensor','pressureplate'].includes(c.type)&&redstoneJoined(b,c)){
    if(c.type==='repeater')inputs.add(c.id);
    else q.push([c,b.type==='repeater'?15:n-1,source])
   }
@@ -8729,9 +8755,10 @@ function redstoneSignalInfo(b){
  const inspect=mounted?'<button onclick="selectBuilding('+mounted.id+')">Inspect mounted sensor</button>':'';
  const repeater=b.type==='repeater'?'<p>Connect the input behind the arrow, then connect the output at its point. Both activation and release use the chosen delay.</p><p>'+(repeaterState(b).wants!==powered?'Waiting to change output.':'')+'</p><div class="goal-actions">'+REPEATER_DELAYS.map(n=>'<button class="'+(repeaterDelay(b)===n?'gold':'')+'" aria-pressed="'+(repeaterDelay(b)===n)+'" onclick="setRepeaterDelay('+b.id+','+n+')">'+n+' s delay</button>').join('')+'</div>':'';
  const mechanism=isPiston(b)?'<p>'+(pistonHead(b)?'Extended.':'Retracted.')+' '+(mechanicalStatus.get(b)||'The light tip shows where it pushes.')+'</p>':b.type==='spiketrap'?'<p>'+(powered?'Spikes raised · hostile mobs only.':'Spikes retracted.')+'</p>':'';
+ const pulse=b.type==='redbutton'?'<button type="button" onclick="pressRedButton('+b.id+')">Press button</button>':'';
  const plate=b.type==='pressureplate'?'<p>'+(powered?'Pressed · sends power while occupied.':'Released · step onto its centre to send power.')+'</p>':'';
  const layout=b.type==='redwire'?'<div>Wire layout · use Rotate to line up the ends.</div><div class="goal-actions">'+WIRE_LAYOUTS.map(([name,mask])=>'<button class="'+(wireLocalPorts(b)===mask?'gold':'')+'" aria-pressed="'+(wireLocalPorts(b)===mask)+'" onclick="setRedstoneWireLayout('+b.id+','+mask+')">'+name+'</button>').join('')+'</div>':'';
- return '<div class="upgrade-box"><b>'+readout+'</b>' +locate+inspect+' <button onclick="openRedstoneWorkshop()">Redstone workshop</button>'+layout+sensor+plate+repeater+mechanism+'</div>'
+ return '<div class="upgrade-box"><b>'+readout+'</b>' +locate+inspect+' <button onclick="openRedstoneWorkshop()">Redstone workshop</button>'+layout+sensor+pulse+plate+repeater+mechanism+'</div>'
 }
 window.focusRedstoneSource=id=>{
  circuitPower();
@@ -8773,6 +8800,14 @@ window.setDaylightMode=(id,mode)=>{
  const b=buildings().find(x=>x.id===id&&x.type==='daylightsensor'&&complete(x)&&!x.relocating);
  if(!b||!['day','night'].includes(mode))return false;
  b.sensorMode=mode;objectsDirty=uiDirty=true;checkDaylightLesson();saveGame(true);renderSelection(true);return true
+};
+window.pressRedButton=id=>{
+ const b=buildings().find(x=>x.id===id&&x.type==='redbutton'&&complete(x)&&!x.relocating);
+ if(!b)return false;
+ const until=performance.now()+1000;redButtonPulse.set(b,until);
+ objectsDirty=uiDirty=true;lastDynamic=0;worldSound('place',b,.32);renderSelection(true);
+ setTimeout(()=>{if(redButtonPulse.get(b)===until){redButtonPulse.delete(b);objectsDirty=uiDirty=true;lastDynamic=0}},1050);
+ return true
 };
 window.toggleLever=id=>{
  let b=buildings().find(b=>b.id===id&&b.type==='lever'&&complete(b));if(!b)return;
@@ -9567,6 +9602,7 @@ else if(t==='repeater'){
  cube(x-.24,.111,z-.17,.063,.16,.063,r.wants?'#fb8e60':'#743f37');
  cube(x+.13-repeaterDelay(b)*.11,.11,z+.17,.063,.17,.063,lit?'#ffae72':'#743f37');
 }
+else if(t==='redbutton'){const lit=isPowered(b);cube(x,.035,z,.38,.072,.38,'#746d63');cube(x,.107,z,.23,lit?.025:.086,.23,lit?'#ff8c5f':'#963d35')}
 else if(t==='pressureplate'){
  const lit=isPowered(b),top=lit?.086:.121;
  cube(x,.033,z,.68,.045,.68,'#696c63');cube(x,top,z,.59,.045,.59,lit?'#b49777':'#a7a28d');
@@ -10519,7 +10555,7 @@ function guardTorchVisible(w){
  return w.role==='Guard'&&w.kind!=='raid'&&lampsOn()&&!w.sleepState&&!w.carry&&!w.station&&w.hp>0&&!activeHostiles(w.realm)&&
   (guardShift(w)?.name==='Night'&&nightHours()||S.time>=SUNSET&&S.time<BEDTIME&&guardDuty(w)==='patrol')
 }
-function activeLights(){let list=R()!=='Nether'&&lampsOn()&&moveId!=='town'?(civicCore()?[{...townLocal(1.38,1.32),y:townHeight()+2.12,power:.58}]:[{...townLocal(-1.5,.8),y:townHeight()+2.12,power:.58},{...townLocal(0,STARTER_CAMP_FIRE_Z),y:townHeight()+.65,power:.40}]):[];for(let b of buildings()){if(b.id===moveId||moveId==='town'&&b.type==='civic'||!complete(b))continue;let gy=ground(b.x,b.z);if(b.type==='redlamp'&&isPowered(b))list.push({x:b.x,y:gy+2,z:b.z,power:.9});else if(b.type==='lamp'&&isPowered(b))list.push({x:b.x,y:gy+2.12,z:b.z,power:.64+.15*(levelOf(b)-1)});else if(lampsOn()&&['house','hall','civic','market','forge','barracks','storage','lumber'].includes(b.type))list.push({x:b.x,y:gy+1.5,z:b.z+structureSize(b)/2+.3,power:.24});if(b.fire>0)list.push({x:b.x,y:gy+2,z:b.z,power:1.1*b.fire})}if(lampsOn())for(const w of workers().filter(guardTorchVisible).sort((a,b)=>Math.hypot(a.x-target[0],a.z-target[2])-Math.hypot(b.x-target[0],b.z-target[2])).slice(0,3))list.push({x:w.x-.33*Math.cos(w.angle||0),z:w.z+.33*Math.sin(w.angle||0),y:guardGround(w.x,w.z)+1.05,power:.44});if(player?.kit?.torch.size)for(const q of walkTorchVisuals())list.push({...q,y:ground(q.x,q.z)+.87,power:lampsOn()?.72:.33});return list.sort((a,b)=>Math.hypot(a.x-target[0],a.z-target[2])-Math.hypot(b.x-target[0],b.z-target[2])).slice(0,MAX_LAMPS)}
+function activeLights(){let list=R()!=='Nether'&&lampsOn()&&moveId!=='town'?(civicCore()?[{...townLocal(1.38,1.32),y:townHeight()+2.12,power:.58}]:[{...townLocal(-1.5,.8),y:townHeight()+2.12,power:.58},{...townLocal(0,STARTER_CAMP_FIRE_Z),y:townHeight()+.65,power:.40}]):[];for(let b of buildings()){if(b.id===moveId||moveId==='town'&&b.type==='civic'||!complete(b))continue;let gy=ground(b.x,b.z);if(b.type==='redlamp'&&isPowered(b))list.push({x:b.x,y:gy+2,z:b.z,power:.9});else if(b.type==='lamp'&&isPowered(b))list.push({x:b.x,y:gy+2.12,z:b.z,power:.64+.15*(levelOf(b)-1)});else if(lampsOn()&&['house','hall','civic','market','forge','barracks','storage','lumber'].includes(b.type))list.push({x:b.x,y:gy+1.5,z:b.z+structureSize(b)/2+.3,power:.24});if(b.fire>0)list.push({x:b.x,y:gy+2,z:b.z,power:1.1*b.fire})}if(lampsOn())for(const w of workers().filter(guardTorchVisible).sort((a,b)=>Math.hypot(a.x-target[0],a.z-target[2])-Math.hypot(b.x-target[0],b.z-target[2])).slice(0,3))list.push({x:w.x-.33*Math.cos(w.angle||0),z:w.z+.33*Math.sin(w.angle||0),y:guardGround(w.x,w.z)+1.05,power:.44});if(player?.kit?.torch.size)for(const q of walkTorchVisuals())list.push({...q,y:ground(q.x,q.z)+.87,power:lampsOn()?.72:.33});if(player?.kit?.open&&player.kit.tool==='torch'){const phase=performance.now()*.008;list.unshift({x:player.x-.21*Math.sin(az)+.23*Math.cos(az),z:player.z-.21*Math.cos(az)-.23*Math.sin(az),y:player.y+1.21,power:.91+.055*Math.sin(phase)+.025*Math.sin(phase*2.37)})}return list.sort((a,b)=>Math.hypot(a.x-target[0],a.z-target[2])-Math.hypot(b.x-target[0],b.z-target[2])).slice(0,MAX_LAMPS)}
 function lightArray(){let a=new Float32Array(MAX_LAMPS*4);activeLights().forEach((l,i)=>a.set([l.x,l.y,l.z,l.power],i*4));return a}
 // Nearby lanterns illuminate the actual material instead of painting an amber
 // overlay. Both renderers leave the ambient/daylight curve unchanged.
@@ -11120,7 +11156,7 @@ const blockingWorldInput=()=>$('modal').classList.contains('show');
 function cancelWorldInputForModal(){
  finishWorldTap();abandonPlacementGesture(drag);drag=null;
  stopTouchCameraGesture();touchPoints.clear();touchMulti=false;
- endPlayerLook();endPlayerStick();playerKeys.clear();
+ endWalkHold();endPlayerLook();endPlayerStick();playerKeys.clear();
  canvas.style.cursor='grab';
  if(document.pointerLockElement===canvas)document.exitPointerLock?.()
 }
@@ -11130,7 +11166,7 @@ document.addEventListener('contextmenu',e=>{
 });
 canvas.onpointerdown=e=>{
  if(blockingWorldInput())return;
- if(player){beginPlayerLook(e);return}
+ if(player){beginPlayerLook(e);beginWalkHold(e);return}
  const touching=e.pointerType==='touch';
  let zoom=false;
  if(touching){
@@ -11170,6 +11206,7 @@ canvas.onpointerdown=e=>{
 canvas.onpointermove=e=>{
  if(blockingWorldInput())return;
  if(player){
+  trackWalkHold(e);
   if(document.pointerLockElement===canvas&&player.firstPerson){az-=e.movementX*.003;el=clamp(el+e.movementY*.003,-1.35,1.35);playerViewTarget();return}
   if(playerLook?.id===e.pointerId&&e.pointerType==='mouse'&&!e.buttons){endPlayerLook(e.pointerId);return}
   if(playerLook?.id===e.pointerId){az-=(e.clientX-playerLook.x)*.005;el=clamp(el+(e.clientY-playerLook.y)*.005,player.firstPerson?-1.35:.22,player.firstPerson?1.35:1.2);playerViewTarget();playerLook.x=e.clientX;playerLook.y=e.clientY}
@@ -11201,7 +11238,7 @@ canvas.onpointermove=e=>{
  }else if(!drag&&(mode||expandMode||flattenMode)&&!touchPlacement())hover=rayGround(e.clientX,e.clientY)
 };
 function endDrag(e,click=false){
- if(player){endPlayerLook(e.pointerId);return}
+ if(player){endWalkHold(e.pointerId,click);endPlayerLook(e.pointerId);return}
  const touching=e.pointerType==='touch';
  if(touching&&touchEnd(e,click)){
   if(canvas.hasPointerCapture(e.pointerId))canvas.releasePointerCapture(e.pointerId);
@@ -13260,13 +13297,13 @@ function endPlayerStick(id=null){
  if(pointer!==null)setWalkCapture($('playerJoystick'),pointer,true)
 }
 function playerHeight(x,z){return guardGround(x,z)}
-function playerStart(){if(player)return playerStop();const focusOrigin=document.activeElement;let p=townLocal(0,2.6),spots=[p];for(let r=1;r<=8;r++)for(let i=0;i<16;i++)spots.push({x:p.x+Math.cos(i*Math.PI/8)*r,z:p.z+Math.sin(i*Math.PI/8)*r});let spawn=spots.find(q=>walkable(q.x,q.z));if(!spawn)return toast('No safe spawn near town square');stopFollowing();if(expandMode)toggleExpansion(false);resetTools();closeModal();window.gameHUD?.hidePanels();playerCamera={az,el,distance,target:target.slice(),focusOrigin};player={id:-999,kind:'visitor',role:'Idle',name:'Visitor',gender:'male',hairStyle:0,hairColor:0,skinTone:1,x:spawn.x,z:spawn.z,realm:R(),angle:az+Math.PI,walkDistance:0,phase:'seek',jump:0,vy:0,y:playerHeight(spawn.x,spawn.z),moving:false,kit:newWalkKit()};playerKeys.clear();endPlayerStick();distance=5.8;el=.42;target=[player.x,player.y+1,player.z];document.body.classList.add('player-mode');$('playerControls').hidden=false;$('playerView').textContent='First person';$('playerCrosshair').hidden=true;$('playerEnter').textContent='Exit walk';syncWalkKit(true);focusWalkWorld();lastDynamic=0;toast(touchGame()?'Walk mode · Move with the stick, drag the world to look':'Walk mode · WASD / arrows, Space to jump, Esc to exit')}
+function playerStart(){if(player)return playerStop();const focusOrigin=document.activeElement;let p=townLocal(0,2.6),spots=[p];for(let r=1;r<=8;r++)for(let i=0;i<16;i++)spots.push({x:p.x+Math.cos(i*Math.PI/8)*r,z:p.z+Math.sin(i*Math.PI/8)*r});let spawn=spots.find(q=>walkable(q.x,q.z));if(!spawn)return toast('No safe spawn near town square');stopFollowing();if(expandMode)toggleExpansion(false);resetTools();closeModal();window.gameHUD?.hidePanels();playerCamera={az,el,distance,target:target.slice(),focusOrigin};player={id:-999,kind:'visitor',role:'Idle',name:'Visitor',gender:'male',hairStyle:0,hairColor:0,skinTone:1,x:spawn.x,z:spawn.z,realm:R(),angle:az+Math.PI,walkDistance:0,phase:'seek',jump:0,vy:0,y:playerHeight(spawn.x,spawn.z),moving:false,firstPerson:true,kit:newWalkKit()};playerKeys.clear();endPlayerStick();distance=5.8;el=0;playerViewTarget();document.body.classList.add('player-mode');$('playerControls').hidden=false;$('playerSprint').setAttribute('aria-pressed','false');$('playerView').textContent='Third person';$('playerCrosshair').hidden=false;$('playerEnter').textContent='Back to village';$('playerQuick').textContent='Back to village';syncWalkKit(true);focusWalkWorld();lastDynamic=0}
 function playerStop(){
  if(!player)return;
  const active=document.activeElement,restoreFocus=active===canvas||$('playerControls').contains(active),origin=playerCamera?.focusOrigin;
  if(document.pointerLockElement===canvas)document.exitPointerLock();
- player=null;playerKeys.clear();endPlayerStick();endPlayerLook();syncWalkKit(true);overlayKey='';
- document.body.classList.remove('player-mode');$('playerControls').hidden=true;$('playerEnter').textContent='Walk around';
+ player=null;samplePressurePlates(true);playerKeys.clear();endPlayerStick();endPlayerLook();syncWalkKit(true);overlayKey='';
+ document.body.classList.remove('player-mode');$('playerControls').hidden=true;$('playerEnter').textContent='Walk around';$('playerQuick').textContent='Walk around';
  if(playerCamera){({az,el,distance,target}=playerCamera);playerCamera=null}
  lastDynamic=0;renderUI();
  if(restoreFocus&&!blockingWorldInput()){
@@ -13276,15 +13313,114 @@ function playerStop(){
  }
 }
 function playerJump(){if(player&&Math.abs(player.y-playerHeight(player.x,player.z))<.06&&player.vy<=0)player.vy=5.5}
-function playerViewTarget(){if(!player)return;let p=player;target=p.firstPerson?[p.x-Math.sin(az)*Math.cos(el),p.y+1.48-Math.sin(el),p.z-Math.cos(az)*Math.cos(el)]:[p.x,p.y+1,p.z]}function playerToggleView(){if(!player)return;endPlayerLook();player.firstPerson=!player.firstPerson;if(player.firstPerson){player.thirdDistance=distance;el=0}else{player.kit.open=false;player.kit.pending=null;distance=player.thirdDistance||5.8;el=.42;if(document.pointerLockElement===canvas)document.exitPointerLock()}$('playerView').textContent=player.firstPerson?'Third person':'First person';$('playerCrosshair').hidden=!player.firstPerson;playerViewTarget();syncWalkKit(true);focusWalkWorld();lastDynamic=0}function playerTick(dt){if(!player)return;if(player.realm!==R()){playerStop();return}let p=player,walkBefore=p.walkDistance;if(stepOutOfCottageRubble(p,dt)){p.y=playerHeight(p.x,p.z);p.vy=0;p.moving=p.walkDistance>walkBefore;playerViewTarget();return}let axis=(a,b)=>Number(playerKeys.has(a))-Number(playerKeys.has(b)),forward=axis('w','s')+axis('arrowup','arrowdown')-playerStick.y,side=axis('d','a')+axis('arrowright','arrowleft')+playerStick.x,len=Math.hypot(forward,side);if(len>1){forward/=len;side/=len}let vx=-Math.sin(az)*forward+Math.cos(az)*side,vz=-Math.cos(az)*forward-Math.sin(az)*side,step=dt*(playerKeys.has('shift')?5.6:3.6),oldX=p.x,oldZ=p.z;let attempt=(x,z)=>{const nav=navData(),pass=()=>walkable(x,z)&&segmentClear(p.x,p.z,x,z)&&workConnector(nav,constructionAccess(nav,p),p,{x,z})&&playerHeight(x,z)<=p.y+.52;const canEvacuate=R()==='Nether'&&navData().burning.size&&(netherBridgeProof?.state===S?!netherBaseNode(p,netherBridgeProof.safe):!walkable(p.x,p.z));if(!(canEvacuate?withTimberDeck(pass):pass()))return false;p.x=x;p.z=z;return true};if(len>.08){p.angle=Math.atan2(vx,vz);if(!attempt(p.x+vx*step,p.z+vz*step)){attempt(p.x+vx*step,p.z);attempt(p.x,p.z+vz*step)}}let moved=Math.hypot(p.x-oldX,p.z-oldZ);p.moving=moved>.0001;p.walkDistance+=moved;let floor=playerHeight(p.x,p.z);p.vy-=15*dt;p.y+=p.vy*dt;if(p.y<=floor){p.y=floor;p.vy=0}p.jump=Math.max(0,p.y-floor);playerViewTarget();syncWalkKit();}
+function playerViewTarget(){if(!player)return;let p=player;target=p.firstPerson?[p.x-Math.sin(az)*Math.cos(el),p.y+1.48-Math.sin(el),p.z-Math.cos(az)*Math.cos(el)]:[p.x,p.y+1,p.z]}function playerToggleView(){if(!player)return;endWalkHold();endPlayerLook();player.firstPerson=!player.firstPerson;if(player.firstPerson){player.thirdDistance=distance;player.kit.open=true;el=0}else{player.kit.pending=null;distance=player.thirdDistance||5.8;el=.42;if(document.pointerLockElement===canvas)document.exitPointerLock()}$('playerView').textContent=player.firstPerson?'Third person':'First person';$('playerCrosshair').hidden=!player.firstPerson;playerViewTarget();syncWalkKit(true);focusWalkWorld();lastDynamic=0}function playerTick(dt){if(!player)return;if(player.realm!==R()){playerStop();return}let p=player,walkBefore=p.walkDistance;if(stepOutOfCottageRubble(p,dt)){p.y=playerHeight(p.x,p.z);p.vy=0;p.moving=p.walkDistance>walkBefore;playerViewTarget();return}let axis=(a,b)=>Number(playerKeys.has(a))-Number(playerKeys.has(b)),forward=axis('w','s')+axis('arrowup','arrowdown')-playerStick.y,side=axis('d','a')+axis('arrowright','arrowleft')+playerStick.x,len=Math.hypot(forward,side);if(len>1){forward/=len;side/=len}let vx=-Math.sin(az)*forward+Math.cos(az)*side,vz=-Math.cos(az)*forward-Math.sin(az)*side,step=dt*(playerKeys.has('shift')||p.sprint?6.2:3.6),oldX=p.x,oldZ=p.z;let attempt=(x,z)=>{const nav=navData(),pass=()=>walkable(x,z)&&segmentClear(p.x,p.z,x,z)&&workConnector(nav,constructionAccess(nav,p),p,{x,z})&&playerHeight(x,z)<=p.y+.52;const canEvacuate=R()==='Nether'&&navData().burning.size&&(netherBridgeProof?.state===S?!netherBaseNode(p,netherBridgeProof.safe):!walkable(p.x,p.z));if(!(canEvacuate?withTimberDeck(pass):pass()))return false;p.x=x;p.z=z;return true};if(len>.08){p.angle=Math.atan2(vx,vz);if(!attempt(p.x+vx*step,p.z+vz*step)){attempt(p.x+vx*step,p.z);attempt(p.x,p.z+vz*step)}}let moved=Math.hypot(p.x-oldX,p.z-oldZ);p.moving=moved>.0001;p.walkDistance+=moved;let floor=playerHeight(p.x,p.z);p.vy-=15*dt;p.y+=p.vy*dt;if(p.y<=floor){p.y=floor;p.vy=0}p.jump=Math.max(0,p.y-floor);
+ const plateKey=Math.round(p.x)+','+Math.round(p.z)+':'+(Math.abs(p.y-floor)<.1&&Math.abs(p.x-Math.round(p.x))<.43&&Math.abs(p.z-Math.round(p.z))<.43);
+ if(p.plateKey!==plateKey){p.plateKey=plateKey;samplePressurePlates(true)}
+ playerViewTarget();tickWalkHold();syncWalkKit();}
 // First-person utility tools. Only a confirmed shallow cut changes the settlement save.
-const WALK_KIT_REACH=4.5,WALK_KIT_TORCH_LIMIT=3,WALK_KIT_CUT_LIMIT=9;
+const WALK_KIT_REACH=4.5,WALK_KIT_TORCH_LIMIT=3,WALK_KIT_CUT_LIMIT=9,WALK_BAG_LIMIT=12;
+const WALK_RESOURCE_TOOL={wood:'axe',stone:'pick',redstone:'pick',ore:'pick',quartz:'pick',gems:'pick'};
+const walkBagMaterials=['wood','stone','food','ore','redstone','quartz','gems'];
+function walkBag(){
+ const bag=S.walkBag??={};
+ for(const key of Object.keys(bag))if(!walkBagMaterials.includes(key)||!Number.isSafeInteger(bag[key])||bag[key]<1)delete bag[key];
+ return bag
+}
+function walkBagSize(){return Object.values(walkBag()).reduce((a,b)=>a+b,0)}
+function walkBagText(){return Object.entries(walkBag()).map(([key,n])=>storageName(key)+' × '+n).join(' · ')}
+function walkGatherPlan(hit,tool){
+ const o=hit.object;if(!o)return null;
+ if(o.kind==='animal'&&tool==='sword'){
+  const animal=animalList().find(x=>x.id===o.id),units=wildHuntYield(animal);
+  if(!units||activeAnimalHunt(o.id))return {reason:'Choose free-ranging wildlife, not livestock or an assigned target.'};
+  if(dist2(player,animal)>2.6)return {reason:'Move closer to the animal.'};
+  if(walkBagSize()+units>WALK_BAG_LIMIT)return {reason:'Pack full. Deliver at the supply chest.'};
+  return {key:'animal:'+o.id,id:o.id,x:animal.x,z:animal.z,kind:'animal',material:'food',units,duration:310};
+ }
+ if(o.kind==='resource'&&(tool==='pick'||tool==='axe')){
+  const n=makeNodes(R()).find(x=>x.id===o.id),kind=n?.type;
+  if(!n||!WALK_RESOURCE_TOOL[kind])return {reason:'This tool cannot gather that target.'};
+  if(WALK_RESOURCE_TOOL[kind]!==tool)return {reason:kind==='wood'?'Equip the axe to chop wood.':'Equip the pickaxe to mine this deposit.'};
+  if(!validNode(n,true)||workers().some(w=>reservedClearNode(w,n)||w.target?.id===n.id))return {reason:'Unavailable, out of bounds, or assigned to a villager.'};
+  const units=kind==='wood'?3:kind==='stone'?2:1;
+  if(walkBagSize()+units>WALK_BAG_LIMIT)return {reason:'Pack full. Deliver at the supply chest.'};
+  return {key:'resource:'+n.id,id:n.id,x:n.x,z:n.z,kind:'resource',material:kind,units,duration:kind==='wood'?680:590};
+ }
+ return null
+}
+function finishWalkGather(plan){
+ if(!plan||plan.reason||walkBagSize()+plan.units>WALK_BAG_LIMIT)return false;
+ const k=player.kit;
+ if(plan.kind==='resource'){
+  const n=makeNodes(R()).find(x=>x.id===plan.id);
+  if(!n||!validNode(n,true)||workers().some(w=>reservedClearNode(w,n)||w.target?.id===n.id))return false;
+  depleteNode(n,true);
+ }else{
+  const animal=animalList().find(x=>x.id===plan.id);
+  if(!wildHuntYield(animal)||activeAnimalHunt(plan.id)||dist2(player,animal)>2.6)return false;
+  S.cleared??={};S.cleared[animal.id]=true;animalStates.delete(animal.id);animalListMemo=null;
+  if(selected?.kind==='animal'&&selected.id===animal.id)selected=null;
+  worldSound('attack',player,.65);
+ }
+ const bag=walkBag();bag[plan.material]=(bag[plan.material]||0)+plan.units;
+ k.strikeAt=performance.now();lastDynamic=0;uiDirty=true;saveGame(true);
+ walkKitSetNotice('Packed '+plan.units+' '+storageName(plan.material)+'. Deliver at the supply chest.');syncWalkKit(true);
+ return true
+}
+function depositWalkSupplies(){
+ const bag=walkBag();let count=0;
+ for(const [material,units] of Object.entries(bag)){
+  const room=Math.floor(storageIntakeFree(material)),moved=Math.min(units,room);
+  if(moved<=0)continue;
+  storeResource(material,moved);count+=moved;
+  if(moved===units)delete bag[material];else bag[material]=units-moved
+ }
+ if(count){worldSound('place',player,.38);saveGame(true);uiDirty=true;walkKitSetNotice('Delivered '+count+' to village storage.')}
+ else walkKitSetNotice(walkBagSize()?'Storage full. Your supplies stay in your pack.':'Your supply pack is empty.');
+ syncWalkKit(true);return count
+}
+function openWalkPack(){
+ if(!player||blockingWorldInput())return;
+ const deliver=dist2(player,campChest())<=2&&R()!=='Nether';
+ modal('<div class="eyebrow">Walk around</div><h1>Supply pack</h1><p>'+walkBagSize()+' / '+WALK_BAG_LIMIT+' carried</p>'+
+  (walkBagText()?storagePlanItems(walkBag()):'<p class="muted">Your pack is empty.</p>')+
+  '<p>Bring gathered supplies to the supply chest. If village storage is full, the rest stays in your pack.</p>'+
+  (deliver&&walkBagSize()?'<button type="button" class="gold" onclick="closeModal();depositWalkBag()">Deliver supplies</button> ':'')+
+  '<button type="button" onclick="closeModal()">Back to walk</button>',{kind:'walk-pack',pauseWorld:true});
+}
+window.depositWalkBag=()=>player&&R()!=='Nether'&&dist2(player,campChest())<=2?depositWalkSupplies():false;
+function walkWorldInteract(cx,cy,hit=null){
+ if(!player||blockingWorldInput())return false;
+ if(!hit)hit=player.firstPerson?walkKitRay().object:pickWorld(cx,cy,distance+WALK_KIT_REACH);
+ if(!hit)return false;
+ if(hit.kind==='chest'&&dist2(player,campChest())<=WALK_KIT_REACH){
+  if(walkBagSize())depositWalkSupplies();else {endPlayerLook();endPlayerStick();playerKeys.clear();window.openResourceLedger()}
+  return true
+ }
+ if(hit.kind!=='building')return false;
+ const b=buildings().find(q=>q.id===hit.id);
+ if(!b||!complete(b)||b.relocating||dist2(player,b)>WALK_KIT_REACH)return false;
+ // In third person, the orbit camera can see over a wall the visitor cannot reach through.
+ if(!player.firstPerson){
+  const range=dist2(player,b),from=player,near=Math.max(0,range-structureSize(b)/2-ACTOR_RADIUS-.10);
+  if(range>0&&near>.04&&!segmentClear(from.x,from.z,from.x+(b.x-from.x)*near/range,from.z+(b.z-from.z)*near/range))return false
+ }
+ if(b.type==='lever'){window.toggleLever(b.id);walkKitSetNotice(b.on?'Lever on.':'Lever off.');return true}
+ if(b.type==='redbutton'){window.pressRedButton(b.id);walkKitSetNotice('Redstone pulse sent.');return true}
+ if(b.type==='pressureplate'){walkKitSetNotice('Step onto the plate to send power.');return true}
+ if(b.type==='repeater'){window.setRepeaterDelay(b.id,REPEATER_DELAYS[(REPEATER_DELAYS.indexOf(repeaterDelay(b))+1)%REPEATER_DELAYS.length]);walkKitSetNotice(repeaterDelay(b)+' s repeater delay.');return true}
+ if(b.type==='daylightsensor'){window.setDaylightMode(b.id,b.sensorMode==='night'?'day':'night');walkKitSetNotice(b.sensorMode==='night'?'Night sensor mode.':'Daylight sensor mode.');return true}
+ if(b.type==='nether'||b.type==='end'){endPlayerLook();endPlayerStick();playerKeys.clear();window.openRealms();return true}
+ return false
+}
 const walkKitIcons={
  inspect:'<svg aria-hidden="true" viewBox="0 0 28 28"><path d="M3 14c3-5 6-7.5 11-7.5s8 2.5 11 7.5c-3 5-6 7.5-11 7.5S6 19 3 14Z"/><circle cx="14" cy="14" r="3.1"/></svg>',
  pick:'<svg aria-hidden="true" viewBox="0 0 28 28"><path class="tool-grip" d="M6 24L19 9"/><path d="M8 5c8-2 14 1 16 9l-4-3-3-4-9-2z" class="tool-metal"/><path d="M7 22l2 2M9 20l2 2"/></svg>',
  torch:'<svg aria-hidden="true" viewBox="0 0 28 28"><path class="tool-grip" d="M9 26l7-14"/><path class="tool-flame" d="M15 15c-4-1-4-5-1-7 0 2 2 2 2 0 2-1 2-4 2-5 5 3 7 10 2 12z"/></svg>',
+ axe:'<svg aria-hidden="true" viewBox="0 0 28 28"><path class="tool-grip" d="M6 24 19 7"/><path class="tool-metal" d="M15 6 23 3 25 12 19 15 13 11Z"/></svg>',
+ sword:'<svg aria-hidden="true" viewBox="0 0 28 28"><path class="tool-metal" d="M10 16 22 3 25 3 25 8 14 20Z"/><path class="tool-grip" d="M5 23 12 16M7 15 15 23"/></svg>',
 };
-function newWalkKit(){return {open:false,tool:'inspect',torch:new Map(),undo:[],cuts:0,pending:null,aim:null,checkedAt:-Infinity,markKey:'',buttonKey:'',torchRevision:null}}
+function newWalkKit(){return {open:true,tool:'pick',torch:new Map(),undo:[],cuts:0,pending:null,aim:null,checkedAt:-Infinity,markKey:'',buttonKey:'',torchRevision:null}}
 function fieldTileKey(x,z){return R()+':'+x+','+z}
 function walkKitAvailable(){return !!(player?.kit&&player.firstPerson)&&!blockingWorldInput()}
 function walkKitRay(){
@@ -13293,7 +13429,7 @@ function walkKitRay(){
  for(let d=.1;d<=WALK_KIT_REACH;d+=.10){
   const x=Math.round(eye[0]+d*dir[0]),z=Math.round(eye[2]+d*dir[2]);
   if(!inside(x,z))break;
-  const h=bridgeAt(x,z)?bridgeDeckHeight(x,z):wet(x,z)?-.49:(roadStepHeight(x,z)??ground(x,z));
+  const h=bridgeAt(x,z)?bridgeDeckHeight(x,z):wet(x,z)?-.49:(portalPadHeight(x,z)??roadStepHeight(x,z)??ground(x,z));
   if(eye[1]+d*dir[1]<=h+.045){land={x,z,d,h};break}
  }
  const object=pickWorld(cx,cy,Math.min(WALK_KIT_REACH,land?land.d+.065:Infinity));
@@ -13355,7 +13491,14 @@ function walkInspectText(aim){
 }
 function walkKitAim(){
  const k=player.kit,a=walkKitRay(),blockedText=a.object?.kind==='worker'?'A villager is in the way. Aim at clear ground.':'Move to see the ground in front of you.';
- if(k.tool==='inspect')return {...a,text:walkInspectText(a),label:a.object?.kind==='chest'?'Open chest':'Inspect',target:a.land};
+ const b=a.object?.kind==='building'&&buildings().find(q=>q.id===a.object.id&&complete(q)&&!q.relocating);
+ const interaction=a.object?.kind==='chest'?(walkBagSize()?'Deliver supplies':'Open chest'):
+  b?.type==='lever'?'Toggle lever':b?.type==='redbutton'?'Press button':b?.type==='repeater'?'Change delay':b?.type==='daylightsensor'?'Toggle sensor':b?.type==='pressureplate'?'Pressure plate':b?.type==='nether'||b?.type==='end'?'Portal options':'';
+ if(interaction)return {...a,text:interaction,label:interaction,target:a.land,interaction:true};
+ if(k.tool==='inspect')return {...a,text:walkInspectText(a),label:'Inspect',target:a.land};
+ const work=walkGatherPlan(a,k.tool);
+ if(work)return {...a,work,target:Number.isFinite(work.x)?{x:work.x,z:work.z,h:ground(Math.round(work.x),Math.round(work.z))}:null,text:work.reason||'Hold to '+(k.tool==='axe'?'chop':k.tool==='sword'?'swing':'mine')+' · packs '+work.units+' '+storageName(work.material),label:k.tool==='axe'?'Chop':k.tool==='sword'?'Swing':'Mine',reason:work.reason};
+ if(k.tool==='axe'||k.tool==='sword')return {...a,reason:k.tool==='axe'?'Aim at a tree within reach.':'Aim at wild animals within reach.',label:k.tool==='axe'?'Chop':'Swing',target:null};
  if(k.tool==='torch'){
   if(a.torch)return {...a,target:a.torch,text:'Trail torch · remove it to reuse this slot.',label:'Remove',reason:''};
   const reason=a.object?blockedText:walkTileProtection(a.land)||(k.torch.size>=WALK_KIT_TORCH_LIMIT?'Three torches are out. Remove one first.':'');
@@ -13371,7 +13514,7 @@ function walkKitSetNotice(text){
  k.notice=text;k.noticeUntil=performance.now()+1700;$('walkKitNotice').textContent=text
 }
 function walkKitCaption(k){
- const a=k.aim;
+ const a=k.aim;if(a.interaction||a.work)return a.text;
  const notices={'Tile marked; use Dig to confirm.':'Cut marked','Torch placed · temporary while walking.':'Trail torch lit','Torch removed.':'Torch recovered','Shallow cut complete · no resources gained.':'Earth cut','Last cut restored.':'Earth restored'};
  if(k.notice&&performance.now()<k.noticeUntil&&!(k.pending&&a.reason))return notices[k.notice]||k.notice;
  if(a.reason){
@@ -13381,7 +13524,7 @@ function walkKitCaption(k){
   return a.reason
  }
  if(k.tool==='torch')return a.torch?'Trail torch':'Temporary trail light';
- if(k.tool==='pick')return k.pending?'Confirm shallow cut':'Shallow cut · half a block';
+ if(k.tool==='pick')return k.pending?'Confirm shallow cut':'Hold to mine · half-step cut';
  if(a.object||a.torch)return a.text;
  if(a.land)return wet(a.land.x,a.land.z)?'Water':own(a.land.x,a.land.z)?'Owned ground':'Unclaimed ground';
  return 'Look at a nearby target'
@@ -13406,18 +13549,19 @@ function syncWalkKit(force=false){
  const newKey=[k.tool,k.aim.target?.x,k.aim.target?.z,k.aim.target?.h,!!k.aim.reason,k.pending?.key].join('|');
  if(k.markKey!==newKey){k.markKey=newKey;overlayKey=''}
  const caption=walkKitCaption(k),aim=k.aim.reason||!k.aim.object&&!k.aim.target&&!k.aim.torch?'neutral':k.pending?'marked':'ready';
- const buttonKey=[k.tool,caption,k.aim.text,k.aim.label,aim,!!k.aim.reason,k.undo.length,k.cuts,k.torch.size].join('|');
+ const buttonKey=[k.tool,caption,k.aim.text,k.aim.label,aim,!!k.aim.reason,k.undo.length,k.cuts,k.torch.size,walkBagText()].join('|');
  if(buttonKey===k.buttonKey)return;
  k.buttonKey=buttonKey;$('walkKitAim').textContent=caption;$('walkKitAim').title=k.aim.text;
  $('playerCrosshair').dataset.aim=aim;
  const use=$('walkKitUse');$('walkKitUseLabel').textContent=k.aim.label;use.disabled=!!k.aim.reason;
- $('walkKitUndo').hidden=k.tool!=='pick';$('walkKitUndo').disabled=!k.undo.length;
+ $('walkKitUndo').hidden=k.tool!=='pick'||!k.undo.length;$('walkKitUndo').disabled=!k.undo.length;
  $('walkKitSupply').textContent=k.tool==='torch'?k.torch.size+' / '+WALK_KIT_TORCH_LIMIT+' torches':k.tool==='pick'?k.cuts+' / '+WALK_KIT_CUT_LIMIT+' cuts':'';
+ $('walkBagStatus').textContent=walkBagSize()+'/'+WALK_BAG_LIMIT+' carried';$('walkBagStatus').title=walkBagText();
  for(const b of panel.querySelectorAll('[data-walk-tool]'))b.setAttribute('aria-pressed',String(b.dataset.walkTool===k.tool))
 }
 function toggleWalkKit(){
  if(!walkKitAvailable())return;
- const k=player.kit;k.open=!k.open;k.pending=null;
+ const k=player.kit;endWalkHold();k.open=!k.open;k.pending=null;
  if(k.open){
   if(document.pointerLockElement===canvas)document.exitPointerLock();
   // The welcome shortcuts are redundant once a player has deliberately opened the hotbar.
@@ -13427,7 +13571,7 @@ function toggleWalkKit(){
 }
 function equipWalkTool(tool){
  if(!walkKitAvailable()||!player.kit.open||!Object.hasOwn(walkKitIcons,tool))return;
- const k=player.kit;k.tool=tool;k.pending=null;k.equipAt=performance.now();walkViewDrawAt=-Infinity;
+ const k=player.kit;endWalkHold();overlayKey='';k.tool=tool;k.pending=null;k.equipAt=performance.now();walkViewDrawAt=-Infinity;
  walkKitSetNotice('');syncWalkKit(true)
 }
 function finishWalkDig(){
@@ -13438,6 +13582,8 @@ function walkKitUse(){
  if(!walkKitAvailable()||!player.kit.open)return false;
  const k=player.kit,a=walkKitAim();k.aim=a;
  if(a.reason){walkKitSetNotice(a.reason);syncWalkKit(true);return false}
+ if(a.interaction)return walkWorldInteract(0,0,a.object);
+ if(a.work){k.strikeAt=performance.now();return finishWalkGather(a.work)}
  if(k.tool==='inspect'){
   if(a.object?.kind==='chest'){
    focusWalkWorld();playerKeys.clear();endPlayerStick();endPlayerLook();window.openResourceLedger()
@@ -13461,6 +13607,35 @@ function walkKitUse(){
  }
  syncWalkKit(true);return true
 }
+function endWalkHold(id=null,used=false){
+ const k=player?.kit,h=k?.hold;if(!h||id!==null&&id!==h.id)return;
+ k.hold=null;k.pending=null;overlayKey='';
+ if(used&&!h.moved&&!h.did&&(h.tool==='inspect'||!h.key))walkWorldInteract(h.x,h.y);
+}
+function beginWalkHold(e){
+ if(e.button!==0||!player?.kit||blockingWorldInput())return;
+ const k=player.kit;
+ if(k.hold)return;
+ const a=player.firstPerson?walkKitAim():null;
+ k.hold={id:e.pointerId,x:e.clientX,y:e.clientY,touch:e.pointerType==='touch',tool:player.firstPerson&&k.open?k.tool:'inspect',key:walkTargetKey(a),at:performance.now(),did:false,moved:false};
+ if(a&&!a.reason&&k.tool!=='inspect')k.strikeAt=performance.now();
+}
+function trackWalkHold(e){
+ const h=player?.kit?.hold;if(!h||e.pointerId!==h.id)return;
+ if(Math.hypot(e.clientX-h.x,e.clientY-h.y)>10){h.moved=true;if(h.touch)endWalkHold(e.pointerId)}
+}
+function walkTargetKey(a){return a?.work?.key??a?.plan?.key??null}
+function tickWalkHold(){
+ const k=player?.kit,h=k?.hold;
+ if(!h||h.did||h.tool==='inspect'||!h.key||!walkKitAvailable()||!k.open)return;
+ const now=performance.now();if(now-(h.sampledAt??-1000)<65)return;h.sampledAt=now;
+ const a=walkKitAim();if(a.reason||walkTargetKey(a)!==h.key){endWalkHold(h.id);return}
+ if(now-(k.strikeAt??0)>265)k.strikeAt=now;
+ if(now-h.at<(a.work?.duration??500))return;
+ h.did=true;
+ if(a.work)finishWalkGather(a.work);else{k.pending={key:a.plan.key,at:h.at};walkKitUse()}
+ overlayKey='';
+}
 function walkKitUndo(){
  if(!walkKitAvailable()||!player.kit.open||player.kit.tool!=='pick')return false;
  const k=player.kit,cut=k.undo.at(-1);
@@ -13471,8 +13646,11 @@ function walkKitUndo(){
  finishWalkDig();walkKitSetNotice('Last cut restored.');syncWalkKit(true);return true
 }
 function walkKitKey(e,key){
- if(!walkKitAvailable()||e.altKey||e.ctrlKey||e.metaKey)return false;
- const keymap={t:toggleWalkKit,'1':()=>equipWalkTool('inspect'),'2':()=>equipWalkTool('pick'),'3':()=>equipWalkTool('torch'),e:walkKitUse,u:walkKitUndo};
+ if(!player||e.altKey||e.ctrlKey||e.metaKey)return false;
+ if(key==='i'){e.preventDefault();if(!e.repeat)openWalkPack();return true}
+ if(key==='e'&&(!player.firstPerson||!player.kit.open)){const r=canvas.getBoundingClientRect();if(!e.repeat&&walkWorldInteract(r.left+r.width/2,r.top+r.height/2)){e.preventDefault();return true}}
+ if(!walkKitAvailable())return false;
+ const keymap={t:toggleWalkKit,'1':()=>equipWalkTool('inspect'),'2':()=>equipWalkTool('pick'),'3':()=>equipWalkTool('torch'),'4':()=>equipWalkTool('axe'),'5':()=>equipWalkTool('sword'),e:walkKitUse,u:walkKitUndo};
  if(key!=='t'&&!player.kit.open||!Object.hasOwn(keymap,key))return false;
  e.preventDefault();if(!e.repeat)keymap[key]();return true
 }
@@ -13480,9 +13658,11 @@ function attachWalkKit(panel){
  const toggle=document.createElement('button');toggle.type='button';toggle.id='walkKitToggle';toggle.hidden=true;toggle.textContent='Tools';
  toggle.setAttribute('aria-expanded','false');toggle.setAttribute('aria-controls','walkKitPanel');toggle.setAttribute('aria-keyshortcuts','T');
  $('playerActions').append(toggle);
+ const pack=document.createElement('button');pack.type='button';pack.id='playerPack';pack.textContent='Pack';pack.setAttribute('aria-keyshortcuts','I');pack.onclick=openWalkPack;
+ panel.append(pack);
  const kit=document.createElement('section');kit.id='walkKitPanel';kit.hidden=true;kit.setAttribute('aria-label','First-person tools');
- kit.innerHTML='<div class="walk-kit-info"><span id="walkKitAim"></span><small id="walkKitSupply"></small></div>'+
-  '<div class="walk-kit-row"><div class="walk-kit-slots" role="group" aria-label="Equip a tool">'+[['inspect','Inspect','1'],['pick','Pickaxe','2'],['torch','Torch','3']].map(([id,label,key])=>
+ kit.innerHTML='<div class="walk-kit-info"><span id="walkKitAim"></span><small id="walkKitSupply"></small><small id="walkBagStatus" aria-label="Supply pack"></small></div>'+
+  '<div class="walk-kit-row"><div class="walk-kit-slots" role="group" aria-label="Equip a tool">'+[['inspect','Inspect','1'],['pick','Pickaxe','2'],['torch','Torch','3'],['axe','Axe','4'],['sword','Sword','5']].map(([id,label,key])=>
   '<button type="button" data-walk-tool="'+id+'" aria-keyshortcuts="'+key+'" aria-pressed="false" title="'+label+' · '+key+'"><kbd aria-hidden="true">'+key+'</kbd>'+walkKitIcons[id]+'<span>'+label+'</span></button>').join('')+
   '</div><div class="walk-kit-actions" role="group" aria-label="Use equipped tool"><button type="button" id="walkKitUse" aria-keyshortcuts="E" title="Use · E"><kbd aria-hidden="true">E</kbd><span id="walkKitUseLabel">Use</span></button><button type="button" id="walkKitUndo" aria-keyshortcuts="U" title="Undo last cut · U" hidden>Undo</button></div></div>'+
   '<span id="walkKitNotice" class="walk-kit-notice" role="status" aria-live="polite"></span>';
@@ -13498,17 +13678,12 @@ function drawWalkKitAim(g,project){
  const Y=(p.h??ground(p.x,p.z))+.036,margin=k.aim.torch?.21:.39;
  const points=[[-margin,-margin],[margin,-margin],[margin,margin],[-margin,margin]].map(([x,z])=>project([p.x+x,Y,p.z+z]));
  if(points.some(q=>!q))return;
- g.save();g.beginPath();g.lineCap='round';g.lineJoin='round';
- for(let i=0;i<4;i++){
-  const q=points[i],a=points[(i+3)%4],b=points[(i+1)%4];
-  const la=Math.hypot(a[0]-q[0],a[1]-q[1]),lb=Math.hypot(b[0]-q[0],b[1]-q[1]);
-  if(la<4||lb<4)continue;
-  const da=Math.min(.24,14/la),db=Math.min(.24,14/lb);
-  g.moveTo(q[0]+(a[0]-q[0])*da,q[1]+(a[1]-q[1])*da);
-  g.lineTo(q[0],q[1]);g.lineTo(q[0]+(b[0]-q[0])*db,q[1]+(b[1]-q[1])*db)
- }
- g.strokeStyle='#17211bcf';g.lineWidth=3.8;g.stroke();
- g.strokeStyle=k.pending?'#ffdc87':'#eedfbcba';g.lineWidth=k.pending?1.8:1.45;g.stroke();g.restore()
+ g.save();g.beginPath();g.lineCap='butt';g.lineJoin='miter';
+ points.forEach((q,i)=>i?g.lineTo(q[0],q[1]):g.moveTo(q[0],q[1]));g.closePath();
+ const top=points.map((_,i)=>{const [x,z]=[[-margin,-margin],[margin,-margin],[margin,margin],[-margin,margin]][i];return project([p.x+x,Y+.15,p.z+z])});
+ if(top.every(Boolean)){top.forEach((q,i)=>i?g.lineTo(q[0],q[1]):g.moveTo(q[0],q[1]));g.closePath();points.forEach((q,i)=>{g.moveTo(q[0],q[1]);g.lineTo(top[i][0],top[i][1])})}
+ g.strokeStyle='#090e10ed';g.lineWidth=3.6;g.stroke();
+ g.strokeStyle=k.hold?'#f7cc78':'#ecebe1';g.lineWidth=1.25;g.stroke();g.restore()
 }
 function walkTorchVisuals(){
  const k=player?.kit;if(!k?.torch.size)return [];
@@ -13557,6 +13732,20 @@ const walkViewBlocks={
     [-.006,.280,.014,.097,.061,.103,'#4b4536',.06],
     [-.021,.289,-.043,.042,.018,.012,'#998261',.06],
   ],
+  axe:[
+    [0,.10,.01,.075,.58,.08,'#906138',.02],
+    [-.015,.10,-.04,.031,.49,.014,'#c49160',.02],
+    [-.089,.34,.021,.24,.18,.102,'#75877c',-.10],
+    [-.214,.37,.021,.055,.22,.115,'#aebbad',-.11],
+    [.021,.322,.028,.105,.09,.112,'#596b60',.02],
+  ],
+  sword:[
+    [0,.022,.01,.076,.27,.076,'#88613f',.01],
+    [0,.16,.01,.281,.062,.092,'#ba9b60',.01],
+    [0,.377,.013,.109,.395,.067,'#bdc9bc',.01],
+    [-.043,.377,-.016,.027,.39,.017,'#d3ded1',.01],
+    [0,.592,.015,.076,.075,.047,'#becbbf',.01],
+  ],
   torch:[
     [-.01,.112,.012,.088,.579,.088,'#8c5e37',.10],
     [-.031,.09,-.032,.023,.48,.017,'#bb8a54',.10],
@@ -13581,16 +13770,22 @@ function drawWalkViewModel(now){
  const strike=reduced?0:Math.sin(Math.PI*clamp((now-(k.strikeAt??-1000))/245,0,1));
  const entry=reduced?0:1-clamp((now-(k.equipAt??-1000))/185,0,1);
  const sway=reduced?0:moving?Math.sin(walk)*.023:Math.sin(now*.0019)*.007;
- const angle=.28-strike*(k.tool==='pick'?.58:.32)+sway*.7,pitch=.12+strike*.16,yaw=-.42+sway*1.1;
+ const angle=.18-strike*(k.tool==='torch'?.24:k.tool==='sword'?1.13:.9)+sway*.7,pitch=.19+strike*.33,yaw=-.30+sway*1.1;
  const c=Math.cos(angle),s=Math.sin(angle),cy=Math.cos(yaw),sy=Math.sin(yaw),cp=Math.cos(pitch),sp=Math.sin(pitch);
  const moveY=(moving?Math.cos(walk*2)*.014:0)-entry*.17+(reduced?0:clamp(player.vy*.003,-.018,.018));
  const local=(x,y,z)=>{
   const X=x*c-y*s,Y=x*s+y*c,xx=X*cy+z*sy,zz=z*cy-X*sy;
   return [xx,Y*cp-zz*sp,zz*cp+Y*sp]
  };
- const phone=touchGame(),cx=w*(phone?.63:.60),floor=h*(phone?.74:.72),focal=w*(phone?1.23:1.30);
+ const phone=touchGame(),cx=w*(phone?.55:.53),floor=h*(phone?.80:.78),focal=w*(phone?1.00:1.11);
  const polys=[],light=worldLighting().day;
  // Authored fire blocks remain legible even where the arm is lit only by the torch.
+ if(k.tool==='torch'&&!reduced){
+  const glow=ctx.createRadialGradient(w*.44,h*.37,0,w*.44,h*.37,w*.23);
+  glow.addColorStop(0,'rgba(255,159,51,'+(.17+.018*Math.sin(now*.012))+')');glow.addColorStop(1,'rgba(255,139,29,0)');
+  ctx.fillStyle=glow;ctx.fillRect(0,0,w,h);
+  for(let i=0;i<3;i++){const t=(now*.0012+i*.37)%1,x=w*(.431+Math.sin(i+now*.003)*.025*t),y=h*(.34-t*.23);ctx.fillStyle='rgba(255,180,81,'+((1-t)*.74)+')';ctx.fillRect(x,y,2+i*.45,2+i*.45)}
+ }
  const embers=k.tool==='torch'?[
   [-.044,.409,-.004,.122,.137,.114,'#e98038',.11,1],
   [-.063,.482,.021,.079,.111,.071,'#ffb950',.19,1],
@@ -13626,10 +13821,11 @@ function drawWalkViewModel(now){
 function initPlayerControls(){
  canvas.tabIndex=-1;
  const b=document.createElement('button');b.type='button';b.id='playerEnter';b.textContent='Walk around';b.onclick=playerStart;b.classList.add('tool-row');b.dataset.symbol='↟';$('home').after(b);
- const quick=document.createElement('button');quick.type='button';quick.id='playerQuick';quick.textContent='Walk';quick.onclick=playerStart;document.body.append(quick);
+ const quick=document.createElement('button');quick.type='button';quick.id='playerQuick';quick.textContent='Walk around';quick.onclick=playerStart;$('autoNight').parentElement.append(quick);
  const panel=document.createElement('div');panel.id='playerControls';panel.hidden=true;
- panel.innerHTML='<div class="playerHelp">WASD / arrows · Space jump · Shift run · V camera · T tools · Drag to look</div><div id="playerActions" role="group" aria-label="Walk controls"><button type="button" id="playerView" aria-keyshortcuts="V">First person</button><button type="button" id="playerExit" aria-keyshortcuts="Escape">Exit walk <span aria-hidden="true">✕</span></button></div><div id="playerCrosshair" hidden aria-hidden="true"></div><div id="playerJoystick" aria-label="Movement joystick"><div id="playerThumb"></div></div><button type="button" id="playerJump"><span aria-hidden="true">↑</span> Jump</button>';
+ panel.innerHTML='<div class="playerHelp">WASD / arrows · Space jump · Shift run · V camera · T tools · Drag to look</div><div id="playerActions" role="group" aria-label="Walk controls"><button type="button" id="playerView" aria-keyshortcuts="V">First person</button><button type="button" id="playerExit" aria-keyshortcuts="Escape">Back to village <span aria-hidden="true">✕</span></button></div><div id="playerCrosshair" hidden aria-hidden="true"></div><div id="playerJoystick" aria-label="Movement joystick"><div id="playerThumb"></div></div><button type="button" id="playerSprint" aria-pressed="false">Run</button><button type="button" id="playerJump"><span aria-hidden="true">↑</span> Jump</button>';
  document.body.append(panel);attachWalkKit(panel);
+ $('playerSprint').onclick=()=>{if(!player)return;player.sprint=!player.sprint;$('playerSprint').setAttribute('aria-pressed',String(player.sprint));focusWalkWorld()};
  $('playerExit').onclick=playerStop;$('playerView').onclick=playerToggleView;
  $('playerJump').onpointerdown=e=>{if(e.button===0){e.preventDefault();playerJump()}};
  $('playerJump').onclick=e=>{if(e.detail===0)playerJump()};
@@ -13643,7 +13839,7 @@ function initPlayerControls(){
  stick.onlostpointercapture=e=>endPlayerStick(e.pointerId);
  // A denied lock can leave a mouse drag uncaptured. Release it even if
  // pointer-up occurs over another HUD control instead of over the canvas.
- const released=e=>{endPlayerLook(e.pointerId);endPlayerStick(e.pointerId)};
+ const released=e=>{endWalkHold(e.pointerId,e.type==='pointerup');endPlayerLook(e.pointerId);endPlayerStick(e.pointerId)};
  document.addEventListener('pointerup',released);
  document.addEventListener('pointercancel',released);
  document.addEventListener('pointerlockchange',()=>{
@@ -13651,7 +13847,7 @@ function initPlayerControls(){
   if(document.pointerLockElement===canvas&&!player?.firstPerson)document.exitPointerLock()
  });
  document.addEventListener('keyup',e=>playerKeys.delete(e.key.toLowerCase()));
- window.addEventListener('blur',()=>{playerKeys.clear();endPlayerStick();endPlayerLook()});
+ window.addEventListener('blur',()=>{endWalkHold();playerKeys.clear();endPlayerStick();endPlayerLook()});
 }
 
 function loadingStage(text,percent){let status=$('loadingStatus'),bar=$('loadingProgress');if(status)status.textContent=text;if(bar)bar.style.width=percent+'%'}

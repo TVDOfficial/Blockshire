@@ -177,3 +177,41 @@
  .phone-shell #walkHeldTool { bottom: calc(var(--walk-controls-bottom) + var(--walk-stick) * .62);
    width: clamp(136px,28vw,186px); height: clamp(100px,36dvh,149px) }
 }
+
+/* Keep the village's clock controls intact; the walk control is its own row. */
+.unified-hud .top .time .night-controls #playerQuick {
+  grid-column: 1/-1; display: inline-flex; position: static;
+  min-width: 0; width: 100%; min-height: 33px; padding: 0 8px;
+  align-items: center; justify-content: center; background: #25392c;
+  border: 1px solid #80966c9c; border-radius: 7px;
+  font-size: .76rem; white-space: nowrap;
+}
+.unified-hud .top .time .night-controls #playerQuick:hover {background:#3c5339}
+.phone-shell #playerSprint {position:absolute;left:var(--walk-left);bottom:calc(var(--walk-controls-bottom) + var(--walk-stick) + 7px);min-height:38px;padding:4px 12px;border-radius:9px;background:#263a2eeb}
+#playerSprint[aria-pressed="true"] {color:#ffde8f;border-color:#dabe75}
+html:not(.phone-shell) #playerSprint {display:none}
+#walkBagStatus {flex:none;color:#e8d2a5;padding:2px 5px;border-radius:4px;background:#10211ae0}
+.phone-shell #walkKitPanel .walk-kit-row {flex-wrap:wrap; gap:3px;justify-content:center}
+.phone-shell #walkKitPanel .walk-kit-slots {display:flex;flex-wrap:wrap;justify-content:center;gap:2px}
+.phone-shell #walkKitPanel .walk-kit-slots button {min-width:42px;padding-inline:4px}
+.phone-shell #walkKitPanel .walk-kit-info {font-size:10px;max-width:calc(100vw - 24px)}
+.unified-hud .top .time .night-controls #playerQuick {display:inline-flex !important}
+#playerPack {
+  position:absolute;top:calc(162px + env(safe-area-inset-top,0px));right:max(14px,env(safe-area-inset-right,0px));min-height:44px;
+  padding:5px 11px;color:#e9e8dc;background:#172722ed;border:1px solid #829179a8;border-radius:7px
+}
+.phone-shell #playerPack {
+  top:auto;right:var(--walk-right);bottom:calc(var(--walk-controls-bottom) + var(--walk-stick) + 7px)
+}
+.phone-shell #playerSprint {
+  left:calc(var(--walk-left) + var(--walk-stick) + 5px);
+  bottom:calc(var(--walk-controls-bottom) + 8px);min-height:44px;
+}
+.phone-shell #playerPack {
+  right:calc(var(--walk-right) + var(--walk-jump) + 7px);
+  bottom:calc(var(--walk-controls-bottom) + 8px);
+}
+.phone-shell #walkKitPanel .walk-kit-slots button {width:44px;min-width:44px}
+@media (orientation:landscape) and (max-height:480px) {
+  .phone-shell #playerSprint,.phone-shell #playerPack {bottom:var(--walk-bottom)}
+}

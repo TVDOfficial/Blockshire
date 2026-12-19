@@ -68,8 +68,10 @@ const saveDigest=p=>p.evaluate(()=>JSON.stringify({
 }));
 const press=(p,selector,asTouch)=>asTouch?p.locator(selector).tap():p.locator(selector).click();
 async function enter(p,touch){
- if(!await p.locator('#playerEnter').isVisible())await press(p,'#mobileNav [data-mobile-tab=tools]',touch);
- await press(p,'#playerEnter',touch);
+ assert.equal(await p.locator('#playerQuick').innerText(),'Walk around');
+ const order=await p.evaluate(()=>{const button=$('playerQuick').getBoundingClientRect(),night=$('autoNight').getBoundingClientRect();return button.top>=night.bottom&&button.height>30});
+ assert.equal(order,true,'walk shortcut sits below Auto-skip');
+ await press(p,'#playerQuick',touch);
  await playerOn(p);
  await p.waitForFunction(()=>document.body.dataset.hudPanel==='none');
 }
@@ -99,7 +101,7 @@ async function assertTouchLayout(p,expanded=false){
 const tap=(cdp,type,points=[])=>cdp.send('Input.dispatchTouchEvent',{type,touchPoints:points.map(q=>({...q,x:Math.round(q.x),y:Math.round(q.y)}))});
 async function worldPoint(p){
  return p.evaluate(()=>{
-  for(const [a,b] of [[.62,.48],[.51,.56],[.71,.54],[.6,.6]])if(document.elementFromPoint(innerWidth*a,innerHeight*b)===canvas)return {x:innerWidth*a,y:innerHeight*b};
+  for(const [a,b] of [[.62,.48],[.51,.56],[.71,.54],[.6,.6],[.83,.46],[.15,.53],[.86,.63],[.14,.65],[.50,.36]])if(document.elementFromPoint(innerWidth*a,innerHeight*b)===canvas)return {x:innerWidth*a,y:innerHeight*b};
   throw Error('No exposed world under intended input area');
  });
 }
@@ -112,7 +114,6 @@ for(const [name,width,height] of [['small portrait',320,568],['phone portrait',3
   const q=p.locator('#questGuide'), showQuest=q.getByRole('button',{name:'Expand current quest'});
   if(!await showQuest.isVisible())await q.getByRole('button',{name:'Minimize current quest'}).tap();
   const compact=await assertTouchLayout(p);
-  await press(p,'#playerView',true);
   await p.waitForFunction(()=>player.firstPerson&&!$('playerCrosshair').hidden);
   await showQuest.tap();
   const expanded=await assertTouchLayout(p,true);
@@ -168,7 +169,7 @@ test('desktop: real pointer lock has no capture race; V, WASD, Space and Escape 
  const village=await saveDigest(p),camera=await view(p);
  await enter(p,false);
  assert.equal(await p.locator('#playerJoystick').isVisible(),false);
- await p.keyboard.press('v');await p.waitForFunction(()=>player.firstPerson);
+ await p.waitForFunction(()=>player.firstPerson);
  const at=await worldPoint(p), before=await view(p);
  await p.mouse.move(at.x,at.y);await p.mouse.down();
  await p.waitForFunction(()=>document.pointerLockElement===canvas);
@@ -198,7 +199,7 @@ test('desktop: real pointer lock has no capture race; V, WASD, Space and Escape 
 
 test('desktop: denied pointer lock still drags and pointer-up on the HUD releases it',{timeout:65000},async t=>{
  const v=await start(t,{width:1100,height:760,touch:false,deny:true}),p=v.page;
- await enter(p,false);await press(p,'#playerView',false);
+ await enter(p,false);
  const at=await worldPoint(p),before=await view(p);
  await p.mouse.move(at.x,at.y);await p.mouse.down();await p.mouse.move(at.x+42,at.y+17,{steps:4});
  await p.waitForFunction(a=>Math.abs(az-a)>.05,before.az);
@@ -215,7 +216,7 @@ for(const [name,width,height] of [['portrait quest',320,568],['landscape quest',
  test(name+': the Woodcutter handoff opens a usable inspector without assigning anyone',{timeout:65000},async t=>{
   const v=await start(t,{width,height,touch:true,seed:null}),p=v.page;
   const fresh=await saveDigest(p);
-  await enter(p,true);await press(p,'#playerView',true);
+  await enter(p,true);
   await p.waitForFunction(()=>player?.firstPerson);
   const q=p.locator('#questGuide');
   if(await q.getByRole('button',{name:'Expand current quest'}).isVisible())await q.getByRole('button',{name:'Expand current quest'}).tap();
@@ -242,7 +243,7 @@ test('Walk quest blueprint hands back to the touch placer and still requires con
  });
  await p.waitForFunction(()=>activeQuest()?.id==='cottage');
  const before=await saveDigest(p);
- await enter(p,true);await press(p,'#playerView',true);
+ await enter(p,true);
  await p.locator('#questGuide .quest-go').tap();
  await p.waitForFunction(()=>!player&&touchPlacement()&&mode==='house');
  await p.locator('#touchBuildDock').waitFor({state:'visible'});
@@ -253,6 +254,8 @@ test('Walk quest blueprint hands back to the touch placer and still requires con
 test('mouse-clicking First person gives Space to the world, not the camera button',{timeout:45000},async t=>{
  const v=await start(t,{width:1160,height:780,touch:false,seed:null}),p=v.page;
  await enter(p,false);
+ await p.locator('#playerView').click();
+ await p.waitForFunction(()=>!player?.firstPerson);
  await p.locator('#playerView').click();
  await p.waitForFunction(()=>player?.firstPerson);
  const trace=[];
@@ -285,6 +288,7 @@ test('mouse-clicking First person gives Space to the world, not the camera butto
 test('Space still activates an intentionally keyboard-focused walk control and then returns to jumping',{timeout:45000},async t=>{
  const v=await start(t,{width:1160,height:780,touch:false,seed:null}),p=v.page;
  await enter(p,false);
+ await p.keyboard.press('v');
  // Tabbing remains available; test the native Space action when control focus is intentional.
  await p.keyboard.press('Tab');
  await p.locator('#playerView').focus();
@@ -301,11 +305,8 @@ test('Space still activates an intentionally keyboard-focused walk control and t
 
 async function openFirstPersonKit(p,touch){
  await enter(p,touch);
- assert.equal(await p.locator('#walkKitToggle').isVisible(),false);
- await press(p,'#playerView',touch);
  await p.waitForFunction(()=>player?.firstPerson);
- if(touch)await p.locator('#walkKitToggle').tap();
- else await p.keyboard.press('t');
+ assert.equal(await p.locator('#walkKitToggle').isVisible(),true);
  await p.locator('#walkKitPanel').waitFor({state:'visible'});
  assert.equal(await p.evaluate(()=>$('toast').hidden||!$('toast').textContent.startsWith('Walk mode · ')),true,'old walk instructions must not cover the hotbar');
 }
@@ -344,6 +345,7 @@ test('first-person kit: inspect real chest, preview/dig/undo owned soil, preserv
  const v=await start(t,{width:1240,height:820,touch:false,seed:null}),p=v.page;
  const old=await saveDigest(p);
  await openFirstPersonKit(p,false);
+ await p.keyboard.press('1');
  assert.equal(await p.locator('[data-walk-tool="inspect"]').getAttribute('aria-pressed'),'true');
  let chest=await aimKit(p,'chest');
  // A worker can legitimately stand between the visitor and the supply chest.
@@ -482,3 +484,104 @@ for(const [name,width,height] of [['small portrait',320,568],['short landscape',
   noErrors(v);
  });
 }
+
+for(const touch of [false,true]){
+ test((touch?'mobile':'desktop')+' hold mines once and short/cancelled gestures preserve terrain',{timeout:55000},async t=>{
+  const v=await start(t,{width:touch?390:1120,height:touch?844:760,touch,deny:true,seed:null}),p=v.page;
+  await openFirstPersonKit(p,touch);
+  const patch=await aimKit(p,'dig'),old=await p.evaluate(k=>S.terrainEdits[k],patch.key),point=await worldPoint(p);
+  const c=touch?await v.context.newCDPSession(p):null;
+  const down=async()=>{if(touch)await tap(c,'touchStart',[{...point,id:1}]);else{await p.mouse.move(point.x,point.y);await p.mouse.down()}};
+  const up=async cancel=>{if(touch)await tap(c,cancel?'touchCancel':'touchEnd');else await p.mouse.up()};
+  await down();await up(true);await p.waitForTimeout(650);
+  assert.equal(await p.evaluate(k=>S.terrainEdits[k],patch.key),old);
+  await down();await p.waitForFunction(k=>S.terrainEdits[k]!==undefined,patch.key);
+  await p.waitForTimeout(260);await up(false);
+  assert.equal(await p.evaluate(()=>player.kit.cuts),1,'one hold cannot cut more than one tile');
+  assert.equal(await p.locator('[data-walk-tool=pick]').getAttribute('aria-pressed'),'true');
+  noErrors(v)
+ })
+}
+test('handheld light works before placing, and the pack deposits only into available capacity',{timeout:45000},async t=>{
+ const v=await start(t,{width:1100,height:760,touch:false,seed:null}),p=v.page;
+ await openFirstPersonKit(p,false);await p.keyboard.press('3');
+ const lighting=await p.evaluate(()=>({field:walkTorchVisuals().length,light:activeLights().some(l=>l.power>.80&&Math.hypot(l.x-player.x,l.z-player.z)<.6)}));
+ assert.deepEqual(lighting,{field:0,light:true});
+ await p.evaluate(()=>{S.walkBag={wood:3};S.storageMaterialLimits={wood:S.r.wood+1};syncWalkKit(true)});
+ let chest=await aimKit(p,'chest');
+ for(const key of ['a','a','d','d','d']){
+  if(chest.kind==='chest')break;
+  await p.keyboard.down(key);await p.waitForTimeout(275);await p.keyboard.up(key);chest=await aimKit(p,'chest');
+ }
+ assert.equal(chest.kind,'chest');
+ const wood=await p.evaluate(()=>S.r.wood);
+ await p.keyboard.press('e');
+ assert.deepEqual(await p.evaluate(()=>[S.r.wood,S.walkBag.wood,JSON.parse(localStorage.getItem('blockshire-save-v2')).walkBag.wood]),[wood+1,2,2]);
+ await p.keyboard.press('Escape');assert.equal(await p.evaluate(()=>walkBagSize()),2);
+ noErrors(v)
+});
+
+test('Nether portal apron and rotation are physically walkable without passing through the frame uprights',{timeout:50000},async t=>{
+ const v=await start(t,{width:1100,height:760,touch:false,seed:null}),p=v.page;
+ await openFirstPersonKit(p,false);
+ const proof=await p.evaluate(()=>{
+  const b={id:S.seq++,type:'nether',x:5,z:5,realm:R(),hp:100,progress:1,rotation:0,level:1};
+  S.buildings.push(b);
+  for(const n of makeNodes(R()))if(Math.hypot(n.x-b.x,n.z-b.z)<4)permanentlyClear(n);
+  navRevision++;terrainDirty=objectsDirty=true;
+  const approach=portalEntrance(b,{x:5,z:7.2});
+  const before=[walkable(5,6.05),walkable(3.7,5),segmentClear(5,7.15,5,6),approach?.z,portalPadHeight(5,6)];
+  b.rotation=1;navRevision++;
+  return {before,rotated:[walkable(6.05,5),walkable(5,3.7),segmentClear(7.15,5,6,5)]};
+ });
+ assert.deepEqual(proof.before.slice(0,3),[true,false,true]);
+ assert.ok(proof.before[3]>6&&proof.before[4]>=0,JSON.stringify(proof));
+ assert.deepEqual(proof.rotated,[true,false,true]);
+ noErrors(v)
+});
+test('the visitor can pulse redstone by aiming in first and third person, with automatic release',{timeout:50000},async t=>{
+ const v=await start(t,{width:1100,height:760,touch:false,deny:true,seed:null}),p=v.page;
+ await openFirstPersonKit(p,false);
+ const loc=await p.evaluate(()=>{
+  const x=5,z=4,put=(type,x,z)=>({id:S.seq++,type,x,z,realm:R(),hp:100,progress:1,rotation:0,level:1});
+  for(const n of makeNodes(R()))if(Math.hypot(n.x-x,n.z-z)<4)permanentlyClear(n);
+  const b=put('redbutton',x,z),lamp=put('redlamp',x+1,z);S.buildings.push(b,lamp);navRevision++;terrainDirty=objectsDirty=true;
+  Object.assign(player,{x,z:z+2,y:playerHeight(x,z+2)});az=0;el=Math.atan2(player.y+1.48-.16,2);playerViewTarget();syncWalkKit(true);
+  return {id:b.id,lamp:lamp.id,x,z}
+ });
+ await p.waitForFunction(id=>walkKitRay().object?.id===id,loc.id);
+ await p.keyboard.press('e');await p.waitForFunction(id=>circuitPower().has(id),loc.lamp);
+ await p.waitForFunction(id=>!circuitPower().has(id),loc.lamp);
+ await p.keyboard.press('v');
+ const pixel=await p.evaluate(({x,z})=>{const bounds=canvas.getBoundingClientRect();return projectionOverlay(bounds.width,bounds.height)([x,.145,z]);},loc);
+ assert.ok(pixel,'button remains in the third-person camera view');
+ await p.mouse.click(pixel[0],pixel[1]);
+ await p.waitForFunction(id=>circuitPower().has(id),loc.lamp);
+ await p.waitForFunction(id=>!circuitPower().has(id),loc.lamp);
+ assert.equal(await p.evaluate(()=>JSON.parse(localStorage.getItem('blockshire-save-v2')).buildings.find(b=>b.type==='redbutton')?.on),undefined);
+ noErrors(v)
+});
+test('a real deposit goes into the pack rather than village stock and survives exiting',{timeout:60000},async t=>{
+ const v=await start(t,{width:1100,height:760,touch:false,deny:true,seed:null}),p=v.page;
+ await openFirstPersonKit(p,false);
+ const setup=await p.evaluate(()=>{
+  const nodes=makeNodes(R()).filter(n=>n.type==='stone'&&validNode(n,true)).sort((a,b)=>dist2(a,player)-dist2(b,player)).slice(0,22);
+  for(const n of nodes)for(const [dx,dz] of [[2,0],[-2,0],[0,2],[0,-2],[2,1],[-2,-1],[1,-2],[1,2]]){
+   const x=n.x+dx,z=n.z+dz;
+   if(!walkable(x,z))continue;
+   Object.assign(player,{x,z,y:playerHeight(x,z)});az=Math.atan2(dx,dz);el=Math.atan2(player.y+1.48-ground(n.x,n.z)-.4,Math.hypot(dx,dz));
+   playerViewTarget();syncWalkKit(true);
+   if(player.kit.aim.work?.id===n.id&&!player.kit.aim.reason)return {id:n.id,stock:S.r.stone};
+  }
+  throw Error('No safe stone deposit found for the walking fixture');
+ });
+ const q=await worldPoint(p);await p.mouse.move(q.x,q.y);await p.mouse.down();
+ await p.waitForFunction(()=>S.walkBag?.stone===2);await p.mouse.up();
+ assert.equal(await p.evaluate(id=>!!(S.cleared?.[id]||S.depleted[id]),setup.id),true);
+ assert.equal(await p.evaluate(()=>S.r.stone),setup.stock);
+ await p.keyboard.press('i');await p.getByRole('heading',{name:'Supply pack',exact:true}).waitFor({state:'visible'});
+ await p.getByText('Stone × 2',{exact:true}).waitFor({state:'visible'});
+ await p.keyboard.press('Escape');await p.keyboard.press('Escape');
+ assert.equal(await p.evaluate(()=>JSON.parse(localStorage.getItem('blockshire-save-v2')).walkBag.stone),2);
+ noErrors(v)
+});
