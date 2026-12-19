@@ -618,6 +618,16 @@ body.touch-placing #toast{bottom:calc(154px + env(safe-area-inset-bottom,0px));t
 .unified-hud #buildDock.mobile-open[data-build-density="compact"] #tiles .tile.build-plan small{color:#ecd2a0}
 .unified-hud #buildDock #tiles .build-plan-art{display:grid;place-items:center;line-height:1}
 .blueprint-icon{width:1.45em;height:1.45em;vertical-align:-.35em;flex:none;filter:drop-shadow(0 1px 0 #15231a)}
+/* Eight real building models per row: scripts/render-build-icons.cjs */
+.model-icon{display:inline-block;background:url(build-icons.webp) calc(var(--icon-x)*100%/7) calc(var(--icon-y)*100%/6)/800% 700% no-repeat}
+.unified-hud #buildDock #tiles .tile .model-icon{width:56px;height:56px;margin:-8px 0 -6px}
+.mobile-game.unified-hud #buildDock #tiles .tile:has(.model-icon){grid-template-columns:42px minmax(0,1fr)}
+.mobile-game.unified-hud #buildDock #tiles .tile .model-icon{width:46px;height:46px;margin:-6px -4px}
+.unified-hud #buildDock #tiles .tile.build-locked{border-style:dashed}
+.unified-hud #buildDock #tiles .build-locked .model-icon,.unified-hud #buildDock #tiles .build-locked svg{filter:saturate(.35) brightness(.8)}
+#tiles .blueprint-lock{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;line-height:1.25}
+#tiles .blueprint-lock::before{content:'\1F512\FE0E ';opacity:.8}
+.main-job-paused{margin:8px 0;padding:9px 11px;border-left:3px solid #d8a35a;border-radius:6px;background:#3a2f1f;line-height:1.4}
 #touchBuildIcon .blueprint-icon{width:25px;height:25px;display:block}
 .unified-hud #buildDock #tiles .build-plan-art svg{width:27px;height:27px;filter:drop-shadow(0 1px 0 #15231a)}
 .unified-hud #buildDock #tiles .plan-cost-item{display:inline-flex;white-space:nowrap;align-items:center;gap:2px;margin-inline:2px;font-variant-numeric:tabular-nums}

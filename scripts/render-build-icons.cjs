@@ -35,11 +35,27 @@ const MIME={html:'text/html',js:'text/javascript',css:'text/css',svg:'image/svg+
    const R2=Math.SQRT1_2,tilt=Math.asin(.52),ct=Math.cos(tilt),st=Math.sin(tilt);
    order.forEach((type,index)=>{
     const b={id:90001,type,x:spot.x,z:spot.z,realm:'Overworld',level:1,progress:1,hp:100,rotation:0,animals:type==='pen'?6:0,style:0};
-    if(type==='lamp')b.iconLit=true;
     const extra=/^(road|cobble|quartz|bridge|cobblebridge|quartzbridge|wall)$/.test(type)?[{...b,id:90002,x:b.x+1},{...b,id:90003,x:b.x-1}]:[];
     S.buildings=[b,...extra];navRevision++;buildingMeshCache.clear();
     const keep=v;v=[];
-    for(const part of S.buildings){modelBuilding(part);buildIconDetails(part)}
+    for(const part of S.buildings){
+     if(isBridge(type))bridgeSurface(part);else if(!ROAD_TYPES.has(type))modelBuilding(part)
+    }
+    yOffset=0;const floor=foundationHeight(b.x,b.z,specs[type].size);
+    // A path tile is a thin surface in the world; the icon shows a laid block of it.
+    if(ROAD_TYPES.has(type)){
+     const [edge,...tones]={road:['#7a5c38','#a88754','#b39565','#ae8e58'],cobble:['#5f655f','#82877d','#9da096','#737b73'],quartz:['#aaa79c','#dfdbcd','#f0ede2','#c9c7bf']}[type];
+     cube(b.x,floor,b.z,2.1,.34,2.1,edge);
+     for(let i=0;i<5;i++)for(let j=0;j<5;j++)cube(b.x+(i-2)*.41,floor+.34,b.z+(j-2)*.41,.385,.05+(i*3+j*5)%3*.02,.385,tones[(i*2+j*3+i*j)%3])
+    }
+    if(isBridge(type)){
+     const [post,rail]={bridge:['#7d5432','#a97a48'],cobblebridge:['#6b716b','#8b918a'],quartzbridge:['#c9c5b8','#efece1']}[type];
+     for(const side of [-1,1]){for(const i of [-1.35,0,1.35])cube(b.x+i,floor-.35,b.z+side*.46,.14,1.0,.14,post);cube(b.x,floor+.50,b.z+side*.46,2.9,.10,.10,rail)}
+     cube(b.x,floor-.42,b.z,3.2,.10,1.5,'#4f95ad')
+    }
+    // Livestock and lamplight are drawn outside the building mesh in the world.
+    if(type==='pen')[['cow',-1,-.5],['sheep',.9,.5],['pig',-.5,1]].forEach(([kind,x,z],i)=>animalModel({id:'icon'+i,kind,x:b.x+x,z:b.z+z,homeX:0,homeZ:0,distance:0,angle:.7+i,pen:b.id},0));
+    if(type==='lamp')cube(b.x,floor+1.93,b.z,.37,.30,.37,'#ffd98a');
     const data=v;v=keep;S.buildings=[];navRevision++;
     // Painter-free software raster: exact depth per pixel, no GPU differences.
     const n=data.length/9,P=new Float32Array(n*3);let x0=1e9,x1=-1e9,y0=1e9,y1=-1e9;

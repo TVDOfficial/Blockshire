@@ -7108,14 +7108,14 @@ function buildTileArt(type,icon){
 // These tiles come from build-icons.webp, drawn from the real building models by
 // scripts/render-build-icons.cjs. Append new types, then redraw the sheet.
 const BUILD_ICON_ORDER=['windmill','bakery','cartwright','sawmill','smelter','weaver','tailor','library','tavern','clinic','school','warehouse','park','bench','flowerbed','fountain','outpost','castle','palace','grinder','sign','fishdock','harbor','treefarm','lamp','hall','well','storage','farm','melon','pen','mine','lumber','forge','market','tower','wall','gate','barracks','ballista','road','cobble','quartz','bridge','cobblebridge','quartzbridge','house','nether','end','civic'];
-// Animals, crops and light are drawn outside the building mesh in the world.
-function buildIconDetails(b){}
 function blueprintIcon(type,fallback=''){
+ const at=redstoneBlueprintArt[type]?-1:BUILD_ICON_ORDER.indexOf(type);
+ if(at>=0)return '<span class="blueprint-icon model-icon" style="--icon-x:'+at%8+';--icon-y:'+Math.floor(at/8)+'" aria-hidden="true"></span>';
  const art=redstoneBlueprintArt[type]||blueprintArt[type];
  return art?'<svg class="blueprint-icon" viewBox="0 0 32 32" aria-hidden="true" focusable="false">'+art+'</svg>':fallback
 }
 function inspectorBlueprintIcon(type,fallback){
- return redstoneBlueprintArt[type]?blueprintIcon(type):fallback
+ return blueprintIcon(type,fallback)
 }
 function buildTileCost(cost){
  return Object.entries(cost).map(([resource,amount])=>'<span class="plan-cost-item'+((S.r[resource]||0)<amount?' plan-cost-short':'')+'" title="'+escapeText(((S.r[resource]||0)<amount?'Not enough ':'')+resource)+'"><span aria-hidden="true">'+(icons[resource]||resource)+'</span> <span>'+amount+'</span></span>').join('')
@@ -7184,7 +7184,7 @@ function renderTiles(force=false){
   rows.push('<button class="tile build-plan'+(mode===k?' active':'')+'" title="'+escapeText(detail+(reason?' · '+reason:'')+growthPriceLabel(k,catalogPoint))+'"'+(unavailable?' data-unavailable="true"':'')+' data-blueprint-description="'+escapeText(name+' · '+detail+(reason?' · '+reason:''))+'" aria-label="'+escapeText(name+(costName?', '+costName:'')+(reason?', '+reason+', view requirements':''))+'" onclick="'+(unavailable?'inspectBlueprintRequirements':'choose')+'('+q+k+q+')">'+buildTileArt(k,t.icon)+'<b>'+escapeText(name)+'</b><small class="blueprint-cost">'+(limit?escapeText(limit):costs||'No material cost')+'</small></button>');
  }
  for(const [k,t,lock] of previews)rows.push('<button class="tile build-plan build-locked" data-unavailable="true" title="'+escapeText(lock)+'" data-blueprint-description="'+escapeText(t.name+' · Locked · '+lock+' · '+t.desc)+'" aria-label="'+escapeText(t.name+', locked, '+lock+', view requirements')+'" onclick="inspectBlueprintRequirements('+q+k+q+')">'+buildTileArt(k,t.icon)+'<b>'+escapeText(t.name)+'</b><small class="blueprint-lock">'+escapeText(lock)+'</small></button>');
- if(tab==='Village'&&R()==='Overworld')rows.splice(plans[0]?.[0]==='house'?1:0,0,'<button class="tile build-shortcut" onclick="selectTownCore()">'+buildTileArt('town','🏛️')+'<b>'+escapeText(civicName())+'</b><small>Upgrade &amp; govern</small></button>');
+ if(tab==='Village'&&R()==='Overworld')rows.splice(plans[0]?.[0]==='house'?1:0,0,'<button class="tile build-shortcut" onclick="selectTownCore()">'+buildTileArt('civic','🏛️')+'<b>'+escapeText(civicName())+'</b><small>Upgrade &amp; govern</small></button>');
  if(tab==='Roads')rows.push('<button class="tile build-shortcut '+(removePathMode?'active':'')+'" onclick="togglePathRemoval()">'+buildTileArt('remove','✕')+'<b>Remove paths</b><small>Click or drag</small></button>');
  if(tab==='Defence')rows.push('<button class="tile build-shortcut '+(mode==='patrol'?'active':'')+'" onclick="choose('+q+'patrol'+q+')">'+buildTileArt('route','↝')+'<b>Patrol route</b><small>Click waypoints</small></button>');
  $('tiles').innerHTML=rows.join('');
