@@ -203,3 +203,31 @@ test('A worker cut off across the real river sleeps on unclaimed dry ground with
  assert.deepEqual(found,{outside:true,maxWalk:0,time:6,day:14,stock:true,rested:true});
  assert.deepEqual(errors,[]);
 });
+
+test('Last resort waits through fresh blocked daylight checks, then rescues the cut-off carrier to a safe Town Hall entrance once',async t=>{
+ const {p,errors}=await launch(t);
+ const r=await p.evaluate(async()=>{
+  S.time=8;S.day=21;S.events=[];S.progression.chapter=2;S.growingTownThreat={version:1,cycle:0,nextDay:50};
+  S.buildings.push({id:846,type:'civic',realm:'Overworld',x:0,z:-.35,progress:1,hp:100,level:1});
+  for(const n of baseNodes('Overworld'))S.cleared[n.id]=true;
+  const w=S.workers[0],at={x:-7,z:47.6},cargo={stone:6,ore:1},t0=S.elapsed;
+  Object.assign(w,at,{role:'Miner',primaryRole:'Miner',backupRole:'Builder',phase:'return',carry:cargo,movedAt:t0-3100});navRevision++;
+  const run=async until=>{for(let i=0;S.elapsed<until&&i<1500;i++){S.elapsed+=.18;workerTick(w,.18);if(i%3===0)await new Promise(r=>setTimeout(r,5));if(w.civicRescueAt!=null)break}};
+  const restore=checkedSettlementArrival;
+  checkedSettlementArrival=()=>({state:'checking'});
+  await run(t0+34);checkedSettlementArrival=restore;
+  const stayedWhileChecking=dist2(w,at)===0&&w.civicRescueAt==null;
+  S.events.push({id:311,realm:'Overworld',hp:10});await run(t0+70);S.events=[];
+  const stayedInDanger=dist2(w,at)===0&&w.civicRescueAt==null;
+  const cleared=S.elapsed;await run(t0+91);
+  const bounded=dist2(w,at)===0&&w.civicRescueAt==null;
+  await run(t0+150);
+  const safelyAtHall=own(w.x,w.z)&&walkable(w.x,w.z)&&!wet(w.x,w.z)&&dist2(w,{x:0,z:-.35})<5;
+  const ack={stayedWhileChecking,stayedInDanger,bounded,safelyAtHall,recovered:w.civicRescueAt>=cleared+30&&w.civicRescueAt<=cleared+80,
+   cargo:w.carry===cargo,work:[w.role,w.primaryRole,w.backupRole],logs:S.log.filter(s=>s.includes('was rescued to Town Hall')).length};
+  for(let i=0;i<150&&w.carry;i++){S.elapsed+=.12;workerTick(w,.12);if(i%3===0)await new Promise(r=>setTimeout(r,6))}
+  return {...ack,deposited:w.carry===null&&S.r.stone>=6,stillOnce:S.log.filter(s=>s.includes('was rescued to Town Hall')).length};
+ });
+ assert.deepEqual(r,{stayedWhileChecking:true,stayedInDanger:true,bounded:true,safelyAtHall:true,recovered:true,cargo:true,work:['Miner','Miner','Builder'],logs:1,deposited:true,stillOnce:1});
+ assert.deepEqual(errors,[]);
+});

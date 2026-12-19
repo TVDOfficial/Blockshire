@@ -1149,6 +1149,41 @@ function checkedSettlementArrival(w,p){
  if(R()==='Overworld'&&harbors().length>=2&&exactRoute(w,p)!==null)return {state:'ready',full:false};
  return {state:'blocked'}
 }
+// Civilian recovery is deliberately later than normal delivery, route retries and sleep.
+const CIVIC_RESCUE_WAIT=30,civicRescueChecks=new WeakMap();
+function civicRescue(w){
+ if(R()!=='Overworld'||w.realm!==R()||w.hp<=0||nightHours()||!w.carry||!Object.keys(w.carry).length||
+  w.phase!=='return'||w.sleepState||w.regionalDuty||w.boatTrip||w.ferryOrder||w.insideMineId||w.mineEntry||
+  w.huntOrder||w.herd||w.transport||['Guard','Archer','Mayor'].includes(w.role)||isChild(w)||
+  activeHostiles('Overworld')||townThreatType()||buildings().some(b=>b.hp>0&&b.fire>0)||
+  S.elapsed-(w.civicRescueAt??-Infinity)<DAY_SECONDS||!walkable(w.x,w.z)||wet(w.x,w.z)){
+  civicRescueChecks.delete(w);return null
+ }
+ let seen=civicRescueChecks.get(w);
+ if(!seen||seen.world!==S||seen.rev!==navRevision||seen.cargo!==w.carry||dist2(w,seen)>.35){
+  seen={world:S,rev:navRevision,cargo:w.carry,x:w.x,z:w.z,since:S.elapsed,count:0};civicRescueChecks.set(w,seen)
+ }
+ if(++seen.count<3||S.elapsed-Math.max(seen.since,w.movedAt??-Infinity)<CIVIC_RESCUE_WAIT)return null;
+ const hall=globalCivic(),points=hall&&complete(hall)?hallStorageApproaches():storageSites(w).filter(p=>p.chest);
+ const target=points.find(p=>dist2(p,w)>=8&&own(p.x,p.z)&&!wet(p.x,p.z)&&walkable(p.x,p.z)&&
+  [[.5,0],[-.5,0],[0,.5],[0,-.5]].some(([dx,dz])=>segmentClear(p.x,p.z,p.x+dx,p.z+dz))&&
+  workers().every(other=>other===w||other.hp<=0||dist2(other,p)>.58));
+ if(!target||dist2(w,target)>SETTLEMENT_MAX_ROUTE_RADIUS-2)return null;
+ // One last widest search for the actual receiving tile: never rescue while a route can still finish.
+ const proof=requestLandRoute(w,target,SETTLEMENT_MAX_ROUTE_RADIUS);
+ if(!proof?.done)return null;
+ if(proof.result?.final&&dist2(proof.result.route.at(-1)||w,target)<.22){
+  civicRescueChecks.delete(w);return {...target,full:SETTLEMENT_MAX_ROUTE_RADIUS}
+ }
+ if(proof.result)return null; // A partial/approximate result is not proof that the villager is cut off.
+ const from={x:w.x,z:w.z};
+ w.x=target.x;w.z=target.z;w.lastSafeLand={x:w.x,z:w.z,realm:R()};w.civicRescueAt=S.elapsed;
+ resumeBedtimeDelivery(w);clearWorkerRoute(w);uiDirty=true;
+ const name=hall&&complete(hall)?civicName(hall):'the supply camp';
+ log(w.name+' was rescued to '+name+' after no walking route to storage. Cargo kept.');
+ debugLog('navigation','Stranded civilian returned to civic entrance',{worker:w.id,from,to:{x:w.x,z:w.z}},'civic-rescue-'+w.id,30);
+ return target
+}
 function dropPoint(w){
  let cached=w.dropChoice;
  if(w.dropRevision!==navRevision){delete w.dropChoice;delete w.dropRetry;delete w.dropFailures;w.dropRevision=navRevision;cached=null;dropSearches.delete(w)}
@@ -1169,11 +1204,12 @@ function dropPoint(w){
   if(route.state==='checking'){w.dropChecking=true;return null}
   search.index++;
   if(route.state!=='ready')continue;
-  w.dropChoice={...p,full:route.full};w.dropAttempted=false;delete w.dropChecking;dropSearches.delete(w);
+  w.dropChoice={...p,full:route.full};w.dropAttempted=false;delete w.dropChecking;dropSearches.delete(w);civicRescueChecks.delete(w);
   return w.dropChoice
  }
  if(search.index<search.points.length){w.dropChecking=true;return null}
  delete w.dropChecking;dropSearches.delete(w);w.dropRetry=S.elapsed+3;
+ if(search.points.length){const recovery=civicRescue(w);if(recovery){w.dropChoice=recovery;return recovery}}
  return null
 }
 function finishBuilding(b){delete b.accessRoad;if(isPiston(b))delete b.pistonStroke;debugLog('construction','Completed '+b.type,{building:b.id,x:b.x,z:b.z,level:levelOf(b)});worldSound('complete',b,.85);countConstructionCompletion(b);b.progress=1;if(!b.relocating&&!b.farmOutputStart&&['farm','melon','treefarm'].includes(b.type)){const m=farmOutputMeter();b.farmOutputStart={real:m.real,world:m.world}}if(b.type==='storage')markVillagePractice('storage');if(b.type==='treefarm'&&b.realm==='Overworld')markVillagePractice('treefarm');if(b.type==='mine'&&b.realm==='Overworld')villageMineStory().completed=true;navRevision++;objectsDirty=true;if(b.type==='treefarm'&&!b.relocating)b.timberReady=S.elapsed+3*DAY_SECONDS;delete b.relocating;if(specs[b.type].cat==='Roads'&&!['sign','harbor'].includes(b.type)){S.roads=S.roads.filter(r=>!(r.realm===b.realm&&r.x===b.x&&r.z===b.z));S.roads.push({x:b.x,z:b.z,type:isBridge(b.type)?'bridge':b.type,realm:b.realm,...(isBridge(b.type)?{material:b.type}: {})});S.buildings=S.buildings.filter(r=>r!==b);navRevision++;markDevelopment();terrainDirty=true;if(selected?.id===b.id)selected=null;log(specs[b.type].name+' completed.');return}log(`${specs[b.type].name} completed.`);if(b.type==='nether'&&b.realm==='Overworld'){if(!S.unlocks.includes('Nether'))S.unlocks.push('Nether');syncNetherPortalLinks()}if(b.type==='end'&&!S.unlocks.includes('End'))S.unlocks.push('End');if(b.type==='house'){syncHousing();toast('Cottage ready! A vacant home attracts a new settler.');}else toast(`${specs[b.type].name} completed.`)}
@@ -1494,7 +1530,7 @@ function resumeBedtimeDelivery(w){
  w.dropAttempted=false;delete w.deliveryWatch;
  if(!w.carry)return;
  for(const k of ['dropChoice','dropRetry','dropChecking','dropFailures'])delete w[k];
- dropSearches.delete(w)
+ dropSearches.delete(w);civicRescueChecks.delete(w)
 }
 function mayRestInPlace(w){return !activeHostiles(w.realm)&&!townThreatType()&&!buildings().some(b=>b.hp>0&&b.fire>0)&&!w.boatTrip&&(w.realm==='Overworld'||own(w.x,w.z))&&walkable(w.x,w.z)&&!wet(Math.round(w.x),Math.round(w.z))}
 function sleepTick(w,dt){
