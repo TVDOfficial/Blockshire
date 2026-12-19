@@ -104,7 +104,8 @@ test('A full stone cap rejects compound deposits but a Miner still gathers pure 
    selected={kind:'resource',id:s.id};revealInspector();renderUI();
    return {stone:s.id,ore:ore.n.id,approach:ore.approach,allowed:[...new Set(gatheringCandidates(w,'Miner').map(n=>n.type))],caps:[storageIntakeFree('stone'),storageIntakeFree('ore')],manual:harvestOrder(s.id)??null};
   });
-  assert.deepEqual(initial.allowed,['ore']);
+  // Redstone seams also yield stone; only that full by-product is left behind.
+  assert.equal(initial.allowed.includes('stone'),false);assert.equal(initial.allowed.includes('ore'),true);
   assert.equal(initial.caps[0],0);
   assert.ok(initial.caps[1]>=5);
   await p.locator('#selection').getByText(/Not enough room for stone in storage/).waitFor();
