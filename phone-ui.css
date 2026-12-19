@@ -573,27 +573,27 @@ body[data-hud-panel]:not([data-hud-panel="none"]) #questGuide .quest-optional-no
 }
 
 /* Stock settings keep controls readable and the commit buttons out of the scroll body. */
-.unified-hud #dialog[data-window="refiner-limits"] .refiner-form {
+.unified-hud #dialog:is([data-window="refiner-limits"],[data-window="place-names"]) .refiner-form {
  display:grid;
  gap:12px;
  min-width:0;
 }
-.unified-hud #dialog[data-window="refiner-limits"] .refiner-form :is(.refiner-intro,.refiner-help,.refiner-card) {margin:0}
-.unified-hud #dialog[data-window="refiner-limits"] .refiner-form p {line-height:1.45;overflow-wrap:anywhere}
-.unified-hud #dialog[data-window="refiner-limits"] .refiner-card h2 {font-size:15px;line-height:1.3;margin:0}
-.unified-hud #dialog[data-window="refiner-limits"] .panel-field-grid {
+.unified-hud #dialog:is([data-window="refiner-limits"],[data-window="place-names"]) .refiner-form :is(.refiner-intro,.refiner-help,.refiner-card) {margin:0}
+.unified-hud #dialog:is([data-window="refiner-limits"],[data-window="place-names"]) .refiner-form p {line-height:1.45;overflow-wrap:anywhere}
+.unified-hud #dialog:is([data-window="refiner-limits"],[data-window="place-names"]) .refiner-card h2 {font-size:15px;line-height:1.3;margin:0}
+.unified-hud #dialog:is([data-window="refiner-limits"],[data-window="place-names"]) .panel-field-grid {
  display:grid;
  grid-template-columns:repeat(auto-fit,minmax(min(100%,120px),1fr));
  gap:12px;
  align-items:start;
  min-width:0;
 }
-.unified-hud #dialog[data-window="refiner-limits"] .panel-field {
+.unified-hud #dialog:is([data-window="refiner-limits"],[data-window="place-names"]) .panel-field {
  display:grid;
  min-width:0;
  gap:6px;
 }
-.unified-hud #dialog[data-window="refiner-limits"] .panel-field label {
+.unified-hud #dialog:is([data-window="refiner-limits"],[data-window="place-names"]) .panel-field label {
  display:block;
  min-width:0;
  margin:0;
@@ -602,7 +602,7 @@ body[data-hud-panel]:not([data-hud-panel="none"]) #questGuide .quest-optional-no
  font-weight:700;
  line-height:1.35;
 }
-.unified-hud #dialog[data-window="refiner-limits"] .panel-field :is(select,input) {
+.unified-hud #dialog:is([data-window="refiner-limits"],[data-window="place-names"]) .panel-field :is(select,input) {
  box-sizing:border-box;
  width:100%;
  min-width:0;
@@ -616,10 +616,10 @@ body[data-hud-panel]:not([data-hud-panel="none"]) #questGuide .quest-optional-no
  color-scheme:dark;
  font-variant-numeric:tabular-nums;
 }
-.unified-hud #dialog[data-window="refiner-limits"] .panel-field input:disabled {opacity:.74;cursor:not-allowed}
-.unified-hud #dialog[data-window="refiner-limits"] .panel-field input::placeholder {color:#a9bdac;opacity:1}
-.unified-hud #dialog[data-window="refiner-limits"] .panel-field small {line-height:1.4}
-.unified-hud #dialog[data-window="refiner-limits"]>.window-actions {
+.unified-hud #dialog:is([data-window="refiner-limits"],[data-window="place-names"]) .panel-field input:disabled {opacity:.74;cursor:not-allowed}
+.unified-hud #dialog:is([data-window="refiner-limits"],[data-window="place-names"]) .panel-field input::placeholder {color:#a9bdac;opacity:1}
+.unified-hud #dialog:is([data-window="refiner-limits"],[data-window="place-names"]) .panel-field small {line-height:1.4}
+.unified-hud #dialog:is([data-window="refiner-limits"],[data-window="place-names"])>.window-actions {
  display:flex;
  flex:0 0 auto;
  flex-wrap:wrap;
@@ -628,7 +628,7 @@ body[data-hud-panel]:not([data-hud-panel="none"]) #questGuide .quest-optional-no
  border-top:1px solid var(--game-border);
  background:var(--game-surface,#18261e);
 }
-.unified-hud #dialog[data-window="refiner-limits"]>.window-actions button {
+.unified-hud #dialog:is([data-window="refiner-limits"],[data-window="place-names"])>.window-actions button {
  flex:1 1 80px;
  min-width:0;
  min-height:44px;
@@ -638,5 +638,5 @@ body[data-hud-panel]:not([data-hud-panel="none"]) #questGuide .quest-optional-no
  line-height:1.25;
 }
 @media(max-width:520px),(pointer:coarse) {
- .unified-hud #dialog[data-window="refiner-limits"] .panel-field-grid {grid-template-columns:minmax(0,1fr)}
+ .unified-hud #dialog:is([data-window="refiner-limits"],[data-window="place-names"]) .panel-field-grid {grid-template-columns:minmax(0,1fr)}
 }
