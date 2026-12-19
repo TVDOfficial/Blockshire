@@ -7390,7 +7390,7 @@ if(kind==='horse'){horseMesh(a,leg,{head:speed>0?headTilt*.58+Math.sin(phase*2)*
 cube(0,lo,0,w,h,d,body);let head=v.length;cube(0,lo+h*.52,d/2+.17,w*.72,h*.76,.43,face);cube(0,lo+h*.45,d/2+.39,w*.58,.17,.14,'#bb746e');for(let q of [-1,1]){cube(q*w*.235,lo+h*.94,d/2+.405,.088,.085,.024,'#eee9dd');cube(q*w*.235,lo+h*.951,d/2+.424,.047,.058,.018,'#312a29');cube(q*w*.40,lo+h*1.06,d/2+.12,.15,.115,.18,face);cube(q*.09,lo+h*.50,d/2+.47,.04,.04,.01,'#885650')}transformGeometry(head,0,0,0,0,headTilt,lo+h*.75,d/2);for(let q of [-1,1])for(let r of [-1,1]){let l=v.length;cube(q*w*.31,.04,r*d*.32,.13,lo+.07,.15,body);cube(q*w*.31,0,r*d*.32+.02,.15,.10,.18,foot);transformGeometry(l,0,0,0,0,q*r*leg,lo+.05,r*d*.32)}cube(0,lo+h*.65,-d/2-.05,.1,.13,.15,body)}
 scaleLivestockMesh(start,kind);transformGeometry(start,a.x,y,a.z,a.angle);raiseGeometry(start)}
 function raiseGeometry(start){let lift=0;for(let i=start;i<v.length;i+=9){let x=v[i],z=v[i+2],g=bridgeAt(x,z)?bridgeDeckHeight(x,z):ground(Math.round(x),Math.round(z));lift=Math.max(lift,g+.015-v[i+1])}if(lift>0)for(let i=start;i<v.length;i+=9)v[i+1]+=lift}
-let dynamicView=null,dynamicCounts={};function prepareDynamicView(){let eye=eyePosition(),f=norm(sub(target,eye)),r=norm(cross(f,[0,1,0])),u=cross(r,f);dynamicView={eye,f,r,u,aspect:Math.max(.4,canvas.clientWidth/Math.max(1,canvas.clientHeight)),tan:Math.tan(.73/2)};dynamicCounts={full:0,lod:0,culled:0}}function dynamicVisible(x,z,pad=8){let {eye,f,r,u,aspect,tan}=dynamicView,v=[x-eye[0],2-eye[1],z-eye[2]],d=dot(v,f);if(d< -pad)return false;return Math.abs(dot(v,r))<=Math.max(0,d)*tan*aspect+pad&&Math.abs(dot(v,u))<=Math.max(0,d)*tan+pad}function distantActor(x,z){let {eye,f}=dynamicView;return dot([x-eye[0],2-eye[1],z-eye[2]],f)>Math.min(42,canvas.clientHeight/18)||dynamicCounts.full>=adaptiveActorBudget}function animateAnimals(now){for(let a of visiblePenLivestock()){if(!dynamicVisible(a.x,a.z)){dynamicCounts.culled++;continue}if(distantActor(a.x,a.z)&&!a.pen){let y=supportHeight(a.x,a.z,.43),c=a.kind==='cow'?'#79523f':a.kind==='pig'?'#dc9a91':'#deddd1';yOffset=0;if(a.kind==='cow'||a.kind==='sheep'){let st=v.length;livestockMesh(a,0,0,true);scaleLivestockMesh(st,a.kind);transformGeometry(st,a.x,y,a.z,a.angle)}else if(a.kind==='horse'){const st=v.length;horseMesh(a,0,{lod:true});transformGeometry(st,a.x,y,a.z,a.angle)}else{cube(a.x,y,a.z,.65,.42,.48,c);cube(a.x,y+.25,a.z+.32,.30,.30,.30,c)}dynamicCounts.lod++}else{animalModel(a,now);dynamicCounts.full++}}}
+let dynamicView=null,dynamicCounts={};function prepareDynamicView(){let eye=eyePosition(),f=norm(sub(target,eye)),r=norm(cross(f,[0,1,0])),u=cross(r,f);dynamicView={eye,f,r,u,aspect:Math.max(.4,canvas.clientWidth/Math.max(1,canvas.clientHeight)),tan:Math.tan(.73/2)};dynamicCounts={full:0,lod:0,culled:0};minerLightFrame={world:S,realm:R(),sources:[]}}function dynamicVisible(x,z,pad=8){let {eye,f,r,u,aspect,tan}=dynamicView,v=[x-eye[0],2-eye[1],z-eye[2]],d=dot(v,f);if(d< -pad)return false;return Math.abs(dot(v,r))<=Math.max(0,d)*tan*aspect+pad&&Math.abs(dot(v,u))<=Math.max(0,d)*tan+pad}function distantActor(x,z){let {eye,f}=dynamicView;return dot([x-eye[0],2-eye[1],z-eye[2]],f)>Math.min(42,canvas.clientHeight/18)||dynamicCounts.full>=adaptiveActorBudget}function animateAnimals(now){for(let a of visiblePenLivestock()){if(!dynamicVisible(a.x,a.z)){dynamicCounts.culled++;continue}if(distantActor(a.x,a.z)&&!a.pen){let y=supportHeight(a.x,a.z,.43),c=a.kind==='cow'?'#79523f':a.kind==='pig'?'#dc9a91':'#deddd1';yOffset=0;if(a.kind==='cow'||a.kind==='sheep'){let st=v.length;livestockMesh(a,0,0,true);scaleLivestockMesh(st,a.kind);transformGeometry(st,a.x,y,a.z,a.angle)}else if(a.kind==='horse'){const st=v.length;horseMesh(a,0,{lod:true});transformGeometry(st,a.x,y,a.z,a.angle)}else{cube(a.x,y,a.z,.65,.42,.48,c);cube(a.x,y+.25,a.z+.32,.30,.30,.30,c)}dynamicCounts.lod++}else{animalModel(a,now);dynamicCounts.full++}}}
 
 const sub=(a,b)=>a.map((x,i)=>x-b[i]),dot=(a,b)=>a.reduce((s,x,i)=>s+x*b[i],0),cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]],norm=a=>{let l=Math.hypot(...a);return a.map(x=>x/l)};
 function look(eye,at){let z=norm(sub(eye,at)),x=norm(cross([0,1,0],z)),y=cross(z,x);return [x[0],y[0],z[0],0,x[1],y[1],z[1],0,x[2],y[2],z[2],0,-dot(x,eye),-dot(y,eye),-dot(z,eye),1]}
@@ -9980,16 +9980,27 @@ function fishingVisual(w,x,base,z,yaw,shoulder){
   }
  }
 }
-const MINER_LENS_LIMIT=6,MINER_LENS_RANGE_SQ=14*14;
-function minerLensColor(w,rest,x,y,z){
+const MINER_LENS_LIMIT=6,MINER_LENS_RANGE_SQ=14*14,MINER_LOCAL_LIGHTS=3;
+// Sample bounded light positions from the same detailed poses used to draw the lamps.
+let minerLightFrame=null;
+function minerLightingVisible(){return lampsOn()&&qualityMode!=='Low'&&!(qualityMode==='Auto'&&adaptiveActorBudget<=18)}
+function minerHeadlights(){
+ const f=minerLightFrame;
+ return minerLightingVisible()&&f?.world===S&&f.realm===R()?f.sources:[]
+}
+function minerLensColor(w,rest,x,y,z,heading=0){
  const eye=dynamicView?.eye;
  if(!eye||rest||w.sleepState||w.insideMineId||w.insideMayorHall||w.regionalDuty||w.kind||w.hp<=0||
-    !graphics.bloom||qualityMode==='Low'||!lampsOn()||((dynamicCounts.minerLenses||0)>=MINER_LENS_LIMIT)||
+    !minerLightingVisible()||((dynamicCounts.minerLenses||0)>=MINER_LENS_LIMIT)||
     !(w.phase==='work'||w.phase==='return'||w.target||w.mineEntry))return '#fff3be';
  const dx=x-eye[0],dy=y+1.69-eye[1],dz=z-eye[2];
  if(dx*dx+dy*dy+dz*dz>MINER_LENS_RANGE_SQ||!dynamicVisible(x,z,0))return '#fff3be';
  dynamicCounts.minerLenses=(dynamicCounts.minerLenses||0)+1;
- // Recolour the existing lens for the shared warm-emission material. No point light or extra geometry.
+ // Bias the illumination ahead, while using the same fixed-size light budget as street lamps.
+ const sources=minerLightFrame.sources,l={x:x+1.34*Math.sin(heading),z:z+1.34*Math.cos(heading),y:y+.78,power:.62,rangeSq:dx*dx+dy*dy+dz*dz};
+ const at=sources.findIndex(q=>q.rangeSq>l.rangeSq);
+ if(at>=0)sources.splice(at,0,l);else if(sources.length<MINER_LOCAL_LIGHTS)sources.push(l);
+ if(sources.length>MINER_LOCAL_LIGHTS)sources.length=MINER_LOCAL_LIGHTS;
  return '#f7ca7b';
 }
 const RAIN_CAPE_LIMIT=8,FOG_LENS_LIMIT=4;
@@ -10126,7 +10137,7 @@ part(0,1.28,.224,.095,.12,.09,skin);part(0,1.225,.209,sculpted?.096:.12,sculpted
 if(rest)for(let i=headStart;i<v.length;i+=9)v[i+2]+=.125*rest;
 if(!rest){
 if(military&&w.equip){part(0,.73,.17,.48,.33,.08,'#c1c9cb');part(0,1.49,.11,.49,.13,.39,'#aab6bb');part(0,1.31,-.18,.47,.19,.085,'#8798a2')}if(w.role==='Farmer'){part(0,1.55,0,.75,.065,.69,'#bda15e');part(0,1.62,0,.43,.15,.42,'#d8bd79');part(0,1.62,.214,.44,.045,.025,'#876c3e')}else if(w.role==='Herder'){part(0,1.55,0,.61,.08,.60,'#745941');part(0,1.63,0,.43,.18,.43,'#9a7957');part(0,.65,fittedTunic?front+.012:.19,.43,.34,.06,'#c1b199');part(.25,.59,.12,.15,.18,.17,'#a7895d')}else if(w.role==='Forager'){part(0,1.51,0,.48,.18,.48,'#6b8949');part(0,1.49,.24,.45,.06,.25,'#8da864');part(0,.62,-.23,.34,.32,.21,'#a68a52')}
-if(w.role==='Miner'){part(0,1.55,0,.57,.075,.55,'#e4b82e');part(0,1.625,-.015,.49,.16,.47,'#f2c533');part(0,1.785,-.015,.37,.045,.34,'#ffda54');part(0,1.67,.253,.18,.15,.085,'#586264');part(0,1.69,.305,.115,.105,.045,minerLensColor(w,rest,x,base+bob,z))}
+if(w.role==='Miner'){part(0,1.55,0,.57,.075,.55,'#d8c094');part(0,1.625,-.015,.49,.16,.47,'#f2dca7');part(0,1.785,-.015,.37,.045,.34,'#ffebb3');part(0,1.67,.253,.18,.15,.085,'#586264');part(0,1.69,.305,.115,.105,.045,minerLensColor(w,rest,x,base+bob,z,a))}
 if(w.role==='Builder'){
  const cap=w.gender==='female'&&fittedTunic;
  part(0,1.56,cap?-.026:0,cap?.523:.59,.08,cap?.478:.54,'#a96b37');
@@ -10603,7 +10614,7 @@ function guardTorchVisible(w){
  return w.role==='Guard'&&w.kind!=='raid'&&lampsOn()&&!w.sleepState&&!w.carry&&!w.station&&w.hp>0&&!activeHostiles(w.realm)&&
   (guardShift(w)?.name==='Night'&&nightHours()||S.time>=SUNSET&&S.time<BEDTIME&&guardDuty(w)==='patrol')
 }
-function activeLights(){let list=R()!=='Nether'&&lampsOn()&&moveId!=='town'?(civicCore()?[{...townLocal(1.38,1.32),y:townHeight()+2.12,power:.58}]:[{...townLocal(-1.5,.8),y:townHeight()+2.12,power:.58},{...townLocal(0,STARTER_CAMP_FIRE_Z),y:townHeight()+.65,power:.40}]):[];for(let b of buildings()){if(b.id===moveId||moveId==='town'&&b.type==='civic'||!complete(b))continue;let gy=ground(b.x,b.z);if(b.type==='redlamp'&&isPowered(b))list.push({x:b.x,y:gy+2,z:b.z,power:.9});else if(b.type==='lamp'&&isPowered(b))list.push({x:b.x,y:gy+2.12,z:b.z,power:.64+.15*(levelOf(b)-1)});else if(lampsOn()&&['house','hall','civic','market','forge','barracks','storage','lumber'].includes(b.type))list.push({x:b.x,y:gy+1.5,z:b.z+structureSize(b)/2+.3,power:.24});if(b.fire>0)list.push({x:b.x,y:gy+2,z:b.z,power:1.1*b.fire})}if(lampsOn())for(const w of workers().filter(guardTorchVisible).sort((a,b)=>Math.hypot(a.x-target[0],a.z-target[2])-Math.hypot(b.x-target[0],b.z-target[2])).slice(0,3))list.push({x:w.x-.33*Math.cos(w.angle||0),z:w.z+.33*Math.sin(w.angle||0),y:guardGround(w.x,w.z)+1.05,power:.44});if(player?.kit?.torch.size)for(const q of walkTorchVisuals())list.push({...q,y:ground(q.x,q.z)+.87,power:lampsOn()?.72:.33});if(player?.kit?.open&&player.kit.tool==='torch'){const phase=performance.now()*.008;list.unshift({x:player.x-.21*Math.sin(az)+.23*Math.cos(az),z:player.z-.21*Math.cos(az)-.23*Math.sin(az),y:player.y+1.21,power:.91+.055*Math.sin(phase)+.025*Math.sin(phase*2.37)})}return list.sort((a,b)=>Math.hypot(a.x-target[0],a.z-target[2])-Math.hypot(b.x-target[0],b.z-target[2])).slice(0,MAX_LAMPS)}
+function activeLights(){let list=R()!=='Nether'&&lampsOn()&&moveId!=='town'?(civicCore()?[{...townLocal(1.38,1.32),y:townHeight()+2.12,power:.58}]:[{...townLocal(-1.5,.8),y:townHeight()+2.12,power:.58},{...townLocal(0,STARTER_CAMP_FIRE_Z),y:townHeight()+.65,power:.40}]):[];for(let b of buildings()){if(b.id===moveId||moveId==='town'&&b.type==='civic'||!complete(b))continue;let gy=ground(b.x,b.z);if(b.type==='redlamp'&&isPowered(b))list.push({x:b.x,y:gy+2,z:b.z,power:.9});else if(b.type==='lamp'&&isPowered(b))list.push({x:b.x,y:gy+2.12,z:b.z,power:.64+.15*(levelOf(b)-1)});else if(lampsOn()&&['house','hall','civic','market','forge','barracks','storage','lumber'].includes(b.type))list.push({x:b.x,y:gy+1.5,z:b.z+structureSize(b)/2+.3,power:.24});if(b.fire>0)list.push({x:b.x,y:gy+2,z:b.z,power:1.1*b.fire})}if(lampsOn())for(const w of workers().filter(guardTorchVisible).sort((a,b)=>Math.hypot(a.x-target[0],a.z-target[2])-Math.hypot(b.x-target[0],b.z-target[2])).slice(0,3))list.push({x:w.x-.33*Math.cos(w.angle||0),z:w.z+.33*Math.sin(w.angle||0),y:guardGround(w.x,w.z)+1.05,power:.44});if(player?.kit?.torch.size)for(const q of walkTorchVisuals())list.push({...q,y:ground(q.x,q.z)+.87,power:lampsOn()?.72:.33});if(player?.kit?.open&&player.kit.tool==='torch'){const phase=performance.now()*.008;list.unshift({x:player.x-.21*Math.sin(az)+.23*Math.cos(az),z:player.z-.21*Math.cos(az)-.23*Math.sin(az),y:player.y+1.21,power:.91+.055*Math.sin(phase)+.025*Math.sin(phase*2.37)})}list.push(...minerHeadlights());return list.sort((a,b)=>Math.hypot(a.x-target[0],a.z-target[2])-Math.hypot(b.x-target[0],b.z-target[2])).slice(0,MAX_LAMPS)}
 function lightArray(){let a=new Float32Array(MAX_LAMPS*4);activeLights().forEach((l,i)=>a.set([l.x,l.y,l.z,l.power],i*4));return a}
 // Nearby lanterns illuminate the actual material instead of painting an amber
 // overlay. Both renderers leave the ambient/daylight curve unchanged.
