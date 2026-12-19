@@ -1525,7 +1525,7 @@ function archerPostStatus(b){
  }).join('');
  return '<div class="upgrade-box"><b>Archer watch</b>'+(text||'<p class="muted">No archer assigned.</p>')+'</div>'
 }
-const bedtimeAvoid=new WeakMap(), BEDTIME_ROUTE_WAIT=14;
+const bedtimeAvoid=new WeakMap(),bedtimePendingWait=new WeakMap(),BEDTIME_ROUTE_WAIT=14;
 function resumeBedtimeDelivery(w){
  w.dropAttempted=false;delete w.deliveryWatch;
  if(!w.carry)return;
@@ -1537,13 +1537,13 @@ function sleepTick(w,dt){
  const emergency=w.role==='Firefighter'&&buildings().some(b=>b.fire>0&&b.hp>0),hostile=activeHostiles(w.realm);
  const watch=guardDuty(w)||archerDuty(w),shouldSleep=watch?watch==='rest':nightHours();
  if(!shouldSleep||emergency||(w.role==='Guard'&&hostile||w.role==='Archer'&&archerAlert(w))){
-  if(w.sleepState){delete w.sleepState;delete w.sleepHome;delete w.sleepSince;delete w.sleepFallback;delete w.sleepRouteStatus;delete w.sleepJourney;delete w.sleepRetryAt;delete w.sleepRetryRevision;delete w.sleepField;bedtimeAvoid.delete(w);resumeBedtimeDelivery(w);clearWorkerRoute(w);uiDirty=true}
+  if(w.sleepState){delete w.sleepState;delete w.sleepHome;delete w.sleepSince;delete w.sleepFallback;delete w.sleepRouteStatus;delete w.sleepJourney;delete w.sleepRetryAt;delete w.sleepRetryRevision;delete w.sleepField;bedtimeAvoid.delete(w);bedtimePendingWait.delete(w);resumeBedtimeDelivery(w);clearWorkerRoute(w);uiDirty=true}
   return false
  }
  const b=bedroom(w);if(w.sleepState==='indoors'&&b?.id===w.sleepHome)return true;
  if(w.sleepState==='camp'&&(!b||w.sleepFallback))return true;
  if(w.sleepState!=='going'||w.sleepHome!==(b?.id??null)){
-  clearLeisure(w);if(w.station&&walkable(w.x,w.z)){w.station=null;clearWorkerRoute(w)}w.sleepState='going';w.sleepHome=b?.id??null;w.sleepSince=S.elapsed;delete w.sleepJourney;
+  clearLeisure(w);if(w.station&&walkable(w.x,w.z)){w.station=null;clearWorkerRoute(w)}w.sleepState='going';w.sleepHome=b?.id??null;w.sleepSince=S.elapsed;delete w.sleepJourney;bedtimePendingWait.delete(w);
   w.dropAttempted=false;delete w.deliveryWatch;uiDirty=true
  }
  let journey=w.sleepJourney;
@@ -1570,12 +1570,19 @@ function sleepTick(w,dt){
    w.sleepRouteStatus=next;w.sleepRetryRevision=navRevision;w.sleepRetryAt=S.elapsed+(waiting?.22:1.4);
    // Never teleport or claim a villager reached a bed. In calm conditions,
    // a separated resident on safe dry ground may actually rest there.
-   if(S.elapsed-w.sleepSince>=(waiting?BEDTIME_ROUTE_WAIT:5)&&mayRestInPlace(w)){
-    w.sleepState='camp';w.sleepFallback=true;w.sleepField=true;delete w.sleepRouteStatus;clearWorkerRoute(w);uiDirty=true
+   let checkedForLongEnough=S.elapsed-w.sleepSince>=5;
+   if(waiting){
+    let fresh=bedtimePendingWait.get(w);
+    if(!fresh){fresh={elapsed:S.elapsed,wall:performance.now()};bedtimePendingWait.set(w,fresh)}
+    checkedForLongEnough=S.elapsed-fresh.elapsed>=BEDTIME_ROUTE_WAIT&&performance.now()-fresh.wall>=1200
+   }else bedtimePendingWait.delete(w);
+   if(checkedForLongEnough&&mayRestInPlace(w)){
+    w.sleepState='camp';w.sleepFallback=true;w.sleepField=true;delete w.sleepRouteStatus;bedtimePendingWait.delete(w);clearWorkerRoute(w);uiDirty=true
    }
    return true
   }
  }
+ bedtimePendingWait.delete(w);
  w.sleepRouteStatus=hostile?'Seeking shelter · hostile threat':journey.home?'Heading to bed':b?'Home route blocked · heading to camp':'Heading to camp';
  if(walk(w,journey.p,dt,true,journey.full)){
   w.sleepState=journey.home?'indoors':'camp';w.sleepFallback=!!b&&!journey.home;
@@ -2886,7 +2893,7 @@ function skipNight(){let r=sleepReadiness();if(!r.ready)return false;let beforeM
  if(S.trader?.phase==='trading'&&S.trader.leaveAt>S.elapsed)S.trader.leaveAt=Math.max(S.elapsed,S.trader.leaveAt-skipped);
  for(let b of S.buildings)if(cropField(b.type)&&wheatStage(b)<3){const crop=b.type==='melon'?b.gardenCrop:b.wheat;crop.seededAt-=skipped;crop.readyAt-=skipped}
  if(beforeMidnight)beginCalendarDay();S.time=SUNRISE;
- for(const w of S.workers)if(w.sleepState){delete w.sleepState;delete w.sleepHome;delete w.sleepSince;delete w.sleepFallback;delete w.sleepJourney;delete w.sleepRouteStatus;delete w.sleepRetryAt;delete w.sleepRetryRevision;delete w.sleepField;bedtimeAvoid.delete(w);resumeBedtimeDelivery(w);clearWorkerRoute(w)}
+ for(const w of S.workers)if(w.sleepState){delete w.sleepState;delete w.sleepHome;delete w.sleepSince;delete w.sleepFallback;delete w.sleepJourney;delete w.sleepRouteStatus;delete w.sleepRetryAt;delete w.sleepRetryRevision;delete w.sleepField;bedtimeAvoid.delete(w);bedtimePendingWait.delete(w);resumeBedtimeDelivery(w);clearWorkerRoute(w)}
  objectsDirty=true;log('The village rested until sunrise.');saveGame(true);return true
 }
 window.skipVillageNight=()=>{if(skipNight()){renderUI();toast('Good morning! Day '+S.day+' · 06:00')}else toast(activeHostiles()?'Cannot skip night · hostile threat active':townThreatType()?'Cannot skip night · an attack is expected':'Wait until local villagers are asleep and the village is safe.')};

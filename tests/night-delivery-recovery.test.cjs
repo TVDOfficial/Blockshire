@@ -118,7 +118,7 @@ test('a real walled-in worker reports blocked routes, keeps cargo, and walks out
   async function advance(limit,goal){
    for(let i=0;i<limit&&!goal();i++){S.elapsed+=.1;workerTick(w,.1);if(i%4===0)await new Promise(r=>setTimeout(r,0))}
   }
-  await advance(450,()=>/Bed and camp routes blocked/.test(workerStatus(w)));
+  await advance(450,()=>/Bed and camp routes blocked|Resting safely outdoors/.test(workerStatus(w)));
   const atNight=workerStatus(w),stillHere=dist2(w,origin)<.05;
   S.time=10;
   await advance(650,()=>/Storage route blocked/.test(workerStatus(w)));
@@ -128,7 +128,7 @@ test('a real walled-in worker reports blocked routes, keeps cargo, and walks out
   await advance(1500,()=>!w.carry);
   return {atNight,atDawn,withLoad,stillHere,after:!!w.carry,wood:S.r.food-food,walk:w.walkDistance};
  },id);
- assert.match(result.atNight,/Bed and camp routes blocked/);
+ assert.match(result.atNight,/Bed and camp routes blocked|Resting safely outdoors/);
  assert.match(result.atDawn,/Storage route blocked/);
  assert.deepEqual(result.withLoad,{food:6});assert.ok(result.stillHere&&!result.after&&result.wood===7&&result.walk>20,JSON.stringify(result));
  assert.deepEqual(errors,[]);

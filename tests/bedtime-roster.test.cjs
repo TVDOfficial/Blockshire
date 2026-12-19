@@ -144,7 +144,7 @@ test('Chapter III calm autoplay rests an archer and a land-side ferry traveller 
 });
 test('Slow route checks cannot keep a calm safe villager awake forever; the same fallback waits for hazards and never covers an active sail',async t=>{
  const {p,errors}=await launch(t,true);
- const result=await p.evaluate(()=>{
+ const result=await p.evaluate(async()=>{
   const w=S.workers[0],p=townLocal(0,2.6),off=S.elapsed;Object.assign(w,p,{carry:{stone:2},phase:'return'});
   S.progression.chapter=2;S.time=21.25;S.day=12;S.growingTownThreat={version:1,cycle:1,nextDay:12};S.events=[];
   const old=checkedSettlementArrival;checkedSettlementArrival=()=>({state:'checking'});
@@ -153,7 +153,7 @@ test('Slow route checks cannot keep a calm safe villager awake forever; the same
    const scheduled={state:w.sleepState,skip:skipNight(),reason:sleepReadiness().scheduled};
    S.growingTownThreat.nextDay=20;S.events.push({id:998,realm:'Overworld',hp:12});S.elapsed+=1;
    sleepTick(w,.05);const hostile={state:w.sleepState,skip:skipNight()};
-   S.events=[];S.elapsed+=1;sleepTick(w,.05);
+   S.events=[];await new Promise(resolve=>setTimeout(resolve,1250));S.elapsed+=1;sleepTick(w,.05);
    const calm={state:w.sleepState,field:w.sleepField,same:dist2(w,p)===0,ready:sleepReadiness().ready,cargo:w.carry.stone};
    w.boatTrip={points:[{x:p.x+1,z:p.z}],index:0};
    const afloat={ready:sleepReadiness().ready,why:awakeSleepReason(w),skip:skipNight()};delete w.boatTrip;
