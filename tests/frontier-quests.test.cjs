@@ -36,7 +36,9 @@ test('Going Beyond is required; the existing first claim expands real terrain an
  assert.equal(initial.cost,100);assert.equal(initial.far,false);
  await p.evaluate(()=>openStoryQuest('territory'));
  await p.getByRole('heading',{name:'Going Beyond',exact:true}).waitFor();
- await p.getByRole('button',{name:'Open expansion map',exact:true}).click();
+ await p.getByRole('button',{name:'Show me where',exact:true}).first().click();
+ assert.equal(await p.evaluate(()=>expandMode),false);
+ await p.locator('#mobileNav [data-mobile-tab="tools"]').click();await p.locator('#expandTool').click({timeout:5000});
  // Set the same inspected map plot selected by Map interaction, then use the real Claim button.
  await p.evaluate(()=>{selected={kind:'territory',key:'1,0'};revealInspector();renderSelection(true)});
  await p.getByRole('button',{name:'Claim territory · 100 gold',exact:true}).click();

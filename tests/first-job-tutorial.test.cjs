@@ -79,6 +79,17 @@ async function assertHittable(locator){
   assert.equal(result.fits&&result.hit,true,JSON.stringify(result));
   assert.ok(result.height>=44&&result.width>=44,JSON.stringify(result));
 }
+async function openActualRolePicker(p,mobile){
+  const act=l=>mobile?l.tap():l.click();
+  await act(p.locator(go));
+  assert.equal(await p.locator(chooser).isVisible(),false);
+  const people=p.locator('#mobileNav [data-mobile-tab="people"]');
+  await people.and(p.locator('.tutorial-target')).waitFor();
+  await act(people);
+  const roles=p.locator('#left.show .people-profession').first();
+  await roles.and(p.locator('.tutorial-target')).waitFor();
+  await act(roles);
+}
 function assignmentOnly(before,after,role){
   assert.equal(after.goal,true);assert.equal(after.savedGoal,true);
   assert.equal(after.job,role);assert.equal(after.savedJob,role);
@@ -96,7 +107,7 @@ for(const [view,viewport,role] of [
     const {p,clean,status}=await fresh(t,viewport,true);
     const before=await status();
     await assertHittable(p.locator(go));
-    await p.locator(go).tap();
+    await openActualRolePicker(p,true);
     await p.locator(chooser).waitFor();
     assert.equal(await p.locator(quest).isVisible(),false);
     await job(p,role).tap();
@@ -115,7 +126,7 @@ for(const [view,viewport,role] of [
 test('leaving the guided picker still lets the ordinary People picker stay open after assignment',async t=>{
   const {p,clean,status}=await fresh(t,{width:390,height:844},true);
   const before=await status();
-  await p.locator(go).tap();
+  await openActualRolePicker(p,true);
   await p.locator(chooser).getByRole('button',{name:'Done',exact:true}).tap();
   await p.locator('#mobileNav [data-mobile-tab="people"]').tap();
   await p.locator('#left.show .people-profession').first().tap();
@@ -131,7 +142,7 @@ test('leaving the guided picker still lets the ordinary People picker stay open 
 });
 test('a non-gathering job in the guided picker leaves the first tutorial objective active',async t=>{
   const {p,clean,status}=await fresh(t,{width:390,height:844},true);
-  await p.locator(go).tap();
+  await openActualRolePicker(p,true);
   await job(p,'Builder').tap();
   const assigned=await status();
   assert.equal(assigned.panel,'inspector');
@@ -146,9 +157,8 @@ test('a non-gathering job in the guided picker leaves the first tutorial objecti
 test('legacy desktop guided job remains in its inspector and saves the existing quest progress',async t=>{
   const {p,clean,status}=await fresh(t,{width:1366,height:850},false);
   const before=await status();
-  await p.locator(go).click();
+  await openActualRolePicker(p,false);
   await p.locator('#right.show #inspectorJob').waitFor();
-  assert.equal(await p.locator(chooser).count(),0,'desktop still uses its usual inspector');
   const role=job(p,'Woodcutter');
   await role.focus();await p.keyboard.press('Enter');
   const assigned=await status();assignmentOnly(before,assigned,'Woodcutter');
@@ -165,8 +175,8 @@ for(const [kind,viewport,mobile,firstRole,resource] of [
  ['phone landscape with depleted stone',{width:844,height:390},true,'Woodcutter','generated'],
 ])test('fresh '+kind+' orders a real obstacle removal before Cottage teaching',{timeout:120000},async t=>{
  const {p,clean}=await fresh(t,viewport,mobile),click=l=>mobile?l.tap():l.click();
- await click(p.locator(go));
- await click(mobile?job(p,firstRole):p.locator('#right [data-recommended-role="'+firstRole+'"]').first());
+ await openActualRolePicker(p,mobile);
+ await click(job(p,firstRole));
  if(await p.locator('#right.show').isVisible()){
    const close=p.locator('#right button[aria-label="Close inspector"],#right button[aria-label="Close"]').first();
    if(await close.isVisible())await click(close);else await p.keyboard.press('Escape');

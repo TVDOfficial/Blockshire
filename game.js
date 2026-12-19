@@ -5577,13 +5577,9 @@ window.focusVillageMine=()=>{
  if(p.pending)return onboardingAction({kind:'construction',building:p.pending});
  const site=findVillageMineSite();if(!site)return window.openVillageMineQuest(true);
  closeModal();returnToTownForQuest();stopFollowing();window.gameHUD?.hidePanels();resetTools();
- window.changeTab('Production');window.choose('mine');
- if(mode!=='mine')return;
- rotation=site.rotation;hover={x:site.x,z:site.z,rawX:site.x,rawZ:site.z};
  target=[site.x,foundationHeight(site.x,site.z,specs.mine.size)+.3,site.z];distance=15;
- if(touchPlacement())refocusPlacement(hover);
- overlayKey='';touchBuildStatusKey='';updatePlacementControls();renderTouchPlacement();renderUI();
- toast(touchPlacement()?'Mine preview · tap Build here to place it.':'Mine blueprint ready · click the highlighted site to place it.');
+ startQuestMenuCoach('guideMine');
+ renderUI();
 };
 window.villageMineQuestAction=()=>{
  const p=villageMineQuestState();
@@ -5669,10 +5665,10 @@ function returnToTownForQuest(){
  if(!player)return;
  playerStop();toast('Back in town view for this quest')
 }
-function questNavigate(action){closeModal();if(action==='realmNether'||action==='realmEnd')return window.openRealmQuest(action==='realmNether'?'Nether':'End');if(action==='archerLesson')return window.openArcherLesson();if(action==='lockdownStory')return window.openLockdown();if(action==='redstonePlansHelp')return window.openRedstoneStoryHelp(false);if(action==='grinderStoryHelp')return window.openRedstoneStoryHelp(true);if(action==='assistant')return window.openAssistantQuest();if(action==='assistantBackups')return window.openAssistantBackupQuest();if(Object.hasOwn(questMenuRoutes,action))return startQuestMenuCoach(action);if(action==='town'){returnToTownForQuest();return window.selectTownCore()}if(action==='clearObstacle'){const n=starterObstacle();if(n)onboardingAction({kind:'clearObstacle',node:n});return}if(action==='villageMine')return window.villageMineQuestAction();if(action==='villageUpgrades')return window.openVillageUpgradeQuest();if(action==='riverRuin')return window.openRiverRuinQuest();if(action==='riverPlot'){returnToTownForQuest();const plot=riverQuestPlan(riverRuin()).claim;return plot?window.focusRiverPlot(plot):window.openRiverRuinQuest()}if(action==='riverBuild')return window.prepareRiverBridge();if(action==='riverBank')return window.focusRiverRuinBank();if(action==='riverFind')return window.focusDiscovery(riverRuin()?.id);if(action==='proclaimVillage')return startQuestMenuCoach('guideProclaimVillage');if(action==='rank')return window.openKingdom();if(action==='mayor')return window.openGovernance();if(action==='scout'||action==='scoutStatus')return window.openRegionalWorld(action==='scoutStatus');return window.goalAction(action)}
+function questNavigate(action){closeModal();if(action==='realmNether'||action==='realmEnd')return window.openRealmQuest(action==='realmNether'?'Nether':'End');if(action==='archerLesson')return window.openArcherLesson();if(action==='lockdownStory')return window.openLockdown();if(action==='redstonePlansHelp')return window.openRedstoneStoryHelp(false);if(action==='grinderStoryHelp')return window.openRedstoneStoryHelp(true);if(action==='assistant')return window.openAssistantQuest();if(action==='assistantBackups')return window.openAssistantBackupQuest();if(Object.hasOwn(questMenuRoutes,action))return startQuestMenuCoach(action);if(action==='town'){returnToTownForQuest();return window.selectTownCore()}if(action==='clearObstacle'){const n=starterObstacle();if(n)onboardingAction({kind:'clearObstacle',node:n});return}if(action==='villageMine')return window.villageMineQuestAction();if(action==='villageUpgrades')return window.openVillageUpgradeQuest();if(action==='riverRuin')return window.openRiverRuinQuest();if(action==='riverPlot'){returnToTownForQuest();const plot=riverQuestPlan(riverRuin()).claim;return plot?window.focusRiverPlot(plot):window.openRiverRuinQuest()}if(action==='riverBuild')return window.prepareRiverBridge();if(action==='riverBank')return window.focusRiverRuinBank();if(action==='riverFind')return window.focusDiscovery(riverRuin()?.id);if(action==='proclaimVillage')return startQuestMenuCoach('guideProclaimVillage');if(action==='rank')return window.openKingdom();if(action==='mayor')return window.openGovernance();if(action==='scout'||action==='scoutStatus')return window.openRegionalWorld(action==='scoutStatus');return Object.hasOwn(specs,action)?startQuestBlueprintCoach(action):window.goalAction(action)}
 window.questNavigate=questNavigate;
 window.questGuideAction=()=>{let q=activeQuest();if(q)window.openStoryQuest(q.id);else window.openObjectives()};
-window.questQuickAction=()=>{let q=activeQuest();if(onboardingAction(onboardingPlan(q)))return;let w=firstGatherer();if(q?.id==='resources'&&w){closeModal();returnToTownForQuest();return window.focusWorker(w.id)}if(q)questNavigate(q.action);else window.openKingdom()};
+window.questQuickAction=()=>{const q=activeQuest();if(q?.original)return showEarlyQuestControls(q.id);if(q)questNavigate(q.action);else window.openKingdom()};
 window.openStoryQuest=id=>{let q=storyQuests().find(q=>q.id===id);if(!q)return;if(q.original)return openGoal(id);if(q.id===VILLAGE_MINE_QUEST)return window.openVillageMineQuest();if(q.id==='villageUpgrades')return window.openVillageUpgradeQuest();if(q.id==='assistant')return window.openAssistantQuest();if(q.id==='assistantBackups')return window.openAssistantBackupQuest();if(q.id==='archerLesson')return window.openArcherLesson();if(q.id==='lockdownStory')return window.openLockdown();if(q.id==='redstonePlans')return window.openRedstoneStoryHelp(false);if(q.id==='mobGrinder')return window.openRedstoneStoryHelp(true);if(q.id==='netherExpedition'||q.id==='endExpedition')return window.openRealmQuest(q.id==='netherExpedition'?'Nether':'End');if(q.id==='riverRuin')return window.openRiverRuinQuest();let reward=q.id==='village'?villageBlueprintReward():'';let req=q.id==='village'&&!q.done?rankRequirements(1):q.action==='rank'&&kingdomState().rank<5?rankRequirements(kingdomState().rank+1):(q.action==='town'||q.action==='guideGrandHall')?civicRequirements(civicCore()):[];modal('<div class="eyebrow">Chapter '+(q.chapter+1)+' · Quest guide</div><h1>'+escapeText(q.title)+'</h1><div class="goal-progress '+(q.done?'good':'')+'">'+(q.done?'✓ Completed':escapeText(q.detail))+'</div><p>'+escapeText(q.hint)+'</p>'+reward+(!q.done&&req.length?'<h3>Requirements</h3>'+req.map(r=>'<div class="goal-req '+(r.ok?'good':'')+'">'+(r.ok?'✓ ':'○ ')+escapeText(r.text)+'</div>').join(''):'')+(!q.done?'<button class="'+(q.action==='proclaimVillage'?'rank-ready-action':'gold')+'" onclick="questNavigate(\''+q.action+'\')">'+escapeText(q.label)+'</button>':'')+' <button onclick="openObjectives()">Quest journal</button>')};
 
 
@@ -5680,15 +5676,28 @@ window.openStoryQuest=id=>{let q=storyQuests().find(q=>q.id===id);if(!q)return;i
 /* Adaptive Chapter I onboarding, using real requirements rather than scripted clicks. */
 function onboardingActive(){return R()==='Overworld'&&chapterIndex()===0&&!S.progression.tutorialDismissed&&!S.progression.onboardingGraduated}
 function onboardingWorker(role){let p=localAdults().filter(w=>w.hp>0&&!w.regionalDuty&&!w.clearOrder&&!w.manualOrder&&!w.boatTrip&&!w.ferryOrder&&!w.autoBuild&&w.role!=='Mayor'&&!['Guard','Archer'].includes(w.role)&&!jobError(w,role));return p.find(w=>w.role===role)||p.find(w=>w.role==='Idle'&&!w.carry)||p.find(w=>!w.carry&&w.role!=='Farmer'&&w.role!=='Builder')||p.find(w=>!w.carry&&w.role!=='Builder')||p.find(w=>!w.carry&&w.role==='Builder'&&!buildings().some(buildJob))||p.find(w=>w.carry&&w.role!=='Builder')}
-function onboardingPlan(q){
- if(!q||!onboardingActive())return null;
+let earlyQuestControls=null;
+function showEarlyQuestControls(id){
+ const q=storyQuests().find(item=>item.id===id&&item.original&&!item.done);
+ if(!q||R()!=='Overworld')return;
+ closeModal();returnToTownForQuest();stopQuestMenuCoach();
+ earlyQuestControls={state:S,id};
+ const next=onboardingPlan(q,true);
+ // Finding something in the world is a waypoint. Choosing a job, a shop,
+ // a map tool or a blueprint is something the player does themselves.
+ if(next?.kind==='clearObstacle')return onboardingAction(next);
+ tutorialGuide();if(next?.tip)toast(next.tip);
+}
+window.showEarlyQuestControls=showEarlyQuestControls;
+function onboardingPlan(q,forced=false){
+ if(!q||!onboardingActive()&&!forced)return null;
  const plan=(kind,tip,label,extra={})=>({kind,tip,label,...extra});
  const rolePlan=(role,reason,cost=null)=>{
   let w=onboardingWorker(role),name=w?.name||'a villager';
   if(!w)return plan('people','Choose an available adult to assign as '+role+'.','View villagers',{cost});
   if(w.carry&&w.role!==role)return plan('waitWorker',name+' is carrying supplies. Let them deliver these before changing to '+role+'. '+reason,'Focus '+name,{worker:w,role,cost});
   if(w.role===role)return plan('waitWorker',name+' is already '+role.toLowerCase()+'. '+reason+' '+(nightHours()?'Wait for daylight.':workerStatus(w)+'. Let the game run.'),'Focus '+name,{worker:w,role,cost});
-  return plan('role',reason+' Tap below, then assign '+role+' to '+name+'.','Change '+name+' to '+role,{worker:w,role,cost});
+  return plan('role',reason+' Open People, find '+name+' and choose '+role+' from their role controls.','Change '+name+' to '+role,{worker:w,role,cost});
  };
  const goldPlan=cost=>{
   let need=Math.max(0,Math.ceil(cost.gold-(S.r.gold||0))),reserve=Math.max(8,localAdults().length*4),quotes=traderQuotes().filter(a=>a[3]==='gold'&&S.r[a[1]]>=a[2]&&(a[1]!=='food'||S.r.food-a[2]>=reserve)&&!traderSaleBlock(a[1],a[2],a[4]));
@@ -5843,7 +5852,7 @@ function tutorialFrame(t){
  if(far)setWorldMarker(riverFarBankMarker,project([far.x,ground(far.x,far.z)+1,far.z]),layout)
 }
 function tutorialWelcome(){
- const firstJob=touchGame()?'Tap <b>Choose job</b> on the quest card, then pick Woodcutter.':'Open People, choose your villager and assign the Woodcutter profession.';
+ const firstJob='Open <b>People</b>, select your villager’s role control, and pick <b>Woodcutter</b>.';
  modal('<div class="eyebrow">Chapter I · A new home</div><h1>Welcome to Blockshire</h1>'+
   '<p class="intro-lead">A new settlement starts with one villager. You decide how it grows.</p>'+
   '<article class="intro-first"><span class="intro-step" aria-hidden="true">01</span><div><div class="eyebrow">Your first task</div><h2>Give your villager a job</h2><p>'+firstJob+' You’ll use that timber for your first cottage.</p></div></article>'+
@@ -5877,6 +5886,7 @@ function tutorialModalGuide(q){let d=$('dialog'),h=d.querySelector('#gameWindowT
 }
 const questMenuRoutes={
  guideMine:{phone:'Build → Production → Mine',desktop:'Build → Production → Mine',blueprint:'mine',category:'Production'},
+ guideRiverBridge:{phone:'Build → Roads → Wood bridge',desktop:'Build → Roads → Wood bridge',blueprint:'bridge',category:'Roads'},
  guideTreeFarm:{phone:'Build → Production → Tree farm',desktop:'Build → Production → Tree farm',blueprint:'treefarm',category:'Production'},
  guideArcherTower:{phone:'Build → Defence → Archer tower',desktop:'Build → Defence → Archer tower',blueprint:'tower',category:'Defence'},
  guideGrinder:{phone:'Build → Production → Mob grinder',desktop:'Build → Production → Mob grinder',blueprint:'grinder',category:'Production'},
@@ -5902,7 +5912,14 @@ function stopQuestMenuCoach(){
  if(!questMenuCoach)return;
  questMenuCoach=null;$('dialog').querySelector('.quest-route-tip')?.remove();tutorialMark(null)
 }
+function startQuestBlueprintCoach(type){
+ const spec=specs[type];if(!spec)return;
+ const key='guideBlueprint:'+type,route='Build → '+spec.cat+' → '+spec.name;
+ questMenuRoutes[key]??={phone:route,desktop:route,blueprint:type,category:spec.cat};
+ return startQuestMenuCoach(key)
+}
 function startQuestMenuCoach(action){
+ earlyQuestControls=null;
  returnToTownForQuest();
  stopQuestMenuCoach();tutorialClear();
  questMenuCoach={action,world:S,realm:R()};nextQuestMenuCoach=0;
@@ -5966,17 +5983,17 @@ function renderQuestMenuCoach(){
  return true
 }
 document.addEventListener('keydown',e=>{
- if(e.key==='Escape'&&!$('modal').classList.contains('show'))stopQuestMenuCoach()
+ if(e.key==='Escape'&&!$('modal').classList.contains('show')){earlyQuestControls=null;stopQuestMenuCoach()}
 },true);
 function tutorialGuide(){
- let el=$('tutorialHint');if(!el)return;el.style.removeProperty('display');if(renderQuestMenuCoach()){el.hidden=true;return}let p=S.progression;if(!p||!onboardingActive()){
+ let el=$('tutorialHint');if(!el)return;el.style.removeProperty('display');if(renderQuestMenuCoach()){el.hidden=true;return}let p=S.progression;const lesson=earlyQuestControls?.state===S&&R()==='Overworld'&&!p?.goals?.[earlyQuestControls.id]?earlyQuestControls:null;if(!lesson)earlyQuestControls=null;if(!p||!onboardingActive()&&!lesson){
   el.hidden=true;$('dialog').querySelector('.guide-modal-tip')?.remove();tutorialClear();
   const n=explicitStarterMarker?.state===S?starterObstacle():null;
   if(n&&n.id===explicitStarterMarker.id&&selected?.id!==n.id){$('tutorialWorldMarker')?.classList.add('starter-obstacle');tutorialPoint(n,STARTER_OBSTACLES[n.type][0],n.type==='wood'?1.45:.63)}
   else explicitStarterMarker=null;
   return
  }
- let q=activeQuest(),plan=onboardingPlan(q),targetEl=null,tip='',world=null,worldLabel='',height=1;let sel=$('selection'),right=$('right').classList.contains('show'),left=$('left').classList.contains('show'),build=$('buildDock'),nav=s=>document.querySelector('#mobileNav [data-mobile-tab="'+s+'"]'),find=s=>Array.from(document.querySelectorAll(s)).find(tutorialVisible);
+ let q=lesson?storyQuests().find(v=>v.id===lesson.id):activeQuest(),plan=onboardingPlan(q,!!lesson),targetEl=null,tip='',world=null,worldLabel='',height=1;let sel=$('selection'),right=$('right').classList.contains('show'),left=$('left').classList.contains('show'),build=$('buildDock'),nav=s=>document.querySelector('#mobileNav [data-mobile-tab="'+s+'"]'),find=s=>Array.from(document.querySelectorAll(s)).find(tutorialVisible);
  tutorialWorldPoint=null;
  $('tutorialWorldMarker')?.classList.toggle('starter-obstacle',plan?.kind==='clearObstacle');
  if($('modal').classList.contains('show')){el.hidden=true;tutorialModalGuide(q);return}
@@ -5986,8 +6003,8 @@ function tutorialGuide(){
  tip=plan.tip;
  if(plan.kind==='role'&&plan.worker){
   world=plan.worker;worldLabel='Choose '+plan.role;height=2;
-  if(right&&selected?.kind==='worker'&&selected.id===plan.worker.id){targetEl=sel.querySelector('[data-recommended-role="'+plan.role+'"]')||sel.querySelector('[data-profession="'+plan.role+'"]')||sel.querySelector('#inspectorJob');tip='Tap Assign '+plan.role+' in the villager panel.'}
-  else if(left){targetEl=find('#people [onclick="inspectWorker('+plan.worker.id+')"]')}
+  if(right&&selected?.kind==='worker'&&selected.id===plan.worker.id){targetEl=sel.querySelector('[data-recommended-role="'+plan.role+'"]')||sel.querySelector('[data-profession="'+plan.role+'"]')||sel.querySelector('.worker-overview-jobs button')||sel.querySelector('#inspectorJob');tip='Select the villager’s role control, then choose '+plan.role+'.'}
+  else if(left){targetEl=find('#people [data-person="'+plan.worker.id+'"] .people-profession')||find('#people [data-person="'+plan.worker.id+'"] .worker-name')}
   else targetEl=nav('people');
  }
  else if(plan.kind==='waitWorker'){world=plan.worker;worldLabel=plan.worker.name+' · '+plan.worker.role;height=2;if(speed===0)tip='Press Play to resume the simulation. '+tip}
@@ -6001,14 +6018,13 @@ function tutorialGuide(){
   else if(build.classList.contains('mobile-open')){let tile=build.querySelector('[onclick="choose(\''+plan.type+'\')"]');targetEl=tutorialVisible(tile)?tile:Array.from($('tabs').querySelectorAll('button')).find(b=>b.textContent.trim()===specs[plan.type].cat);tip=tile&&tutorialVisible(tile)?'Select the highlighted blueprint.':'Open '+specs[plan.type].cat+' and select '+specs[plan.type].name+'.'}
   else targetEl=nav('build');
  }
- else if(plan.kind==='expand'){if(expandMode){if(right&&selected?.kind==='territory'){targetEl=sel.querySelector('[onclick^="claimTerritory("]');tip=targetEl&&!targetEl.disabled?'Press Claim territory to purchase this plot.':'Select an affordable gold-outlined neighbouring plot.'}else{targetEl=$('expandLegend');tip='Tap a gold-outlined neighbouring plot to inspect it.'}}else targetEl=nav('map')}
- else if(plan.kind==='trade'||plan.kind==='waitGold'){if(traderVisible()){world=S.trader;worldLabel='Travelling trader';height=2}targetEl=find('#questGuide .quest-go,#questGuide .quest-summary')}
+ else if(plan.kind==='expand'){if(expandMode){if(right&&selected?.kind==='territory'){targetEl=sel.querySelector('[onclick^="claimTerritory("]');tip=targetEl&&!targetEl.disabled?'Press Claim territory to purchase this plot.':'Select an affordable gold-outlined neighbouring plot.'}else{targetEl=$('expandLegend');tip='Tap a gold-outlined neighbouring plot to inspect it.'}}else targetEl=find('#mapClaims')||find('#expandTool')||nav(touchGame()?'map':'tools')}
+ else if(plan.kind==='trade'||plan.kind==='waitGold'){if(traderVisible()){world=S.trader;worldLabel='Travelling trader';height=2}targetEl=find('#managementDock [onclick="openTrader()"]')||nav('kingdom')}
  else if(plan.kind==='people')targetEl=nav('people');
  else if(plan.kind==='storage'){targetEl=find('.storage-hud')||find('#moreResources');}
 
  if(world&&(!tutorialMobile()||plan.kind==='clearObstacle')&&!tutorialVisible(targetEl))tutorialPoint(world,worldLabel,height,world===plan.worker||world===S.trader);
- if(tutorialMobile()&&!right&&!left&&!build.classList.contains('mobile-open')&&!mode&&!expandMode){let action=find('#questGuide .quest-go,#questGuide .quest-summary');if(tutorialVisible(action))targetEl=action;}
- if(!tutorialVisible(targetEl)&&!['waitWorker','construction','arrival'].includes(plan.kind))targetEl=find('#questGuide .quest-go,#questGuide .quest-summary');
+ if(!tutorialVisible(targetEl))targetEl=null;
  tutorialMark(targetEl||null);
  // The tracker owns the tip wherever it is visible, including its compact form.
  // Avoid a second floating copy and keep the real highlighted control unobstructed.
@@ -6026,10 +6042,10 @@ function tutorialGuide(){
   const msg=el.querySelector('span');if(msg.textContent!==tip)msg.textContent=tip;
   let action=$('tutorialFallbackAction');
   if(!action){action=document.createElement('button');action.type='button';action.id='tutorialFallbackAction';action.onclick=()=>window.questQuickAction();el.querySelector('.guide-hint-row').after(action)}
-  if(action.textContent!==plan.label)action.textContent=plan.label;
+  if(action.textContent!=='Show me where')action.textContent='Show me where';
  }else el.style.removeProperty('display');
 }
-window.dismissTutorial=()=>{S.progression.tutorialDismissed=true;$('tutorialHint').hidden=true;$('tutorialHint').style.removeProperty('display');$('dialog').querySelector('.guide-modal-tip')?.remove();tutorialClear();saveGame(true);renderQuestGuide()};
+window.dismissTutorial=()=>{earlyQuestControls=null;S.progression.tutorialDismissed=true;$('tutorialHint').hidden=true;$('tutorialHint').style.removeProperty('display');$('dialog').querySelector('.guide-modal-tip')?.remove();tutorialClear();saveGame(true);renderQuestGuide()};
 window.restartTutorial=()=>{if(chapterIndex()>0){toast('Chapter I is complete. Use the quest journal for optional instructions.');return}S.progression.tutorialDismissed=false;S.progression.guideSeen={};questCollapsed=false;saveGame(true);renderQuestGuide();tutorialGuide()};
 
 let questRefreshAt=0,questCollapsed=false;try{let stored=localStorage.getItem(KEY+'-quest-compact');questCollapsed=stored===null?touchGame():stored==='1'}catch(_){}
@@ -6086,17 +6102,15 @@ window.toggleQuestTracker=()=>{
 };
 window.toggleQuestWidget=()=>{if(questShortViewport.matches)questShortExpanded=!questShortExpanded;else{questCollapsed=!questCollapsed;try{localStorage.setItem(KEY+'-quest-compact',questCollapsed?'1':'0')}catch(_){}}renderQuestGuide();tutorialGuide()};
 function touchQuestActionLabel(plan,q){
- if(plan?.kind==='role')return 'Choose job';
- if(plan?.kind==='build')return 'Blueprint';
- if(plan?.kind==='expand')return 'Claim land';
+ if(q?.original)return plan?.kind==='clearObstacle'?'Locate':'Show me';
  if(plan?.kind==='waitWorker'||plan?.kind==='construction')return 'Show me';
- return plan?.label||q?.label||'Kingdom';
+ return (q?.original?'Show me where':plan?.label||q?.label||'Kingdom');
 }
 function renderQuestGuide(){let el=$('questGuide');if(!el)return;el.hidden=questTrackerHidden;syncQuestTrackerButton();let q=activeQuest(),c=chapterIndex(),all=storyQuests(),current=all.filter(v=>v.chapter===c),done=current.filter(v=>v.done).length;
  const questActionClass=q?.action==='proclaimVillage'?'rank-ready-action':'gold',campaign=completedBlockshireCampaign();
  const short=questShortViewport.matches,collapsed=short?!questShortExpanded:questCollapsed;
  const optionalShortcut=!collapsed&&!questTrackerHidden&&availableOptionalQuests().length>0;
- el.classList.toggle('quest-short',short);el.classList.toggle('quest-collapsed',collapsed);let gather=q?.id==='resources'?firstGatherer():null,plan=onboardingPlan(q),html=collapsed&&short?'<div class="quest-short-summary"><button type="button" class="quest-summary" onclick="toggleQuestWidget()" aria-expanded="false" aria-label="Expand current quest" title="'+escapeText(q?.title||(campaign?'Campaign complete':'Kingdom established'))+'"><span class="quest-short-copy"><small>Chapter '+(c+1)+' · '+done+'/'+current.length+'</small><b>'+escapeText(q?.title||(campaign?'Campaign complete':'Kingdom established'))+'</b></span><span class="quest-expand" aria-hidden="true">＋</span></button><button type="button" class="' +questActionClass+ ' quest-go" onclick="questQuickAction()" title="'+escapeText(plan?.label||q?.label||'Kingdom')+'" aria-label="'+escapeText(plan?.label||q?.label||'Kingdom')+'"><span>'+escapeText(touchQuestActionLabel(plan,q))+'</span></button><button type="button" class="quest-journal" onclick="openObjectives()" aria-label="Open quest journal">Journal</button></div>':collapsed&&touchGame()?'<div class="touch-quest-summary"><button class="quest-summary" onclick="toggleQuestWidget()" aria-expanded="false" aria-label="Expand current quest" title="'+escapeText(q?.title||(campaign?'Campaign complete':'Kingdom established'))+'"><span><small>Chapter '+(c+1)+' · '+done+'/'+current.length+'</small><b>'+escapeText(q?.title||(campaign?'Campaign complete':'Kingdom established'))+'</b></span><span class="quest-expand" aria-hidden="true">＋</span></button><button class="' +questActionClass+ ' quest-go" onclick="questQuickAction()" aria-label="'+escapeText(plan?.label||q?.label||'Kingdom')+'">'+escapeText(touchQuestActionLabel(plan,q))+'</button></div>':collapsed?'<button class="quest-summary" onclick="toggleQuestWidget()" aria-expanded="false" aria-label="Expand current quest"><span class="quest-summary-icon">◆</span><span><small>Chapter '+(c+1)+' · '+done+'/'+current.length+'</small><b>'+escapeText(q?.title||(campaign?'Campaign complete':'Kingdom established'))+'</b></span><span class="quest-expand">＋</span></button>':'<div class="quest-topline'+(optionalShortcut?' quest-topline-optional':'')+'"><small>Chapter '+(c+1)+' <span>· '+done+'/'+current.length+'</span></small><button class="quest-journal" onclick="openObjectives()" aria-label="Open quest journal">Journal ›</button>'+ (optionalShortcut?'<button type="button" class="quest-journal quest-optional-link" onclick="openAvailableOptionalQuests()">Optional quests</button>':'')+'<button class="quest-minimize" onclick="toggleQuestWidget()" aria-label="Minimize current quest" aria-expanded="true">−</button></div><div class="quest-copy"><b>'+escapeText(q?.title||(campaign?'Campaign complete':'Your empire is established'))+'</b><span>'+escapeText(q?.detail||(campaign?'Keep building in free play':'Continue developing your kingdom'))+'</span><div class="quest-meter"><i style="width:'+(current.length?done/current.length*100:100)+'%"></i></div></div>'+onboardingCard(plan)+'<div class="quest-buttons"><button class="' +questActionClass+ ' quest-go" onclick="questQuickAction()">'+escapeText(plan?.label||(gather?'Focus '+gather.name:q?.label||'Kingdom'))+' <span aria-hidden="true">›</span></button><button class="quest-all" onclick="questGuideAction()" aria-label="Quest instructions">?</button></div>'+(gather?'<div class="quest-help-actions"><button onclick="openQuestHelp()">Why is this stalled?</button><button onclick="openDebugLogs(\'worker\')">Logs</button></div>':'');
+ el.classList.toggle('quest-short',short);el.classList.toggle('quest-collapsed',collapsed);let gather=q?.id==='resources'?firstGatherer():null,plan=onboardingPlan(q),html=collapsed&&short?'<div class="quest-short-summary"><button type="button" class="quest-summary" onclick="toggleQuestWidget()" aria-expanded="false" aria-label="Expand current quest" title="'+escapeText(q?.title||(campaign?'Campaign complete':'Kingdom established'))+'"><span class="quest-short-copy"><small>Chapter '+(c+1)+' · '+done+'/'+current.length+'</small><b>'+escapeText(q?.title||(campaign?'Campaign complete':'Kingdom established'))+'</b></span><span class="quest-expand" aria-hidden="true">＋</span></button><button type="button" class="' +questActionClass+ ' quest-go" onclick="questQuickAction()" title="'+escapeText((q?.original?'Show me where':plan?.label||q?.label||'Kingdom'))+'" aria-label="'+escapeText((q?.original?'Show me where':plan?.label||q?.label||'Kingdom'))+'"><span>'+escapeText(touchQuestActionLabel(plan,q))+'</span></button><button type="button" class="quest-journal" onclick="openObjectives()" aria-label="Open quest journal">Journal</button></div>':collapsed&&touchGame()?'<div class="touch-quest-summary"><button class="quest-summary" onclick="toggleQuestWidget()" aria-expanded="false" aria-label="Expand current quest" title="'+escapeText(q?.title||(campaign?'Campaign complete':'Kingdom established'))+'"><span><small>Chapter '+(c+1)+' · '+done+'/'+current.length+'</small><b>'+escapeText(q?.title||(campaign?'Campaign complete':'Kingdom established'))+'</b></span><span class="quest-expand" aria-hidden="true">＋</span></button><button class="' +questActionClass+ ' quest-go" onclick="questQuickAction()" aria-label="'+escapeText((q?.original?'Show me where':plan?.label||q?.label||'Kingdom'))+'">'+escapeText(touchQuestActionLabel(plan,q))+'</button></div>':collapsed?'<button class="quest-summary" onclick="toggleQuestWidget()" aria-expanded="false" aria-label="Expand current quest"><span class="quest-summary-icon">◆</span><span><small>Chapter '+(c+1)+' · '+done+'/'+current.length+'</small><b>'+escapeText(q?.title||(campaign?'Campaign complete':'Kingdom established'))+'</b></span><span class="quest-expand">＋</span></button>':'<div class="quest-topline'+(optionalShortcut?' quest-topline-optional':'')+'"><small>Chapter '+(c+1)+' <span>· '+done+'/'+current.length+'</span></small><button class="quest-journal" onclick="openObjectives()" aria-label="Open quest journal">Journal ›</button>'+ (optionalShortcut?'<button type="button" class="quest-journal quest-optional-link" onclick="openAvailableOptionalQuests()">Optional quests</button>':'')+'<button class="quest-minimize" onclick="toggleQuestWidget()" aria-label="Minimize current quest" aria-expanded="true">−</button></div><div class="quest-copy"><b>'+escapeText(q?.title||(campaign?'Campaign complete':'Your empire is established'))+'</b><span>'+escapeText(q?.detail||(campaign?'Keep building in free play':'Continue developing your kingdom'))+'</span><div class="quest-meter"><i style="width:'+(current.length?done/current.length*100:100)+'%"></i></div></div>'+onboardingCard(plan)+'<div class="quest-buttons"><button class="' +questActionClass+ ' quest-go" onclick="questQuickAction()">'+escapeText(q?.original?'Show me where':plan?.label||(gather?'Focus '+gather.name:q?.label||'Kingdom'))+' <span aria-hidden="true">›</span></button><button class="quest-all" onclick="questGuideAction()" aria-label="Quest instructions">?</button></div>'+(gather?'<div class="quest-help-actions"><button onclick="openQuestHelp()">Why is this stalled?</button><button onclick="openDebugLogs(\'worker\')">Logs</button></div>':'');
  if(plan&&(!short||!collapsed)){
   const skip='<button type="button" aria-label="Turn off guided tips" onclick="dismissTutorial()">Skip tips</button>';
   if(collapsed)html+='<div id="questInlineHint" class="onboard-next"><p>'+escapeText(plan.tip)+'</p>'+skip+'</div>';
@@ -6115,7 +6129,7 @@ function renderGoals(){queueRiverSurvey();questRefreshAt=performance.now();syncS
 }
 function openGoal(id){let g=chapterGoals.find(g=>g.id===id);if(!g)return;let step=activeQuest()?.id===id?onboardingPlan(activeQuest()):null;let done=!!S.progression.goals[g.id]||g.done(),cost=done?{}:g.cost?.()||{},requirements=done?[]:g.requirements?.()||[];
  let rows=Object.entries(cost).map(([k,n])=>'<div class="goal-req '+((S.r[k]||0)>=n?'good':'')+'"><span>'+ (icons[k]||'')+' '+k+'</span><b>'+Math.floor(S.r[k]||0)+' / '+n+'</b></div>').join('')+requirements.map(r=>'<div class="goal-req '+(r.ok?'good':'')+'">'+(r.ok?'✓ ':'○ ')+r.text+'</div>').join('');
- modal('<div class="eyebrow">Chapter I · A new home</div><h1>'+g.title+'</h1><div class="goal-progress '+(done?'good':'')+'">'+(done?'✓ Completed':'In progress')+' · '+(done?'Recorded in journal':g.progress())+'</div><p>'+g.intro+'</p>'+(rows?'<h3>Requirements</h3><div class="goal-requirements">'+rows+'</div>':'')+(!done&&step?onboardingCard(step)+'<button class="gold" onclick="questQuickAction()">'+escapeText(step.label)+'</button>':'')+'<h3>How to complete it</h3><ol class="goal-steps">'+g.steps.map(x=>'<li>'+x+'</li>').join('')+'</ol><p class="goal-tip"><b>Tip:</b> '+g.tip+'</p><div class="goal-actions">'+(done?[]:g.actions).map(([label,action],i)=>'<button '+(i===0?'class="gold" ':'')+'onclick="goalAction(\''+action+'\')">'+label+'</button>').join('')+'<button onclick="closeModal()">Close guide</button></div>')}
+ modal('<div class="eyebrow">Chapter I · A new home</div><h1>'+g.title+'</h1><div class="goal-progress '+(done?'good':'')+'">'+(done?'✓ Completed':'In progress')+' · '+(done?'Recorded in journal':g.progress())+'</div><p>'+g.intro+'</p>'+(rows?'<h3>Requirements</h3><div class="goal-requirements">'+rows+'</div>':'')+(!done&&step?onboardingCard(step)+'<button class="gold" onclick="showEarlyQuestControls(\''+g.id+'\')">Show me where</button>':'')+'<h3>How to complete it</h3><ol class="goal-steps">'+g.steps.map(x=>'<li>'+x+'</li>').join('')+'</ol><p class="goal-tip"><b>Tip:</b> '+g.tip+'</p><div class="goal-actions">'+(!done&&!step?'<button class="gold" onclick="showEarlyQuestControls(\''+g.id+'\')">Show me where</button>':'')+'<button onclick="closeModal()">Close guide</button></div>')}
 window.openGoal=openGoal;
 window.goalAction=action=>{closeModal();if(['people','expand','defence'].includes(action)||Object.hasOwn(specs,action))returnToTownForQuest();if(expandMode)toggleExpansion(false);resetTools();if(action==='people'||action==='recruit'){$('left').classList.remove('folded');if(window.gameHUD)window.gameHUD.open('people');else{$('right').classList.remove('show');$('left').classList.add('show')}workforceFilter='All';renderUI();if(action==='people'){let w=workers().find(w=>!isChild(w)&&w.role==='Idle')||workers().find(w=>!isChild(w));if(w)window.inspectWorker(w.id)}else window.openFamilies();return}if(action==='expand'){toggleExpansion(true);return}if(action==='trade'){tradeUI();return}if(action==='defence'){window.changeTab('Defence');if(window.gameHUD)window.gameHUD.open('build');else $('buildDock').classList.add('mobile-open');return}if(specs[action]){window.changeTab(specs[action].cat);if(can(specs[action].cost)&&!techLocked(action)&&!buildLimit(action))window.choose(action);else{if(window.gameHUD)window.gameHUD.open('build');else $('buildDock').classList.add('mobile-open');toast('Review blueprint requirements: '+costText(specs[action].cost))}renderUI()}};
 function escapeText(s){return String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]))}
@@ -6207,7 +6221,8 @@ window.inspectWorker=(id,section='details',guideFirstJob=false)=>{
  if(guideFirstJob&&workerSheet==='profession')selected.guideFirstJob=true;
  revealInspector();renderUI();
 };
-window.openWorkerProfession=(id,guideFirstJob=false)=>{const w=workers().find(w=>w.id===id);if(w)Object.assign(jobPickerFor(w),{kind:'main',query:'',page:0});window.inspectWorker(id,'profession',guideFirstJob);if(!touchGame())(document.querySelector('#selection [data-job-control=search]')||$('inspectorJob')?.querySelector('button:not([disabled])'))?.focus()};
+window.dismissProfessionLesson=()=>{earlyQuestControls=null;window.gameHUD?.dismiss()};
+window.openWorkerProfession=(id,guideFirstJob=false)=>{const guided=earlyQuestControls?.state===S&&earlyQuestControls.id==='profession'&&!S.progression?.goals?.profession;const w=workers().find(w=>w.id===id);if(w)Object.assign(jobPickerFor(w),{kind:'main',query:'',page:0});window.inspectWorker(id,'profession',guideFirstJob||guided);if(!touchGame())(document.querySelector('#selection [data-job-control=search]')||$('inspectorJob')?.querySelector('button:not([disabled])'))?.focus()};
 window.peekWorker=id=>{
  if(!touchGame())return window.focusWorker(id);
  let w=workers().find(w=>w.id===id);if(!w)return;
@@ -6572,7 +6587,7 @@ function workerInspectorMarkup(w,child,suggestion){
  let t=workerTask(w),site=assignedWorkplace(w),recommended=suggestion&&!jobError(w,suggestion.role),identity='<div class="resident-title" data-inspector-part="identity"><div><b>'+escapeText(w.name)+'</b><small>'+(child?'Child':escapeText(professionLabel(displayedRole(w)))+' · Adult')+'</small><small class="resident-sex">Sex: '+sex+'</small></div><span class="resident-health">'+Math.ceil(w.hp)+'% HP</span></div>';
  let advise=recommended?'<div class="onboard-role-tip profession-advice" data-inspector-part="recommendation"><div><small>RECOMMENDED NEXT</small><b>'+escapeText(suggestion.role)+'</b><p>'+escapeText(suggestion.tip.split(/ Select | Tap below,/)[0])+'</p></div><button class="gold" data-recommended-role="'+suggestion.role+'" onclick="assign('+w.id+',\''+suggestion.role+'\')">Assign '+suggestion.role+'</button></div>':'';
  if(workerSheet==='profession'&&!child){
-  const current=displayedRole(w),footer='<div class="building-actions worker-footer profession-footer"><button onclick="gameHUD.open(\'people\')">Villagers</button><button onclick="inspectWorker('+w.id+')">Details</button><button class="gold" onclick="gameHUD.dismiss()">Done</button></div>';
+  const current=displayedRole(w),footer='<div class="building-actions worker-footer profession-footer"><button onclick="gameHUD.open(\'people\')">Villagers</button><button onclick="inspectWorker('+w.id+')">Details</button><button class="gold" onclick="dismissProfessionLesson()">Done</button></div>';
   const description='<p class="worker-identity-note" data-inspector-part="identity">Currently '+escapeText(professionLabel(current).toLowerCase())+(site?' · '+escapeText(specs[site.type].name):'')+'</p>';
   return '<div class="building-details worker-inspector">'+description+queuedWorkplaceMarkup(w)+professionPicker(w,suggestion)+backupControls(w)+'</div>'+footer
  }
@@ -15184,13 +15199,13 @@ function riverRuinButtons(d,plan){
  const focus='focusDiscovery('+escapeText(JSON.stringify(d.id))+')';
  if(plan.action==='riverFind'||d.work)return button('Locate ruin',focus,true);
  const plot=plan.claim,usableHint=!(riverSurveySettled()&&riverRuinPlanner.fixed===d&&!riverRuinPlanner.plan),locate=d.bridgeHint&&usableHint?button('Locate crossing','focusRiverRuinBank()',!plot&&plan.action!=='riverBuild'):'';
- return (plot?button('Review crossing plot','focusRiverPlot('+escapeText(JSON.stringify(plot))+')',true):plan.action==='riverBuild'?button('Choose wood bridge','prepareRiverBridge()',true):'')+
+ return (plot?button('Review crossing plot','focusRiverPlot('+escapeText(JSON.stringify(plot))+')',true):plan.action==='riverBuild'?button('Show bridge in Build','prepareRiverBridge()',true):'')+
   locate+' '+button('Locate ruin',focus)
 }
 window.prepareRiverBridge=()=>{
  const d=riverRuin();if(!d?.bridgeHint||R()!=='Overworld'||!newRiverWorkUnlocked())return;
  const plan=riverQuestPlan(d);if(plan.action!=='riverBuild')return window.openRiverRuinQuest();
- returnToTownForQuest();window.focusRiverRuinBank();window.choose('bridge')
+ returnToTownForQuest();window.focusRiverRuinBank();startQuestMenuCoach('guideRiverBridge')
 };
 window.openRiverRuinQuest=()=>{
  const panel=()=>document.getElementById('riverRuinSurveyStatus');
