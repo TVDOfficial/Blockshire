@@ -59,7 +59,7 @@ for(const mobile of [false,true])test('Chapter II livestock and Chapter III tran
  assert.equal(await button('Show Cartwright in Build').count(),0);
  assert.match(await p.locator('#dialog').innerText(),/No pond is required/);
  await click(button('Show Animal pen in Build'));
- await p.getByText('Build → Production → Animal pen',{exact:true}).waitFor();
+ assert.equal(await p.locator('#toast').innerText(),'Build → Production → Animal pen');
  await click(p.locator('#mobileNav [data-mobile-tab="build"]'));
  await click(p.locator('#tabs').getByRole('button',{name:'Production',exact:true}));
  await click(p.locator('#tiles button[onclick="choose(\'pen\')"]'));
@@ -77,10 +77,10 @@ for(const mobile of [false,true])test('Chapter II livestock and Chapter III tran
  await open();
  await has('✓ Raise farm animals').waitFor();
  await click(button('Show Fishing dock in Build'));
- await p.getByText('Build → Production → Fishing dock',{exact:true}).waitFor();
+ assert.equal(await p.locator('#toast').innerText(),'Build → Production → Fishing dock');
  await open();
  await click(button('Show Cartwright in Build'));
- await p.getByText('Build → Production → Cartwright',{exact:true}).waitFor();
+ assert.equal(await p.locator('#toast').innerText(),'Build → Production → Cartwright');
  if((await p.locator('#tiles button[onclick="choose(\'cartwright\')"]').isVisible())===false){
   await click(p.locator('#mobileNav [data-mobile-tab="build"]'));
   await click(p.locator('#tabs').getByRole('button',{name:'Production',exact:true}));
@@ -97,5 +97,45 @@ for(const mobile of [false,true])test('Chapter II livestock and Chapter III tran
  await click(p.getByRole('button',{name:/Make wheelbarrow/}));
  await open();
  await has('✓ Equip your workers').waitFor();
+ assert.deepEqual(errors,[]);
+});
+for(const mobile of [false,true])test('Story practice breadcrumbs highlight real controls without opening placement ('+(mobile?'touch':'desktop')+')',{timeout:120000},async t=>{
+ const {p,errors}=await launch(t,mobile),click=l=>mobile?l.tap():l.click();
+ const button=text=>p.getByRole('button',{name:text,exact:true});
+ async function breadcrumb(category, item, selector){
+  assert.equal(await p.locator('#toast').innerText(),'Build → '+category+' → '+item);
+  assert.equal(await p.evaluate(()=>mode),null);
+  if(!(await p.locator('#tabs').getByRole('button',{name:category,exact:true}).isVisible()))await click(p.locator('#mobileNav [data-mobile-tab="build"]'));
+  await click(p.locator('#tabs').getByRole('button',{name:category,exact:true}));
+  const tile=p.locator('#tiles '+selector);
+  await tile.waitFor();await p.waitForFunction(sel=>document.querySelector('#tiles '+sel)?.classList.contains('tutorial-target'),selector);
+  return tile;
+ }
+ await p.evaluate(()=>{
+  closeModal();S.progression.chapter=1;kingdomState().rank=1;
+  Object.assign(S.r,{wood:400,stone:400,ore:70,gold:120,redstone:20});
+  openArcherLesson();
+ });
+ await click(button('Show Archer tower in Build'));
+ await breadcrumb('Defence','Archer tower','button[onclick="choose(\'tower\')"]');
+ await p.evaluate(()=>openVillageMineQuest());
+ await click(button('Show Mine in Build'));
+ await breadcrumb('Production','Mine','button[onclick="choose(\'mine\')"]');
+ await p.evaluate(()=>{S.progression.chapter=2;openVillagePractice('treefarm')});
+ await click(button('Show Tree Farm in Build'));
+ await breadcrumb('Production','Tree farm','button[onclick="choose(\'treefarm\')"]');
+ await p.evaluate(()=>{S.progression.chapter=3;openRedstoneStoryHelp(false)});
+ await click(button('Show Redstone plans in Build'));
+ const plans=await breadcrumb('Redstone','Redstone plans','button[onclick="openRedstoneStoryPlans()"]');
+ await click(plans);
+ await p.getByRole('heading',{name:'Redstone plans',exact:true}).waitFor();
+ await click(button('Learn the plans'));
+ assert.equal(await p.evaluate(()=>redstoneStory().plans),true);
+ await p.evaluate(()=>openRedstoneStoryHelp(true));
+ await click(button('Show Mob grinder in Build'));
+ assert.equal(await p.locator('#toast').innerText(),'Build → Production → Mob grinder');
+ await p.evaluate(()=>openRealmQuest('Nether'));
+ await click(button('Show Nether portal in Build'));
+ assert.equal(await p.locator('#toast').innerText(),'Build → Realms → Nether portal');
  assert.deepEqual(errors,[]);
 });

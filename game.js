@@ -4316,7 +4316,7 @@ function realmQuestAction(realm,q){
  if(!q.gate){
   if(!home)return returnHome;
   if(q.pendingPortal)return button('Locate portal construction','focusRealmQuestSite('+q.pendingPortal.id+')');
-  if(!techLocked(q.type))return button('Review '+specs[q.type].name+' blueprint',"questNavigate('"+q.type+"')")+(realm==='End'?' '+eyeCraftButton():'');
+  if(!techLocked(q.type))return button('Review '+specs[q.type].name+' blueprint',"questNavigate('"+q.type+"')")+' '+button('Show '+specs[q.type].name+' in Build',"questNavigate('guide"+(realm==='End'?'EndPortal':'NetherPortal')+"')")+(realm==='End'?' '+eyeCraftButton():'');
   return '';
  }
  if(!q.visited)return local?'':visit;
@@ -4326,7 +4326,7 @@ function realmQuestAction(realm,q){
   return !q.surveyed?button('Choose a scout','openRealms()'):button('Review outpost expedition','openRealms()');
  }
  if(!local)return visit;
- if(!q.mine)return q.mineOrder?button('Locate mine construction','focusRealmQuestSite('+q.mineOrder.id+')'):button('Review Mine blueprint',"questNavigate('mine')")+' <button type="button" onclick="questNavigate(\'expand\')">Open expansion map</button>';
+ if(!q.mine)return q.mineOrder?button('Locate mine construction','focusRealmQuestSite('+q.mineOrder.id+')'):button('Review Mine blueprint',"questNavigate('mine')")+' '+button('Show Mine in Build',"questNavigate('guideMine')")+' <button type="button" onclick="questNavigate(\'expand\')">Open expansion map</button>';
  const miner=q.local.find(w=>w.role==='Miner')||q.local.find(w=>w.role==='Idle')||q.local[0];
  return miner?button('Choose a local Miner','openRealmQuestMiner('+miner.id+')'):'';
 }
@@ -4340,7 +4340,7 @@ window.focusRealmQuestSite=id=>{
 };
 window.openRealmQuest=realm=>{
  const q=realmQuestState(realm);if(!q||(!q.opened&&chapterIndex()<q.chapter))return;
- const mineCost=costText(specs.mine.cost),portalCopy=q.gate?'Portal is ready.':q.pendingPortal?'A Builder must finish the queued portal.':(q.built?'This portal was completed before; restore a working Overworld portal. ':'')+'Build in the Overworld under Build → Realms. Cost: '+costText(specs[q.type].cost)+'.'+(realm==='End'?' Craft '+END_PORTAL_EYES+' Eyes of Ender from Blaze rods and Ender pearls in the Realms menu.':'');
+ const mineCost=costText(specs.mine.cost),portalCopy=q.gate?'Portal is ready.':q.pendingPortal?'A Builder must finish the queued portal.':(q.built?'This portal was completed before; restore a working Overworld portal. ':'')+'Build in the Overworld under Build → Realms → '+specs[q.type].name+'. Cost: '+costText(specs[q.type].cost)+'.'+(realm==='End'?' Craft '+END_PORTAL_EYES+' Eyes of Ender from Blaze rods and Ender pearls in the Realms menu.':'');
  const rows=[
   [q.built,'Build the '+realm+' portal',portalCopy],
   [q.visited,'Visit '+realm,'Travel through the completed portal. Visiting moves your camera, not your villagers. '+q.terrain],
@@ -4816,11 +4816,11 @@ function villagePracticeCard(q){
     detail+='<p>Collect taxes or sell surplus goods to a visiting trader.</p>';
     buttons+='<button onclick="questNavigate(\'trade\')">Check trade</button>';
    }
-  }else buttons='<button class="gold" onclick="questNavigate(\'treefarm\')">Open Tree Farm blueprint</button>';
+  }else buttons='<button class="gold" onclick="questNavigate(\'treefarm\')">Open Tree Farm blueprint</button> <button onclick="questNavigate(\'guideTreeFarm\')">Show Tree Farm in Build</button>';
  }else if(q.id==='mineExpansion'){
   const mines=worldBuildings('mine'),mine=mines.find(b=>levelOf(b)===1),pending=buildings().find(b=>b.type==='mine'&&b.hp>0&&!complete(b)),cost=localConstructionQuote('mine',buildCataloguePoint()),positions=mines.reduce((n,b)=>n+jobSlots(b,levelOf(b),'Miner'),0);
   detail='<p class="muted">'+mines.length+' completed Mines · '+positions+' Miner positions. A Level 1 Mine adds two positions. In Chapter III, a Level 2 Mine has four positions and unlocks a minecart and Hauler.</p>'+(!done?'<p class="muted">New Mine: '+costText(cost)+'. '+(mine?'Level 2 upgrade: '+costText(upgradeCost(mine))+'.':'')+'</p><p>Once the work is complete, open People and assign a Miner. Miners will use a reachable Mine if there is a slot.</p>':'');
-  if(!done)buttons=(pending?'<button onclick="focusRealmQuestSite('+pending.id+')">Locate mine construction</button>':'<button class="gold" onclick="showTownMineBuildMenu()">Open Production menu</button>')+(mine?'<button onclick="focusRealmQuestSite('+mine.id+')">Locate existing Mine</button>':'');
+  if(!done)buttons=(pending?'<button onclick="focusRealmQuestSite('+pending.id+')">Locate mine construction</button>':'<button class="gold" onclick="showTownMineBuildMenu()">Open Production menu</button> <button onclick="questNavigate(&quot;guideMine&quot;)">Show Mine in Build</button>')+(mine?'<button onclick="focusRealmQuestSite('+mine.id+')">Locate existing Mine</button>':'');
  }else if(q.id==='pen'||q.id==='transport'||q.id==='fishing'){
   ({detail,buttons}=guidedProductionPractice(q,done,lock));
  }else if(q.id==='grinder'&&!done&&!lock){
@@ -4832,7 +4832,7 @@ function villagePracticeCard(q){
   }else if(pending){
    detail+='<p class="muted">Construction in progress. Assign a Builder to finish the grinder.</p>';
    buttons='<button onclick="focusRealmQuestSite('+pending.id+')">Show construction</button>';
-  }else buttons='<button onclick="questNavigate(\'grinder\')">Open Mob grinder blueprint</button>';
+  }else buttons='<button onclick="questNavigate(\'guideGrinder\')">Show Mob grinder in Build</button>';
  }else if(!done&&!lock)buttons='<button onclick="questNavigate(\''+q.type+'\')">Open '+specs[q.type].name+' blueprint</button>';
  return '<section class="upgrade-box"><b>'+(done?'✓ ':'○ ')+q.title+'</b><p>'+q.steps+'</p>'+detail+
   (!done&&lock?'<p class="muted">'+escapeText(lock)+'</p>':'')+buttons+
@@ -4935,8 +4935,8 @@ window.openVillageMineQuest=(noSite=false)=>{
   buildStaffHint()+'<button class="gold" onclick="focusVillageMine()">Locate mine construction</button>':p.lock?'':p.missing?.length?
   (storageFree()===0?'<p>Storage is full. Free capacity so villagers can deliver the missing materials.</p><button onclick="openTownStorage()">Review storage</button>':'')+
   '<button class="gold" onclick="questNavigate(&quot;people&quot;)">Manage gatherers</button>':
-  (noSite?'<p class="muted">No clear build area was found nearby. Clear a 4 × 4 spot and leave a block at the entrance, or claim more land.</p><button onclick="questNavigate(&quot;expand&quot;)">Open expansion map</button> <button onclick="goalAction(&quot;mine&quot;)">Open Mine blueprint</button>':
-   '<button class="gold" onclick="focusVillageMine()">Find mine build area</button>');
+  (noSite?'<p class="muted">No clear build area was found nearby. Clear a 4 × 4 spot and leave a block at the entrance, or claim more land.</p><button onclick="questNavigate(&quot;expand&quot;)">Open expansion map</button> <button onclick="questNavigate(&quot;guideMine&quot;)">Show Mine in Build</button>':
+   '<button class="gold" onclick="focusVillageMine()">Find mine build area</button> <button onclick="questNavigate(&quot;guideMine&quot;)">Show Mine in Build</button>');
  modal('<div class="eyebrow">Chapter 2 · Quest guide</div><h1>'+VILLAGE_MINE_TITLE+'</h1>'+status+
   (!p.done?'<p>Finish a Mine before investigating the ruined watchtower.</p>'+resources+tasks:'<p>Your completed mine counts. Continue to Across the River.</p>')+
   tools+' <button onclick="openObjectives()">Quest journal</button>')
@@ -4981,7 +4981,7 @@ function archerLessonCopy(){const tower=worldBuildings('tower')[0],pending=S.bui
 }
 window.openArcherLesson=()=>{
  const ready=archerLesson(),{tower,pending}=archerLessonCopy(),cost=costText(localConstructionQuote('tower',buildCataloguePoint(),'Overworld'));
- modal('<div class="eyebrow">Chapter II · The Village</div><h1>Prepare the village watch</h1><p>As the village grows, hostile creatures and Griefers will take notice. A staffed tower gives your villagers an early warning and a way to defend their homes.</p><ol><li>Open <b>Build → Defence → Archer tower</b>. '+(!tower&&!pending?'The first tower costs '+escapeText(cost)+'. ':'')+'Place it near your cottages or bridge with a clear entrance and a Builder to finish it.</li><li>Open <b>People</b>, choose an available adult, and select <b>Profession → Archer</b>. The Archer automatically takes an open tower post.</li><li>Keep arrows in storage. You get a starter bundle the first time you staff the tower. Later a Blacksmith can make more.</li></ol>'+(ready.completed?'<p class="good">Village watch ready.</p>':'')+'<button type="button" class="gold" onclick="showArcherLesson'+(tower?'People':'Defence')+'()">'+(tower?'Open People':'Open Defence blueprints')+'</button> <button type="button" onclick="openObjectives()">Quest journal</button>');
+ modal('<div class="eyebrow">Chapter II · The Village</div><h1>Prepare the village watch</h1><p>As the village grows, hostile creatures and Griefers will take notice. A staffed tower gives your villagers an early warning and a way to defend their homes.</p><ol><li>Open <b>Build → Defence → Archer tower</b>. '+(!tower&&!pending?'The first tower costs '+escapeText(cost)+'. ':'')+'Place it near your cottages or bridge with a clear entrance and a Builder to finish it.</li><li>Select the finished tower → <b>Assign worker</b>, and choose an adult as its main Archer. You can also choose Archer from People.</li><li>Keep arrows in storage. You get a starter bundle the first time you staff the tower. Later a Blacksmith can make more.</li></ol>'+(ready.completed?'<p class="good">Village watch ready.</p>':'')+(ready.completed?'':tower?'<button type="button" class="gold" onclick="focusRealmQuestSite('+tower.id+')">Locate Archer tower</button> <button type="button" onclick="openWorkplaceAssignment('+tower.id+')">Assign Archer</button>':pending?'<button class="gold" onclick="focusRealmQuestSite('+pending.id+')">Show tower construction</button>':'<button type="button" class="gold" onclick="showArcherLessonDefence()">Open Defence blueprints</button> <button onclick="questNavigate(&quot;guideArcherTower&quot;)">Show Archer tower in Build</button>')+' <button type="button" onclick="openObjectives()">Quest journal</button>');
 };
 window.showArcherLessonDefence=()=>{closeModal();returnToTownForQuest();if(expandMode)toggleExpansion(false);resetTools();window.changeTab('Defence');window.gameHUD?.open('build');renderUI()};
 window.showArcherLessonPeople=()=>{closeModal();returnToTownForQuest();window.goalAction('people')};
@@ -5243,6 +5243,13 @@ function tutorialModalGuide(q){let d=$('dialog'),h=d.querySelector('#gameWindowT
  tutorialMark(targetEl)
 }
 const questMenuRoutes={
+ guideMine:{phone:'Build → Production → Mine',desktop:'Build → Production → Mine',blueprint:'mine',category:'Production'},
+ guideTreeFarm:{phone:'Build → Production → Tree farm',desktop:'Build → Production → Tree farm',blueprint:'treefarm',category:'Production'},
+ guideArcherTower:{phone:'Build → Defence → Archer tower',desktop:'Build → Defence → Archer tower',blueprint:'tower',category:'Defence'},
+ guideGrinder:{phone:'Build → Production → Mob grinder',desktop:'Build → Production → Mob grinder',blueprint:'grinder',category:'Production'},
+ guideRedstoneStoryPlans:{phone:'Build → Redstone → Redstone plans',desktop:'Build → Redstone → Redstone plans',shortcut:'openRedstoneStoryPlans()',category:'Redstone',window:'redstone-story-plans'},
+ guideNetherPortal:{phone:'Build → Realms → Nether portal',desktop:'Build → Realms → Nether portal',blueprint:'nether',category:'Realms'},
+ guideEndPortal:{phone:'Build → Realms → End portal',desktop:'Build → Realms → End portal',blueprint:'end',category:'Realms'},
  guidePen:{phone:'Build → Production → Animal pen',desktop:'Build → Production → Animal pen',blueprint:'pen',category:'Production'},
  guideFishing:{phone:'Build → Production → Fishing dock',desktop:'Build → Production → Fishing dock',blueprint:'fishdock',category:'Production'},
  guideTransport:{phone:'Build → Production → Cartwright',desktop:'Build → Production → Cartwright',blueprint:'cartwright',category:'Production'},
@@ -5283,10 +5290,10 @@ function renderQuestMenuCoach(){
    else if(candidate?.value){targetControl=dialog.querySelector('.scout-compass');tip='Choose a compass direction. Then select Dispatch scout when you have enough supplies.'}
    else{targetControl=candidate;tip='Choose an available adult in Scout, then choose a direction and select Dispatch scout.'}
   }else if(!modalOpen)targetControl=visible('#managementDock button[onclick="openRegionalWorld()"]')||visible('#mobileNav [data-mobile-tab="kingdom"]');
- }else if(questMenuRoutes[action].blueprint){
-  const {blueprint,category}=questMenuRoutes[action];
-  if(mode===blueprint||action==='guideLockdownWorkshop'&&redstoneWorkshops().length){stopQuestMenuCoach();return false}
-  if(!modalOpen)targetControl=visible(`#tiles button[onclick="choose('${blueprint}')"]`)||
+ }else if(questMenuRoutes[action].blueprint||questMenuRoutes[action].shortcut){
+  const {blueprint,category,shortcut,window:opened}=questMenuRoutes[action];
+  if(blueprint&&mode===blueprint||opened&&modalOpen&&dialog.dataset.window===opened||action==='guideLockdownWorkshop'&&redstoneWorkshops().length){stopQuestMenuCoach();return false}
+  if(!modalOpen)targetControl=visible(shortcut?`#tiles button[onclick="${shortcut}"]`:`#tiles button[onclick="choose('${blueprint}')"]`)||(blueprint?visible(`#tiles button[onclick="inspectBlueprintRequirements('${blueprint}')"]`):null)||
    [...$('tabs').querySelectorAll('button')].find(b=>b.textContent.trim()===category&&tutorialVisible(b))||
    visible('#mobileNav [data-mobile-tab="build"]')||visible('#foldBuild')
  }else{
@@ -8071,11 +8078,14 @@ window.openRedstoneStoryHelp=grinder=>{
  const state=redstoneStory(),done=grinder?grinderStoryComplete():state.plans;
  const title=grinder?'Run a Mob grinder':'Study the Redstone plans';
  const existing=grinder&&S.buildings.find(b=>b.realm==='Overworld'&&b.type==='grinder'&&b.hp>0),legacy=existing&&!existing.assemblyKits;
+ const site=buildings().find(b=>b.type==='grinder'&&b.hp>0);
+ const action=done||R()!=='Overworld'?'':!state.plans?'<button class="gold" onclick="questNavigate(&quot;guideRedstoneStoryPlans&quot;)">Show Redstone plans in Build</button> ':site&&grinder?'<button class="gold" onclick="focusRealmQuestSite('+site.id+')">'+(complete(site)?'Locate Mob grinder':'Show grinder construction')+'</button> ':grinder?'<button class="gold" onclick="questNavigate(&quot;guideGrinder&quot;)">Show Mob grinder in Build</button> ':'';
  modal('<div class="eyebrow">Chapter 4 · Main quest</div><h1>'+title+'</h1>'+
   (done?'<div class="goal-progress good">✓ Completed</div>':'')+
   (grinder?'<ol class="goal-steps"><li>First read the <strong>Redstone plans</strong> from <strong>Build → Redstone</strong>.</li>'+(legacy?'<li>Your existing grinder does not need new workshop kits.</li>':'<li>In <strong>Build → Redstone</strong>, place a <strong>Redstone Workshop</strong> and keep its loading door reachable. Wait for construction to finish.</li>')+'<li>In <strong>Build → Production</strong>, pick <strong>Mob grinder</strong>. Leave a clear front entrance and room for its 6 × 6 foundation. You need a Town Hall, a Blacksmith, eight adults and '+costText(specs.grinder.cost)+'.'+(legacy?'':' A Builder will collect two kits, one trip at a time. The redstone is included in the quoted cost.')+'</li><li>Once the grinder is complete, place a Lever against it or connect it with Redstone wire. Select the Lever and switch it on.</li><li>Keep the grinder powered until the first gold, arrows or ore reach storage.</li></ol>':
    '<ol class="goal-steps"><li>Open <strong>Build</strong> on the main toolbar.</li><li>Select the <strong>Redstone</strong> tab.</li><li>Open <strong>Redstone plans</strong> and select <strong>Learn the plans</strong> to unlock the Mob grinder blueprint.</li></ol>')+
-  '<button onclick="openObjectives()">Quest journal</button>');
+  (grinder&&!done&&state.plans&&!site&&techLocked('grinder')?'<p class="muted">Blueprint not yet visible: '+escapeText(techLocked('grinder'))+'.</p>':'')+
+  action+'<button onclick="openObjectives()">Quest journal</button>');
 };
 window.openRedstoneStoryPlans=()=>{
  if(R()!=='Overworld'||chapterIndex()<3||tab!=='Redstone'||document.body.dataset.hudPanel!=='build')return;
