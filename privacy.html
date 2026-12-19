@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="How Blockshire uses Google sign-in, account sessions and cloud saves.">
+<title>Privacy · Blockshire</title>
+<style>
+:root{color-scheme:dark;background:#172822;color:#f5efdc;font:16px/1.6 system-ui,sans-serif}
+body{margin:0}main{max-width:42rem;margin:0 auto;padding:clamp(20px,6vw,48px)}
+header{padding-bottom:14px;border-bottom:1px solid #a9bc935c}header p{margin:0;color:#cedacb}
+h1{margin:6px 0 3px;font-size:clamp(2rem,8vw,3rem);line-height:1.2}h2{margin:1.3em 0 .35em;font-size:1.17rem}p{margin:.3em 0 .75em}
+a{color:#f2d795;text-underline-offset:.16em;overflow-wrap:anywhere}a:focus-visible{outline:2px solid #f2d795;outline-offset:4px}
+</style>
+</head>
+<body><main>
+<header><a href="/">Back to Blockshire</a><h1>Blockshire privacy policy</h1><p>Google sign-in, device sessions and cloud saves</p></header>
+<section aria-labelledby="account"><h2 id="account">Google account and sign-in</h2>
+<p>When you use Google sign-in, Blockshire receives a verified account identifier, plus your name and email address when available. We use them to recognise your account, display it in Settings, and keep your village tied to the right account. Blockshire does not read your Gmail, Drive, Calendar or contacts.</p>
+<p>Google handles the sign-in. Neon Auth manages the account and session, and Blockshire uses a browser cookie to keep the session open until it expires or you sign out. Blockshire does not receive your Google password.</p></section>
+<section aria-labelledby="saves"><h2 id="saves">Cloud saves and devices</h2>
+<p>Blockshire stores your village progress and save details, such as the current save revision and the time it was last saved, in a Neon database linked to your account. A random session identifier, its expiry, and the current session version tell Blockshire which browser tab can play and save. This stops two devices from overwriting each other’s progress.</p>
+<p>Blockshire also keeps account-specific save data in your browser to recover changes that have not synced. Existing browser-only villages are not automatically imported into an account.</p></section>
+<section aria-labelledby="providers"><h2 id="providers">Service providers</h2>
+<p>Blockshire uses Google for sign-in, Neon for account sessions and storage, and Vercel to host the website and serve account and save requests. Those services handle the information needed to provide their part of Blockshire.</p></section>
+<section aria-labelledby="contact"><h2 id="contact">Questions or requests</h2>
+<p>For questions about your data or to request access, corrections or deletion, email <a href="mailto:assetwarden@gmail.com">assetwarden@gmail.com</a>.</p></section>
+</main></body>
+</html>
