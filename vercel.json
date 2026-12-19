@@ -1,7 +1,14 @@
 {
   "framework": null,
-  "buildCommand": null,
-  "installCommand": null,
-  "outputDirectory": ".",
-  "cleanUrls": true
+  "buildCommand": "npm run build",
+  "installCommand": "npm ci",
+  "outputDirectory": "public-build",
+  "cleanUrls": true,
+  "functions": {
+    "api/cloud-*.js": {
+      "regions": [
+        "syd1"
+      ]
+    }
+  }
 }
