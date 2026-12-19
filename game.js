@@ -11510,11 +11510,13 @@ function guardTorchVisible(w){
 // A carried torch lights the ground from the hand that holds it, in either camera.
 function walkHeldLight(){
  const a=player.firstPerson?az+Math.PI:player.angle,t=performance.now()*.001;
- const flicker=(dolphinMotion.matches?0:.045*Math.sin(t*7.3)+.03*Math.sin(t*12.7+1.3)+.02*Math.sin(t*3.1))*.9;
- return {x:player.x+.42*Math.sin(a)-.30*Math.cos(a),z:player.z+.42*Math.cos(a)+.30*Math.sin(a),y:player.y+1.42,power:(.97+flicker)*(1-.72*worldLighting().day*(R()==='Overworld')),held:true}
+ const flicker=dolphinMotion.matches?0:.045*Math.sin(t*7.3)+.03*Math.sin(t*12.7+1.3)+.02*Math.sin(t*3.1);
+ return {x:player.x+.42*Math.sin(a)-.30*Math.cos(a),z:player.z+.42*Math.cos(a)+.30*Math.sin(a),y:player.y+1.42,power:.97+flicker,held:true}
 }
 function activeLights(){let list=R()!=='Nether'&&lampsOn()&&moveId!=='town'?(civicCore()?[{...townLocal(1.38,1.32),y:townHeight()+2.12,power:.58}]:[{...townLocal(-1.5,.8),y:townHeight()+2.12,power:.58},{...townLocal(0,STARTER_CAMP_FIRE_Z),y:townHeight()+.65,power:.40}]):[];for(let b of buildings()){if(b.id===moveId||moveId==='town'&&b.type==='civic'||!complete(b))continue;let gy=ground(b.x,b.z);if(b.type==='redlamp'&&isPowered(b))list.push({x:b.x,y:gy+2,z:b.z,power:.9});else if(b.type==='lamp'&&isPowered(b))list.push({x:b.x,y:gy+2.12,z:b.z,power:.64+.15*(levelOf(b)-1)});else if(lampsOn()&&['house','hall','civic','market','forge','barracks','storage','lumber'].includes(b.type))list.push({x:b.x,y:gy+1.5,z:b.z+structureSize(b)/2+.3,power:.24});if(b.fire>0)list.push({x:b.x,y:gy+2,z:b.z,power:1.1*b.fire})}if(lampsOn())for(const w of workers().filter(guardTorchVisible).sort((a,b)=>Math.hypot(a.x-target[0],a.z-target[2])-Math.hypot(b.x-target[0],b.z-target[2])).slice(0,3))list.push({x:w.x-.33*Math.cos(w.angle||0),z:w.z+.33*Math.sin(w.angle||0),y:guardGround(w.x,w.z)+1.05,power:.44});if(player?.kit?.torch.size)for(const q of walkTorchVisuals())list.push({...q,y:ground(q.x,q.z)+.87,power:lampsOn()?.72:.33});if(player?.kit?.open&&player.kit.tool==='torch')list.unshift(walkHeldLight());list.push(...minerHeadlights());return list.sort((a,b)=>Math.hypot(a.x-target[0],a.z-target[2])-Math.hypot(b.x-target[0],b.z-target[2])).slice(0,MAX_LAMPS)}
-function lightArray(){let a=new Float32Array(MAX_LAMPS*4);activeLights().forEach((l,i)=>a.set([l.x,l.y,l.z,l.power],i*4));return a}
+// Sunlight drowns out a carried flame; at dusk, at night and in the other realms it shines in full.
+function renderedLights(){const fade=1-.72*(R()==='Overworld'?worldLighting().day:0);return activeLights().map(l=>l.held?{...l,power:l.power*fade}:l)}
+function lightArray(){let a=new Float32Array(MAX_LAMPS*4);renderedLights().forEach((l,i)=>a.set([l.x,l.y,l.z,l.power],i*4));return a}
 // Nearby lanterns illuminate the actual material instead of painting an amber
 // overlay. Both renderers leave the ambient/daylight curve unchanged.
 const lanternTint=[.98,.79,.57],lanternFill=.18,lanternResponse=.68,lanternEmission=[.20,.116,.043];
@@ -11667,7 +11669,7 @@ let area=(b[0]-a[0])*(c[1]-a[1])-(b[1]-a[1])*(c[0]-a[0]);if(Math.abs(area)<.001)
   B=Math.min(255,Math.max(0,base[2]*shade+glow*lb+eb))|0;
  if(alpha<1){const old=pixels[idx],back=1-alpha;R=(R*alpha+(old&255)*back)|0;G=(G*alpha+((old>>>8)&255)*back)|0;B=(B*alpha+((old>>>16)&255)*back)|0}
  pixels[idx]=0xff000000|(B<<16)|(G<<8)|R}}}
-return {name:'Canvas 3D fallback',surface:out,update(k,data){slots[k]=buildFaces(data,k);dirty=true},render(now){if(now-lastDraw<.024&&image)return;let started=performance.now();if(lastDraw>=0)drawFPS=Math.round(.8*drawFPS+.2/(now-lastDraw));lastDraw=now;let resolution=graphicsLevel('resolution'),desired=resolution==='HD'?1:resolution==='Low'?.45:resolution==='Medium'?.70:cpuScale;let scale=Math.min(Math.round(desired*20)/20,1920/Math.max(1,canvas.clientWidth),1200/Math.max(1,canvas.clientHeight)),w=Math.max(1,Math.round(canvas.clientWidth*scale)),h=Math.max(1,Math.round(canvas.clientHeight*scale));if(!image||out.width!==w||out.height!==h){out.width=w;out.height=h;image=ctx.createImageData(w,h);depth=new Float32Array(w*h);pixels=new Uint32Array(image.data.buffer)}depth.fill(0);let lighting=worldLighting(),sky=lighting.sky,light=lighting.world,night=nightLight(),lamps=activeLights(),eye=eyePosition(),forward=norm(sub(target,eye)),right=norm(cross(forward,[0,1,0])),up=cross(right,forward),sc=h/(2*Math.tan(.73/2)),sun=norm([-.65,1,.48]);for(let y=0;y<h;y++){let k=.83+.17*y/h,R=sky[0]*k*255|0,G=sky[1]*k*255|0,B=sky[2]*k*255|0;pixels.fill(0xff000000|(B<<16)|(G<<8)|R,y*w,(y+1)*w)}
+return {name:'Canvas 3D fallback',surface:out,update(k,data){slots[k]=buildFaces(data,k);dirty=true},render(now){if(now-lastDraw<.024&&image)return;let started=performance.now();if(lastDraw>=0)drawFPS=Math.round(.8*drawFPS+.2/(now-lastDraw));lastDraw=now;let resolution=graphicsLevel('resolution'),desired=resolution==='HD'?1:resolution==='Low'?.45:resolution==='Medium'?.70:cpuScale;let scale=Math.min(Math.round(desired*20)/20,1920/Math.max(1,canvas.clientWidth),1200/Math.max(1,canvas.clientHeight)),w=Math.max(1,Math.round(canvas.clientWidth*scale)),h=Math.max(1,Math.round(canvas.clientHeight*scale));if(!image||out.width!==w||out.height!==h){out.width=w;out.height=h;image=ctx.createImageData(w,h);depth=new Float32Array(w*h);pixels=new Uint32Array(image.data.buffer)}depth.fill(0);let lighting=worldLighting(),sky=lighting.sky,light=lighting.world,night=nightLight(),lamps=renderedLights(),eye=eyePosition(),forward=norm(sub(target,eye)),right=norm(cross(forward,[0,1,0])),up=cross(right,forward),sc=h/(2*Math.tan(.73/2)),sun=norm([-.65,1,.48]);for(let y=0;y<h;y++){let k=.83+.17*y/h,R=sky[0]*k*255|0,G=sky[1]*k*255|0,B=sky[2]*k*255|0;pixels.fill(0xff000000|(B<<16)|(G<<8)|R,y*w,(y+1)*w)}
 const softGlow=graphics.bloom ? .16 : 0;
 function glowAt(p,n){if(!lamps.length)return 0;let g=0;
  for(const l of lamps){
@@ -15329,8 +15331,8 @@ for(const tool of ['pick','torch','axe','sword'])walkKitIcons[tool]=walkToolIcon
 
 // Where the fist rests. The same pose is used everywhere; only its size and anchor follow the screen.
 function walkViewLayout(w,h,touch){
- if(touch&&h>w){
-  const stick=clamp(Math.min(w*.27,h*.25),88,124),bar=h-150-stick;
+ if(h>w){
+  const stick=clamp(Math.min(w*.27,h*.25),88,124),bar=touch?h-150-stick:h-118;
   return {scale:Math.min(w*.0235,(bar-h*.40)*.052),gx:w*.85,gy:bar-clamp((h-640)*.06,-2,12),turn:-.20,roll:-.13,reach:.45}
  }
  if(h<=480)return {scale:h*.0245,gx:w*.845,gy:h*.80};
@@ -15360,7 +15362,7 @@ function walkStrike(ms=0){
 // Third-person arm and wrist angles for the same blow.
 function walkActorSwing(k){
  const t=walkStrikeProgress(performance.now(),k);if(t>=1)return {arm:0,wrist:0};
- if(k.tool==='torch'||k.tool==='inspect')return {arm:-.5*Math.sin(Math.PI*t),wrist:.35*Math.sin(Math.PI*t)};
+ if(k.tool==='torch'||k.tool==='inspect')return {arm:-.42*Math.sin(Math.PI*t),wrist:.95*Math.sin(Math.PI*t)};
  const lift=k.tool==='sword'?-1.45:-1.85,f=x=>x*x*(3-2*x),up=t<.28?f(t/.28):t<.5?1-f((t-.28)/.22):0,hit=t<.28?0:t<.5?f((t-.28)/.22):1-f((t-.5)/.5);
  return {arm:lift*up-.12*hit,wrist:-.35*up+.85*hit}
 }
@@ -15375,7 +15377,7 @@ const walkView={at:0,walked:0,bob:0,lagAz:0,lagEl:0,air:0,fall:0,landAt:-1e9,lan
 // The same sky, weather, realm and lamps that light the ground tint the item.
 function walkViewLight(){
  const l=worldLighting(),realm=R(),day=l.day,dusk=realm==='Overworld'?clamp((l.sky[0]-(.026+.404*day))/.18,0,1)*clamp(day*3,.35,1):0;
- const base=realm==='Nether'?[.86,.47,.38]:realm==='End'?[.56,.47,.74]:
+ const base=realm==='Nether'?[.84,.55,.49]:realm==='End'?[.56,.47,.74]:
   [.25+.75*day,.30+.70*day,.42+.57*day].map((v,i)=>v*[1+.12*dusk,1-.03*dusk,1-.16*dusk][i]*(weatherType()==='Rain'?.90:1));
  let lamp=0;
  for(const q of activeLights())if(!q.held){const d=Math.hypot(q.x-player.x,q.y-player.y-1.2,q.z-player.z);if(d<7)lamp+=q.power*(1-d/7)**2}
@@ -15406,7 +15408,7 @@ function drawWalkViewModel(now,still=false){
  const land=reduced?0:st.land*Math.sin(Math.PI*clamp((now-st.landAt)/270,0,1));
  const pose=[
   rest[3]+blow[0]*(blow[0]<0?lay.reach??1:1)+Math.sin(stride)*.62*bob+lag[0]*5,
-  rest[4]+blow[1]-Math.abs(Math.cos(stride))*.62*bob+breath*.12+(reduced?0:st.air)-land-stow*17-lag[1]*-4,
+  rest[4]+blow[1]-Math.abs(Math.cos(stride))*.62*bob+breath*.12+(reduced?0:st.air)-land-stow*17+lag[1]*4,
   rest[5]+blow[2],
   rest[0]+(lay.turn||0)+blow[4]+lag[0]*.35,
   rest[1]+blow[3]+Math.sin(stride*2)*.018*bob+breath*.008+stow*.35+lag[1]*.25,
