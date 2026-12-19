@@ -2354,7 +2354,7 @@ function workerStorageIssue(cargo,base=storageCapacity()){
  const describe=list=>list.map(k=>storageName(k).toLowerCase()).join(' and ');
  const advice=[user.length?'Raise the '+describe(user)+' limit in Set material limits.':'',
   physical.length?'Build or upgrade storage to make room for '+describe(physical)+'.':''].filter(Boolean).join(' ');
- return {label,advice}
+ return {label,advice,batches:Object.fromEntries(keys.map(k=>[k,cargo[k]]))}
 }
 function roleStorageIssue(w,role,site=backupSite(w,role)){
  if(role==='Miner'){
@@ -2368,8 +2368,60 @@ function roleStorageIssue(w,role,site=backupSite(w,role)){
  if((role==='Woodcutter'||role==='Forager')&&!storageGatherSpace(w,role))return workerStorageIssue(role==='Woodcutter'?{wood:1}:{food:1});
  return null
 }
+function storageStandbyWorker(w){
+ return w.realm===R()&&w.hp>0&&!isChild(w)&&!['Idle','Mayor','Scout','Guard','Archer'].includes(w.role)&&
+  !w.sleepState&&!nightHours()&&!activeHostiles(w.realm)&&!w.regionalDuty&&!w.boatTrip&&!w.ferryOrder&&
+  !w.carry&&!w.manualOrder&&!w.clearOrder&&!w.huntOrder&&!w.herd&&!w.autoBuild&&!w.foodRelief&&
+  !w.storageSale&&!w.workplaceOrders&&!w.mineEntry&&!w.insideMineId&&!w.insideMayorHall&&!w.station&&
+  w.phase!=='return'&&w.buildSite==null&&!assignedRuin(w)
+}
+function storageStandbyReachable(w,plan){
+ let scan=plan.storageScan;
+ if(!scan||scan.nav!==navRevision||S.elapsed-scan.since>12){
+  const role=w.role,site=assignedWorkplace(w);
+  const points=role==='Fisher'?[site&&fishingSpot(site)]:site&&['Hauler','Miner'].includes(role)?[buildingEntrance(site,.8)]:
+   gatheringCandidates(w,role,null,true).sort((a,b)=>dist2(w,a)-dist2(w,b)).slice(0,6)
+    .flatMap(n=>gatheringApproaches(w,n).slice(0,2));
+  scan=plan.storageScan={nav:navRevision,since:S.elapsed,points:points.filter(p=>p&&walkable(p.x,p.z)).slice(0,8),ready:false};
+ }
+ if(scan.ready)return true;
+ while(scan.points.length&&dist2(w,scan.points[0])<.3){scan.ready=true;return true}
+ if(!scan.points.length)return false;
+ scan.ticket??=requestLandRoute(w,scan.points[0],SETTLEMENT_MAX_ROUTE_RADIUS);
+ if(!scan.ticket?.done)return false;
+ const result=scan.ticket.result;
+ if(result?.final&&dist2(result.route.at(-1)||w,scan.points[0])<.28){scan.ready=true;return true}
+ scan.points.shift();scan.ticket=null;return false
+}
+function storageAdviserChecking(w){
+ // The optional managed fallback owns its own work search. Don't report its still-pending
+ // candidates as stranded. The smaller ruleset (without this policy) reports immediately.
+ if(typeof adviserIdleWorkText!=='function'||!mayorRunsTownReview()||!governance().policies.roles||!governance().policies.backups||
+    w.playerProfession||w.backupManual||w.mayorBackup===false||!w.backupRole||w.target||w.resting||
+    !builderFree(w)||S.elapsed<(w.mayorRoleNext||0)||S.time<SUNRISE||S.time>=SUNSET||
+    ['Firefighter','Scout'].includes(w.role))return false;
+ return !adviserIdleWorkText(w).startsWith('No alternate job is ready:')
+}
+function workStandbyCentre(w){
+ return R()==='Overworld'?nearest(w,settlementCenters())||townPosition():townPosition()
+}
+function storageStandbySummary(base){
+ const counts=new Map(),people=new Set();
+ for(const w of localAdults()){
+  const plan=workStandby.get(w);
+  if(!plan?.blocked||plan.alternateReady||S.elapsed-plan.seen>1.25||w.waitReason!==plan.storageStatus||
+     !storageStandbyWorker(w)||!walkable(w.x,w.z)||storageAdviserChecking(w))continue;
+  const pending=Object.entries(plan.blocked).filter(([k,n])=>n>storageMaterialFree(k,S.r,base));
+  if(!pending.length)continue;
+  people.add(w.id);
+  for(const [k] of pending){if(!counts.has(k))counts.set(k,new Set());counts.get(k).add(w.id)}
+ }
+ return {counts,people}
+}
+const WORK_STANDBY_OFFSETS=[[-3.8,2.7],[3.8,2.7],[-4.4,3.9],[4.4,3.9],[-2.6,4.8],[2.6,4.8],[-4.8,-1.2],[4.8,-1.2],
+  [-5.2,1],[5.2,1],[-4.2,-3],[4.2,-3],[-2.4,-4.5],[2.4,-4.5],[0,5.75],[0,-5.2]];
 function workStandbyOptions(w,centre){
- const offsets=[[-3.8,2.7],[3.8,2.7],[-4.4,3.9],[4.4,3.9],[-2.6,4.8],[2.6,4.8],[-4.8,-1.2],[4.8,-1.2]],start=Math.abs(w.id)%offsets.length;
+ const offsets=WORK_STANDBY_OFFSETS,start=Math.abs(w.id*7+Math.floor(S.elapsed/6))%offsets.length;
  const depotSpots=buildings().filter(b=>complete(b)&&['storage','lumber','warehouse','outpost'].includes(b.type)).flatMap(depotFrontApproaches);
  return offsets.map((_,i)=>townLocal(...offsets[(i+start)%offsets.length],centre)).filter(p=>
   dist2(w,p)>.72&&own(p.x,p.z)&&!wet(Math.round(p.x),Math.round(p.z))&&walkable(p.x,p.z)&&
@@ -2388,9 +2440,11 @@ function waitForWork(w,dt,reason,issue=null){
  if(S.elapsed>=plan.poll){
   plan.poll=S.elapsed+1.25;
   plan.alternateReady=!!(alternate&&alternate!==w.role&&professionReady(w,alternate));
-  plan.alternateIssue=!plan.alternateReady&&alternate&&alternate!==w.role?roleStorageIssue(w,alternate):null
+  plan.alternateIssue=!plan.alternateReady&&alternate&&alternate!==w.role?roleStorageIssue(w,alternate):null;
+  plan.blocked=issue?.batches&&storageStandbyWorker(w)&&storageStandbyReachable(w,plan)?issue.batches:null;
  }
  const detail=issue||plan.alternateIssue,status=detail?.label||reason;
+ plan.storageStatus=status;if(!issue?.batches)plan.blocked=null;
  if(w.waitReason!==status)uiDirty=true;
  w.waitReason=status;
  if(detail)workStorageAdvice.set(w,{status,text:detail.advice});else workStorageAdvice.delete(w);
@@ -2398,7 +2452,7 @@ function waitForWork(w,dt,reason,issue=null){
   if(plan.goal&&w.routeKey===routeKeyFor(plan.goal))clearWorkerRoute(w);
   delete plan.goal;plan.scan=null;return
  }
- const centre=townPosition();
+ const centre=workStandbyCentre(w);
  if(dist2(w,centre)>38)return;
  if(plan.goal){
   const p=plan.goal;
@@ -2469,7 +2523,7 @@ const WILD_ROLES=['Woodcutter','Miner','Forager'];
 function routedWildJob(w,role=w.role){
  return WILD_ROLES.includes(role)&&!w.manualOrder&&!(role==='Miner'&&backupSite(w,role))&&!(R()==='Overworld'&&harbors().length>=2)
 }
-function gatheringCandidates(w,role,storageState=null){
+function gatheringCandidates(w,role,storageState=null,ignoreCapacity=false){
  const type={Woodcutter:'wood',Miner:'stone',Forager:'food',Herder:'animals',Farmer:'food'}[role];
  if(!type)return [];
  const range=!w.manualOrder&&WILD_ROLES.includes(role)?wildHarvestRange(w):null;
@@ -2494,6 +2548,7 @@ function gatheringCandidates(w,role,storageState=null){
   // Only natural nodes are reserved for regular gatherers; staffed workplaces
   // keep their own existing slot rules. Tie-break legacy shared targets by ID.
   choices=choices.filter(n=>!orders.has(n.id)&&(n.building||!occupied.has(n.id)));
+  if(ignoreCapacity)return choices;
   const available=choices,hadChoices=choices.length,base=storageCapacity(),naturalRoom={};
   choices=choices.filter(n=>n.building==='farm'?Object.keys(wheatHarvestBatch(n)).length>0:n.building?storageFits(gatheringOutput(n),{},base):(naturalRoom[n.type]??=storageFits(gatheringOutput(n),{},base)));
   if(storageState&&hadChoices&&!choices.length){
@@ -6875,7 +6930,7 @@ function workerInspectorMarkup(w,child,suggestion){
  }
  let why=t.blocked?(/no available/i.test(t.status)?'No eligible supplies in range. Try another profession, or wait for resources to regrow.':/storage route/i.test(t.status)?'Connect a path or bridge to a storage entrance. The villager keeps the load.':/no reachable storage/i.test(t.status)?'Build a reachable depot or connect the work area to existing storage.':/storage/i.test(t.status)?'Check storage space and access.':'The villager is retrying access. Check nearby terrain.'):'';
  const waitAdvice=workStorageAdvice.get(w);if(waitAdvice?.status===t.status)why=waitAdvice.text;
- const waiting=workStandby.get(w),standby=waiting&&!waiting.alternateReady&&!w.carry&&S.elapsed-waiting.seen<1?waiting.goal?'Walking toward the town centre while waiting.':dist2(w,townPosition())<6.4?'Waiting near the town centre.':'':'';
+ const waiting=workStandby.get(w),standby=waiting&&!waiting.alternateReady&&!w.carry&&S.elapsed-waiting.seen<1?waiting.goal?'Walking near the town centre while waiting.':dist2(w,workStandbyCentre(w))<6.4?'Waiting near the town centre.':'':'';
  const watchLabel=defenderShiftLabel(w);let activity='<section class="compact-activity '+(t.blocked?'activity-warning':'')+'" data-inspector-part="activity"><small>CURRENT ACTIVITY</small><b>'+escapeText(t.status)+'</b>'+(watchLabel?'<p>'+escapeText(watchLabel)+'</p>':'')+(why?'<p>'+escapeText(why)+'</p>':'')+(standby?'<p>'+standby+'</p>':'')+timberWaitMarkup(w)+'<details data-inspector-section="task-details"><summary>Task details</summary><div class="task-grid"><span>Target</span><span>'+escapeText(t.name)+'</span><span>Carrying</span><span>'+escapeText(t.cargo)+'</span><span>Drop-off</span><span>'+escapeText(t.drop)+'</span></div></details></section>';
  let extras='<div class="worker-advanced" data-inspector-part="advanced"><details class="inspector-extra" data-inspector-section="household"><summary>Household &amp; wellbeing</summary>'+familyInfo(w)+needsInspector(w)+'</details>'+'<details class="inspector-extra" data-inspector-section="orders"><summary>Work orders</summary>'+clearingControls(w)+clearingButtons(w)+'</details></div>';
  let footer='<div class="building-actions worker-footer"><button onclick="peekWorker('+w.id+')">Focus</button><button class="'+(followedWorkerId===w.id?'gold':'')+'" onclick="worldFollowWorker('+w.id+')" aria-pressed="'+(followedWorkerId===w.id)+'">'+(followedWorkerId===w.id?'Unfollow':'Follow')+'</button><button onclick="openWorkerHelp('+w.id+')">Help</button></div>';
@@ -13694,14 +13749,16 @@ function renderStorageCapacityNotice(quiet=false){
  if(fresh||quiet){
   storageCapacityNoticeWorld=S;storageCapacityNoticeState.clear();storageCapacityNoticePending.clear();storageCapacityNoticeExpires=0;
  }
- const base=storageCapacity();
+ const base=storageCapacity(),standby=quiet||fresh?null:storageStandbySummary(base);
  for(const k of STORAGE_TRACKED){
   const stock=Number(S.r[k])||0,previous=storageCapacityNoticeState.get(k);
-  if(!stock&&!previous){continue}
+  if(!stock&&!previous&&!standby?.counts.has(k)){continue}
   const auto=storageAutoCap(k,base),manual=storageCustomCap(k)??Infinity,cap=Math.min(auto,manual);
-  const full=stock>0&&stock>=cap,kind=manual<auto?'limit':'full';
-  if(full){
-   if(!fresh&&!quiet&&previous!==kind){storageCapacityNoticePending.set(k,kind);storageCapacityNoticeExpires=0}
+  const full=(stock>0||standby?.counts.has(k))&&stock>=cap,kind=full?(manual<auto?'limit':'full'):standby?.counts.has(k)?'partial':null;
+  if(kind){
+   if(!fresh&&!quiet&&(previous===undefined||previous!=='partial'&&kind!=='partial'&&previous!==kind)){
+    storageCapacityNoticePending.set(k,kind);storageCapacityNoticeExpires=0
+   }else if(storageCapacityNoticePending.has(k))storageCapacityNoticePending.set(k,kind)
    storageCapacityNoticeState.set(k,kind)
   }else{
    storageCapacityNoticePending.delete(k);
@@ -13719,7 +13776,10 @@ function renderStorageCapacityNotice(quiet=false){
   const values=[...storageCapacityNoticePending].filter(([,cause])=>cause===kind).map(([k])=>storageName(k));
   return values.length?label+': '+values.slice(0,3).join(', ')+(values.length>3?' +'+(values.length-3)+' more':''):''
  };
- const text=[describe('full','Storage full'),describe('limit','Custom limit reached')].filter(Boolean).join(' · ');
+ const active=new Set();
+ for(const k of storageCapacityNoticePending.keys())for(const id of standby?.counts.get(k)||[])active.add(id);
+ const n=active.size,breakdown=n?' · '+n+' '+(n===1?'villager has':'villagers have')+' no work while storage is blocked':'';
+ const text=[describe('full','Storage full'),describe('limit','Custom limit reached'),describe('partial','Not enough storage room')].filter(Boolean).join(' · ')+breakdown;
  const message=$('storageCapacityMessage');if(message.textContent!==text)message.textContent=text;
  box.hidden=false
 }

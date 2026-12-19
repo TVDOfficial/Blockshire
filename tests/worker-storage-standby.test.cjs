@@ -59,7 +59,7 @@ test('Physical capacity recommends new storage, and an obstructed centre never t
  const start=await page.evaluate(()=>{
   delete S.storageMaterialLimits.stone;S.r.stone=storageAutoCap('stone');
   const w=S.workers[0];
-  for(const [i,[x,z]] of [[-3.8,2.7],[3.8,2.7],[-4.4,3.9],[4.4,3.9],[-2.6,4.8],[2.6,4.8],[-4.8,-1.2],[4.8,-1.2]].entries()){
+  for(const [i,[x,z]] of WORK_STANDBY_OFFSETS.entries()){
    S.buildings.push({type:'house',id:920+i,x,z,realm:'Overworld',level:1,progress:1,hp:0})
   }
   navRevision++;workerTick(w,.1);inspectWorker(w.id);return [w.x,w.z,w.waitReason]

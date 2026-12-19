@@ -52,10 +52,52 @@ test('Mobile custom limit leads to Material limits, not physical capacity, and b
  }),false);
  await p.evaluate(()=>{S.storageMaterialLimits.stone=3;S.r.stone=3;renderStorageCapacityNotice()});
  await notice.getByText('Custom limit reached: Stone',{exact:true}).waitFor();
- await p.evaluate(()=>$('builderRosterNotice').hidden=false);
+ await p.evaluate(()=>{
+  for(const w of workers())delete w.newResidentNeedsRole;
+  S.buildings.push({id:909,type:'house',x:5,z:5,realm:R(),progress:.1,hp:100,level:1});
+  renderArrivalNotice();renderBuildRosterNotice()
+ });
+ await p.locator('#builderRosterNotice').waitFor({state:'visible'});
  const build=await p.locator('#builderRosterNotice').boundingBox(),above=await notice.boundingBox();
  assert.ok(build&&above&&above.y+above.height<build.y+1);
  const rect=await notice.boundingBox();assert.ok(rect.x>=0&&rect.x+rect.width<=391&&rect.y>=0&&rect.y+rect.height<844);
  await notice.getByRole('button',{name:'Manage storage'}).tap();
  await p.getByRole('heading',{name:'Material limits',exact:true}).waitFor();assert.deepEqual(errors,[])
+});
+
+test('Worker count covers real partial-batch blocks once, never sleepers, carriers or ready backups',{timeout:55000},async t=>{
+ const {p,errors}=await launch(t,false),notice=p.getByRole('complementary',{name:'Storage warning'});
+ await p.evaluate(()=>{
+  speed=0;S.time=12;S.elapsed=50;S.owned.Overworld.push('0,1');
+  S.storageMaterialLimits={food:8,wood:7};S.r.food=5;S.r.wood=7;
+  let d=null,point=null;
+  for(let x=-8;x<=8&&!d;x++)for(let z=4;z<=25&&!d;z++){
+   if(!own(x,z))continue;
+   const q={type:'fishdock',id:901,x,z,realm:R(),level:3,progress:1,hp:100,rotation:0},p=fishingSpot(q);
+   if(!p||!walkable(p.x,p.z))continue;
+   S.buildings.push(q);navRevision++;
+   if(!walkable(p.x,p.z)){S.buildings.pop();navRevision++;continue}
+   d=q;point=p
+  }
+  if(!d)throw Error('No walkable Fishing Dock');
+  S.workers=[...Array(6)].map((_,i)=>({...newWorker(i),id:i+1,...point,role:'Fisher',primaryRole:'Fisher',workplaceId:d.id}));
+  Object.assign(S.workers[2],{carry:{food:1},phase:'return'});
+  Object.assign(S.workers[3],{sleepState:'camp'});
+  Object.assign(S.workers[4],{role:'Idle',primaryRole:'Idle'});
+  S.buildings.push({id:921,type:'house',x:5,z:5,realm:R(),level:1,progress:.1,hp:100});
+  Object.assign(S.workers[5],{backupRole:'Builder',backupManual:true});
+  // Let the normal wait path sample actual reachable fish, rather than fabricate the report.
+  for(const w of S.workers)if(w.role==='Fisher'&&!w.sleepState&&!w.carry)fishWorker(w,.1);
+  renderStorageCapacityNotice()
+ });
+ await notice.getByText(/Not enough storage room: Food.*2 villagers have no work/).waitFor();
+ const initial=await p.evaluate(()=>storageStandbySummary(storageCapacity()).people.size);
+ assert.equal(initial,2);
+ await p.evaluate(()=>{
+  const w=S.workers[0];w.carry={food:1};w.phase='return';renderStorageCapacityNotice()
+ });
+ await notice.getByText(/1 villager has no work/).waitFor();
+ await notice.getByRole('button',{name:'Dismiss storage warning'}).click();
+ assert.equal(await p.evaluate(()=>{S.r.food=6;renderStorageCapacityNotice();return !$('storageCapacityNotice').hidden}),false);
+ assert.deepEqual(errors,[]);
 });
