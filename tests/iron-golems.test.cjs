@@ -129,3 +129,44 @@ test('Chapter III intro raiders target a reachable golem but still retreat and r
  assert.deepEqual(result,{targeted:true,retreated:true,resolved:true});
  assert.deepEqual(errors,[]);
 });
+
+test('Archers use local day and night shifts, rest off-station, and wake only for credible threats', {timeout:90000},async t=>{
+ const {p,errors}=await launch(t);
+ const result=await p.evaluate(()=>{
+  const a=S.workers[0],town=townPosition(),suitable=golemGroundPoint({...town,id:0},0,[]);
+  if(!suitable)throw Error('No dry tower fixture');
+  const tower={...suitable,id:410,type:'tower',realm:'Overworld',progress:1,hp:100,level:2,fire:0,rotation:0};
+  S.buildings.push(tower);++navRevision;
+  const post=buildingEntrance(tower,.8);
+  Object.assign(a,post,{role:'Archer',primaryRole:'Archer',workplaceId:tower.id,station:tower.id,timer:0,phase:'seek'});
+  S.events=[];S.r.arrows=20;S.time=10;
+  const soloDay=archerShift(a)==='Day'&&archerDuty(a)==='patrol'&&archerPostStatus(tower).includes('On station');
+  S.time=22;workerTick(a,.1);
+  const soloNight=!!a.sleepState&&a.station==null&&sleepReadiness().sleepers.includes(a)&&S.r.arrows===20&&archerPostStatus(tower).includes('Resting off duty');
+  S.events=[{id:411,x:a.x+30,z:a.z,realm:'Overworld',kind:'raid',hp:30,timer:0}];workerTick(a,.05);
+  const ignoredDistant=!!a.sleepState&&a.station==null&&S.r.arrows===20;
+  S.events=[{id:412,x:a.x+.8,z:a.z,realm:'Overworld',kind:'raid',hp:30,timer:0}];workerTick(a,.05);
+  const wakes=!a.sleepState&&archerDuty(a)==='alert'&&a.defenceTarget===412;
+  S.events=[];S.r.arrows=20;workerTick(a,.1);
+  const returnsToRest=!!a.sleepState&&a.station==null&&S.r.arrows===20;
+  const b=newWorker(420);
+  Object.assign(b,post,{id:420,name:'Night archer',realm:'Overworld',role:'Archer',primaryRole:'Archer',workplaceId:tower.id,station:tower.id,timer:0,phase:'seek'});
+  S.workers.push(b);
+  const alternating=archerShift(a)==='Day'&&archerShift(b)==='Night'&&archerDuty(b)==='patrol'&&sleepReadiness().archers.includes(b)&&!sleepReadiness().sleepers.includes(b);
+  const q=newWorker(421),other={...tower,id:422,x:tower.x+30,z:tower.z,level:1},outpost={...other,id:423,x:other.x+8,type:'outpost'};
+  Object.assign(q,other,{id:421,name:'Outpost archer',role:'Archer',primaryRole:'Archer',workplaceId:other.id,phase:'seek'});
+  S.buildings.push(other,outpost);S.workers.push(q);
+  const isolated=archerShift(q)==='Day'&&archerDuty(q)==='rest';
+  b.regionalDuty='scout';const absent=archerShift(a)==='Day'&&!sleepReadiness().archers.includes(b);delete b.regionalDuty;
+  S.time=8;workerTick(b,.05);
+  const morningRest=archerDuty(b)==='rest'&&!!b.sleepState&&b.station==null;
+  S.time=13;workerTick(b,.05);
+  const afternoonOff=archerDuty(b)==='off'&&!b.sleepState&&b.station==null;
+  S.time=22;Object.assign(b,post,{station:tower.id});selected={kind:'building',id:tower.id};revealInspector();renderUI();
+  return {soloDay,soloNight,ignoredDistant,wakes,returnsToRest,alternating,isolated,absent,morningRest,afternoonOff};
+ });
+ assert.deepEqual(result,{soloDay:true,soloNight:true,ignoredDistant:true,wakes:true,returnsToRest:true,alternating:true,isolated:true,absent:true,morningRest:true,afternoonOff:true});
+ await p.locator('#selection').getByText('Archer watch',{exact:true}).waitFor();
+ await p.locator('#selection').getByText(/Night archer · Night watch · On station/).waitFor();
+ assert.deepEqual(errors,[]);
+});
