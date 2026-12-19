@@ -75,3 +75,63 @@ test('live farm rates use credited deliveries and active elapsed time, surviving
  const bounded=await p.evaluate(()=>{for(let i=0;i<1200;i++)farmOutputRealStep(1);return {n:farmOutputMeter().buckets.length,data:farmOutputRates(null,0).totals}});
  assert.deepEqual(bounded,{n:15,data:[0,0,0]});assert.deepEqual(errors,[]);
 });
+
+for(const mobile of [false,true])test('A ripe staffed Level 2 wheat farm in an old save identifies full stores and resumes either output independently on '+(mobile?'touch':'desktop'), {timeout:125000},async t=>{
+ const {p,errors}=await launch(t,mobile);
+ await p.evaluate(()=>{
+  speed=0;S.day=22;S.time=12;S.elapsed=12186;S.events=[];S.progression.chapter=2;
+  for(const n of makeNodes(R()))if(n.type!=='animals')permanentlyClear(n);
+  S.buildings=[];S.owned.Overworld=['0,0','1,0','0,1','1,1'];worldBounds();
+  const b={id:5,x:6,z:3,type:'farm',realm:R(),level:2,progress:1,hp:100,rotation:0};
+  S.buildings=[b];S.seq=100;
+  S.workers=['Sage','Hugo','Clover'].map((name,i)=>({...newWorker(i),name,x:6+(i-1)*.3,z:7.2,role:'Farmer',primaryRole:'Farmer',workplaceId:5,phase:'seek'}));
+  S.r.food=1639;S.r.grain=712;delete S.farmOutput;navRevision++;
+  saveGame(true);
+ });
+ await p.reload({waitUntil:'domcontentloaded'});
+ await p.locator('#loading.hidden').waitFor({state:'attached'});
+ const before=await p.evaluate(()=>{
+  speed=0;closeModal();selectBuilding(5);
+  for(let i=0;i<35;i++)farmOutputRealStep(1);
+  farmOutputMeter().world=1.2;
+  const farm=S.buildings.find(b=>b.id===5);
+  for(const w of S.workers)workerTick(w,.1);
+  return {stage:wheatStage(farm),staff:workplaceStaff(farm,'Farmer').length,cargo:S.workers.map(w=>w.carry),state:farmCropStatus(farm)};
+ });
+ assert.equal(before.stage,3);assert.equal(before.staff,3);assert.ok(before.cargo.every(v=>v==null));
+ assert.match(before.state,/Waiting for storage.*Food 1,639.*Wheat 712/);
+ await p.locator('#selection').getByText('No recent deliveries',{exact:true}).first().waitFor();
+ await p.evaluate(()=>{S.r.grain=0});
+ const carrying=await p.waitForFunction(()=>{
+  for(let i=0;i<4;i++){
+   S.elapsed+=.06;
+   for(const w of S.workers)workerTick(w,.06);
+   if(S.workers.some(w=>w.carry?.grain)){saveGame(true);return true}
+  }
+  return false
+ },{},{timeout:25000});
+ await carrying.dispose();
+ const picked=await p.evaluate(()=>S.workers.filter(w=>w.carry).map(w=>w.carry));
+ assert.deepEqual(picked,[{grain:4}]);
+ await p.reload({waitUntil:'domcontentloaded'});
+ await p.locator('#loading.hidden').waitFor({state:'attached'});
+ await p.evaluate(()=>{speed=0;closeModal()});
+ await p.waitForFunction(()=>{
+  for(let i=0;i<4;i++){S.elapsed+=.06;for(const w of S.workers)workerTick(w,.06)}
+  return S.r.grain===4
+ },{},{timeout:25000});
+ const grains=await p.evaluate(()=>{
+  const b=S.buildings.find(b=>b.id===5),first={counts:[S.r.food,S.r.grain],measure:farmOutputRates(b).totals};
+  S.r.grain=storageMaterialCap('grain');S.r.food=10;S.elapsed=b.wheat.readyAt+.1;
+  return {...first,notice:wheatStorageLine(b)}
+ });
+ assert.deepEqual(grains.counts,[1639,4]);assert.deepEqual(grains.measure,[0,4,0]);
+ assert.match(grains.notice,/Harvesting food only.*Wheat storage/);
+ await p.waitForFunction(()=>{
+  for(let i=0;i<4;i++){S.elapsed+=.06;for(const w of S.workers)workerTick(w,.06)}
+  return S.r.food>10
+ },{},{timeout:25000});
+ const ending=await p.evaluate(()=>({counts:[S.r.food,S.r.grain],cap:storageMaterialCap('grain'),measure:farmOutputRates(S.buildings.find(b=>b.id===5)).totals}));
+ assert.deepEqual(ending.counts,[19,ending.cap]);assert.deepEqual(ending.measure,[0,4,9]);
+ assert.deepEqual(errors,[]);
+});

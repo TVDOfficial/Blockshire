@@ -1961,7 +1961,7 @@ function gatheringCandidates(w,role,storageState=null){
   // keep their own existing slot rules. Tie-break legacy shared targets by ID.
   choices=choices.filter(n=>!orders.has(n.id)&&(n.building||!occupied.has(n.id)));
   const hadChoices=choices.length,base=storageCapacity(),naturalRoom={};
-  choices=choices.filter(n=>n.building?storageFits(gatheringOutput(n),{},base):(naturalRoom[n.type]??=storageFits(gatheringOutput(n),{},base)));
+  choices=choices.filter(n=>n.building==='farm'?Object.keys(wheatHarvestBatch(n)).length>0:n.building?storageFits(gatheringOutput(n),{},base):(naturalRoom[n.type]??=storageFits(gatheringOutput(n),{},base)));
   if(storageState&&hadChoices&&!choices.length)storageState.limited=true;
  }
  return choices
@@ -2571,6 +2571,16 @@ function gatheringOutput(n,site=null){
  if(b?.type==='treefarm')cargo.wood+=7;
  return cargo
 }
+function wheatHarvestBatch(n,site=null){
+ const food=gatheringOutput(n,site).food,base=storageCapacity(),cargo={};
+ if(storageMaterialFree('food',S.r,base)>=food)cargo.food=food;
+ if((S.progression?.chapter||0)>=1){
+  const grain=Math.min(Math.max(1,Math.floor(food/2)),storageMaterialFree('grain',S.r,base));
+  if(grain>0)cargo.grain=grain;
+ }
+ return cargo
+}
+function wheatBatchForSite(b){return wheatHarvestBatch({type:'food',building:'farm',id:'b'+b.id},b)}
 function clearYield(n){return S.depleted[n.id]?{}:gatheringOutput(n)}
 // Take only stock that can be accepted. Surplus stays in the workplace, not on a blocked villager.
 function takeRoomyCargo(source,maximum=Infinity){
@@ -2663,10 +2673,10 @@ if(!w.target?.approach||!candidates.find(n=>n.id===w.target.id&&(!cropField(n.bu
   manualHarvestScan=null;
   delete w.manualBlockedSince;finishManual(w);toast('No safe gathering route. Clear a path or try another worker.');uiDirty=true;return
  }
-}if(role==='Farmer'&&cropField(assignedWorkplace(w)?.type)&&wheatStage(assignedWorkplace(w))<3){w.waitReason=assignedWorkplace(w).type==='melon'?'Waiting for garden crops to ripen':'Waiting for wheat to ripen';return}if(!routedWildJob(w))w.waitReason=candidates.length?'Searching for a reachable resource · retrying':'No available resources for this job';debugLog('worker',w.waitReason,{worker:w.id,name:w.name,role:w.role,candidates:candidates.length},'gather-wait-'+w.id,12);if(role==='Woodcutter'&&/no safe route|no available|no reachable storage/i.test(w.waitReason||''))timberWaitStaging(w,dt,true);return}if(role==='Woodcutter')timberWaiting.delete(w);w.waitReason=null;w.idleGoal=null;if(role==='Herder'){let p=candidates.find(n=>n.id===w.target.id);if(p)w.target=p}let arrived=gatherTravel(w,dt);if(arrived){delete w.manualBlockedSince;w.phase='work';w.waitReason=cropField(w.target.building)?(w.target.building==='melon'?(w.timer>=1.4?'Reseeding garden beds':'Picking garden crops'):(w.timer>=1.4?'Sowing new wheat':'Reaping wheat')):w.target.type==='wood'?'Chopping timber':w.target.type==='food'?'Gathering food':w.target.villageStone?'Clearing village stone':'Mining surface deposit';w.timer+=dt*(role==='Farmer'?cropRate():1);if(w.timer>=((role==='Farmer'&&w.target.building)?2.4/(1+.20*(levelOf(assignedWorkplace(w)||{level:1})-1)):2.4)){let t=w.target,cargo=transportCargo(w,gatheringOutput(t));const limit=storageGatherFailure(cargo);
+}if(role==='Farmer'&&cropField(assignedWorkplace(w)?.type)&&wheatStage(assignedWorkplace(w))<3){w.waitReason=assignedWorkplace(w).type==='melon'?'Waiting for garden crops to ripen':'Waiting for wheat to ripen';return}if(!routedWildJob(w))w.waitReason=candidates.length?'Searching for a reachable resource · retrying':'No available resources for this job';debugLog('worker',w.waitReason,{worker:w.id,name:w.name,role:w.role,candidates:candidates.length},'gather-wait-'+w.id,12);if(role==='Woodcutter'&&/no safe route|no available|no reachable storage/i.test(w.waitReason||''))timberWaitStaging(w,dt,true);return}if(role==='Woodcutter')timberWaiting.delete(w);w.waitReason=null;w.idleGoal=null;if(role==='Herder'){let p=candidates.find(n=>n.id===w.target.id);if(p)w.target=p}let arrived=gatherTravel(w,dt);if(arrived){delete w.manualBlockedSince;w.phase='work';w.waitReason=cropField(w.target.building)?(w.target.building==='melon'?(w.timer>=1.4?'Reseeding garden beds':'Picking garden crops'):(w.timer>=1.4?'Sowing new wheat':'Reaping wheat')):w.target.type==='wood'?'Chopping timber':w.target.type==='food'?'Gathering food':w.target.villageStone?'Clearing village stone':'Mining surface deposit';w.timer+=dt*(role==='Farmer'?cropRate():1);if(w.timer>=((role==='Farmer'&&w.target.building)?2.4/(1+.20*(levelOf(assignedWorkplace(w)||{level:1})-1)):2.4)){let t=w.target,cargo=transportCargo(w,t.building==='farm'?wheatHarvestBatch(t):gatheringOutput(t));const limit=Object.keys(cargo).length?storageGatherFailure(cargo):'No room for this harvest in Food or Wheat storage';
 if(limit){w.waitReason=limit;w.timer=2.4;return}
 if(cropField(t.building)){const field=assignedWorkplace(w);if(!field||wheatStage(field)!==3){resetGatherRoute(w,'Waiting for crops to ripen',false);return}seedWheat(field)}
- w.carry=cargo;farmOutputMarkOrigin(w,t.building&&buildings().find(b=>'b'+b.id===t.id),cargo);if(t.building==='treefarm'){let b=buildings().find(b=>'b'+b.id===t.id);if(b){b.timberReady=S.elapsed+3*DAY_SECONDS;objectsDirty=true}}else if(!t.building){depleteNode(t,!!w.manualOrder)}markCarriedSource(w.carry,t.type==='food'&&!t.building?(w.manualOrder?'brush':'berries'):t.type);debugLog('worker','Resource gathered',{worker:w.id,name:w.name,cargo:{...w.carry},target:t.id});delete w.gatherWatch;w.phase='return';w.timer=0;w.target=null}}}
+ w.carry=cargo;farmOutputMarkOrigin(w,t.building&&buildings().find(b=>'b'+b.id===t.id),cargo,t.building==='farm');if(t.building==='treefarm'){let b=buildings().find(b=>'b'+b.id===t.id);if(b){b.timberReady=S.elapsed+3*DAY_SECONDS;objectsDirty=true}}else if(!t.building){depleteNode(t,!!w.manualOrder)}markCarriedSource(w.carry,t.type==='food'&&!t.building?(w.manualOrder?'brush':'berries'):t.type);debugLog('worker','Resource gathered',{worker:w.id,name:w.name,cargo:{...w.carry},target:t.id});delete w.gatherWatch;w.phase='return';w.timer=0;w.target=null}}}
 const NEXT_WANDER_MIN=1.8,NEXT_WANDER_SPREAD=1.4,FIRST_HOSTILE_WAIT=.14;
 function readyDefence(){
  if(R()!=='Overworld')return null;
@@ -5441,7 +5451,7 @@ function renderSelectionContent(el){if(removePathMode){el.innerHTML='<b>Remove p
  let w=S.workers.find(w=>w.id===selected.id);if(!w){el.innerHTML='No villager selected.';return}
  let child=isChild(w),step=onboardingPlan(activeQuest()),suggestion=step?.kind==='role'&&step.worker?.id===w.id?step:null;
  el.innerHTML=workerInspectorMarkup(w,child,suggestion);return
- }let b=S.buildings.find(b=>b.id===selected.id);if(!b){selected=null;return renderSelectionContent(el)}if(netherLegacyHall(b)){el.innerHTML='<div class="inspect-kicker">NETHER · LANDMARK</div><b>Old arrival hall</b><p>This hall is an old landmark, not a Town Hall or local depot. Build Storage or an outpost for villagers to unload supplies.</p>';return}if(b.type==='civic'){el.innerHTML=civicInspector();return}if(b.linkedNetherOrigin!=null){el.innerHTML='<div class="inspect-kicker">NETHER · LINKED</div><b>Nether portal</b><p>Linked to the same coordinates in the Overworld. Move or remove it there.</p>'+netherLinkMarkup(realmPortal('Nether',b.linkedNetherOrigin));return}let t=specs[b.type],lv=levelOf(b),up=b.upgrade,c=complete(b)&&!up&&lv<3&&upgradeInfo[b.type]?upgradeCost(b):null;el.innerHTML=`<div class="building-details">${assemblyKitStatus(b)}${archerPostStatus(b)}<div class="inspect-kicker">${b.hp<=0?'RUINS':complete(b)?'LEVEL '+lv:'CONSTRUCTION SITE'}</div><b>${t.icon} ${t.name}</b><p class="muted">${b.type==='grinder'&&structureSize(b)===4?'Legacy 4 × 4 grinder. Its production and redstone connections are unchanged.':t.desc}</p>${farmBuildingRateText(b)}${cropField(b.type)&&complete(b)?'<p class="wheat-stage">'+(b.type==='melon'?'Garden: ':'Wheat: ')+['Recently sown','Sprouting','Growing','Ready to reap'][wheatStage(b)]+'</p>':''}<p>${b.hp<=0?'<span class="bad">Destroyed</span>':b.progress<1?'Building '+Math.floor(b.progress*100)+'%':'Condition '+Math.ceil(b.hp)+'%'} ${b.fire>0?'<span class="bad">🔥 On fire</span>':''}</p><div class="meter"><i style="width:${b.hp<=0?0:b.progress<1?b.progress*100:b.hp}%"></i></div>${b.hp>0&&(b.progress<1||up)?buildStaffHint():''}${buildingIncidentInfo(b)}${storageBuildingCapacity(b)&&b.hp>0?'<p>'+(b.relocating?'Storage retained while moving · ':complete(b)?'Storage capacity · ':'Adds when finished · ')+storageBasicBuildingDescription(b)+'</p>':''}${b.hp>0&&up?`<p>Upgrading to level ${up.to} · ${Math.floor(up.progress*100)}%</p><div class="meter"><i style="width:${up.progress*100}%"></i></div>`:''}${complete(b)&&b.type==='house'?houseOccupancyMarkup(b):''}${complete(b)?workplaceInfo(b):''}${complete(b)&&b.type==='treefarm'?`<p>${farmTreeStage(b)===3?'Timber ready for a woodcutter':'Growing · '+Math.ceil(((b.timberReady??0)-S.elapsed)/DAY_SECONDS)+' day(s) remaining'}</p>`:''}${c?`<div class="upgrade-box"><b>Upgrade to level ${lv+1}</b><p class="muted">${upgradeBenefit(b)}${jobSlots(b)?' · Worker capacity '+jobSlots(b)+' → '+jobSlots(b,lv+1):''}</p>${upgradeRequirements(b).map(r=>`<p class="${r.ok?'good':'muted'}">${r.ok?'✓':'○'} ${r.text}</p>`).join('')}<p class="muted">Requires 70% condition and no fire.</p><button class="gold" ${!can(c)||upgradeRequirements(b).some(r=>!r.ok)||b.hp<70||b.fire>0?'disabled':''} onclick="upgradeBuilding(${b.id})">Upgrade · ${costText(c)}</button></div>`:complete(b)&&lv>=3?'<p class="good">Maximum level reached</p>':''}${complete(b)&&electrical(b)?`${redstoneSignalInfo(b)}${b.type==='ironfarm'?ironFarmStatus(b):b.type==='autofarm'?autoFarmStatus(b):''}`:''}${complete(b)&&b.type==='sign'?`<p>Sign: ${escapeText(b.label||'Village')}</p>`:''}${complete(b)?`<p class="building-orientation">Orientation · ${((b.rotation||0)%4)*90}°</p>`:''}</div><div class="building-actions">${b.hp>0&&b.progress<1?`<button onclick="prioritizeBuild(${b.id})">${b.priority?'Normal priority':'Prioritize construction'}</button><button onclick="cancelBuildOrder(${b.id})">Cancel construction</button>`:''}${complete(b)&&b.type==='mine'?mineWorkerActions(b):''}${complete(b)&&b.type==='lever'?`<button onclick="toggleLever(${b.id})">Switch ${b.on?'off':'on'}</button>`:''}${complete(b)&&b.type==='sign'?`<button onclick="editRoadSign(${b.id})">Edit text</button>`:''}${complete(b)&&Object.values(PORTAL_REALMS).includes(b.type)?'<button onclick="realmUI()">Realm travel</button>':''}${complete(b)&&b.type==='nether'?netherLinkMarkup(b):''}${complete(b)&&b.type==='harbor'?`<button onclick="openHarbor(${b.id})">Boat travel</button>`:''}${complete(b)&&b.type==='outpost'?`<button onclick="openSettlement(${b.id})">Manage settlement</button>`:''}${complete(b)&&['castle','palace'].includes(b.type)?`<button onclick="openKingdom()">Royal government</button>`:''}${complete(b)&&!up&&!b.fire?`<button onclick="moveBuilding(${b.id})">Move</button><button onclick="rotateBuilding(${b.id})">Rotate</button>`:''}${b.hp>0&&b.hp<100?`<button class="repair-action" onclick="repairBuilding(${b.id})">Repair · 5🪵 3🪨</button>`:''}${b.hp<=0?`<button class="gold" ${!can(rebuildCost(b))?'disabled':''} onclick="rebuildRuins(${b.id})">Rebuild · ${costText(rebuildCost(b))}</button>`:''}<button class="demolish-action" onclick="removeBuilding(${b.id})">${b.hp<=0?'Clear ruins':'Demolish'}</button></div>`}
+ }let b=S.buildings.find(b=>b.id===selected.id);if(!b){selected=null;return renderSelectionContent(el)}if(netherLegacyHall(b)){el.innerHTML='<div class="inspect-kicker">NETHER · LANDMARK</div><b>Old arrival hall</b><p>This hall is an old landmark, not a Town Hall or local depot. Build Storage or an outpost for villagers to unload supplies.</p>';return}if(b.type==='civic'){el.innerHTML=civicInspector();return}if(b.linkedNetherOrigin!=null){el.innerHTML='<div class="inspect-kicker">NETHER · LINKED</div><b>Nether portal</b><p>Linked to the same coordinates in the Overworld. Move or remove it there.</p>'+netherLinkMarkup(realmPortal('Nether',b.linkedNetherOrigin));return}let t=specs[b.type],lv=levelOf(b),up=b.upgrade,c=complete(b)&&!up&&lv<3&&upgradeInfo[b.type]?upgradeCost(b):null;el.innerHTML=`<div class="building-details">${assemblyKitStatus(b)}${archerPostStatus(b)}<div class="inspect-kicker">${b.hp<=0?'RUINS':complete(b)?'LEVEL '+lv:'CONSTRUCTION SITE'}</div><b>${t.icon} ${t.name}</b><p class="muted">${b.type==='grinder'&&structureSize(b)===4?'Legacy 4 × 4 grinder. Its production and redstone connections are unchanged.':t.desc}</p>${farmBuildingRateText(b)}${cropField(b.type)&&complete(b)?farmCropStatus(b):''}<p>${b.hp<=0?'<span class="bad">Destroyed</span>':b.progress<1?'Building '+Math.floor(b.progress*100)+'%':'Condition '+Math.ceil(b.hp)+'%'} ${b.fire>0?'<span class="bad">🔥 On fire</span>':''}</p><div class="meter"><i style="width:${b.hp<=0?0:b.progress<1?b.progress*100:b.hp}%"></i></div>${b.hp>0&&(b.progress<1||up)?buildStaffHint():''}${buildingIncidentInfo(b)}${storageBuildingCapacity(b)&&b.hp>0?'<p>'+(b.relocating?'Storage retained while moving · ':complete(b)?'Storage capacity · ':'Adds when finished · ')+storageBasicBuildingDescription(b)+'</p>':''}${b.hp>0&&up?`<p>Upgrading to level ${up.to} · ${Math.floor(up.progress*100)}%</p><div class="meter"><i style="width:${up.progress*100}%"></i></div>`:''}${complete(b)&&b.type==='house'?houseOccupancyMarkup(b):''}${complete(b)?workplaceInfo(b):''}${complete(b)&&b.type==='treefarm'?`<p>${farmTreeStage(b)===3?'Timber ready for a woodcutter':'Growing · '+Math.ceil(((b.timberReady??0)-S.elapsed)/DAY_SECONDS)+' day(s) remaining'}</p>`:''}${c?`<div class="upgrade-box"><b>Upgrade to level ${lv+1}</b><p class="muted">${upgradeBenefit(b)}${jobSlots(b)?' · Worker capacity '+jobSlots(b)+' → '+jobSlots(b,lv+1):''}</p>${upgradeRequirements(b).map(r=>`<p class="${r.ok?'good':'muted'}">${r.ok?'✓':'○'} ${r.text}</p>`).join('')}<p class="muted">Requires 70% condition and no fire.</p><button class="gold" ${!can(c)||upgradeRequirements(b).some(r=>!r.ok)||b.hp<70||b.fire>0?'disabled':''} onclick="upgradeBuilding(${b.id})">Upgrade · ${costText(c)}</button></div>`:complete(b)&&lv>=3?'<p class="good">Maximum level reached</p>':''}${complete(b)&&electrical(b)?`${redstoneSignalInfo(b)}${b.type==='ironfarm'?ironFarmStatus(b):b.type==='autofarm'?autoFarmStatus(b):''}`:''}${complete(b)&&b.type==='sign'?`<p>Sign: ${escapeText(b.label||'Village')}</p>`:''}${complete(b)?`<p class="building-orientation">Orientation · ${((b.rotation||0)%4)*90}°</p>`:''}</div><div class="building-actions">${b.hp>0&&b.progress<1?`<button onclick="prioritizeBuild(${b.id})">${b.priority?'Normal priority':'Prioritize construction'}</button><button onclick="cancelBuildOrder(${b.id})">Cancel construction</button>`:''}${complete(b)&&b.type==='mine'?mineWorkerActions(b):''}${complete(b)&&b.type==='lever'?`<button onclick="toggleLever(${b.id})">Switch ${b.on?'off':'on'}</button>`:''}${complete(b)&&b.type==='sign'?`<button onclick="editRoadSign(${b.id})">Edit text</button>`:''}${complete(b)&&Object.values(PORTAL_REALMS).includes(b.type)?'<button onclick="realmUI()">Realm travel</button>':''}${complete(b)&&b.type==='nether'?netherLinkMarkup(b):''}${complete(b)&&b.type==='harbor'?`<button onclick="openHarbor(${b.id})">Boat travel</button>`:''}${complete(b)&&b.type==='outpost'?`<button onclick="openSettlement(${b.id})">Manage settlement</button>`:''}${complete(b)&&['castle','palace'].includes(b.type)?`<button onclick="openKingdom()">Royal government</button>`:''}${complete(b)&&!up&&!b.fire?`<button onclick="moveBuilding(${b.id})">Move</button><button onclick="rotateBuilding(${b.id})">Rotate</button>`:''}${b.hp>0&&b.hp<100?`<button class="repair-action" onclick="repairBuilding(${b.id})">Repair · 5🪵 3🪨</button>`:''}${b.hp<=0?`<button class="gold" ${!can(rebuildCost(b))?'disabled':''} onclick="rebuildRuins(${b.id})">Rebuild · ${costText(rebuildCost(b))}</button>`:''}<button class="demolish-action" onclick="removeBuilding(${b.id})">${b.hp<=0?'Clear ruins':'Demolish'}</button></div>`}
 let inspectorLastMarkup='',inspectorLastKey='',inspectorActionMarkup='';
 function renderSelection(force=false){
  if(connectedRoadDraft&&(selected?.kind!=='block'||!connectedRoadPreview(selected.x,selected.z))){connectedRoadDraft=null;connectedRoadVersion++;overlayKey=''}
@@ -6405,21 +6415,27 @@ function farmOutputRealStep(seconds){
  const whole=Math.floor(m.real/5);m.real+=seconds;
  if(whole!==Math.floor(m.real/5)&&(selected?.kind==='building'||$('farmEconomyRates')))uiDirty=true;
 }
-function farmOutputMarkOrigin(w,b,cargo){
+function farmOutputMarkOrigin(w,b,cargo,cropBatch=false){
  delete w.farmHarvestOrigin;
  if(!b)return;
+ if(b.type==='farm'&&(cargo.grain>0||cropBatch)){
+  w.farmHarvestOrigin={site:b.id,settlement:b.realm==='Overworld'?settlementOf(b):b.realm,kind:'food',crop:b.type,left:cargo.food||0,grainLeft:cargo.grain||0,directGrain:true};
+  return;
+ }
  const kind=b.type==='treefarm'?'wood':cropField(b.type)?'food':null,amount=kind&&cargo[kind];
  if(amount>0)w.farmHarvestOrigin={site:b.id,settlement:b.realm==='Overworld'?settlementOf(b):b.realm,kind,crop:b.type,left:amount};
 }
 function recordFarmDelivery(w,gains,grain){
  const source=w.farmHarvestOrigin;
- if(!source||!['wood','food'].includes(source.kind)||!(source.left>0)||!Number.isInteger(source.site))return;
- const n=Math.min(gains[source.kind]||0,source.left);
- if(!(n>0))return;
- source.left-=n;if(source.left<=0)delete w.farmHarvestOrigin;
+ if(!source||!['wood','food'].includes(source.kind)||!Number.isInteger(source.site))return;
+ const n=Math.min(gains[source.kind]||0,source.left||0);
+ const wheat=source.directGrain?Math.min(gains.grain||0,source.grainLeft||0):n>0?Math.max(0,grain):0;
+ if(!(n>0||wheat>0))return;
+ source.left-=n;if(source.directGrain)source.grainLeft-=wheat;
+ if(source.left<=0&&!(source.grainLeft>0))delete w.farmHarvestOrigin;
  const m=farmOutputMeter(),bucket=m.buckets.at(-1),key=source.site+'|'+source.settlement;
  const totals=bucket.farms[key]??=[0,0,0];
- if(source.kind==='wood')totals[0]+=n;else{totals[1]+=grain>0?grain:0;totals[2]+=n}
+ if(source.kind==='wood')totals[0]+=n;else{totals[1]+=wheat;totals[2]+=n}
  uiDirty=true;
 }
 function farmOutputRates(site=null,settlement=null){
@@ -6437,12 +6453,40 @@ function farmOutputRates(site=null,settlement=null){
 function farmRateText(n){return n.toLocaleString(undefined,{maximumFractionDigits:n<10?1:0})}
 function farmRateRows(data,indexes){
  if(data.real<FARM_RATE_MIN_SECONDS||data.world<.05)return '<p class="muted">Measuring production. Play at least 30 active seconds for an estimate.</p>';
- return indexes.map(i=>'<div class="row"><span>'+['Wood','Wheat','Food'][i]+'</span><span>'+farmRateText(data.totals[i]*3600/data.real)+' / real hr · '+farmRateText(data.totals[i]/data.world)+' / game hr</span></div>').join('');
+ return indexes.map(i=>'<div class="row"><span>'+['Wood','Wheat (grain)','Food'][i]+'</span><span>'+(data.totals[i]>0?farmRateText(data.totals[i]*3600/data.real)+' / real hr · '+farmRateText(data.totals[i]/data.world)+' / game hr':'No recent deliveries')+'</span></div>').join('');
 }
-function farmRateNote(){return '<small class="muted">Estimated from deliveries in the last 15 minutes of active play. Excludes pauses, skipped nights and offline catch-up. Wheat means grain credited to storage.</small>'}
+function farmRateNote(){return '<small class="muted">Estimated from deliveries in the last 15 minutes of active play. Excludes pauses, skipped nights and offline catch-up.</small>'}
+function wheatStorageLine(b){
+ const batch=wheatBatchForSite(b),food=storageQuantity('food'),grain=storageQuantity('grain'),unlocked=(S.progression?.chapter||0)>=1;
+ if(!Object.keys(batch).length)return 'Waiting for storage: Food '+food+(unlocked?' · Wheat '+grain:'');
+ if(!batch.food)return 'Harvesting wheat only; Food storage '+food+' cannot fit a full harvest.';
+ if(unlocked&&!batch.grain)return 'Harvesting food only; Wheat storage '+grain+' is full.';
+ return '';
+}
+function farmCropStatus(b){
+ const stage=wheatStage(b),name=b.type==='melon'?'Garden':'Wheat';
+ let detail='';
+ if(b.fire>0)detail='Harvest paused while the farm is on fire.';
+ else if(stage<3){
+  const crop=b.type==='melon'?b.gardenCrop:b.wheat;
+  detail='Next harvest in about '+Math.max(1,Math.ceil(crop.readyAt-S.elapsed))+' seconds at normal speed.';
+ }else{
+  const staff=workplaceStaff(b,'Farmer'),active=staff.filter(w=>w.hp>0&&w.role==='Farmer'&&w.workplaceId===b.id&&!w.sleepState&&!w.regionalDuty&&!w.ferryOrder&&!w.boatTrip&&!w.manualOrder&&!w.clearOrder&&!portalDuty(w));
+  const target='b'+b.id,already=active.find(w=>w.target?.id===target),stock=b.type==='farm'?wheatStorageLine(b):storageGatherFailure(gatheringOutput({building:b.type,type:'food',id:target},b));
+  if(!staff.length)detail='Assign a Farmer to harvest this field.';
+  else if(stock.startsWith('Waiting for storage')||stock.startsWith('Not enough room'))detail=stock;
+  else if(!active.length)detail='Waiting for an assigned Farmer to finish other work or wake up.';
+  else if(active.every(w=>w.carry||w.phase==='return'))detail='Waiting for a Farmer to return from storage.';
+  else if(already)detail=workerStatus(already);
+  else if(active.some(w=>w.waitReason?.includes('reachable resource')||w.waitReason?.includes('Access blocked')))detail='No route into the field yet. Check the gate and approach.';
+  else detail='Waiting for an available Farmer to start the harvest.';
+  if(stock&&!detail.startsWith(stock))detail+=' '+stock;
+ }
+ return '<p class="wheat-stage">'+name+': '+['Recently sown','Sprouting','Growing','Ready to reap'][stage]+'</p><p class="muted">'+escapeText(detail)+'</p>'
+}
 function farmBuildingRateText(b){
  if(!complete(b)||!['farm','melon','treefarm'].includes(b.type))return '';
- return '<section class="farm-output"><b>Measured production</b>'+farmRateRows(farmOutputRates(b),b.type==='treefarm'?[0]:b.type==='melon'?[2]:[1,2])+farmRateNote()+'</section>';
+ return '<section class="farm-output"><b>Measured production</b>'+farmRateRows(farmOutputRates(b),b.type==='treefarm'?[0]:b.type==='melon'?[2]:[1,2])+farmRateNote()+(b.type==='farm'?'<p class="muted">Delivered Food goes into shared supplies. From Chapter II, wheat is stored separately for milling. Full storage can pause either output.</p>':'')+'</section>';
 }
 function farmSettlementRates(){
  const places=R()==='Overworld'?settlementCenters():[{id:R(),name:R()}];
@@ -10118,7 +10162,7 @@ function offlineWork(seconds){
    if(cropField(workplace?.type)&&wheatStage(workplace)!==3)break;
    let spot=workplace&&(w.role==='Fisher'?fishingSpot(workplace):buildingEntrance(workplace,cropField(workplace.type)?1.05-specs[workplace.type].size/2:.7));const range=workplace?null:wildHarvestRange(w);let candidates=workplace?(spot?[{...spot,type:w.role==='Miner'?'stone':'food',building:workplace.type}]:[]):makeNodes(R()).filter(n=>(w.role==='Miner'?['stone','ore','redstone'].includes(n.type):n.type===(w.role==='Woodcutter'?'wood':'food'))&&validNode(n,false,range)&&!workers().some(other=>other!==w&&(other.manualOrder?.id===n.id||other.clearOrder?.targetId===n.id)));
    const base=storageCapacity();
-   candidates=candidates.map(n=>({n,cargo:gatheringOutput(n,workplace)})).filter(({cargo})=>storageFits(cargo,{},base));
+   candidates=candidates.map(n=>({n,cargo:workplace?.type==='farm'?wheatHarvestBatch(n,workplace):gatheringOutput(n,workplace)})).filter(({cargo})=>Object.keys(cargo).length&&storageFits(cargo,{},base));
    candidates.sort((a,b)=>dist2(w,a.n)-dist2(w,b.n));
    let result=null;
    for(const {n,cargo} of candidates.slice(0,6)){let approach=workplace?n:gatheringApproaches(w,n).find(p=>offlinePath(w,p));if(!approach||!storageFits(cargo)||!offlinePath(w,approach))continue;let depot=offlineDrop(w,approach,cargo);if(!depot)continue;let cost=dist2(w,approach)+dist2(approach,depot)+(w.role==='Miner'?7:w.role==='Fisher'?12:3);if(cost>remaining)continue;result={n,cargo,depot,cost};break}
@@ -10851,7 +10895,7 @@ function storageIntakeFree(k){return storageMaterialFree(k)}
 function storageFits(gains,spend={},base=storageCapacity()){return Object.entries(gains||{}).every(([k,n])=>!storedResource(k)||n<=Math.max(0,storageMaterialCap(k,base)-(S.r[k]||0)+(spend[k]||0)))}
 function storagePressure(){let base=storageCapacity();return Math.max(0,...Object.keys(S.r).filter(storedResource).map(k=>(S.r[k]||0)/Math.max(1,storageAutoCap(k,base))))}
 function storageFree(k){const base=storageCapacity();return k?storageMaterialFree(k,S.r,base):Math.max(...STORAGE_TRACKED.map(k=>storageMaterialFree(k,S.r,base)))}
-function storageGatherSpace(w,role=w.role){const outputs=role==='Miner'?(w.realm==='Nether'?['quartz']:w.realm==='End'?['gems','ore']:['stone','ore','redstone']):STORAGE_GATHER_OUTPUTS[role];if(!outputs)return true;const base=storageCapacity();return outputs.some(k=>storageMaterialFree(k,S.r,base)>=1)}
+function storageGatherSpace(w,role=w.role){if(role==='Farmer'){const site=role===w.role?assignedWorkplace(w):backupSite(w,role);if(site?.type==='farm')return Object.keys(wheatBatchForSite(site)).length>0}const outputs=role==='Miner'?(w.realm==='Nether'?['quartz']:w.realm==='End'?['gems','ore']:['stone','ore','redstone']):STORAGE_GATHER_OUTPUTS[role];if(!outputs)return true;const base=storageCapacity();return outputs.some(k=>storageMaterialFree(k,S.r,base)>=1)}
 function storageName(k){return STORAGE_ITEM_NAME[k]||k}
 function storageQuantity(k){return Math.floor(S.r[k]||0).toLocaleString()+' / '+storageMaterialCap(k).toLocaleString()}
 window.openStorageMaterialLimits=()=>{
@@ -10887,7 +10931,7 @@ function depositCargo(w,depot,receipt=null){
    const extra=(depot?.type==='storage'&&['wood','stone','food','ore'].includes(k)||depot?.type==='lumber'&&k==='wood')?levelOf(depot)-1:0;
    if(extra>0)bonus[k]=extra;
    const crop=w.farmHarvestOrigin?.crop;
-   if(k==='food'&&(crop==='farm'||!crop&&w.role==='Farmer')&&chapterIndex()>=1)bonus.grain=Math.max(1,Math.floor(n/2));
+   if(k==='food'&&!w.farmHarvestOrigin?.directGrain&&(crop==='farm'||!crop&&w.role==='Farmer')&&chapterIndex()>=1)bonus.grain=Math.max(1,Math.floor(n/2));
   }
  }
  let creditedGrain=0;for(const [k,v] of Object.entries(bonus)){const accepted=Math.min(v,storageIntakeFree(k));S.r[k]=(S.r[k]||0)+accepted;if(k==='grain')creditedGrain=accepted}
@@ -10899,7 +10943,9 @@ function depositCargo(w,depot,receipt=null){
 function storagePause(w,dt){
  if(['Woodcutter','Forager','Farmer'].includes(w.role)&&!storageGatherSpace(w)&&!w.manualOrder&&!w.clearOrder&&!w.carry){
   if(w.insideMineId||w.mineEntry)leaveMine(w);
-  const reason='Material limit reached · waiting for storage';
+  const field=w.role==='Farmer'&&assignedWorkplace(w);
+  if(cropField(field?.type)&&wheatStage(field)<3)return false;
+  const reason=field?.type==='farm'?wheatStorageLine(field):'Material limit reached · waiting for storage';
   if(w.waitReason!==reason){clearWorkerRoute(w);w.target=null;w.timer=0;w.phase='seek';uiDirty=true}
   w.waitReason=reason;return true
  }
