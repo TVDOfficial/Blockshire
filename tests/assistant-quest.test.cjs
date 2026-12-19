@@ -177,7 +177,7 @@ test('Town Hall rank card reviews real missing requirements and promotes to Town
  });
  await p.getByRole('button',{name:'Proclaim Town',exact:true}).click();
  await p.getByRole('heading',{name:'Town of Blockshire',exact:true}).waitFor();
- assert.deepEqual(await p.evaluate(()=>[kingdomState().rank,!!electedMayor(),storyQuests().some(q=>q.id==='mayor'),activeQuest()?.id]),[2,false,false,'palacecore']);
+ assert.deepEqual(await p.evaluate(()=>[kingdomState().rank,!!electedMayor(),storyQuests().some(q=>q.id==='mayor'),activeQuest()?.id]),[2,false,false,'lockdownStory']);
  assert.deepEqual(errors,[]);
 });
 
