@@ -74,5 +74,14 @@ Updated 2026-12-19. Baseline: main 392615119d1b58e09771ac3f64cb93ec8bcb8307 (v0.
 - [ ] Regional map visual redesign, complete mobile/desktop padding and UI review, performance with larger towns/multiple settlements.
 - [ ] Full existing-save regression and desktop/mobile playtests.
 
+
+## Archer Tower redesign — requested 2026-12-19
+- [ ] Add a visible, accessible ladder; archers physically approach, climb to their assigned platform and descend for breaks, sleep and shift changes, with climb animation and no teleportation.
+- [ ] Give archers separate unobstructed standing positions at each tower level, appropriate bow grip, aiming, draw and release animations; prevent clipping through tower geometry or other archers.
+- [ ] Raise the flag above the occupied platform on a taller pole positioned away from worker slots and ladder; ensure flag cloth and pole do not intersect villagers.
+- [ ] Make tower upgrades visibly progressive in an original voxel style inspired by Clash of Clans: L1 basic timber lookout, L2 reinforced supports and protective parapets, L3 armored/metal-plated fortified tower. Keep the silhouette, access and archer sightlines clear.
+- [ ] Match upgrade visuals with actual benefits (existing range/damage, plus meaningful durability or damage resistance where balanced); show exact current-to-next stats in the inspector.
+- [ ] Test all levels and rotations, multiple archers, ladder traversal, bow animation, day/night shifts, raids and old-save compatibility. Do not mark complete until deployed and verified.
+
 ## Work log
 - 2026-12-19: GitHub access verified, main baseline inspected. Confirmed shared fishing target in game.js. No gameplay code changed or deployed yet. This document records the remaining work.
