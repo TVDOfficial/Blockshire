@@ -552,25 +552,31 @@ test('Nether portal apron and rotation are physically walkable without passing t
  assert.deepEqual(proof.rotated,[true,false,true]);
  noErrors(v)
 });
-test('the visitor can pulse redstone by aiming in first and third person, with automatic release',{timeout:50000},async t=>{
+test('the visitor can pulse redstone by aiming in first and third person, on finished paving, with automatic release',{timeout:50000},async t=>{
  const v=await start(t,{width:1100,height:760,touch:false,deny:true,seed:null}),p=v.page;
  await openFirstPersonKit(p,false);
  const loc=await p.evaluate(()=>{
   const x=5,z=4,put=(type,x,z)=>({id:S.seq++,type,x,z,realm:R(),hp:100,progress:1,rotation:0,level:1});
   for(const n of makeNodes(R()))if(Math.hypot(n.x-x,n.z-z)<4)permanentlyClear(n);
-  const b=put('redbutton',x,z),lamp=put('redlamp',x+1,z);S.buildings.push(b,lamp);navRevision++;terrainDirty=objectsDirty=true;
-  Object.assign(player,{x,z:z+2,y:playerHeight(x,z+2)});az=0;el=Math.atan2(player.y+1.48-.16,2);playerViewTarget();syncWalkKit(true);
-  return {id:b.id,lamp:lamp.id,x,z}
+  S.progression.chapter=2;S.r.stone=50;S.terrainEdits['Overworld:'+x+','+z]=0;
+  const b=put('redbutton',x,z),lamp=put('redlamp',x+1,z);S.buildings.push(b,lamp);navRevision++;
+  const before=canBuild('cobble',x,z);finishBuilding({...put('cobble',x,z),progress:.9});navRevision++;terrainDirty=objectsDirty=true;
+  const mount=roadMountHeight(b);Object.assign(player,{x,z:z+2,y:playerHeight(x,z+2)});az=0;el=Math.atan2(player.y+1.48-(mount+.16),2);playerViewTarget();syncWalkKit(true);
+  return {id:b.id,lamp:lamp.id,x,z,mount,before,walk:walkable(x,z)}
  });
+ assert.equal(loc.before,'');assert.equal(loc.walk,true);assert.ok(Math.abs(loc.mount-.043)<.001, JSON.stringify(loc));
  await p.waitForFunction(id=>walkKitRay().object?.id===id,loc.id);
  await p.keyboard.press('e');await p.waitForFunction(id=>circuitPower().has(id),loc.lamp);
  await p.waitForFunction(id=>!circuitPower().has(id),loc.lamp);
  await p.keyboard.press('v');
- const pixel=await p.evaluate(({x,z})=>{const bounds=canvas.getBoundingClientRect();return projectionOverlay(bounds.width,bounds.height)([x,.145,z]);},loc);
+ const pixel=await p.evaluate(({x,z,mount})=>{const bounds=canvas.getBoundingClientRect();return projectionOverlay(bounds.width,bounds.height)([x,mount+.145,z]);},loc);
  assert.ok(pixel,'button remains in the third-person camera view');
  await p.mouse.click(pixel[0],pixel[1]);
  await p.waitForFunction(id=>circuitPower().has(id),loc.lamp);
  await p.waitForFunction(id=>!circuitPower().has(id),loc.lamp);
+ await p.evaluate(id=>{playerStop();selectBuilding(id)},loc.id);
+ await p.locator('#selection').getByRole('button',{name:'Press button'}).click();
+ await p.waitForFunction(id=>circuitPower().has(id),loc.lamp);
  assert.equal(await p.evaluate(()=>JSON.parse(localStorage.getItem('blockshire-save-v2')).buildings.find(b=>b.type==='redbutton')?.on),undefined);
  noErrors(v)
 });
