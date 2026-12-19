@@ -1191,7 +1191,8 @@ function routeConnectorClear(x,z,X,Z,raid=false,cart=false){
    }
  return true
 }
-const routeMetrics={searches:0,expanded:0,failed:0,cacheHits:0,maxMs:0};
+const routeMetrics={searches:0,expanded:0,failed:0,cacheHits:0,maxMs:0},recentRouteProbes=[];
+let routeMetricsStartSerial=0;
 class RouteHeap{constructor(){this.a=[]}get length(){return this.a.length}push(q){let a=this.a,i=a.length;a.push(q);while(i){let p=(i-1)>>1;if(a[p].f<=q.f)break;a[i]=a[p];i=p}a[i]=q}pop(){let a=this.a,q=a[0],tail=a.pop();if(a.length){let i=0;while(i*2+1<a.length){let c=i*2+1;if(c+1<a.length&&a[c+1].f<a[c].f)c++;if(a[c].f>=tail.f)break;a[i]=a[c];i=c}a[i]=tail}return q}}
 const LAND_DIRS=[[1,0],[-1,0],[0,1],[0,-1],[1,1],[-1,1],[1,-1],[-1,-1]];
 function landEdge(nav,x,z,dir,raid,cart=false){let cache=cart?(nav.cartEdges??=new Int8Array(WORLD_SIZE*WORLD_SIZE*8)):raid?(nav.raidEdges??=new Int8Array(WORLD_SIZE*WORLD_SIZE*8)):(nav.landEdges??=new Int8Array(WORLD_SIZE*WORLD_SIZE*8)),k=((x-MIN)*WORLD_SIZE+z-MIN)*8+dir;if(cache[k])return cache[k]===1;let [dx,dz]=LAND_DIRS[dir],X=x+dx,Z=z+dz,ok=inside(X,Z)&&segmentClear(x,z,X,Z,raid)&&(!cart||cartBridgeSegmentClear(nav,wet,walkable,x,z,X,Z))&&(Math.abs(ground(X,Z)-ground(x,z))<=1.05||nav.roads.get(X+','+Z)==='bridge'||nav.roads.get(x+','+z)==='bridge');cache[k]=ok?1:-1;return ok}
@@ -1200,8 +1201,14 @@ let routeWorker=null,routeWorkerBroken=false,routeSnapshot=null,routeSerial=0,ro
 function finishLandRoute(t,result){
  if(routePending.get(t.id)!==t)return;
  routePending.delete(t.id);t.done=true;t.result=result;delete t.fallback;
- routeMetrics.maxMs=Math.max(routeMetrics.maxMs,performance.now()-t.started);
- if(!result){routeMetrics.failed++;debugLog('navigation','No land route found',t.context,'route-failed',2)}
+ if(t.id>routeMetricsStartSerial){
+  routeMetrics.maxMs=Math.max(routeMetrics.maxMs,performance.now()-t.started);
+  if(!result){
+   routeMetrics.failed++;recentRouteProbes.push({...t.context,realm:t.realm});
+   if(recentRouteProbes.length>16)recentRouteProbes.shift()
+  }
+ }
+ if(!result)debugLog('navigation','No land route found',t.context,'route-failed',2)
 }
 function scheduleLandFallback(){
  if(!routeFallbackTimer&&routePending.size)routeFallbackTimer=setTimeout(stepLandFallback,16)
@@ -1258,7 +1265,7 @@ function requestLandRoute(w,p,full=false,cart=false,bridgeProof=null){
  if(cached){routeMetrics.cacheHits++;return cached}
  if(routePending.size>=32)return null;
  const from={x:w.x,z:w.z,kind:w.kind,...access,cart,workBridgeProof:bridgeProof},to={x:p.x,z:p.z};
- const t={done:false,result:null,started:performance.now(),nav,full,id:++routeSerial,from,to,context:{from:{x:w.x,z:w.z},to,actor:w.id,role:w.role||w.kind}};
+ const t={done:false,result:null,started:performance.now(),nav,full,id:++routeSerial,realm:R(),from,to,context:{from:{x:w.x,z:w.z},to,actor:w.id,role:w.role||w.kind}};
  routePending.set(t.id,t);routeResults.set(k,t);
  if(routeResults.size>512){for(const [key,v] of routeResults){if(v.done){routeResults.delete(key);break}}}
  routeMetrics.searches++;
@@ -11675,7 +11682,7 @@ function defaultDefencePatrol(w){
 function debugLog(category,message,data=null,key=null,interval=0){try{if(!S)return;let logs=S.diagnosticLog??=[];if(key){let recent=logs.slice(-40).findLast(e=>e.key===key);if(recent&&recent.message===message&&S.elapsed-recent.elapsed<interval)return}logs.push({day:S.day,time:S.time,elapsed:Math.round(S.elapsed*100)/100,realm:S.realm,category,message:String(message),...(data?{data}:{}),...(key?{key}:{})});if(logs.length>300)logs.splice(0,logs.length-300)}catch(_){}}
 window.openDebugLogs=(filter='all')=>{let logs=(S.diagnosticLog||[]).filter(e=>filter==='all'||e.category===filter),cats=['all','worker','quest','mayor','construction','defence','combat','damage','navigation','error','game'];modal('<div class="eyebrow">Support diagnostics</div><h1>Game logs</h1><p>Last '+(S.diagnosticLog||[]).length+' recorded events (maximum 300). Recent events are saved with your world.</p><select onchange="openDebugLogs(this.value)">'+cats.map(c=>'<option value="'+c+'" '+(c===filter?'selected':'')+'>'+(c==='mayor'?'Delegation':c)+'</option>').join('')+'</select><button onclick="exportDebugLogs()">Download diagnostic report</button> <button onclick="copyDebugLogs()">Copy report</button> <button onclick="clearDebugLogs()">Clear logs</button><div style="max-height:45vh;overflow:auto">'+logs.slice(-100).reverse().map(e=>'<div class="upgrade-box"><b>'+escapeText(e.category==='mayor'?'Delegation':e.category)+' · '+incidentTime(e)+'</b><p>'+escapeText(e.message)+'</p>'+(e.data?'<small style="overflow-wrap:anywhere">'+escapeText(JSON.stringify(e.data))+'</small>':'')+'</div>').join('')+'</div><button onclick="openDiagnostics()">‹ Diagnostics</button> <button onclick="closeModal()">Close</button>')};
 function diagnosticReport(){return {format:'blockshire-diagnostics-v1',exportedAt:new Date().toISOString(),state:window.blockshireDiagnostics(),governance:governance(),progression:S.progression,hostileSchedule:S.hostileSchedule,golems:golemDiagnostics(),audio:window.BlockshireAudio?{...window.BlockshireAudio.settings,state:window.BlockshireAudio.state,trackFailed:window.BlockshireAudio.trackFailed,threat:window.BlockshireAudio.threatStatus}:null,activeThreats:S.events.filter(e=>e.hp>0).map(({id,realm,kind,encounter,introHazard,raidAlert,raidMature,hp,age})=>({id,realm,kind,encounter,introHazard,raidAlert,raidMature,hp,age})),logs:S.diagnosticLog||[]}}
-window.clearDebugLogs=()=>{if(!confirm('Clear diagnostic history and reset navigation statistics? Your village and save will not be reset.'))return;S.diagnosticLog=[];for(let k of Object.keys(routeMetrics))if(typeof routeMetrics[k]==='number')routeMetrics[k]=0;saveGame(true);window.openDebugLogs();toast('Diagnostic logs cleared')};
+window.clearDebugLogs=()=>{if(!confirm('Clear diagnostic history and reset navigation statistics? Your village and save will not be reset.'))return;S.diagnosticLog=[];for(let k of Object.keys(routeMetrics))if(typeof routeMetrics[k]==='number')routeMetrics[k]=0;routeMetricsStartSerial=routeSerial;recentRouteProbes.length=0;saveGame(true);window.openDebugLogs();toast('Diagnostic logs cleared')};
 window.exportDebugLogs=()=>{let blob=new Blob([JSON.stringify(diagnosticReport(),null,2)],{type:'application/json'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='blockshire-diagnostics-day-'+S.day+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)};
 window.copyDebugLogs=async()=>{try{await navigator.clipboard.writeText(JSON.stringify(diagnosticReport(),null,2));toast('Diagnostic report copied')}catch(e){toast('Clipboard unavailable; download the report instead')}};
 window.addEventListener('error',e=>debugLog('error',e.message,{file:e.filename,line:e.lineno,column:e.colno}));window.addEventListener('unhandledrejection',e=>debugLog('error','Unhandled promise rejection',{message:String(e.reason?.message||e.reason)}));
@@ -13586,7 +13593,35 @@ window.retryWorkerJob=id=>{
  debugLog('worker','Player requested '+retry.mode+' route retry',{worker:w.id,name:w.name});saveGame(true);refreshWorkerDiagnostics();return true
 };
 window.openQuestHelp=()=>{let w=firstGatherer();if(w&&activeQuest()?.id==='resources')return window.openWorkerHelp(w.id);window.questGuideAction()};
-window.openDiagnostics=()=>{let blocked=workers().filter(w=>/blocked|unreachable|no available|searching for a reachable/i.test(workerStatus(w)));modal('<div class="eyebrow">Support & troubleshooting</div><h1>Diagnostics</h1><div class="game-metrics"><div><small>FPS</small><b>'+perfFPS+'</b></div><div><small>Route failures</small><b>'+routeMetrics.failed+'</b></div><div><small>Workers needing access</small><b>'+blocked.length+'</b></div></div>'+menuRow('≡','Game logs','Filter worker, pathfinding, quest, mayor and error events','openDebugLogs()')+menuRow('▣','Graphics & performance','Renderer, GPU and performance information','showGraphicsInfo()')+menuRow('♟','Worker status','See live job and access information','openWorkerDiagnostics()')+menuRow('↓','Download diagnostics','Export a JSON report for troubleshooting','exportDebugLogs()')+menuRow('▤','Copy diagnostics','Copy the full report to your clipboard','copyDebugLogs()')+'<button onclick="gameMenu()">‹ Settings</button>')};
+const WORKER_DIAGNOSTIC_GROUPS={
+ access:'Confirmed access blocked',bridge:'Waiting for a bridge',checking:'Checking routes',capacity:'Waiting for storage space',work:'No work or resources'
+};
+function diagnosticWorkerGroup(w){
+ if(w.hp<=0||isChild(w)||w.sleepState==='camp'||w.sleepState==='indoors')return null;
+ const s=workerStatusText(w);
+ if(/^Clearing paused · bridge requested|^Waiting for (?:a |the )?bridge|^Build a bridge to reach/i.test(s))return 'bridge';
+ if(/^Waiting for storage(?::|$)|^Material limit reached|not enough room.*(?:harvest|storage)|waiting for storage space|waiting with supplies|no (?:room|space) in storage/i.test(s))return 'capacity';
+ if(/^No available (?:resources|wild animals)|^Needs (?:a |an )|^Clearing · other villagers|^Waiting for (?:minecart|work)|^No (?:work|construction) (?:available|queued)/i.test(s))return 'work';
+ if(/checking (?:the |a |return |storage |walking )*(?:routes?|access)|finding (?:access|a route)|rechecking .*access|searching for a reachable|trying another (?:route|entrance)|^Retrying (?:gathering|delivery) route/i.test(s))return 'checking';
+ if(/(?:construction|walking access|storage route|workshop route|pen gate|shelter route|bed and camp routes|camp route) blocked|^No safe route to an in-range resource|^No (?:reachable storage|accessible (?:drop-off|route)|walking route to the Mine)|storage route stalled|^Clearing · waiting for access|^Burning bridge · waiting for a safe evacuation route/i.test(s))return 'access';
+ return null
+}
+function workerDiagnosticGroups(){
+ const groups=Object.fromEntries(Object.keys(WORKER_DIAGNOSTIC_GROUPS).map(k=>[k,[]]));
+ for(const w of workers()){
+  const group=diagnosticWorkerGroup(w);if(!group)continue;
+  const probe=recentRouteProbes.findLast(p=>p.realm===w.realm&&p.actor===w.id&&p.role&&!['raid','raider','dragon','hostile'].includes(p.role));
+  groups[group].push({id:w.id,name:w.name,role:professionLabel(w.role),status:workerStatus(w),probe:probe?.to?{...probe.to}:null})
+ }
+ return groups
+}
+function workerDiagnosticSummary(groups){
+ return Object.entries(groups).map(([group,list])=>'<section class="life-card" data-diagnostic-group="'+group+'"><b>'+WORKER_DIAGNOSTIC_GROUPS[group]+' · '+list.length+'</b>'+
+ (list.length?list.map(w=>'<div class="upgrade-box"><strong>'+escapeText(w.name)+' · '+escapeText(w.role)+'</strong><p>'+escapeText(w.status)+'</p>'+
+ (w.probe&&['access','checking'].includes(group)?'<p class="muted">Recent unsuccessful probe: X '+Math.round(w.probe.x)+', Z '+Math.round(w.probe.z)+'. This may be a candidate, not their current destination.</p>':'')+
+ '<button onclick="locateSleeper('+w.id+')">Locate '+escapeText(w.name)+'</button></div>').join(''):'')+'</section>').join('')
+}
+window.openDiagnostics=()=>modal('<div class="eyebrow">Support & troubleshooting</div><h1>Diagnostics</h1><div class="game-metrics"><div><small>FPS</small><b>'+perfFPS+'</b></div><div><small>Unsuccessful route probes</small><b>'+routeMetrics.failed+' / '+routeMetrics.searches+'</b></div></div><p class="muted">Route probes since loading or clearing logs. The game tests alternate entrances and destinations, so an unsuccessful probe does not mean a villager is stuck. Worker status below is for this realm.</p>'+workerDiagnosticSummary(workerDiagnosticGroups())+menuRow('≡','Game logs','Filter worker, pathfinding, quest, mayor and error events','openDebugLogs()')+menuRow('▣','Graphics & performance','Renderer, GPU and performance information','showGraphicsInfo()')+menuRow('♟','Worker status','See live job and access information','openWorkerDiagnostics()')+menuRow('↓','Download diagnostics','Export a JSON report for troubleshooting','exportDebugLogs()')+menuRow('▤','Copy diagnostics','Copy the full report to your clipboard','copyDebugLogs()')+'<button onclick="gameMenu()">‹ Settings</button>');
 window.openWorkerDiagnostics=()=>modal('<h1>Worker diagnostics</h1>'+workers().map(w=>'<div class="life-card"><b>'+escapeText(w.name)+' · '+escapeText(professionLabel(w.role))+'</b>'+workerTaskHtml(w)+'<button onclick="openWorkerHelp('+w.id+')">Inspect job</button></div>').join('')+'<button onclick="openDiagnostics()">‹ Diagnostics</button>');
 
-window.blockshireDiagnostics=()=>({engine:renderer?.name,backgroundEnabled,backgroundMode,backgroundDebt:0,backgroundSkippedSeconds,backgroundSimulatedSeconds,rank:tier(),populationCap:populationCap(),gpuInfo,gpuErrors:gpuErrors.map(e=>({...e})),quality:qualityMode,fps:perfFPS,frameWorkMs:perfMS,framePhases:frameSummary(),framePhaseLast:{...frameProfile},geometryProfile:{totals:geometryTotals,recent:geometrySamples},pathfinding:{...routeMetrics},renderStats:renderer?.stats?.(),frames:frameCount,realm:R(),day:S.day,time:S.time,lighting:worldLighting(),elapsed:S.elapsed,resources:{...S.r},storage:{used:storageUsed(),capacity:storageCapacity(),pending:{...S.storageOverflow}},workers:S.workers.map(w=>({...w})),buildings:S.buildings.map(b=>({...b})),owned:[...S.owned[R()]],events:S.events.map(e=>({...e})),depleted:{...S.depleted},trader:S.trader?{...S.trader}:null,nextMerchant:S.nextMerchant,nextEvent:S.nextEvent,mode,regional:regionalWorld()});boot().catch(e=>{console.error('Blockshire startup failed',e);debugLog('error','Startup failed',{message:String(e?.message||e)});loadingStage('Unable to start your settlement',100);$('fatal').style.display='block';$('fatalText').textContent=String(e?.message||e);});
+window.blockshireDiagnostics=()=>({engine:renderer?.name,backgroundEnabled,backgroundMode,backgroundDebt:0,backgroundSkippedSeconds,backgroundSimulatedSeconds,rank:tier(),populationCap:populationCap(),gpuInfo,gpuErrors:gpuErrors.map(e=>({...e})),quality:qualityMode,fps:perfFPS,frameWorkMs:perfMS,framePhases:frameSummary(),framePhaseLast:{...frameProfile},geometryProfile:{totals:geometryTotals,recent:geometrySamples},pathfinding:{...routeMetrics,scope:'since-load-or-clear',recentUnsuccessfulProbes:recentRouteProbes.map(p=>({...p,from:{...p.from},to:{...p.to}}))},workerActivity:workerDiagnosticGroups(),renderStats:renderer?.stats?.(),frames:frameCount,realm:R(),day:S.day,time:S.time,lighting:worldLighting(),elapsed:S.elapsed,resources:{...S.r},storage:{used:storageUsed(),capacity:storageCapacity(),pending:{...S.storageOverflow}},workers:S.workers.map(w=>({...w})),buildings:S.buildings.map(b=>({...b})),owned:[...S.owned[R()]],events:S.events.map(e=>({...e})),depleted:{...S.depleted},trader:S.trader?{...S.trader}:null,nextMerchant:S.nextMerchant,nextEvent:S.nextEvent,mode,regional:regionalWorld()});boot().catch(e=>{console.error('Blockshire startup failed',e);debugLog('error','Startup failed',{message:String(e?.message||e)});loadingStage('Unable to start your settlement',100);$('fatal').style.display='block';$('fatalText').textContent=String(e?.message||e);});
