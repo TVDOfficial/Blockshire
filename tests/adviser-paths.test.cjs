@@ -143,3 +143,57 @@ test('Adviser joins the actual bridge mouths: 3 tiles then 2, two stay two, and 
  }
  assert.deepEqual(errors,[]);
 });
+
+test('Road adviser can afford a one-wide route with three spare wood but saves rather than thinning a bridge landing',{timeout:85000},async t=>{
+ const {p,errors}=await launch(t);
+ const result=await p.evaluate(()=>{
+  speed=0;closeModal();S.progression.chapter=2;kingdomState().rank=1;S.day=2;S.time=10;S.elapsed=140;S.events=[];
+  S.r={...S.r,wood:200,stone:200,food:200,gold:160};S.owned.Overworld=['0,0','1,0','-1,0','0,1','1,1','-1,1','0,-1'];worldBounds();
+  for(const n of makeNodes(R()))if(n.type!=='animals')permanentlyClear(n);
+  S.townPosition={x:0,z:-6,rotation:0};S.terrainEdits={};
+  const make=(id,type,x,z,rotation=0)=>({id,type,x,z,realm:R(),progress:1,hp:100,level:1,rotation});
+  const hall=make(313,'civic',0,-6),home=make(314,'house',0,1.5,2);
+  const adviser=S.workers[0],builder={...newWorker(10),role:'Builder',primaryRole:'Builder',x:2,z:-2};S.workers=[adviser,builder];S.seq=350;
+  const road=(x,z,type='road')=>({x,z,type,realm:R()});
+  const g=governance();g.mayorId=adviser.id;g.pathMaterial='road';S.buildings=[hall,home];
+  let original=null,wide=null,minimum=null;
+  for(let z=-5;z<3&&!original;z++)for(let x=-2;x<=2&&!original;x++){
+   S.roads=[road(x,z)];navRevision++;
+   const report={},q=mayorAccessPlan('house',home,false,true,report);
+   if(q?.length===4&&report.roadRoute.minimum.length===2){original=S.roads.map(q=>({...q}));wide=q;minimum=report.roadRoute.minimum}
+  }
+  if(!original)throw Error('Fixture should give a two-tile centerline and four-tile preferred route');
+  const reserve=adviserReserves().wood;S.r.wood=reserve+3;
+  const queued=mayorRoadTick(g,[home],builder);
+  const actual=S.buildings.filter(b=>b.progress<1).map(({x,z,type})=>({x,z,type})),left=S.r.wood,status=g.roadStatus,manual=S.roads;
+  let near=0,far=0;
+  S.terrainVersion=1;delete S.overworldBiomesVersion;
+  S.owned.Overworld=[];for(let x=-4;x<=4;x++)for(let z=-4;z<=4;z++)S.owned.Overworld.push(x+','+z);worldBounds();
+  const lanes=[2,3,4],wetRows=[];
+  for(let z=7;z<24;z++)if(lanes.some(x=>wet(x,z)))wetRows.push(z);
+  near=Math.min(...wetRows)-1;far=Math.max(...wetRows)+1;
+  S.townPosition={x:3,z:near-9,rotation:0};Object.assign(hall,S.townPosition);
+  Object.assign(home,{x:3,z:far+8,rotation:2});delete home.roadPlanRetry;
+  for(let x=-3;x<=9;x++)for(let z=near-9;z<=far+11;z++)S.terrainEdits[R()+':'+x+','+z]=0;
+  S.buildings=[hall,home];S.roads=[];
+  for(let z=near;z<=far;z++)for(const x of lanes)S.roads.push(road(x,z,'bridge'));
+  for(let z=near-5;z<near;z++)S.roads.push(road(3,z));
+  navRevision++;
+  const probe={};S.r.wood=200;
+  const bridgeWide=mayorAccessPlan('house',home,false,true,probe);
+  if(!bridgeWide||!probe.roadRoute)throw Error('No bridge fixture '+JSON.stringify({near,far,mouths:adviserBridgeMouths(S.roads).runs.map(r=>r.map(l=>l.bank)),probe}));
+  const bridgeMin=probe.roadRoute.minimum,landing=bridgeMin.filter(q=>q.z===far+1).map(q=>q.x);
+  S.r.wood=reserve+bridgeMin.length-1;
+  const saved=mayorRoadTick(g,[home],builder),savedStatus=g.roadStatus,nothing=S.buildings.length===2;
+  S.r.wood=reserve+bridgeMin.length;delete home.roadPlanRetry;
+  const viable=mayorRoadTick(g,[home],builder),bridgeStatus=g.roadStatus,bridgeOrders=S.buildings.filter(b=>b.progress<1);
+  return {wide,minimum,queued,actual,left,reserve,status,manual,original,landing,saved,savedStatus,nothing,viable,bridgeStatus,
+   bridgeActual:bridgeOrders.length,bridgeMinimum:bridgeMin.length,bridgePreferred:bridgeWide.length,lastWood:S.r.wood,allDry:bridgeOrders.every(q=>!wet(q.x,q.z))};
+ });
+ assert.equal(result.wide.length,4);assert.equal(result.minimum.length,2);assert.equal(result.queued,true);
+ assert.deepEqual(result.actual,result.minimum);assert.equal(result.left,result.reserve+1);assert.match(result.status,/one-wide.*reserve/);assert.deepEqual(result.manual,result.original);
+ assert.deepEqual(result.landing,[2,3,4]);assert.equal(result.saved,false);assert.equal(result.nothing,true);assert.match(result.savedStatus,/Saving.*aligned bridge landing/);
+ assert.equal(result.viable,true);assert.equal(result.bridgeActual,result.bridgeMinimum);assert.ok(result.bridgeActual<result.bridgePreferred);
+ assert.match(result.bridgeStatus,/one-wide.*aligned bridge landing/);assert.ok(result.allDry);assert.equal(result.lastWood,result.reserve);
+ assert.deepEqual(errors,[]);
+});

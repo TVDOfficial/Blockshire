@@ -10794,13 +10794,22 @@ function mayorRoadPriority(g){
 function mayorRoadTick(g,targets,builder){
  const roads=mayorRoads(),connected=adviserRoadNetwork(roads);
  const candidates=targets.filter(b=>!entranceRoadTiles(b).some(p=>connected.has(p.x+','+p.z))).sort((a,b)=>Number(!!b.mayorTag)-Number(!!a.mayorTag)||dist2(a,townPosition())-dist2(b,townPosition()));
- let geometry=false,report={};
+ let geometry=false,bridgeSavings=false,report={};
  for(const b of candidates.filter(b=>S.elapsed>=(b.roadPlanRetry||0)).slice(0,2)){
   b.roadPlanRetry=S.elapsed+24;
   const plan=mayorAccessPlan(b.type,b,false,true,report);if(!plan?.length)continue;geometry=true;
-  const batch=adviserRoadGrade(plan,g);
-  if(batch&&mayorQueueRoadBatch(batch,builder,b.id)){g.roadStatus='Connecting '+specs[b.type].name+' with '+specs[batch[0].type].name+' · two-wide where clear';return true}
+  const {minimum,landing}=report.roadRoute;
+  const preferred=adviserRoadGrade(plan,g);
+  // The mouth and its taper are structural, not cosmetic widening. The
+  // shorter batch drops only optional shoulder tiles along the land path.
+  const batch=preferred||(minimum.length<plan.length?adviserRoadGrade(minimum,g):null);
+  if(batch&&mayorQueueRoadBatch(batch,builder,b.id)){
+   const width=preferred&&minimum.length<plan.length?'two-wide where clear':preferred?'using the clear approach':'one-wide to keep the village reserve';
+   g.roadStatus='Connecting '+specs[b.type].name+' with '+specs[batch[0].type].name+' · '+width+(landing?', keeping the aligned bridge landing':'');return true
+  }
+  if(landing&&!batch)bridgeSavings=true;
  }
+ if(bridgeSavings){g.roadStatus='Saving surplus materials for the aligned bridge landing and path';return false}
  if(adviserCompleteBridgeLanding(roads,connected,builder,g))return true;
  if(mayorRepairRoadGap(roads,builder)){g.roadStatus='Repairing disconnected path tiles';return true}
  if(candidates.length&&candidates.every(b=>b.roadPlanRetry>S.elapsed)&&!geometry&&g.roadStatus?.startsWith('Saving'))return false;
@@ -11582,7 +11591,7 @@ const landing=bridgeData&&adviserLandingGoals(bridgeData,connected,material,vali
 let goal=q=>landing?.goals.has(key(q))||connected.has(key(q))&&(!bridgeData||!bridgeData.spans.has(key(q))&&!landing.nearMouth.has(key(q)))||!roads.length&&dist2(q,start)<=2;
 let push=(q,path,cost)=>{let k=key(q);if(cost>=(seen.get(k)??Infinity))return;seen.set(k,cost);queue.push({q,path,cost})};
 for(let q of (workZone?[[1,0],[-1,0],[0,1],[0,-1],[2,0],[-2,0],[0,2],[0,-2]].map(([x,z])=>({x:Math.round(p.x)+x,z:Math.round(p.z)+z})):entranceRoadTiles(b))){if(!wet(q.x,q.z)&&valid(q,material))push(q,[[{...q,type:material}]],0)}
-for(let i=0;i<900&&queue.length;i++){queue.sort((a,b)=>a.cost-b.cost);let {q,path,cost}=queue.shift();if(cost!==seen.get(key(q)))continue;if(goal(q)){let out=[],used=new Set();const mouth=landing?.goals.get(key(q)),rows=mouth?[...mouth,...path.slice(0,-1).reverse()]:path.slice().reverse();for(let row of rows)for(let v of row){let k=key(v);if(!used.has(k)&&!roadMap.has(k)){used.add(k);out.push(v)}}if(!workZone)adviserWidenPath(rows,out,used,roadMap,q=>free(q)&&!landing?.nearMouth.has(key(q)));return out}if(cost>=38)continue;
+for(let i=0;i<900&&queue.length;i++){queue.sort((a,b)=>a.cost-b.cost);let {q,path,cost}=queue.shift();if(cost!==seen.get(key(q)))continue;if(goal(q)){let out=[],used=new Set();const mouth=landing?.goals.get(key(q)),rows=mouth?[...mouth,...path.slice(0,-1).reverse()]:path.slice().reverse();for(let row of rows)for(let v of row){let k=key(v);if(!used.has(k)&&!roadMap.has(k)){used.add(k);out.push(v)}}if(report)report.roadRoute={minimum:out.slice(),landing:!!mouth};if(!workZone)adviserWidenPath(rows,out,used,roadMap,q=>free(q)&&!landing?.nearMouth.has(key(q)));return out}if(cost>=38)continue;
 for(let [dx,dz] of [[1,0],[-1,0],[0,1],[0,-1]]){let v={x:q.x+dx,z:q.z+dz};if(bridgeData?.spans.has(key(v)))continue;if(!wet(v.x,v.z)||roadMap.get(key(v))?.type==='bridge'){if(valid(v,material)&&(Math.abs(ground(q.x,q.z)-ground(v.x,v.z))<=1.05||roadMap.get(key(q))?.type==='bridge'||roadMap.get(key(v))?.type==='bridge'))push(v,[...path,[{...v,type:material}]],cost+1);continue}
 if(localOnly||techLocked('bridge'))continue;
 let bridgeGrade=workZone?material:adviserBridgeApproachGrade(roads),bridgeType=bridgeGrade==='quartz'&&!techLocked('quartzbridge')?'quartzbridge':bridgeGrade==='cobble'&&!techLocked('cobblebridge')?'cobblebridge':'bridge';
