@@ -80,7 +80,7 @@ let lastRecoverySave=0,loadingReplacementSave=false;function log(s){debugLog('ga
 const CLOUD_SAVE_MS=60000,CLOUD_POLL_MS=15000,CLOUD_MAX_BYTES=2*1024*1024,CLOUD_KEEPALIVE_BYTES=60*1024;
 const cloud={mode:'guest',user:null,id:null,generation:null,expires:0,revision:0,updatedAt:null,base:null,pending:false,
  lastWrite:-Infinity,retryAt:0,pollAt:0,bootPending:false,reading:null,writing:null,preserveFailed:false,error:'',ready:false};
-const cloudHint=KEY+'-cloud-account',cloudClientKey=KEY+'-cloud-tab';
+const cloudHint=KEY+'-cloud-account',cloudClientKey=KEY+'-cloud-tab',cloudImportIntent=KEY+'-cloud-import-intent';
 const cloudKey=(id=cloud.user?.id)=>KEY+'-account-'+encodeURIComponent(String(id));
 const cloudStore=(k,v)=>{try{localStorage.setItem(k,v);return true}catch(_){return false}};
 const cloudRead=k=>{try{return localStorage.getItem(k)}catch(_){return null}};
@@ -194,7 +194,7 @@ function cloudSetLocalAuthority(save){
  S=hydrateSave(save);S.offlineAt=Date.now();S.offlineEligible=false;
  cloudStore(cloudKey(),JSON.stringify(S));
 }
-async function cloudLoadAuthority({switching=false,booting=false}={}){
+async function cloudLoadAuthority({switching=false,booting=false,importGuest=false}={}){
  const response=await cloudHTTP('cloud-save');
  if(response.code===200&&cloudSaveShape(response.data?.save)&&Number.isSafeInteger(response.data.revision)&&response.data.revision>0){
   const {save,revision,updatedAt}=response.data;
@@ -210,13 +210,20 @@ async function cloudLoadAuthority({switching=false,booting=false}={}){
   const meta=cloudJSON(cloudKey()+'-meta'),staged=cloudJSON(cloudKey());
   if(meta?.activated&&meta.revision===0&&cloudSaveShape(staged)&&!switching){
    cloudSetLocalAuthority(staged);cloud.pending=!!meta.pending;cloud.bootPending=cloud.pending;cloud.base=cloud.pending?null:cloudDigest(S);cloud.mode='ready';cloud.ready=true;cloudMeta()
+  }else if(importGuest&&!switching&&cloudSaveShape(cloudJSON(KEY))&&cloudIsProgress(S)){
+   // The player initiated sign-in with the migration notice. Stage a separate
+   // account copy and keep the original guest save intact. Revision zero is
+   // still enforced by the server, so another device's save cannot be replaced.
+   if(!cloudStore(cloudKey(),JSON.stringify(S)))throw Error('Browser storage is full. Your original browser village is unchanged.');
+   cloud.revision=0;cloud.base=null;cloud.pending=cloud.bootPending=true;cloud.mode='ready';cloud.ready=true;
+   if(!cloudMeta())throw Error('Browser storage is full. Your original browser village is unchanged.');
   }else if(cloudIsProgress(S)||switching){cloud.mode='choose';cloud.pending=false}
   else {cloud.base=cloudDigest(S);cloud.mode='ready';cloud.ready=true;cloudMeta()}
  }else throw Error('Could not read a valid account save.');
  if(!booting&&cloud.mode==='ready'){loadingReplacementSave=true;location.reload()}
  cloudRefreshPanel()
 }
-async function cloudClaim(action,booting=false){
+async function cloudClaim(action,booting=false,importGuest=false){
  cloud.mode='connecting';cloud.error='';cloudRefreshPanel();
  try{
   const reply=await cloudLease(action);
@@ -224,7 +231,7 @@ async function cloudClaim(action,booting=false){
   if(reply.code!==200||!Number.isSafeInteger(reply.data?.generation))throw Error('Could not confirm this device.');
   cloud.generation=reply.data.generation;cloudMetaTimestamp(reply.data);
   if(!cloudCanVerifyExpiry())throw Error('Could not confirm the device lease.');
-  await cloudLoadAuthority({switching:action==='switch',booting})
+  await cloudLoadAuthority({switching:action==='switch',booting,importGuest})
  }catch(e){cloud.mode='offline';cloud.error=e.message;if(booting){const cached=cloudJSON(cloudKey());if(cloudSaveShape(cached))S=hydrateSave(cached)}}
  finally{if(!booting&&!loadingReplacementSave)cloudLockedUI()}
 }
@@ -243,7 +250,9 @@ async function cloudBoot(){
   if(!reply.data?.user){cloudRemove(cloudHint);cloud.mode='guest';if(new URLSearchParams(location.search).get('cloudAuth')==='error')cloud.error='Google sign-in did not finish. Your browser village is unchanged.';return}
   const known=reply.data.user;if(typeof known.id!=='string'&&typeof known.id!=='number')throw Error('Missing account.');
   cloud.user=known;cloudStore(cloudHint,String(known.id));cloud.id=await cloudTabId();
-  await cloudClaim('claim',true)
+  let importGuest=false;try{const started=Number(sessionStorage.getItem(cloudImportIntent)),age=Date.now()-started;importGuest=started>0&&age>=0&&age<30*60*1000}catch(_){}
+  await cloudClaim('claim',true,importGuest);
+  if(cloud.mode==='ready')try{sessionStorage.removeItem(cloudImportIntent)}catch(_){}
  }catch(e){
   const id=cloudRead(cloudHint);
   if(id&&id!=='pending'){cloud.user??={id};const saved=cloudJSON(cloudKey());if(cloudSaveShape(saved))S=hydrateSave(saved);cloud.mode='offline';cloud.error='Cloud connection unavailable. Play is paused until this device is verified.'}
@@ -342,7 +351,7 @@ window.openCloudSaves=()=>{
   offline?button('Retry connection','cloudRetryDevice()',true):
   choosing?button('Use this browser’s village','cloudAdoptWorld(false)',true)+button('Start a new account village','cloudAdoptWorld(true)'):'';
  modal('<div class="eyebrow">Save &amp; recovery</div><h1>'+title+'</h1>'+
-  (cloud.user?'<p>Signed in as <b>'+escapeText(account)+'</b>.</p>':'<p>Use your Google account to continue your village on another device. No save files to move.</p>')+
+  (cloud.user?'<p>Signed in as <b>'+escapeText(account)+'</b>.</p>':'<p>Sign in with Google to play on another device. If your account has no village, this browser’s existing village syncs automatically and stays here as a backup.</p>')+
   '<p id="cloudSaveStatus" role="status" aria-live="polite">'+escapeText(cloudStatus())+'</p>'+
   (conflict?'<p>Switching stops play on the other device and opens the latest confirmed cloud save. Changes that haven’t synced there won’t transfer.</p>':'')+
   (choosing?'<p>This account has no saved village. Choose whether to bring in this browser’s village. This never replaces an existing cloud village.</p>':'')+
@@ -358,7 +367,8 @@ window.cloudSignIn=async()=>{
   if(reply.code!==200||!reply.data?.url)throw Error('Google sign-in is unavailable. Your local village is unchanged.');
   const url=new URL(reply.data.url,location.origin);
   if(url.username||url.password||url.origin!==location.origin&&!(url.protocol==='https:'&&url.hostname==='accounts.google.com'))throw Error('Unrecognized Google sign-in destination.');
-  saveGame(true);cloudStore(cloudHint,'pending');loadingReplacementSave=true;location.assign(url.href)
+  saveGame(true);try{sessionStorage.setItem(cloudImportIntent,String(Date.now()))}catch(_){}
+  cloudStore(cloudHint,'pending');loadingReplacementSave=true;location.assign(url.href)
  }catch(e){cloud.error=e.message;cloudRefreshPanel()}
 };
 window.cloudSwitchDevice=async()=>{if(!cloud.user||!['blocked','revoked','cancelled'].includes(cloud.mode)||cloud.preserveFailed)return;await cloudClaim('switch')};
@@ -13439,7 +13449,7 @@ function initPlayerControls(){
 }
 
 function loadingStage(text,percent){let status=$('loadingStatus'),bar=$('loadingProgress');if(status)status.textContent=text;if(bar)bar.style.width=percent+'%'}
-async function boot(){loadingStage('Reading your saved settlement…',18);await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));await cloudBoot();initPlayerControls();migrateRedstonePorts();syncNetherPortalLinks();constructionBook();migrateAutomaticBuilders();for(const w of S.workers)migrateGuardBackup(w);$('toast').hidden=true;$('toast').textContent='';S.diagnosticLog=Array.isArray(S.diagnosticLog)?S.diagnosticLog.slice(-300):[];migrateMayorSigns();worldBounds();lockdownMainState();migrateIronGolems();if(S.townPosition)home();for(let w of S.workers){cancelHerd(w);clearLeisure(w);delete w.idleUntil;delete w.buildLastMove;delete w.dropChoice;delete w.dropRetry}hd=qualityMode!=='Low';$('quality').textContent=graphicsLabel();syncHousing();syncJobs();governance();S.workers.forEach(w=>{ensureIdentity(w);clearWorkerRoute(w);delete w.jobFailures;delete w.jobRetryAt;delete w.waitReason;delete w.idleGoal;delete w.idleUntil;delete w.buildApproach;delete w.buildRouteRevision});if(S.trader)ensureIdentity(S.trader);migrateClearing();lifeInit();riverStoryState();villageMineStory();queueRiverSurvey();let returnReport=settleOffline();reconcileBlockshireCampaign(false);saveGame(true);loadingStage('Preparing villagers and interface…',48);renderTabs();renderUI();await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));loadingStage('Building terrain and starting graphics…',75);await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));try{const started=await tryGPU(true);if(!started){loadingStage('Starting compatibility graphics…',95);const next=makeSoftware();try{primeRenderer(next);switchRenderer(next)}catch(e){next.surface?.remove();throw e}if(!new URLSearchParams(location.search).has('cpu'))showRenderNotice('Compatibility graphics · click FPS for details')}loadingStage('Your settlement is ready',100)}catch(e){console.error(e);$('fatal').style.display='block';$('fatalText').textContent=e.message;return}last=performance.now();requestAnimationFrame(frame);if(document.hidden)visibilityChanged();S.tutorialIntroduced=true;if(cloud.ready&&!cloud.bootPending){cloud.base=cloudDigest(S);cloud.pending=false;cloudMeta()}installCloudWatch();if(!cloudCanPlay()){cloudLockedUI();return}if(shouldShowOfflineRecap(returnReport))window.openLifeReturn();else if(!S.progression.guideWelcome&&!S.progression.tutorialDismissed&&S.day===1&&S.elapsed<1&&!S.harvest)tutorialWelcome()};
+async function boot(){loadingStage('Reading your saved settlement…',18);await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));await cloudBoot();initPlayerControls();migrateRedstonePorts();syncNetherPortalLinks();constructionBook();migrateAutomaticBuilders();for(const w of S.workers)migrateGuardBackup(w);$('toast').hidden=true;$('toast').textContent='';S.diagnosticLog=Array.isArray(S.diagnosticLog)?S.diagnosticLog.slice(-300):[];migrateMayorSigns();worldBounds();lockdownMainState();migrateIronGolems();if(S.townPosition)home();for(let w of S.workers){cancelHerd(w);clearLeisure(w);delete w.idleUntil;delete w.buildLastMove;delete w.dropChoice;delete w.dropRetry}hd=qualityMode!=='Low';$('quality').textContent=graphicsLabel();syncHousing();syncJobs();governance();S.workers.forEach(w=>{ensureIdentity(w);clearWorkerRoute(w);delete w.jobFailures;delete w.jobRetryAt;delete w.waitReason;delete w.idleGoal;delete w.idleUntil;delete w.buildApproach;delete w.buildRouteRevision});if(S.trader)ensureIdentity(S.trader);migrateClearing();lifeInit();riverStoryState();villageMineStory();queueRiverSurvey();let returnReport=settleOffline();reconcileBlockshireCampaign(false);saveGame(true);loadingStage('Preparing villagers and interface…',48);renderTabs();renderUI();await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));loadingStage('Building terrain and starting graphics…',75);await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));try{const started=await tryGPU(true);if(!started){loadingStage('Starting compatibility graphics…',95);const next=makeSoftware();try{primeRenderer(next);switchRenderer(next)}catch(e){next.surface?.remove();throw e}if(!new URLSearchParams(location.search).has('cpu'))showRenderNotice('Compatibility graphics · click FPS for details')}loadingStage('Your settlement is ready',100)}catch(e){console.error(e);$('fatal').style.display='block';$('fatalText').textContent=e.message;return}last=performance.now();requestAnimationFrame(frame);if(document.hidden)visibilityChanged();S.tutorialIntroduced=true;if(cloud.ready&&!cloud.bootPending){cloud.base=cloudDigest(S);cloud.pending=false;cloudMeta()}installCloudWatch();if(!cloudCanPlay()){cloudLockedUI();return}if(cloud.bootPending)void cloudWrite({initial:true});if(shouldShowOfflineRecap(returnReport))window.openLifeReturn();else if(!S.progression.guideWelcome&&!S.progression.tutorialDismissed&&S.day===1&&S.elapsed<1&&!S.harvest)tutorialWelcome()};
 const CONSTRUCTION_RANK_PREMIUM=[0,.05,.10,.16,.22,.28];
 function constructionSubject(type){return specs[type]?.cat!=='Roads'&&!['wall','gate','redwire','redlamp','lever','daylightsensor','pressureplate','repeater','piston','stickypiston','pistonblock','pistonpanel','spiketrap','civic','hall','townmove'].includes(type)}
 let constructionCentersCache=null;

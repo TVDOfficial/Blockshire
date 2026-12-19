@@ -1,7 +1,8 @@
 # Blockshire account cloud saves
 
-Cloud saves are optional. The browser build still works locally when the service
-is not configured. This backend protects account ownership of private save
+Cloud saves are optional. Google sign-in from the game automatically copies a
+progressed browser village when the account has no cloud save. The original
+local world remains intact. Local saves work when the service is not configured. This backend protects account ownership of private save
 copies; it does not make a client-side game server-authoritative or cheat-proof.
 
 ## Preview, then production

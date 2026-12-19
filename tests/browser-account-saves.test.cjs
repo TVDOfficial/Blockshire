@@ -63,7 +63,11 @@ async function fixture(t,initial){
 }
 test('Existing account save wins, autosave coalesces meaningful changes, and explicit phone takeover stops PC', {timeout:120000},async t=>{
  const {store,start}=await fixture(t,saved(5,78));
- const pc=await start({guest:saved(27,777)}),p=pc.page;
+ const pc=await start({login:false,guest:saved(27,777)}),p=pc.page;
+ await p.evaluate(()=>{speed=0;closeModal();openCloudSaves()});
+ await p.getByRole('button',{name:'Sign in with Google',exact:true}).click();
+ await p.waitForFunction(()=>cloud.ready&&cloud.revision===1,{},{timeout:40000});
+ await pc.ready();
  await p.evaluate(()=>{speed=0;closeModal();openCloudSaves()});
  A.equal(await p.evaluate(()=>S.r.wood),78);A.equal(await p.evaluate(()=>JSON.parse(localStorage.getItem(KEY)).r.wood),777);
  await p.getByText('Synced to your account.',{exact:true}).waitFor();
@@ -95,15 +99,12 @@ test('Existing account save wins, autosave coalesces meaningful changes, and exp
  A.equal(store.writes.length,1);A.equal(store.save.r.wood,83);A.ok(store.reads>0);A.equal(store.renewals,0);
  A.deepEqual(pc.errors,[]);A.deepEqual(phone.errors,[]);
 });
-test('A first account asks before adopting local progress and preserves guest; a rate limit waits', {timeout:120000},async t=>{
+test('First sign-in automatically imports the existing village and keeps the original; a rate limit waits', {timeout:120000},async t=>{
  const {store,start}=await fixture(t,null);const {page:p,ready,errors}=await start({login:false,guest:saved(9,155)});
  await p.evaluate(()=>{speed=0;closeModal();openCloudSaves()});
  await p.getByRole('button',{name:'Sign in with Google',exact:true}).click();
- await p.getByRole('button',{name:'Use this browser’s village',exact:true}).waitFor({timeout:40000});
+ await p.waitForFunction(()=>cloud.ready&&cloud.revision===1,{},{timeout:40000});
  await ready();
- A.equal(store.writes.length,0);
- await p.getByRole('button',{name:'Use this browser’s village',exact:true}).click();
- await p.waitForFunction(()=>cloud.ready&&cloud.revision===1);
  A.equal(store.writes.length,1);A.equal(store.writes[0].base,0);A.equal(store.save.r.wood,155);
  const before=await p.evaluate(()=>JSON.parse(localStorage.getItem(KEY)).r.wood);A.equal(before,155);
  store.rateLimitOnce=true;
