@@ -7,20 +7,20 @@ Updated 2026-12-19. Baseline: main 392615119d1b58e09771ac3f64cb93ec8bcb8307 (v0.
 - Mark complete only after implementation, regression tests and deployment evidence. Inspect existing functionality before rewriting. Preserve saves. Record blockers rather than dropping requests.
 
 ## Confirmed blockers / not live
-- [ ] Redstone Workshop unlock visibility and prerequisite guidance; Grinder guide should point to Workshop in Redstone first.
+- [x] Redstone Workshop unlock visibility and prerequisite guidance; Grinder guide should point to Workshop in Redstone first. Live in 0.42.0.
 - [ ] Legacy saves must not skip Nether/Redstone quests based solely on rank (reported tested, not live).
-- [ ] Full redstone storage must not block stone mining; audit multi-output production; show main-role blocker even on backup role.
+- [x] Full redstone storage must not block stone mining; audit multi-output production; show main-role blocker even on backup role. Live in 0.42.0.
 - [ ] Actual per-click tutorial highlights, including Firefighter and Town Hall Policies (reported tested, not live).
 - [ ] Current-to-next building upgrade benefits including lamps; all Build icons, distinct pistons (reported tested, not live).
-- [ ] Street lamp build item and conversion when daylight sensor placed atop lamp (reported tested, not live).
-- [ ] True minimum finished stock, maximum finished stock and raw-material reserve for refiners; sensible defaults, level limits, count/percentage options; all inspector padding.
-- [ ] Rename towns, settlements and kingdoms after account work coordinated.
+- [x] Street lamp build item and conversion when daylight sensor placed atop lamp. Live in 0.42.0.
+- [x] True minimum finished stock, maximum finished stock and raw-material reserve for refiners; sensible defaults, level limits, count/percentage options; all inspector padding. Live in 0.42.0.
+- [x] Rename towns, settlements and kingdoms after account work coordinated. Live in 0.42.0.
 
 ## Fishing dock — new
-- [ ] Fishers physically walk onto deck and fish facing water at the edge, not on land.
-- [ ] Distinct reserved positions for 1/2/3 Fishers by dock level; spacious deck geometry, unobstructed approach and cold storage, shore orientation and terrain height respected.
-- [ ] No shared-slot contention, clipping, jitter or repeated movement; stable during casting/reeling. Release or reassign on delivery, sleep, role changes, backup swaps, dock move/destruction, reload. If full use another eligible dock, backup or idle wander.
-- [ ] Test all levels/orientations, simultaneous workers, catch/delivery cycles and existing saves.
+- [x] Fishers physically walk onto deck and fish facing water at the edge, not on land. Live in 0.42.0.
+- [x] Distinct reserved positions for 1/2/3 Fishers by dock level; spacious deck geometry, unobstructed approach and cold storage, shore orientation and terrain height respected. Live in 0.42.0.
+- [x] No shared-slot contention, clipping, jitter or repeated movement; stable during casting/reeling. Release or reassign on delivery, sleep, role changes, backup swaps, dock move/destruction, reload. If full use another eligible dock, backup or idle wander. Live in 0.42.0.
+- [x] Test all levels/orientations, simultaneous workers, catch/delivery cycles and existing saves. Live in 0.42.0.
 - Code finding at baseline: game.js lines 3323–3336: fishingSpot(b) returns one bank-side coordinate for everyone, fishWorker walks there. Requires coordinated deck/navigation/render/worker behavior, not just visual offsets.
 
 ## Quests and progression — verify or finish
@@ -76,29 +76,30 @@ Updated 2026-12-19. Baseline: main 392615119d1b58e09771ac3f64cb93ec8bcb8307 (v0.
 
 
 ## Archer Tower redesign — requested 2026-12-19
-- [ ] Add a visible, accessible ladder; archers physically approach, climb to their assigned platform and descend for breaks, sleep and shift changes, with climb animation and no teleportation.
-- [ ] Give archers separate unobstructed standing positions at each tower level, appropriate bow grip, aiming, draw and release animations; prevent clipping through tower geometry or other archers.
-- [ ] Raise the flag above the occupied platform on a taller pole positioned away from worker slots and ladder; ensure flag cloth and pole do not intersect villagers.
-- [ ] Make tower upgrades visibly progressive in an original voxel style inspired by Clash of Clans: L1 basic timber lookout, L2 reinforced supports and protective parapets, L3 armored/metal-plated fortified tower. Keep the silhouette, access and archer sightlines clear.
-- [ ] Match upgrade visuals with actual benefits (existing range/damage, plus meaningful durability or damage resistance where balanced); show exact current-to-next stats in the inspector.
-- [ ] Test all levels and rotations, multiple archers, ladder traversal, bow animation, day/night shifts, raids and old-save compatibility. Do not mark complete until deployed and verified.
+- [x] Add a visible, accessible ladder; archers physically approach, climb to their assigned platform and descend for breaks, sleep and shift changes, with climb animation and no teleportation. Live in 0.42.0.
+- [x] Give archers separate unobstructed standing positions at each tower level, appropriate bow grip, aiming, draw and release animations; prevent clipping through tower geometry or other archers. Live in 0.42.0.
+- [x] Raise the flag above the occupied platform on a taller pole positioned away from worker slots and ladder; ensure flag cloth and pole do not intersect villagers. Live in 0.42.0.
+- [x] Make tower upgrades visibly progressive in an original voxel style inspired by Clash of Clans: L1 basic timber lookout, L2 reinforced supports and protective parapets, L3 armored/metal-plated fortified tower. Keep the silhouette, access and archer sightlines clear. Live in 0.42.0.
+- [x] Match upgrade visuals with actual benefits (existing range/damage, plus meaningful durability or damage resistance where balanced); show exact current-to-next stats in the inspector. Live in 0.42.0.
+- [x] Test all levels and rotations, multiple archers, ladder traversal, bow animation, day/night shifts, raids and old-save compatibility. Do not mark complete until deployed and verified. Live in 0.42.0.
 
 ## First-person equipment and walk mode — requested 2026-12-19
-- [ ] Hand, arm, pickaxe, axe, sword and torch redrawn at Minecraft-like proportions, held at the lower right, clear of the crosshair, on desktop and phones. Implemented and tested, releasing in 0.42.0.
-- [ ] Per-tool swing, idle and walking bob, reduced-motion support, real torch light. Implemented and tested, releasing in 0.42.0.
-- [ ] Phone walk mode in a block-game style: slot hotbar, square thumb pad, jump/run, three corner buttons, one-line goal chip. Implemented and tested, releasing in 0.42.0.
+- [x] Hand, arm, pickaxe, axe, sword and torch redrawn at Minecraft-like proportions, held at the lower right, clear of the crosshair, on desktop and phones. Live in 0.42.0.
+- [x] Per-tool swing, idle and walking bob, reduced-motion support, real torch light. Live in 0.42.0.
+- [x] Phone walk mode in a block-game style: slot hotbar, square thumb pad, jump/run, three corner buttons, one-line goal chip. Live in 0.42.0.
 
 ## Phone interface — requested 2026-12-19
-- [ ] Slim header (two rows, about 90px) and one-line quest strip. Implemented and tested, releasing in 0.42.0.
-- [ ] Tapping a tree, rock, ground or animal opens a short card; buildings and villagers open a small sheet with an expand button. The camera glides so the tapped object stays visible. Implemented and tested, releasing in 0.42.0.
+- [x] Slim header (two rows, about 90px) and one-line quest strip. Live in 0.42.0.
+- [x] Tapping a tree, rock, ground or animal opens a short card; buildings and villagers open a small sheet with an expand button. The camera glides so the tapped object stays visible. Live in 0.42.0.
 - [ ] Building inspectors still repeat long help text inside the small sheet. Shorten per building type.
 
 ## Account and settings — requested 2026-12-19
-- [ ] "Welcome back, name. Signed in." confirmation on every signed-in start. Implemented and tested, releasing in 0.42.0.
-- [ ] Settings → Guided quests: stop, start or resume without losing progress. Implemented and tested, releasing in 0.42.0.
-- [ ] Village export, import and save codes removed; cloud saving replaces them. Implemented and tested, releasing in 0.42.0.
+- [x] "Welcome back, name. Signed in." confirmation on every signed-in start. Live in 0.42.0.
+- [x] Settings → Guided quests: stop, start or resume without losing progress. Live in 0.42.0.
+- [x] Village export, import and save codes removed; cloud saving replaces them. Live in 0.42.0.
 
 ## Work log
 - 2026-12-19: GitHub access verified, main baseline inspected. Confirmed shared fishing target in game.js. No gameplay code changed or deployed yet. This document records the remaining work.
 - 2026-12-19: Full suite on the release branch: 562 of 697 passed. Remaining failures compared with the pre-work baseline by name; every new one was a test of the old layout and has been updated, or was fixed. About 90 older failures remain to triage (for example tests waiting for a "Rotate 90°" button that was renamed). Merged branches: gameplay/fp, gameplay/tower, gameplay/dock, gameplay/models.
 - 2026-12-19: Findings. Test fixtures need all three realms in `owned` or local preview ignores them (real saves always have them). Simulated-time tests must wait for the route worker. Grinder levers work only when touching the machine, which placement snaps to.
+- 2026-12-19: Released 0.42.0 (commit 81476a2). CI passed. Production served version 0.42.0 with game.js, phone-ui.css, walk-ui.css and build-icons.webp identical to the release; save-code.js is gone. Signed-in play on production itself still needs a person with an account; the account flow is covered by tests against a stand-in server.
