@@ -160,7 +160,7 @@ test('Road adviser can afford a one-wide route with three spare wood but saves r
   for(let z=-5;z<3&&!original;z++)for(let x=-2;x<=2&&!original;x++){
    S.roads=[road(x,z)];navRevision++;
    const report={},q=mayorAccessPlan('house',home,false,true,report);
-   if(q?.length===4&&report.roadRoute.minimum.length===2){original=S.roads.map(q=>({...q}));wide=q;minimum=report.roadRoute.minimum}
+   if(q?.length>=4&&report.roadRoute.minimum.length===2){original=S.roads.map(q=>({...q}));wide=q;minimum=report.roadRoute.minimum}
   }
   if(!original)throw Error('Fixture should give a two-tile centerline and four-tile preferred route');
   const reserve=adviserReserves().wood;S.r.wood=reserve+3;
@@ -190,10 +190,46 @@ test('Road adviser can afford a one-wide route with three spare wood but saves r
   return {wide,minimum,queued,actual,left,reserve,status,manual,original,landing,saved,savedStatus,nothing,viable,bridgeStatus,
    bridgeActual:bridgeOrders.length,bridgeMinimum:bridgeMin.length,bridgePreferred:bridgeWide.length,lastWood:S.r.wood,allDry:bridgeOrders.every(q=>!wet(q.x,q.z))};
  });
- assert.equal(result.wide.length,4);assert.equal(result.minimum.length,2);assert.equal(result.queued,true);
+ assert.ok(result.wide.length>=4);assert.equal(result.minimum.length,2);assert.equal(result.queued,true);
  assert.deepEqual(result.actual,result.minimum);assert.equal(result.left,result.reserve+1);assert.match(result.status,/one-wide.*reserve/);assert.deepEqual(result.manual,result.original);
  assert.deepEqual(result.landing,[2,3,4]);assert.equal(result.saved,false);assert.equal(result.nothing,true);assert.match(result.savedStatus,/Saving.*aligned bridge landing/);
  assert.equal(result.viable,true);assert.equal(result.bridgeActual,result.bridgeMinimum);assert.ok(result.bridgeActual<result.bridgePreferred);
  assert.match(result.bridgeStatus,/one-wide.*aligned bridge landing/);assert.ok(result.allDry);assert.equal(result.lastWood,result.reserve);
  assert.deepEqual(errors,[]);
+});
+
+test('Rendered road planner keeps one coherent shoulder and repairs an interior hole without replacing player paving',{timeout:65000},async t=>{
+ const {p,errors}=await launch(t,true);
+ const result=await p.evaluate(()=>{
+  S.progression.chapter=2;kingdomState().rank=1;S.r={...S.r,wood:200,stone:200,food:200,gold:160};
+  S.owned.Overworld=['0,0','1,0','-1,0','0,1','1,1','-1,1','0,-1'];worldBounds();
+  for(const n of makeNodes(R()))if(n.type!=='animals')permanentlyClear(n);
+  S.townPosition={x:0,z:-7,rotation:0};S.terrainEdits={};
+  const builder=newWorker(401);Object.assign(builder,{id:401,role:'Builder',primaryRole:'Builder',x:4,z:-3});
+  const adviser=S.workers[0];S.workers=[adviser,builder];S.buildings=[{...S.townPosition,id:412,type:"civic",hp:100,progress:1,realm:R(),level:1}];governance().mayorId=adviser.id;governance().pathMaterial='road';
+  const tile=(x,z,type='road')=>({x,z,type,realm:R()});
+  for(let x=2;x<=12;x++)for(let z=-7;z<=2;z++)S.terrainEdits[R()+':'+x+','+z]=0;
+  const spine=[[4,-5],[5,-5],[6,-5],[6,-4],[6,-3]].map(q=>tile(...q));
+  const shoulder=[], keys=new Set(spine.map(adviserRoadKey));
+  adviserWidenPath(spine,shoulder,keys,new Map(),()=>true);
+  const outerCorner=shoulder.some(q=>q.x===7&&q.z===-6),sideCells=shoulder.map(adviserRoadKey);
+  const line=[[4,-3],[5,-3],[6,-3],[7,-3],[8,-3]].map(q=>tile(...q));
+  const broken=[];
+  adviserWidenPath(line,broken,new Set(line.map(adviserRoadKey)),new Map(),q=>q.x<=5?q.z===-2:q.z===-4);
+  const manual=[];
+  for(let x=4;x<=8;x++)for(let z=-4;z<=-2;z++)if(x!==6||z!==-3)manual.push(tile(x,z,(x+z)%2?'road':'cobble'));
+  S.roads=manual;navRevision++;
+  const related=adviserRoadNetwork(mayorRoads()),connectedBoth=related.has('5,-3')&&related.has('7,-3');
+  const saved=JSON.stringify(manual),before=S.r.wood, repaired=mayorRepairRoadGap(mayorRoads(),builder),unchanged=JSON.stringify(S.roads)===saved;
+  const orders=S.buildings.filter(b=>b.type!=="civic").map(({x,z,type,mayorTag})=>({x,z,type,mayorTag}));
+  const spent=before-S.r.wood;
+  S.buildings=S.buildings.filter(b=>b.type==="civic");S.r.wood=200;S.terrainEdits[R()+':6,-3']=2;navRevision++;
+  const rejectedSteep=!mayorRepairRoadGap(mayorRoads(),builder);
+  return {outerCorner,sideCells,broken:broken.map(q=>q.z),connectedBoth,repaired,unchanged,orders,spent,rejectedSteep};
+ });
+ assert.ok(result.outerCorner&&result.sideCells.includes('7,-4'),JSON.stringify(result));
+ assert.ok(result.broken.length>0&&new Set(result.broken).size===1,JSON.stringify(result));
+ assert.ok(result.connectedBoth&&result.repaired&&result.unchanged&&result.rejectedSteep,JSON.stringify(result));
+ assert.deepEqual(result.orders,[{x:6,z:-3,type:'road',mayorTag:'road-gap'}]);
+ assert.equal(result.spent,1);assert.deepEqual(errors,[]);
 });

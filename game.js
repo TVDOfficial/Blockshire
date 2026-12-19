@@ -11310,7 +11310,7 @@ function mayorRoadTick(g,targets,builder){
  }
  if(bridgeSavings){g.roadStatus='Saving surplus materials for the aligned bridge landing and path';return false}
  if(adviserCompleteBridgeLanding(roads,connected,builder,g))return true;
- if(mayorRepairRoadGap(roads,builder)){g.roadStatus='Repairing disconnected path tiles';return true}
+ if(mayorRepairRoadGap(roads,builder)){g.roadStatus='Repairing a missing tile in the aligned path';return true}
  if(candidates.length&&candidates.every(b=>b.roadPlanRetry>S.elapsed)&&!geometry&&g.roadStatus?.startsWith('Saving'))return false;
  g.roadStatus=candidates.length?(geometry?'Saving surplus materials for the approved path':(report.bridgeBlocked?'Bridge landing blocked · clear or level the aligned approach':'No clear owned route to the entrance · clear a path or add a crossing')):'Existing buildings connected';return false
 }
@@ -12277,7 +12277,7 @@ const landing=bridgeData&&adviserLandingGoals(bridgeData,connected,material,vali
 let goal=q=>landing?.goals.has(key(q))||connected.has(key(q))&&(!bridgeData||!bridgeData.spans.has(key(q))&&!landing.nearMouth.has(key(q)))||!roads.length&&dist2(q,start)<=2;
 let push=(q,path,cost)=>{let k=key(q);if(cost>=(seen.get(k)??Infinity))return;seen.set(k,cost);queue.push({q,path,cost})};
 for(let q of (workZone?[[1,0],[-1,0],[0,1],[0,-1],[2,0],[-2,0],[0,2],[0,-2]].map(([x,z])=>({x:Math.round(p.x)+x,z:Math.round(p.z)+z})):entranceRoadTiles(b))){if(!wet(q.x,q.z)&&valid(q,material))push(q,[[{...q,type:material}]],0)}
-for(let i=0;i<900&&queue.length;i++){queue.sort((a,b)=>a.cost-b.cost);let {q,path,cost}=queue.shift();if(cost!==seen.get(key(q)))continue;if(goal(q)){let out=[],used=new Set();const mouth=landing?.goals.get(key(q)),rows=mouth?[...mouth,...path.slice(0,-1).reverse()]:path.slice().reverse();for(let row of rows)for(let v of row){let k=key(v);if(!used.has(k)&&!roadMap.has(k)){used.add(k);out.push(v)}}if(report)report.roadRoute={minimum:out.slice(),landing:!!mouth};if(!workZone)adviserWidenPath(rows,out,used,roadMap,q=>free(q)&&!landing?.nearMouth.has(key(q)));return out}if(cost>=38)continue;
+for(let i=0;i<900&&queue.length;i++){queue.sort((a,b)=>a.cost-b.cost);let {q,path,cost}=queue.shift();if(cost!==seen.get(key(q)))continue;if(goal(q)){let out=[],used=new Set();const mouth=landing?.goals.get(key(q)),rows=mouth?[...mouth,...path.slice(0,-1).reverse()]:path.slice().reverse();for(let row of rows)for(let v of row){let k=key(v);if(!used.has(k)&&!roadMap.has(k)){used.add(k);out.push(v)}}if(report)report.roadRoute={minimum:out.slice(),landing:!!mouth};if(!workZone)adviserWidenPath(path.slice().reverse().map(row=>row[0]),out,used,roadMap,q=>free(q)&&!landing?.nearMouth.has(key(q)));return out}if(cost>=38)continue;
 for(let [dx,dz] of [[1,0],[-1,0],[0,1],[0,-1]]){let v={x:q.x+dx,z:q.z+dz};if(bridgeData?.spans.has(key(v)))continue;if(!wet(v.x,v.z)||roadMap.get(key(v))?.type==='bridge'){if(valid(v,material)&&(Math.abs(ground(q.x,q.z)-ground(v.x,v.z))<=1.05||roadMap.get(key(q))?.type==='bridge'||roadMap.get(key(v))?.type==='bridge'))push(v,[...path,[{...v,type:material}]],cost+1);continue}
 if(localOnly||techLocked('bridge'))continue;
 let bridgeGrade=workZone?material:adviserBridgeApproachGrade(roads),bridgeType=bridgeGrade==='quartz'&&!techLocked('quartzbridge')?'quartzbridge':bridgeGrade==='cobble'&&!techLocked('cobblebridge')?'cobblebridge':'bridge';
@@ -12287,22 +12287,63 @@ if(land&&rows.length>=3&&Math.abs(ground(land.x,land.z)-ground(q.x,q.z))/(rows.l
 }}
 return null}
 function adviserPathGeometry(type,q,ignoreBudget){const error=canBuild(type,q.x,q.z);return !error||ignoreBudget&&error==='Not enough resources'}
-function adviserWidenPath(rows,out,used,roadMap,free){
- const centers=rows.map(row=>row[0]),key=q=>q.x+','+q.z,centerKeys=new Set(centers.map(key));
- const proposals=sign=>centers.map((p,i)=>{
-  const from=i?centers[i-1]:p,to=i? p:centers[i+1];if(!to||!from||!ROAD_TYPES.has(p.type))return null;
-  const dx=to.x-from.x,dz=to.z-from.z;if(Math.abs(dx)+Math.abs(dz)!==1)return null;
-  const q={x:p.x-dz*sign,z:p.z+dx*sign,type:p.type};
-  return free(q)&&!wet(q.x,q.z)&&!centerKeys.has(key(q))&&Math.abs(ground(q.x,q.z)-ground(p.x,p.z))<=.75&&(roadMap.has(key(q))||adviserPathGeometry(q.type,q,true))?q:null
- });
- const sides=[proposals(1),proposals(-1)].sort((a,b)=>b.filter(Boolean).length-a.filter(Boolean).length);
- for(let i=0;i<centers.length;i++){
-  const q=sides[0][i]||sides[1][i];if(!q)continue;const k=key(q);
-  if(!used.has(k)&&!roadMap.has(k)){used.add(k);out.push(q)}
- }
+function adviserWidenPath(centers,out,used,roadMap,free){
+ const key=adviserRoadKey,centerKeys=new Set(centers.map(key));
+ const grade=(p,q)=>Math.abs(ground(p.x,p.z)-ground(q.x,q.z))<=.75;
+ const ok=(p,q)=>!wet(q.x,q.z)&&grade(p,q)&&(centerKeys.has(key(q))||free(q)&&(ROAD_TYPES.has(roadMap.get(key(q))?.type)||!roadMap.has(key(q))&&adviserPathGeometry(q.type,q,true)));
+ const step=(a,b)=>b&&a&&({dx:b.x-a.x,dz:b.z-a.z});
+ const unit=v=>v&&Math.abs(v.dx)+Math.abs(v.dz)===1;
+ const propose=sign=>{
+  const segments=[];let run=[];
+  const finish=()=>{if(run.length){segments.push(run);run=[]}};
+  for(let i=0;i<centers.length;i++){
+   const p=centers[i],a=step(centers[i-1],p),b=step(p,centers[i+1]);
+   if(!ROAD_TYPES.has(p.type)||(!unit(a)&&!unit(b))){finish();continue}
+   const offset=v=>({x:p.x-v.dz*sign,z:p.z+v.dx*sign,type:p.type});
+   const entry=offset(unit(a)?a:b),exit=offset(unit(b)?b:a),row=[entry];
+   if(key(entry)!==key(exit)){
+    // The inside corner is already made by the spine. The outside
+    // corner needs its square elbow; otherwise both arms meet diagonally.
+    if(!centerKeys.has(key(entry))||!centerKeys.has(key(exit)))row.push({x:entry.x+exit.x-p.x,z:entry.z+exit.z-p.z,type:p.type});
+    row.push(exit);
+   }
+   if(!row.every(q=>ok(p,q))||row.some((q,j)=>j&&!grade(row[j-1],q))){finish();continue}
+   if(run.length){const last=run.at(-1);if(Math.abs(last.x-entry.x)+Math.abs(last.z-entry.z)>1||!grade(last,entry))finish()}
+   run.push(...row);
+  }
+  finish();
+  // Keep a single contiguous shoulder on one side. If a rock or rough
+  // grade breaks it, don't jump to the opposite side tile by tile.
+  return segments.map(r=>[...new Map(r.map(q=>[key(q),q])).values()].filter(q=>!centerKeys.has(key(q))))
+   .sort((a,b)=>b.length-a.length)[0]||[];
+ };
+ const shoulder=[propose(1),propose(-1)].sort((a,b)=>b.length-a.length)[0];
+ for(const q of shoulder){const k=key(q);if(!used.has(k)&&!roadMap.has(k)){used.add(k);out.push(q)}}
 }
 function mayorQueueRoadBatch(plan,w,tag){if(!mayBuildForMayor(w)||!plan.length)return false;let cost={};for(let p of plan){if(canBuild(p.type,p.x,p.z))return false;for(let [k,v] of Object.entries(specs[p.type].cost))cost[k]=(cost[k]||0)+v}if(!(plan.some(p=>isBridge(p.type))?mayorCanSpend(cost):adviserCanSpend(cost)))return false;pay(cost);for(let p of plan)S.buildings.push({id:S.seq++,type:p.type,x:p.x,z:p.z,realm:R(),progress:0,hp:100,fire:0,level:1,rotation:0,priority:3,mayorTag:tag,paidCost:{...specs[p.type].cost}});navRevision++;markDevelopment();objectsDirty=terrainDirty=uiDirty=true;mayorLog('Queued '+plan.length+' connected '+specs[plan[0].type].name+' tiles');return true}
-function mayorRepairRoadGap(roads,w){const data=adviserBridgeMouths(roads),keys=new Set(roads.map(r=>r.x+','+r.z)),connected=adviserRoadNetwork(roads,data);for(const r of roads){if(!connected.has(r.x+','+r.z)||data.spans.has(r.x+','+r.z))continue;for(const [dx,dz] of [[1,0],[-1,0],[0,1],[0,-1]]){const p={x:r.x+dx,z:r.z+dz,type:'road'};if(keys.has(p.x+','+p.z)||wet(p.x,p.z))continue;if([[1,0],[-1,0],[0,1],[0,-1]].some(([a,b])=>keys.has((p.x+a)+','+(p.z+b))&&!data.spans.has((p.x+a)+','+(p.z+b))&&!connected.has((p.x+a)+','+(p.z+b)))){const batch=adviserRoadGrade([p]);if(batch&&mayorQueueRoadBatch(batch,w,'road-gap'))return true}}}return false}
+function mayorRepairRoadGap(roads,w){
+ const data=adviserBridgeMouths(roads),connected=adviserRoadNetwork(roads,data),{tiles}=data;
+ const directions=[[1,0],[-1,0],[0,1],[0,-1]],seen=new Set();
+ const dry=(p)=>ROAD_TYPES.has(tiles.get(adviserRoadKey(p))?.type)&&!wet(p.x,p.z);
+ for(const r of roads){
+  if(!connected.has(adviserRoadKey(r))||!dry(r))continue;
+  for(const [dx,dz] of directions){
+   const p={x:r.x+dx,z:r.z+dz,type:'road'},k=adviserRoadKey(p);
+   if(seen.has(k)||tiles.has(k)||wet(p.x,p.z)||!own(p.x,p.z))continue;
+   seen.add(k);
+   const step=(a,b)=>({x:p.x+a,z:p.z+b});
+   const grade=q=>dry(q)&&Math.abs(ground(q.x,q.z)-ground(p.x,p.z))<=.75;
+   const pairs=[[step(-1,0),step(1,0)],[step(0,-1),step(0,1)]];
+   // Only fill a completely surrounded hole or an aligned continuation.
+   // Being separated from town is not required: a two-wide path still
+   // routes around a missing interior tile in its other lane.
+   if(!pairs.some(pair=>pair.every(grade)&&pair.some(q=>connected.has(adviserRoadKey(q)))&&
+    (pairs.every(axis=>axis.every(grade))||pair.every(q=>dry({x:2*q.x-p.x,z:2*q.z-p.z}))||pair.some(q=>!connected.has(adviserRoadKey(q))))))continue;
+   const batch=adviserRoadGrade([p]);if(batch&&mayorQueueRoadBatch(batch,w,'road-gap'))return true;
+  }
+ }
+ return false;
+}
 function mayorResumeAccess(g){let b=buildings().find(b=>b.hp>0&&b.progress<1&&b.accessRoad&&(mayorDelegationUnlocked()||!b.accessRoad.some(p=>isBridge(p.type))));if(!b)return false;let missing=b.accessRoad.filter(p=>!mayorRoads().some(r=>r.x===p.x&&r.z===p.z));if(!missing.length)return false;let w=mayorBuilder();if(!w)return false;let pending=missing.some(p=>buildings().some(q=>q.hp>0&&['road','cobble','quartz','bridge','cobblebridge','quartzbridge'].includes(q.type)&&q.x===p.x&&q.z===p.z));if(pending){g.roadStatus='Completing access road before '+specs[b.type].name;return true}let material=mayorRoadMaterial(),plan=missing.map(p=>({...p,type:p.type||material}));const batch=plan.some(p=>isBridge(p.type))?plan:adviserRoadGrade(plan,g);if(batch&&mayorQueueRoadBatch(batch,w,b.id))return true;g.roadStatus='Access road blocked or awaiting materials above reserve';return false}
 
 function migrateMayorSigns(){let old=S.buildings.filter(b=>b.type==='sign'&&!b.customSign&&typeof b.mayorTag==='number'&&(!b.label||Object.values(specs).some(s=>s.name===b.label)));if(!old.length)return;let ids=new Set(old.map(b=>b.id));for(let b of old)for(let [k,v] of Object.entries(specs.sign.cost))add(k,v);S.buildings=S.buildings.filter(b=>!ids.has(b.id));for(let w of S.workers)if(ids.has(w.buildSite))clearBuildJob(w);navRevision++;objectsDirty=terrainDirty=uiDirty=true;debugLog('mayor','Removed obsolete automatic building labels',{count:old.length})}
