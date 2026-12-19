@@ -4,12 +4,12 @@
 const assert=require('node:assert/strict'),{test,before,after}=require('node:test');
 const {chromium}=require('playwright'),http=require('node:http'),fs=require('node:fs/promises'),path=require('node:path');
 const root=path.resolve(process.env.BLOCKSHIRE_DIR||path.join(__dirname,'..'));
-const types={html:'text/html',js:'text/javascript',css:'text/css',svg:'image/svg+xml'};
+const types={html:'text/html',js:'text/javascript',css:'text/css',svg:'image/svg+xml',webp:'image/webp'};
 let app,origin,browser;
 before(async()=>{
  app=http.createServer(async (q,r)=>{
   const name=new URL(q.url,'http://127.0.0.1').pathname.slice(1)||'index.html';
-  if(q.method!=='GET'||!/^[a-z][a-z0-9-]*[.](html|css|js|svg)$/i.test(name)){r.writeHead(404).end();return}
+  if(q.method!=='GET'||!/^[a-z][a-z0-9-]*[.](html|css|js|svg|webp)$/i.test(name)){r.writeHead(404).end();return}
   try{const data=await fs.readFile(path.join(root,name));r.writeHead(200,{'Content-Type':types[name.split('.').pop()]});r.end(data)}
   catch(_){r.writeHead(404).end()}
  });

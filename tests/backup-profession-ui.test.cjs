@@ -2,7 +2,7 @@
 const {test,before,after}=require('node:test'), A=require('node:assert/strict');
 const fs=require('node:fs'), path=require('node:path'), http=require('node:http'), {chromium}=require('playwright');
 const app=path.resolve(process.env.BLOCKSHIRE_DIR||path.join(__dirname,'..')), save0=require('./fixtures/town-hall-supplies.json');
-const MIME={html:'text/html',js:'text/javascript',css:'text/css',svg:'image/svg+xml'};
+const MIME={html:'text/html',js:'text/javascript',css:'text/css',svg:'image/svg+xml',webp:'image/webp'};
 let server,browser,origin;
 before(async()=>{
  server=http.createServer((req,res)=>{

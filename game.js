@@ -7426,7 +7426,8 @@ window.inspectWorker=(id,section='details',guideFirstJob=false)=>{
  let w=workers().find(w=>w.id===id);if(!w)return;
  mode=null;selected={kind:'worker',id};workerSheet=section==='profession'&&!isChild(w)?'profession':'details';
  if(guideFirstJob&&workerSheet==='profession')selected.guideFirstJob=true;
- revealInspector();renderUI();
+ // Picked by name from a list or panel, so show everything. Taps in the world open the small card.
+ revealInspector();inspectorLastKey=null;inspectorOpenFull=true;renderUI();inspectorOpenFull=false;
 };
 window.dismissProfessionLesson=()=>{earlyQuestControls=null;window.gameHUD?.dismiss()};
 window.openWorkerProfession=(id,guideFirstJob=false)=>{const guided=earlyQuestControls?.state===S&&earlyQuestControls.id==='profession'&&!S.progression?.goals?.profession;const w=workers().find(w=>w.id===id);if(w)Object.assign(jobPickerFor(w),{kind:'main',query:'',page:0});window.inspectWorker(id,'profession',guideFirstJob||guided);if(!touchGame())(document.querySelector('#selection [data-job-control=search]')||$('inspectorJob')?.querySelector('button:not([disabled])'))?.focus()};
@@ -7811,6 +7812,7 @@ function workerInspectorMarkup(w,child,suggestion){
 }
 let inspectorPointerDown=false,inspectorCompact=false;
 function inspectorResetScroll(){let panel=$('right'),el=$('selection');if(panel)panel.scrollTop=0;if(el){el.scrollTop=0;let body=el.querySelector('.worker-inspector');if(body)body.scrollTop=0}}
+let inspectorOpenFull=false;
 function inspectorSize(compact){inspectorCompact=!!compact;$('right').classList.toggle('inspector-compact',inspectorCompact);let b=$('inspectorSnap');if(b){b.setAttribute('aria-expanded',String(!inspectorCompact));b.setAttribute('aria-label',inspectorCompact?'Expand inspector':'Minimize inspector')}if(!compact)inspectorResetScroll()}
 window.toggleInspectorSize=()=>inspectorSize(!inspectorCompact);
 // On a phone the sheet covers part of the world. Ease the camera just far
@@ -7890,7 +7892,7 @@ function renderSelection(force=false){
  if(same&&oldBody&&nextBody&&oldActions&&nextActions){patchInspectorParts(oldBody,nextBody,opened);if(oldActions.outerHTML!==nextActions.outerHTML)oldActions.replaceWith(nextActions)}
  else if(same&&!worker&&el.querySelector('.building-details')&&template.content.querySelector('.building-details')&&el.querySelector('.building-actions')&&template.content.querySelector('.building-actions')){let details=el.querySelector('.building-details'),next=template.content.querySelector('.building-details'),actions=el.querySelector('.building-actions'),nextA=template.content.querySelector('.building-actions');if(details.innerHTML!==next.innerHTML)details.innerHTML=next.innerHTML;if(actions.innerHTML!==nextA.innerHTML)actions.innerHTML=nextA.innerHTML;inspectorRestoreDetails(el,opened)}
  else {el.replaceChildren(template.content);inspectorRestoreDetails(el,opened)}
- if(!same){inspectorSize(touchGame()&&!roleCheck);inspectorResetScroll();keepSelectionInView()}
+ if(!same){inspectorSize(touchGame()&&!roleCheck&&!inspectorOpenFull);inspectorResetScroll();keepSelectionInView()}
  inspectorLastMarkup=html;inspectorLastKey=key;
 }
 window.clearPatrol=()=>{S.patrol=[];renderUI()};
@@ -17101,7 +17103,7 @@ for(const tool of ['pick','torch','axe','sword'])walkKitIcons[tool]=walkToolIcon
 function walkViewLayout(w,h,touch){
  if(h>w){
   const bar=touch?h-182:h-118;
-  return {scale:Math.min(w*.0205,(bar-h*.42)*.052),gx:w*.87,gy:bar,turn:-.20,roll:-.13,reach:.45}
+  return {scale:Math.min(w*.0218,(bar-h*.42)*.052),gx:w*.87,gy:bar,turn:-.20,roll:-.13,reach:.45}
  }
  if(h<=480)return {scale:h*.0245,gx:w*.845,gy:h*.80};
  return {scale:Math.min(h*.0235,w*.0178),gx:w*.80,gy:h*.80}

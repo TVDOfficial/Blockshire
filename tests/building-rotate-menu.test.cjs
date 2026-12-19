@@ -4,7 +4,7 @@ const {chromium}=require('playwright');
 const app=path.resolve(process.env.BLOCKSHIRE_DIR||path.join(__dirname,'..'));
 const real=JSON.parse(fs.readFileSync(process.env.BLOCKSHIRE_STORAGE_REPLAY||path.join(__dirname,'fixtures/town-hall-supplies.json'),'utf8'));
 const types={'.html':'text/html','.js':'text/javascript','.css':'text/css','.svg':'image/svg+xml'};
-const files=/^[a-z0-9-]+\.(?:html|js|css|svg)$/i;
+const files=/^[a-z0-9-]+\.(?:html|js|css|svg|webp)$/i;
 let server,browser,origin;
 test.before(async()=>{
  server=http.createServer((req,res)=>{

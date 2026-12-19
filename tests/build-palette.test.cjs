@@ -7,18 +7,18 @@ const {chromium}=require('playwright');
 const root=path.resolve(process.env.BLOCKSHIRE_DIR||path.join(__dirname,'..'));
 const shot=process.env.BLOCKSHIRE_PALETTE_EVIDENCE,baseline=process.env.BLOCKSHIRE_PALETTE_BASELINE==='1';
 const save={version:2,terrainVersion:2,growthVersion:1,day:1,time:11.27,elapsed:104.69,realm:'Overworld',harvest:15,
- r:{wood:63,stone:28,food:8,ore:4,redstone:10,gold:25},buildings:[],owned:{Overworld:['0,0']},
+ r:{wood:63,stone:28,food:8,ore:4,redstone:10,gold:25},buildings:[],owned:{Overworld:['0,0'],Nether:[],End:[]},
  workers:[{id:1,name:'Theo',x:-.58,z:2.42,role:'Miner',primaryRole:'Miner',hp:100,realm:'Overworld',phase:'seek'}],
  progression:{chapter:0,goals:{profession:true,resources:true},guideWelcome:true},tutorialIntroduced:true,seq:1,
  clearingMigrated:{Overworld:true},offlineEligible:false,
  cleared:Object.fromEntries(['-1,3','1,3','3,3','1,-3','3,-1'].map(k=>['Overworld:'+k,true])),
  depleted:Object.fromEntries(['-5,1','-5,-1','-5,-3','-3,-5','5,-3','7,-1','3,-9','-5,-9','-3,7','-3,-7','5,-1','-3,5','-5,5'].map(k=>['Overworld:'+k,3000]))};
-const mime={html:'text/html',js:'text/javascript',css:'text/css',svg:'image/svg+xml'};
+const mime={html:'text/html',js:'text/javascript',css:'text/css',svg:'image/svg+xml',webp:'image/webp'};
 let browser,server,origin;
 before(async()=>{
  server=http.createServer(async(req,res)=>{
   const f=new URL(req.url,'http://127.0.0.1').pathname.slice(1)||'index.html';
-  if(req.method!=='GET'||!/^[a-z0-9-]+\.(html|js|css|svg)$/i.test(f))return res.writeHead(404).end();
+  if(req.method!=='GET'||!/^[a-z0-9-]+\.(html|js|css|svg|webp)$/i.test(f))return res.writeHead(404).end();
   try{const data=withFixtureUnlocks(f,await fs.readFile(path.join(root,f)));res.writeHead(200,{'Content-Type':mime[f.split('.').at(-1)],'Cache-Control':'no-store'}).end(data)}
   catch{res.writeHead(404).end()}
  });
@@ -131,11 +131,12 @@ test('Blueprints show purpose on mouse hover, keyboard focus and touch without p
   await p.evaluate(()=>{devOptions.unlocks=true;renderTiles(true);renderUI()});
   await act(p.getByRole('button',{name:'Realms',exact:true}));
   const portal=p.locator('#tiles .tile').filter({hasText:'Nether portal'});
-  assert.equal(await portal.locator('svg').count(),1);
+  assert.equal(await portal.locator('.model-icon').count(),1);
   assert.match(await portal.getAttribute('title'),/Nether.*quartz/i);
   const end=p.locator('#tiles .tile').filter({hasText:'End portal'});
-  assert.equal(await end.locator('svg').count(),1);
-  assert.notEqual(await portal.locator('svg').innerHTML(),await end.locator('svg').innerHTML());
+  assert.equal(await end.locator('.model-icon').count(),1);
+  const art=l=>l.locator('.model-icon').evaluate(e=>e.outerHTML+getComputedStyle(e).backgroundPosition);
+  assert.notEqual(await art(portal),await art(end));
   const before=await stock(p);
   if(touch){
     await act(p.getByRole('button',{name:'Blueprint info',exact:true}));

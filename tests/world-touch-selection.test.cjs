@@ -13,7 +13,7 @@ const root=path.resolve(process.env.BLOCKSHIRE_DIR||path.join(__dirname,'..'));
 const useWebKit=process.env.BLOCKSHIRE_BROWSER==='webkit';
 const files=new Set(['index.html','game.js','audio.js','tree-lod.js','phone-ui.css','arrival-ui.css',
   'save-transfer.css','save-transfer-ui.js','save-preview.js','save-code.js','simulation-clock.js','pathfinding.worker.js','logo.svg','favicon.svg']);
-const mime={html:'text/html',js:'text/javascript',css:'text/css',svg:'image/svg+xml'};
+const mime={html:'text/html',js:'text/javascript',css:'text/css',svg:'image/svg+xml',webp:'image/webp'};
 let browser,server,origin;
 before(async()=>{
   server=http.createServer(async(req,res)=>{
@@ -133,7 +133,7 @@ test('Save Code still allows touch, intentional selection, keyboard entry and a 
   const o=await phone(t,{clipboardDenied:true}),p=o.page;
   await p.locator('#mobileNav [data-mobile-tab="tools"]').tap();
   await p.locator('#phoneMenuSettings:visible').tap();
-  await p.getByRole('button',{name:/Save & world management/}).tap();
+  await p.getByRole('button',{name:/Recover a village/}).tap();
   await p.getByRole('button',{name:/Move to another device/}).tap();
   await p.getByRole('button',{name:'Send: create a code',exact:true}).tap();
   await p.getByText('Code ready. Paste it on the other device.',{exact:true}).waitFor();

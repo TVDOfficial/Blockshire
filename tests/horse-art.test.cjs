@@ -4,7 +4,7 @@ const assert=require('node:assert/strict'),{test}=require('node:test'),{chromium
       http=require('node:http'),fs=require('node:fs'),path=require('node:path');
 const root=path.join(__dirname,'..'),baseline=process.env.BLOCKSHIRE_HORSE_BASELINE,shots=process.env.BLOCKSHIRE_HORSE_EVIDENCE;
 test('horse silhouette, cart harness, and mounted tack render in default and low graphics without changing game state',{timeout:120000},async()=>{
- const routes={candidate:root,...(baseline&&{baseline})},mime={html:'text/html',svg:'image/svg+xml',js:'application/javascript',css:'text/css'};
+ const routes={candidate:root,...(baseline&&{baseline})},mime={html:'text/html',svg:'image/svg+xml',webp:'image/webp',js:'application/javascript',css:'text/css'};
  const server=http.createServer((req,res)=>{
   const m=/^\/(candidate|baseline)\/([\w.-]*)$/.exec(new URL(req.url,'http://127.0.0.1').pathname),file=m?.[2]||'index.html';
   if(!m||!mime[file.split('.').at(-1)])return res.writeHead(404).end();

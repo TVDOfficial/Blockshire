@@ -8,10 +8,10 @@ const path=require('node:path');
 
 test('default patrol covers off-road sectors while authored waypoints and rally retain priority',{timeout:105000},async()=>{
  const root=process.env.BLOCKSHIRE_DIR||path.resolve(__dirname,'..');
- const mime={html:'text/html',js:'text/javascript',css:'text/css',svg:'image/svg+xml'};
+ const mime={html:'text/html',js:'text/javascript',css:'text/css',svg:'image/svg+xml',webp:'image/webp'};
  const server=createServer((req,res)=>{
   const f=new URL(req.url,'http://localhost').pathname.slice(1)||'index.html';
-  if(f!=='pathfinding.worker.js'&&!/^[\w-]+\.(html|js|css|svg)$/.test(f))return res.writeHead(404).end();
+  if(f!=='pathfinding.worker.js'&&!/^[\w-]+\.(html|js|css|svg|webp)$/.test(f))return res.writeHead(404).end();
   try{const body=readFileSync(path.join(root,f));res.writeHead(200,{'Content-Type':mime[f.split('.').at(-1)],'Cache-Control':'no-store'}).end(body)}catch{res.writeHead(404).end()}
  });
  await new Promise(r=>server.listen(0,'127.0.0.1',r));

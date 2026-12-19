@@ -4,7 +4,7 @@ const {test}=require('node:test'),A=require('node:assert/strict'),{chromium}=req
  http=require('node:http'),fs=require('node:fs'),path=require('node:path');
 const dir=path.join(__dirname,'..'),shots=process.env.BLOCKSHIRE_CLOUD_SHOTS;
 test('voxel cloud faces appear in the high sky at ordinary and tactical views, with fixed budgets and dark night colours',{timeout:85000},async()=>{
- const m={html:'text/html',css:'text/css',js:'text/javascript',svg:'image/svg+xml'};
+ const m={html:'text/html',css:'text/css',js:'text/javascript',svg:'image/svg+xml',webp:'image/webp'};
  const server=http.createServer((req,res)=>{
   const route=new URL(req.url,'http://localhost').pathname;
   const f=/^\/([\w.-]*)$/.exec(route)?.[1]||'index.html',type=m[f.split('.').at(-1)];

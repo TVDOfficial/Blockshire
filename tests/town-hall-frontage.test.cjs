@@ -11,7 +11,7 @@ const app=path.resolve(process.env.BLOCKSHIRE_DIR||path.join(__dirname,'..'));
 const blocked=process.env.BLOCKSHIRE_STORAGE_BASELINE==='1';
 const real=JSON.parse(fs.readFileSync(process.env.BLOCKSHIRE_STORAGE_REPLAY||path.join(__dirname,'fixtures/town-hall-supplies.json'),'utf8'));
 const types={'.html':'text/html','.js':'text/javascript','.css':'text/css','.svg':'image/svg+xml','.mp3':'audio/mpeg'};
-const files=/^[a-z0-9-]+\.(?:html|js|css|svg)$/i;
+const files=/^[a-z0-9-]+\.(?:html|js|css|svg|webp)$/i;
 const soundtrack=/^music\/(?:across-the-meadow|embers-in-the-hall|lanterns-by-the-river|morning-at-the-mill)\.mp3$/;
 const supplyIds=[2,3];
 let server,browser,origin;

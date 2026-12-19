@@ -12,7 +12,7 @@ const fs=require('node:fs/promises');
 const root=path.resolve(process.env.BLOCKSHIRE_DIR||path.join(__dirname,'..'));
 const files=new Set(['index.html','game.js','audio.js','tree-lod.js','phone-ui.css','arrival-ui.css',
   'save-transfer.css','save-transfer-ui.js','save-preview.js','save-code.js','simulation-clock.js','pathfinding.worker.js','logo.svg','favicon.svg']);
-const mime={html:'text/html',js:'text/javascript',css:'text/css',svg:'image/svg+xml'};
+const mime={html:'text/html',js:'text/javascript',css:'text/css',svg:'image/svg+xml',webp:'image/webp'};
 const key='blockshire-save-v2';
 let browser,server,origin,fixture;
 
@@ -21,7 +21,7 @@ before(async()=>{
   // achievements and no building; only the interactions below position/pay.
   fixture=process.env.BLOCKSHIRE_LANDSCAPE_EXPORT?JSON.parse(await fs.readFile(process.env.BLOCKSHIRE_LANDSCAPE_EXPORT,'utf8')):{
     version:2,terrainVersion:2,growthVersion:1,day:1,time:11.27,elapsed:104.69,realm:'Overworld',harvest:15,
-    r:{wood:63,stone:28,food:8,ore:4,redstone:10,gold:25},buildings:[],owned:{Overworld:['0,0']},
+    r:{wood:63,stone:28,food:8,ore:4,redstone:10,gold:25},buildings:[],owned:{Overworld:['0,0'],Nether:[],End:[]},
     workers:[{id:1,name:'Theo',x:-.58,z:2.42,role:'Miner',primaryRole:'Miner',hp:100,realm:'Overworld',phase:'seek'}],
     progression:{chapter:0,goals:{profession:true,resources:true},guideWelcome:true},tutorialIntroduced:true,seq:1,
     clearingMigrated:{Overworld:true},cleared:Object.fromEntries(['-1,3','1,3','3,3','1,-3','3,-1'].map(k=>['Overworld:'+k,true])),

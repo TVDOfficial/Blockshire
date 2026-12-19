@@ -2,7 +2,7 @@
 const {test}=require('node:test'), assert=require('node:assert/strict'), fs=require('node:fs'), path=require('node:path'), http=require('node:http');
 const {chromium}=require('playwright');
 const root=path.join(__dirname,'..'), files=new Set(fs.readdirSync(root).filter(n=>/^[a-z0-9.-]+\.(?:js|html|css|svg|mp3)$/.test(n)));
-const mime={js:'text/javascript',html:'text/html',css:'text/css',svg:'image/svg+xml',mp3:'audio/mpeg'};
+const mime={js:'text/javascript',html:'text/html',css:'text/css',svg:'image/svg+xml',webp:'image/webp',mp3:'audio/mpeg'};
 
 test('Road corners use matched edge meshes at joins and no overlapping door apron on desktop or touch',{timeout:65000},async t=>{
  const server=http.createServer((req,res)=>{

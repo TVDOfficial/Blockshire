@@ -16,7 +16,7 @@ test('the starter camp aisle lets Rowan finish the three already-paid path tiles
  const server=createServer((req,res)=>{
   const file=new URL(req.url,'http://localhost').pathname.slice(1)||'index.html';
   const type={'.js':'text/javascript','.html':'text/html','.css':'text/css','.svg':'image/svg+xml'}[path.extname(file)];
-  if(!type||file!=='pathfinding.worker.js'&&!/^[-a-z0-9]+\.(html|js|css|svg)$/i.test(file)){res.writeHead(404).end();return}
+  if(!type||file!=='pathfinding.worker.js'&&!/^[-a-z0-9]+\.(html|js|css|svg|webp)$/i.test(file)){res.writeHead(404).end();return}
   try{const data=readFileSync(path.join(root,file));res.writeHead(200,{'Content-Type':type,'Cache-Control':'no-store'}).end(data)}
   catch(e){res.writeHead(404).end()}
  });

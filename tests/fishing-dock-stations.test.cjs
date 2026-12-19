@@ -1,12 +1,12 @@
 'use strict';
 const {before,after,test}=require('node:test'),assert=require('node:assert/strict');
 const {chromium}=require('playwright'),path=require('node:path'),http=require('node:http'),fs=require('node:fs/promises');
-const root=path.resolve(__dirname,'..'),mime={html:'text/html',js:'text/javascript',css:'text/css',svg:'image/svg+xml'};
+const root=path.resolve(__dirname,'..'),mime={html:'text/html',js:'text/javascript',css:'text/css',svg:'image/svg+xml',webp:'image/webp'};
 let server,browser,origin;
 before(async()=>{
  server=http.createServer(async(req,res)=>{
   const name=new URL(req.url,'http://127.0.0.1').pathname.slice(1)||'index.html';
-  if(!/^[\w.-]+\.(html|js|css|svg)$/i.test(name))return res.writeHead(404).end();
+  if(!/^[\w.-]+\.(html|js|css|svg|webp)$/i.test(name))return res.writeHead(404).end();
   try{res.writeHead(200,{'Content-Type':mime[name.split('.').at(-1)],'Cache-Control':'no-store'}).end(await fs.readFile(path.join(root,name)))}catch{res.destroy()}
  });
  await new Promise(r=>server.listen(0,'127.0.0.1',r));origin='http://127.0.0.1:'+server.address().port;

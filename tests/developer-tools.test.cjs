@@ -6,7 +6,7 @@ const path=require('node:path'),http=require('node:http'),fs=require('node:fs/pr
 const root=path.resolve(process.env.BLOCKSHIRE_DIR||path.join(__dirname,'..'));
 const allowed=new Set(['index.html','game.js','audio.js','tree-lod.js','phone-ui.css','arrival-ui.css',
  'hud-layout.js','walk-ui.css','save-transfer.css','save-transfer-ui.js','save-preview.js','save-code.js','simulation-clock.js','pathfinding.worker.js','favicon.svg','logo.svg']);
-const mime={html:'text/html',js:'text/javascript',css:'text/css',svg:'image/svg+xml'};
+const mime={html:'text/html',js:'text/javascript',css:'text/css',svg:'image/svg+xml',webp:'image/webp'};
 let server,browser,origin;
 before(async()=>{
  server=http.createServer(async(req,res)=>{
@@ -80,7 +80,7 @@ for(const mobile of [false,true])test((mobile?'phone':'desktop')+' old Dev prefe
  await p.getByRole('heading',{name:'Diagnostics',exact:true}).waitFor();
  await p.getByRole('button',{name:'Close window'}).click();
  await openSettings(p,mobile);
- await click(p,mobile,p.getByRole('button',{name:/Save & world management/}));
+ await click(p,mobile,p.getByRole('button',{name:/Recover a village/}));
  assert.equal(await p.getByRole('button',{name:/Demo kingdom|Developer settings|Restore pre-test save/}).count(),0);
  await p.getByRole('button',{name:/Recover autosave/}).waitFor();
  assert.deepEqual(await p.evaluate(()=>[S.r.gold,S.r.wood,localStorage.getItem(KEY+'-developer-mode')]),[37,21,'1']);
@@ -101,7 +101,7 @@ test('a previous test session keeps its active world and only restores pre-test 
  const handles=()=>p.evaluate(()=>[S.r.gold,S.day,S.workers[0].name,JSON.parse(localStorage.getItem(KEY+'-developer-checkpoint')).r.gold]);
  assert.deepEqual(await handles(),[8800,8,'Test-session village',37]);
  assert.equal(await p.evaluate(()=>S.r.wood-storageCapacity()),59);
- await openSettings(p,false);await p.getByRole('button',{name:/Save & world management/}).click();
+ await openSettings(p,false);await p.getByRole('button',{name:/Recover a village/}).click();
  const button=p.getByRole('button',{name:/Restore pre-test save/});
  p.once('dialog',d=>d.dismiss());await button.click();
  assert.deepEqual(await handles(),[8800,8,'Test-session village',37]);

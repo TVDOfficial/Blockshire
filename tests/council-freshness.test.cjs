@@ -3,12 +3,12 @@
 const A=require('node:assert/strict'),{test,before,after}=require('node:test');
 const {chromium}=require('playwright'),http=require('node:http'),fs=require('node:fs/promises'),path=require('node:path');
 const root=path.resolve(process.env.BLOCKSHIRE_DIR||path.join(__dirname,'..'));
-const types={html:'text/html',js:'text/javascript',css:'text/css',svg:'image/svg+xml'};
+const types={html:'text/html',js:'text/javascript',css:'text/css',svg:'image/svg+xml',webp:'image/webp'};
 let server,origin,browser;
 before(async()=>{
   server=http.createServer(async (req,res)=>{
     const file=new URL(req.url,'http://127.0.0.1').pathname.slice(1)||'index.html';
-    if(req.method!=='GET'||file.includes('..')||!/^[a-z][a-z0-9.-]*[.](html|js|css|svg)$/i.test(file))
+    if(req.method!=='GET'||file.includes('..')||!/^[a-z][a-z0-9.-]*[.](html|js|css|svg|webp)$/i.test(file))
       return res.statusCode=404,res.end();
     try {
       const code=await fs.readFile(path.join(root,file));

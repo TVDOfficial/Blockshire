@@ -7,7 +7,7 @@ let browser,server,origin;
 before(async()=>{
  server=http.createServer((req,res)=>{
   const file=new URL(req.url,'http://127.0.0.1').pathname.slice(1)||'index.html';
-  const type={html:'text/html',js:'text/javascript',css:'text/css',svg:'image/svg+xml'}[file.split('.').at(-1)];
+  const type={html:'text/html',js:'text/javascript',css:'text/css',svg:'image/svg+xml',webp:'image/webp'}[file.split('.').at(-1)];
   if(!type||!/^[\w.-]+$/.test(file))return res.writeHead(404).end();
   try{const contents=fs.readFileSync(path.join(app,file));res.writeHead(200,{'Content-Type':type,'Cache-Control':'no-store'}).end(contents)}
   catch{res.writeHead(404).end()}

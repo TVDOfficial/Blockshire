@@ -10,8 +10,8 @@ let server,browser,origin,three;
 before(async()=>{
  if(!modulePath)return;
  three=fs.readFileSync(modulePath);
- const allowed=new Set(fs.readdirSync(root).filter(n=>/^[a-z0-9-]+\.(js|css|html|svg)$/.test(n)));
- const mime={js:'application/javascript',html:'text/html',css:'text/css',svg:'image/svg+xml'};
+ const allowed=new Set(fs.readdirSync(root).filter(n=>/^[a-z0-9-]+\.(js|css|html|svg|webp)$/.test(n)));
+ const mime={js:'application/javascript',html:'text/html',css:'text/css',svg:'image/svg+xml',webp:'image/webp'};
  server=http.createServer((req,res)=>{
   const name=new URL(req.url,'http://localhost').pathname.slice(1)||'index.html';
   if(!allowed.has(name)){res.writeHead(404).end();return}

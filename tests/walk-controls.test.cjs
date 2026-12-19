@@ -6,13 +6,13 @@ const {createServer}=require('node:http'), fs=require('node:fs'), path=require('
 const {chromium}=require('playwright');
 const root=path.resolve(process.env.BLOCKSHIRE_DIR||path.join(__dirname,'..'));
 const fixture=require('./fixtures/camp-road-pocket.json').snapshot;
-const mime={html:'text/html',js:'text/javascript',css:'text/css',svg:'image/svg+xml'};
+const mime={html:'text/html',js:'text/javascript',css:'text/css',svg:'image/svg+xml',webp:'image/webp'};
 let server,origin,browser;
 
 before(async()=>{
  server=createServer((req,res)=>{
   const name=new URL(req.url,'http://loopback').pathname.slice(1)||'index.html';
-  if(!/^[a-z0-9-]+\.(html|js|css|svg)$/i.test(name))return res.writeHead(404).end();
+  if(!/^[a-z0-9-]+\.(html|js|css|svg|webp)$/i.test(name))return res.writeHead(404).end();
   try{res.writeHead(200,{'Content-Type':mime[name.split('.').at(-1)],'Cache-Control':'no-store'}).end(fs.readFileSync(path.join(root,name)))}
   catch(_){res.writeHead(404).end()}
  });

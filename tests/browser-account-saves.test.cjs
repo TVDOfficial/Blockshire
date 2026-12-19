@@ -5,7 +5,7 @@ const {validSave}=require('../server/cloud-core.cjs');
 const root=path.join(__dirname,'..'),seed=require('./fixtures/camp-road-pocket.json').snapshot;
 const user={id:'test-villager',name:'Account Tester',email:'harness@example.test'};
 const saved=(day,wood)=>({...structuredClone(seed),day,elapsed:600,offlineAt:Date.now(),offlineEligible:false,r:{...seed.r,wood},progression:{...seed.progression,guideWelcome:true,tutorialDismissed:true}});
-const type={js:'text/javascript',css:'text/css',html:'text/html',svg:'image/svg+xml',mp3:'audio/mpeg'};
+const type={js:'text/javascript',css:'text/css',html:'text/html',svg:'image/svg+xml',webp:'image/webp',mp3:'audio/mpeg'};
 async function fixture(t,initial){
  const store={save:initial,revision:initial?1:0,gen:0,holder:null,writes:[],reads:0,claims:0,switches:0,renewals:0};
  const json=(res,code,data,headers={})=>res.writeHead(code,{'Content-Type':'application/json','Cache-Control':'no-store',...headers}).end(JSON.stringify(data));

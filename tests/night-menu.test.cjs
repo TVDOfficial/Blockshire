@@ -3,8 +3,8 @@ const {chromium}=require('playwright'), fs=require('node:fs'), http=require('nod
  path=require('node:path'), assert=require('node:assert/strict'), {before,after,test}=require('node:test');
 const fixture=require('./fixtures/camp-road-pocket.json').snapshot;
 const root=path.resolve(process.env.BLOCKSHIRE_DIR||path.join(__dirname,'..'));
-const files=new Set(fs.readdirSync(root).filter(n=>/^[a-z0-9-]+\.(?:js|html|css|svg)$/.test(n)));
-const mime={html:'text/html',js:'text/javascript',css:'text/css',svg:'image/svg+xml'};
+const files=new Set(fs.readdirSync(root).filter(n=>/^[a-z0-9-]+\.(?:js|html|css|svg|webp)$/.test(n)));
+const mime={html:'text/html',js:'text/javascript',css:'text/css',svg:'image/svg+xml',webp:'image/webp'};
 let server,browser,origin;
 before(async()=>{
  server=http.createServer((req,res)=>{

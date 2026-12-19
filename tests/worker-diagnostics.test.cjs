@@ -11,7 +11,7 @@ test('Diagnostics distinguishes idle woodcutters, real access, and exported rout
  const server=createServer((req,res)=>{
   const file=new URL(req.url,'http://localhost').pathname.slice(1)||'index.html';
   const mime={'.js':'text/javascript','.html':'text/html','.css':'text/css','.svg':'image/svg+xml'}[path.extname(file)];
-  if(!mime||!/^[-a-z0-9.]+\.(html|js|css|svg)$/i.test(file))return res.writeHead(404).end();
+  if(!mime||!/^[-a-z0-9.]+\.(html|js|css|svg|webp)$/i.test(file))return res.writeHead(404).end();
   try{res.writeHead(200,{'Content-Type':mime,'Cache-Control':'no-store'}).end(readFileSync(path.join(root,file)))}catch{res.end()}
  });
  await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));

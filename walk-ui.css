@@ -184,3 +184,7 @@ html:not(.phone-shell) #playerSprint { display: none !important }
 @media (max-width:420px) and (orientation:portrait) {
  html:not(.phone-shell).unified-hud .top>.clock-dock {grid-column:1;grid-row:2}
 }
+/* The Walk around button adds height to its own column only. */
+html:not(.phone-shell).unified-hud .top>:is(.brand,.res) {align-self:start}
+html:not(.phone-shell).unified-hud .time #autoNight,
+html:not(.phone-shell) #questInlineHint button {font-size:.82rem}

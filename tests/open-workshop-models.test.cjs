@@ -9,7 +9,7 @@ const pose={
  market:{role:'Market Seller',positions:[[0,.12],[-1.13,.12],[1.13,.12]],angle:0},
 };
 test('sawmill, blacksmith and market open visually without changing navigation or building selection',{timeout:120000},async()=>{
- const mime={html:'text/html',svg:'image/svg+xml',js:'application/javascript',css:'text/css'};
+ const mime={html:'text/html',svg:'image/svg+xml',webp:'image/webp',js:'application/javascript',css:'text/css'};
  const server=http.createServer((req,res)=>{
   const m=/^\/([\w.-]*)$/.exec(new URL(req.url,'http://localhost').pathname),file=m?.[1]||'index.html';
   if(!m||!mime[file.split('.').at(-1)])return res.writeHead(404).end();

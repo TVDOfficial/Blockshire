@@ -4,7 +4,7 @@ const {chromium}=require('playwright'),fs=require('node:fs/promises'),path=requi
 const app=path.resolve(process.env.BLOCKSHIRE_DIR||path.join(__dirname,'..'));
 const old=require('./fixtures/town-hall-supplies.json'),three=process.env.BLOCKSHIRE_THREE_BUNDLE;
 const evidence=process.env.GRAPHICS_EVIDENCE;
-const mime={html:'text/html',js:'text/javascript',css:'text/css',svg:'image/svg+xml'};
+const mime={html:'text/html',js:'text/javascript',css:'text/css',svg:'image/svg+xml',webp:'image/webp'};
 let server,browser,webglBrowser,origin;
 before(async()=>{
  server=http.createServer(async(req,res)=>{

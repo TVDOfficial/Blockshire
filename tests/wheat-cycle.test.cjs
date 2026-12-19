@@ -6,7 +6,7 @@ const path=require('node:path'),http=require('node:http'),fs=require('node:fs/pr
 const root=path.resolve(process.env.BLOCKSHIRE_DIR||path.join(__dirname,'..'));
 const allowed=new Set(['index.html','game.js','audio.js','tree-lod.js','phone-ui.css','arrival-ui.css',
  'hud-layout.js','walk-ui.css','save-transfer.css','save-transfer-ui.js','save-preview.js','save-code.js','simulation-clock.js','pathfinding.worker.js','favicon.svg','logo.svg',...['across-the-meadow','embers-in-the-hall','lanterns-by-the-river','morning-at-the-mill'].map(s=>'music/'+s+'.mp3')]);
-const mime={html:'text/html',js:'text/javascript',css:'text/css',svg:'image/svg+xml',mp3:'audio/mpeg'};
+const mime={html:'text/html',js:'text/javascript',css:'text/css',svg:'image/svg+xml',webp:'image/webp',mp3:'audio/mpeg'};
 let server,browser,origin;
 before(async()=>{
  server=http.createServer(async(req,res)=>{

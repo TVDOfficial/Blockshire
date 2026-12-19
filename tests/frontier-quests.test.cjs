@@ -3,12 +3,12 @@ const {before,after,test}=require('node:test'),assert=require('node:assert/stric
 const {chromium}=require('playwright');
 const path=require('node:path'),http=require('node:http'),fs=require('node:fs/promises');
 const root=path.join(__dirname,'..');
-const mime={html:'text/html',js:'text/javascript',css:'text/css',svg:'image/svg+xml'};
+const mime={html:'text/html',js:'text/javascript',css:'text/css',svg:'image/svg+xml',webp:'image/webp'};
 let server,browser,origin;
 before(async()=>{
  server=http.createServer(async(req,res)=>{
   const name=new URL(req.url,'http://127.0.0.1').pathname.slice(1)||'index.html';
-  if(req.method!=='GET'||!/^[a-z][\w.-]*\.(html|js|css|svg)$/i.test(name))return res.writeHead(404).end();
+  if(req.method!=='GET'||!/^[a-z][\w.-]*\.(html|js|css|svg|webp)$/i.test(name))return res.writeHead(404).end();
   try{res.writeHead(200,{'Content-Type':mime[name.split('.').at(-1)],'Cache-Control':'no-store'}).end(await fs.readFile(path.join(root,name)))}
   catch{res.destroy()}
  });

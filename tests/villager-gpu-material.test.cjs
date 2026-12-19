@@ -12,7 +12,7 @@ const threeModule=process.env.BLOCKSHIRE_THREE_MODULE;
 const threeUrl='https://cdn.jsdelivr.net/npm/three@0.160.1/build/three.module.js';
 const assets=new Set(['index.html','game.js','audio.js','tree-lod.js','phone-ui.css','arrival-ui.css','hud-layout.js','walk-ui.css',
   'save-preview.js','save-transfer.css','save-transfer-ui.js','save-code.js','simulation-clock.js','pathfinding.worker.js','favicon.svg','logo.svg']);
-const mime={html:'text/html',js:'text/javascript',css:'text/css',svg:'image/svg+xml'};
+const mime={html:'text/html',js:'text/javascript',css:'text/css',svg:'image/svg+xml',webp:'image/webp'};
 let server,browser,origin;
 before(async()=>{
   server=http.createServer(async(req,res)=>{

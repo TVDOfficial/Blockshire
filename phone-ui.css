@@ -64,8 +64,7 @@ html.unified-hud.phone-shell{
 .phone-shell #questGuide .touch-quest-summary small{text-transform:none;letter-spacing:0;line-height:1.05;color:var(--shell-gold);font-size:10px}
 .phone-shell.unified-hud #questGuide .touch-quest-summary .quest-summary b{display:block;color:var(--shell-text);font-size:13px;line-height:1.15;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .phone-shell #questGuide .touch-quest-summary .quest-expand{font-size:14px;color:var(--shell-gold)}
-.phone-shell.unified-hud #questGuide .touch-quest-summary .quest-go{position:relative;min-height:34px;width:auto;max-width:34vw;display:flex;justify-content:center;align-items:center;align-self:center;text-align:center;margin:0 2px;padding:3px 9px;background:var(--shell-gold);color:#233023;font-size:12px;line-height:1.1;border:0;border-radius:3px;box-shadow:var(--px-gold)}
-.phone-shell.unified-hud #questGuide .touch-quest-summary .quest-go::after{content:"";position:absolute;inset:-5px 0}
+.phone-shell.unified-hud #questGuide .touch-quest-summary .quest-go{position:relative;min-height:44px;width:auto;max-width:34vw;display:flex;justify-content:center;align-items:center;align-self:center;text-align:center;margin:-3px 2px;padding:3px 9px;background:var(--shell-gold) padding-box;color:#233023;font-size:12px;line-height:1.1;border:solid transparent;border-width:5px 0;border-radius:8px/10px;box-shadow:none}
 .phone-shell.unified-hud #questGuide.quest-collapsed #questInlineHint{display:grid;grid-template-columns:minmax(0,1fr) 36px;align-items:start;gap:0;margin:0;padding:0 0 3px 10px;border:0;border-radius:0;background:transparent}
 .phone-shell.unified-hud #questGuide.quest-collapsed #questInlineHint p{margin:0;font-size:12px;line-height:1.25;color:#d9e2cf;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
 .phone-shell.unified-hud #questGuide.quest-collapsed #questInlineHint button{position:relative;min-height:26px;height:26px;width:34px;min-width:0;margin:0;padding:0;border:0;background:transparent;color:#c6d1bf;font-size:17px;line-height:1}
@@ -105,6 +104,7 @@ html.unified-hud.phone-shell{
 @media(orientation:landscape) and (max-height:600px){.phone-shell.unified-hud #right.inspector-compact.show:not(.folded):not(.role-sheet){max-height:min(var(--sheet-h),64dvh)}.phone-shell.unified-hud #right.inspector-compact.show:is([data-kind=resource],[data-kind=block],[data-kind=animal],[data-kind=territory],[data-kind=hostile],[data-kind=trader],[data-kind=fortress],[data-kind=golem]):not(.folded):not(.role-sheet){max-height:min(var(--sheet-h),56dvh)}}
 /* A villager's role controls stay reachable without opening the full sheet. */
 .phone-shell.unified-hud #right.inspector-compact.worker-sheet .worker-inspector>:is(.worker-overview-jobs,.profession-advice){display:grid}
+.phone-shell.unified-hud #right.inspector-compact.worker-sheet :is(.main-job-paused,.compact-activity>p){display:block}
 .phone-shell.unified-hud #right.inspector-compact.worker-sheet .worker-inspector{padding:6px 12px 8px}
 .phone-shell.unified-hud #right.worker-sheet:not(.role-sheet) .resident-title>div>b,
 .phone-shell.unified-hud #right:is([data-kind=building],[data-kind=town],[data-kind=chest]) #selection .inspect-kicker+b{display:none}

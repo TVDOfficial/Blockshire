@@ -2,7 +2,7 @@
 const {test}=require('node:test'),A=require('node:assert/strict'),http=require('node:http'),fs=require('node:fs'),path=require('node:path');
 const {execFileSync}=require('node:child_process'),{chromium}=require('playwright');
 const root=path.join(__dirname,'..'),build=path.join(root,'public-build');
-const type={html:'text/html',js:'text/javascript',css:'text/css',svg:'image/svg+xml'};
+const type={html:'text/html',js:'text/javascript',css:'text/css',svg:'image/svg+xml',webp:'image/webp'};
 test('Public privacy builds, opens from Google account gate and never requires an account',{timeout:50000},async t=>{
  execFileSync(process.execPath,[path.join(root,'scripts/build-public.cjs')]);
  const calls=[];
@@ -10,7 +10,7 @@ test('Public privacy builds, opens from Google account gate and never requires a
   const url=new URL(req.url,'http://localhost');
   if(url.pathname==='/api/cloud-session'){calls.push(url.pathname);res.writeHead(200,{'Content-Type':'application/json'}).end('{"user":null}');return}
   const file=url.pathname==='/'?'index.html':url.pathname==='/privacy'?'privacy.html':url.pathname.slice(1);
-  if(!/^[a-z0-9.-]+\.(?:html|js|css|svg)$/.test(file)||!fs.existsSync(path.join(build,file)))return res.writeHead(404).end();
+  if(!/^[a-z0-9.-]+\.(?:html|js|css|svg|webp)$/.test(file)||!fs.existsSync(path.join(build,file)))return res.writeHead(404).end();
   res.writeHead(200,{'Content-Type':type[file.split('.').at(-1)]}).end(fs.readFileSync(path.join(build,file)));
  });
  await new Promise(r=>server.listen(0,'127.0.0.1',r));

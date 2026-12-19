@@ -75,7 +75,7 @@ test('Nether pools render on fresh terrain, stay out of spawn, and are respected
 });
 
 test('Nether timber spans burn only after ten active seconds and never collapse under or strand a resident',async()=>{
- const root=path.join(__dirname,'..'),files=new Set(fs.readdirSync(root).filter(n=>/^[a-z0-9.-]+\.(?:html|js|css|svg)$/.test(n))),types={html:'text/html',js:'text/javascript',css:'text/css',svg:'image/svg+xml'};
+ const root=path.join(__dirname,'..'),files=new Set(fs.readdirSync(root).filter(n=>/^[a-z0-9.-]+\.(?:html|js|css|svg|webp)$/.test(n))),types={html:'text/html',js:'text/javascript',css:'text/css',svg:'image/svg+xml',webp:'image/webp'};
  const server=http.createServer((req,res)=>{const name=new URL(req.url,'http://localhost').pathname.slice(1)||'index.html';if(!files.has(name))return res.writeHead(404).end();res.writeHead(200,{'Content-Type':types[name.split('.').at(-1)]}).end(fs.readFileSync(path.join(root,name)))});
  await new Promise(r=>server.listen(0,'127.0.0.1',r));const url='http://127.0.0.1:'+server.address().port;
  let browser;try{
