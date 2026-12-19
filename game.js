@@ -2345,15 +2345,15 @@ function stepLandmarkVisit(w,dt){
  if(w.route===null||S.elapsed-v.moved>6)return end();
  return true
 }
+function wordList(words){return words.length>2?words.slice(0,-1).join(', ')+' and '+words.at(-1):words.join(' and ')}
 const workStandby=new WeakMap(),workStorageAdvice=new WeakMap();
 function workerStorageIssue(cargo,base=storageCapacity()){
  const keys=Object.entries(cargo||{}).filter(([k,n])=>storedResource(k)&&n>storageMaterialFree(k,S.r,base)).map(([k])=>k);
  if(!keys.length)return null;
- const material=keys.map(k=>storageName(k).toLowerCase()).join(' and ');
+ const describe=list=>wordList(list.map(k=>storageName(k).toLowerCase())),material=describe(keys);
  const allFull=keys.every(k=>storageMaterialFree(k,S.r,base)===0);
  const label=allFull?material[0].toUpperCase()+material.slice(1)+' storage full':'Not enough room for '+material+' in storage';
  const user=keys.filter(k=>(storageCustomCap(k)??Infinity)<storageAutoCap(k,base)), physical=keys.filter(k=>!user.includes(k));
- const describe=list=>list.map(k=>storageName(k).toLowerCase()).join(' and ');
  const advice=[user.length?'Raise the '+describe(user)+' limit in Set material limits.':'',
   physical.length?'Build or upgrade storage to make room for '+describe(physical)+'.':''].filter(Boolean).join(' ');
  return {label,advice,batches:Object.fromEntries(keys.map(k=>[k,cargo[k]]))}
@@ -3284,7 +3284,7 @@ function mineEntranceNote(b){
 function mineStorageNote(b){
  if(!complete(b))return '';
  const {skipped,output}=mineAccepts(b);if(!skipped.length)return '';
- const list=keys=>keys.map(k=>storageName(k).toLowerCase()).join(' and '),name=list(skipped),kept=Object.keys(output);
+ const list=keys=>wordList(keys.map(k=>storageName(k).toLowerCase())),name=list(skipped),kept=Object.keys(output);
  return '<div class="upgrade-box"><b>'+name[0].toUpperCase()+name.slice(1)+' storage full</b><p class="muted">'+(kept.length?'Miners leave '+(skipped.length>1?'these':'it')+' underground and keep bringing up '+list(kept)+'.':'The mine is paused until there is room for something it produces.')+'</p></div>'
 }
 function mineInspector(b){let miners=mineStaff(b,'Miner'),haulers=mineStaff(b,'Hauler'),inside=miners.filter(w=>w.insideMineId===b.id),list=staff=>staff.length?staff.map(w=>'<button class="mine-worker" onclick="inspectWorker('+w.id+')"><b>'+escapeText(w.name)+'</b><small>'+escapeText(workerStatus(w))+' ›</small></button>').join(''):'<p class="muted">No workers assigned</p>';let lv=levelOf(b),c=lv>=2?mineCart(b):null,load=loadCount(mineLoad(b));let deep=b.realm==='Overworld'?'<div class="upgrade-box"><b>Deep Mining</b><p class="muted">'+(lv<2?'Level 2 opens iron seams.':lv<3?'Iron is loaded into the minecart. Level 3 opens the deep shaft.':'Rare diamond seams need iron pickaxes; diamonds are delivered by cart.')+'</p>'+(b.ironPickaxes?'<p class="good">Iron pickaxes equipped</p>':mineCanOutfit(b)?'<button '+(can(MINE_PICKAXE_COST)?'':'disabled ')+'onclick="fitMinePickaxes('+b.id+')">Fit iron pickaxes · '+costText(MINE_PICKAXE_COST)+'</button>':'')+' <button onclick="openDeepMining('+b.id+')">Prospecting quest</button></div>':'';return mineEntranceNote(b)+deep+mineStorageNote(b)+'<div class="upgrade-box"><b>Miners · '+workplaceStaff(b,'Miner').length+'/'+jobSlots(b,lv,'Miner')+'</b><p class="muted">'+inside.length+' underground · '+(miners.length-inside.length)+' outside</p>'+(lv<3?'<p class="muted">Next level: '+jobSlots(b,lv+1,'Miner')+' Miner positions. Another completed Mine adds '+jobSlots(b,1,'Miner')+' more.</p>':'')+list(miners)+(c?'<b>Haulers · '+workplaceStaff(b,'Hauler').length+'/'+jobSlots(b,lv,'Hauler')+'</b>'+list(haulers)+'<p>Minecart · '+({underground:'Filling',rising:'On its way up',ready:'Ready for collection',descending:'Returning underground'}[c.state]||c.state)+'</p><div class="meter"><i style="width:'+Math.min(100,load/mineCapacity(b)*100)+'%"></i></div><p class="muted">'+load+' / '+mineCapacity(b)+' items · '+(load?costText(mineLoad(b)):'Empty')+'</p><p class="muted">'+(haulers.length?'Haulers deliver cart loads to storage.':'No hauler assigned: a miner will collect the full cart.')+'</p>':'<p class="muted">Miners bring each load to storage. Upgrade to level 2 for a minecart and Hauler jobs.</p>')+workplaceAppointmentControls(b)+'</div>'}

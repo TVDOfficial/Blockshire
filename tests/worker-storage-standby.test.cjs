@@ -40,18 +40,18 @@ async function launch(t){
 test('Blocked Fisher with a full Miner backup safely walks to town and resumes when space returns',{timeout:50000},async t=>{
  const {page,errors}=await launch(t);
  const before=await page.evaluate(()=>{const w=S.workers[0];workerTick(w,.08);inspectWorker(w.id);return {role:w.role,why:w.waitReason,ready:professionReady(w,'Miner'),advice:workStorageAdvice.get(w)?.text,dist:dist2(w,townPosition())}});
- assert.deepEqual(before,{role:'Fisher',why:'Stone storage full',ready:false,advice:'Raise the stone limit in Set material limits.',dist:Math.hypot(7,6)});
- await page.locator('#selection').getByText('Stone storage full',{exact:true}).waitFor();
- await page.locator('#selection').getByText('Raise the stone limit in Set material limits.',{exact:true}).waitFor();
+ assert.deepEqual(before,{role:'Fisher',why:'Stone, ore and redstone storage full',ready:false,advice:'Raise the stone, ore and redstone limit in Set material limits.',dist:Math.hypot(7,6)});
+ await page.locator('#selection').getByText('Stone, ore and redstone storage full',{exact:true}).waitFor();
+ await page.locator('#selection').getByText('Raise the stone, ore and redstone limit in Set material limits.',{exact:true}).waitFor();
  await page.waitForFunction(()=>{
   const w=S.workers[0];S.elapsed+=.04;workerTick(w,.11);return dist2(w,townPosition())<5.8
  },{},{timeout:12000,polling:16});
  const parked=await page.evaluate(()=>{const w=S.workers[0];return {role:w.role,why:w.waitReason,valid:walkable(w.x,w.z),moved:w.walkDistance>1,cargo:w.carry}});
- assert.deepEqual(parked,{role:'Fisher',why:'Stone storage full',valid:true,moved:true,cargo:null});
+ assert.deepEqual(parked,{role:'Fisher',why:'Stone, ore and redstone storage full',valid:true,moved:true,cargo:null});
  await page.evaluate(()=>{S.storageMaterialLimits.stone=40;S.elapsed+=20});
  await page.waitForFunction(()=>{
   const w=S.workers[0];S.elapsed+=.05;workerTick(w,.11);
-  return w.role==='Miner'&&w.backupActive===true&&w.waitReason!=='Stone storage full'
+  return w.role==='Miner'&&w.backupActive===true&&!/storage full/.test(w.waitReason)
  },{},{timeout:10000,polling:16});
  assert.deepEqual(errors,[])
 });
@@ -66,7 +66,7 @@ test('Physical capacity recommends new storage, and an obstructed centre never t
   }
   navRevision++;workerTick(w,.1);inspectWorker(w.id);return [w.x,w.z,w.waitReason]
  });
- await page.locator('#selection').getByText('Build or upgrade storage to make room for stone.',{exact:true}).waitFor();
+ await page.locator('#selection').getByText('Build or upgrade storage to make room for stone, ore and redstone.',{exact:true}).waitFor();
  await page.evaluate(async()=>{
   for(let i=0;i<70;i++){const w=S.workers[0];S.elapsed+=.16;workerTick(w,.17);await new Promise(r=>setTimeout(r,2))}
  });

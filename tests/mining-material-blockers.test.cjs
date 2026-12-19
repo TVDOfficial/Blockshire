@@ -69,7 +69,7 @@ test('The mine only stops once nothing fits, naming every full material',{timeou
   const before={...S.r};await run(40);
   return {same:['stone','ore','redstone'].every(k=>S.r[k]===before[k]),why:S.workers[0].waitReason,note:mineInspector(S.buildings[0])}
  });
- assert.equal(r.same,true);assert.match(r.why,/stone and ore and redstone storage full/i);assert.match(r.note,/mine is paused/);assert.deepEqual(errors,[]);
+ assert.equal(r.same,true);assert.match(r.why,/stone, ore and redstone storage full/i);assert.match(r.note,/mine is paused/);assert.deepEqual(errors,[]);
 });
 
 test('A redstone seam is still worth mining when the stone around it has nowhere to go',{timeout:90000},async t=>{
@@ -92,7 +92,7 @@ for(const mobile of [false,true])test('The inspector keeps naming the blocked ma
   inspectWorker(w.id);
  });
  const note=p.locator('#selection .main-job-paused');await note.waitFor();
- assert.match(await note.innerText(),/Main job paused · Miner\s+Stone and ore and redstone storage full\. Raise the stone and ore and redstone limit/i);
+ assert.match(await note.innerText(),/Main job paused · Miner\s+Stone, ore and redstone storage full\. Raise the stone, ore and redstone limit/i);
  assert.match(await p.locator('#selection').innerText(),/Working as Woodcutter/);
  await p.evaluate(()=>{const w=S.workers[0];S.storageMaterialLimits={};switchBackup(w,'Miner',true);renderSelection(true)});
  assert.equal(await note.count(),0);assert.deepEqual(errors,[]);
