@@ -166,6 +166,12 @@ test('Road adviser can afford a one-wide route with three spare wood but saves r
   const reserve=adviserReserves().wood;S.r.wood=reserve+3;
   const queued=mayorRoadTick(g,[home],builder);
   const actual=S.buildings.filter(b=>b.progress<1).map(({x,z,type})=>({x,z,type})),left=S.r.wood,status=g.roadStatus,manual=S.roads;
+  const remembered=home.adviserRoadShoulder?.map(adviserRoadKey)||[];
+  for(const site of S.buildings.filter(b=>b.progress<1))finishBuilding(site);
+  const held=!adviserResumeRoadShoulder(mayorRoads(),builder,g);
+  S.r.wood=reserve+remembered.length;
+  const resumed=adviserResumeRoadShoulder(mayorRoads(),builder,g),added=S.buildings.filter(b=>b.mayorTag==='road-shoulder').map(adviserRoadKey);
+  delete home.adviserRoadShoulder;
   let near=0,far=0;
   S.terrainVersion=1;delete S.overworldBiomesVersion;
   S.owned.Overworld=[];for(let x=-4;x<=4;x++)for(let z=-4;z<=4;z++)S.owned.Overworld.push(x+','+z);worldBounds();
@@ -187,11 +193,12 @@ test('Road adviser can afford a one-wide route with three spare wood but saves r
   const saved=mayorRoadTick(g,[home],builder),savedStatus=g.roadStatus,nothing=S.buildings.length===2;
   S.r.wood=reserve+bridgeMin.length;delete home.roadPlanRetry;
   const viable=mayorRoadTick(g,[home],builder),bridgeStatus=g.roadStatus,bridgeOrders=S.buildings.filter(b=>b.progress<1);
-  return {wide,minimum,queued,actual,left,reserve,status,manual,original,landing,saved,savedStatus,nothing,viable,bridgeStatus,
+  return {wide,minimum,queued,actual,left,reserve,status,manual,original,remembered,held,resumed,added,landing,saved,savedStatus,nothing,viable,bridgeStatus,
    bridgeActual:bridgeOrders.length,bridgeMinimum:bridgeMin.length,bridgePreferred:bridgeWide.length,lastWood:S.r.wood,allDry:bridgeOrders.every(q=>!wet(q.x,q.z))};
  });
  assert.ok(result.wide.length>=4);assert.equal(result.minimum.length,2);assert.equal(result.queued,true);
  assert.deepEqual(result.actual,result.minimum);assert.equal(result.left,result.reserve+1);assert.match(result.status,/one-wide.*reserve/);assert.deepEqual(result.manual,result.original);
+ assert.ok(result.remembered.length>=2);assert.equal(result.held,true);assert.equal(result.resumed,true);assert.deepEqual(result.added,result.remembered);
  assert.deepEqual(result.landing,[2,3,4]);assert.equal(result.saved,false);assert.equal(result.nothing,true);assert.match(result.savedStatus,/Saving.*aligned bridge landing/);
  assert.equal(result.viable,true);assert.equal(result.bridgeActual,result.bridgeMinimum);assert.ok(result.bridgeActual<result.bridgePreferred);
  assert.match(result.bridgeStatus,/one-wide.*aligned bridge landing/);assert.ok(result.allDry);assert.equal(result.lastWood,result.reserve);

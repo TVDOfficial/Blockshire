@@ -217,7 +217,12 @@ function placementPoint(type,p){if(!p||!specs[type])return p;let x=p.rawX??p.x,z
 window.togglePlacementGrid=()=>{placementGrid=!placementGrid;savePlacement();overlayKey='';updatePlacementControls()};
 window.togglePlacementSnap=()=>{placementSnap=!placementSnap;savePlacement();overlayKey='';placementCache.key='';updatePlacementControls()};
 // A front entrance keeps a single usable landing, not a ring around the building.
-const OPEN_DOOR_TILES=new Set(['road','cobble','quartz','bridge','cobblebridge','quartzbridge','redwire','daylightsensor','pressureplate','repeater','spiketrap']);
+// Low redstone hardware and a dry road occupy different layers of the same tile.
+const ROAD_MOUNT_TYPES=new Set(['lever','redwire','repeater','pressureplate','spiketrap','daylightsensor']);
+function roadMountPair(a,b,x,z){
+ return b.x===x&&b.z===z&&(ROAD_TYPES.has(a)&&ROAD_MOUNT_TYPES.has(b.type)||ROAD_MOUNT_TYPES.has(a)&&ROAD_TYPES.has(b.type))
+}
+const OPEN_DOOR_TILES=new Set(['road','cobble','quartz','bridge','cobblebridge','quartzbridge','redwire','lever','daylightsensor','pressureplate','repeater','spiketrap']);
 const NO_FRONT_DOOR=new Set(['townmove','road','cobble','quartz','bridge','cobblebridge','quartzbridge','redwire','lever','redlamp','daylightsensor','pressureplate','repeater','piston','stickypiston','pistonblock','pistonpanel','spiketrap','lamp','sign','bench','flowerbed','fountain','park','well','wall','gate','farm','melon','autofarm','treefarm','pen','fishdock','harbor','ballista']);
 function doorBlocker(b){return b.hp!==0&&!OPEN_DOOR_TILES.has(b.type)}
 function doorPointInside(b,p,padding=0){const size=structureSize(b)/2+padding;return Math.abs(b.x-p.x)<size-PLACE_EPS&&Math.abs(b.z-p.z)<size-PLACE_EPS}
@@ -236,7 +241,10 @@ function entranceStandingClear(p,ignore=null,ignoreCamp=false){
 const MINE_FRONT_INNER=1.79,MINE_FRONT_OUTER=3.04,MINE_MAX_STAIR_RISE=1.05;
 const MINE_GRADE_REASON='Level or build up the ground in front of the Mine entrance';
 function mineFrontHeight(p){
- return roadStepHeight(p.x,p.z)??(bridgeAt(p.x,p.z)?bridgeDeckHeight(p.x,p.z):ground(Math.round(p.x),Math.round(p.z)));
+ // Ordinary auto-treads are not the ground: a mine's own apron replaces
+ // those treads where they would clash, while the original terrain stays intact.
+ const x=Math.round(p.x),z=Math.round(p.z),r=roadLookup().roads.get(x+','+z);
+ return bridgeAt(x,z)?bridgeDeckHeight(p.x,p.z):ground(x,z)+(ROAD_TYPES.has(r?.type)?.043:0);
 }
 function mineStairTread(stair,front){
  const t=clamp((MINE_FRONT_OUTER-front)/(MINE_FRONT_OUTER-MINE_FRONT_INNER),0,.99999);
@@ -260,32 +268,38 @@ function mineEntranceLanes(mine,ignore=mine,obstacle=null,ignoreCamp=false){
    const wetTile=[-ACTOR_RADIUS,ACTOR_RADIUS].flatMap(x=>[-ACTOR_RADIUS,ACTOR_RADIUS].map(z=>({x:Math.round(p.x+x),z:Math.round(p.z+z)}))).find(t=>wet(t.x,t.z)&&!bridgeAt(t.x,t.z));
    failures.push({tile:wetTile||tile,reason:wetTile?'The Mine needs a dry entrance or a bridge in front':'Clear a path in front of the Mine entrance'});continue
   }
-  const step=mineFrontHeight(p),rise=floor-step;
+  const apron=fieldWorldPoint(mine,lane,MINE_FRONT_OUTER);
+  const stand=mineFrontHeight(p),bottom=mineFrontHeight(apron),rise=floor-bottom;
   let stair=null;
-  if(Math.abs(rise)>.085){
+  if(Math.abs(floor-stand)>.085){
    // This is one short flight, not a free terrain edit or a second bridge.
-   const plan={lo:lateral[0],hi:lateral[1],bottom:step,top:floor,steps:Math.ceil(Math.abs(rise)/.25)};
-   const apron=fieldWorldPoint(mine,lane,MINE_FRONT_OUTER);
+   const plan={lo:lateral[0],hi:lateral[1],bottom,top:floor,steps:Math.max(1,Math.ceil(Math.abs(rise)/.25))};
    const outer={x:Math.round(apron.x),z:Math.round(apron.z)};
-   let blocker=!inside(outer.x,outer.z)||!own(outer.x,outer.z)||!clear(apron)||Math.abs(mineFrontHeight(apron)-step)>.27?outer:null;
+   let blocker=!inside(outer.x,outer.z)||!own(outer.x,outer.z)||!clear(apron)||bridgeAt(outer.x,outer.z)?outer:null;
    for(const front of [2.28,2.51,2.76,3.02])for(const across of [lane,...lateral.map(x=>x*.98)]){
     if(blocker)break;
     const q=fieldWorldPoint(mine,across,front),at={x:Math.round(q.x),z:Math.round(q.z)};
     if(wet(at.x,at.z)||mineFrontHeight(q)>mineStairTread(plan,front)+.09)blocker=at;
    }
-   if(Math.abs(rise)>MINE_MAX_STAIR_RISE||blocker){failures.push({tile:Math.abs(rise)>MINE_MAX_STAIR_RISE?tile:blocker,reason:MINE_GRADE_REASON});continue}
+   const tooHigh=Math.max(Math.abs(rise),Math.abs(floor-stand),Math.abs(bottom-stand))>MINE_MAX_STAIR_RISE;
+   if(tooHigh||blocker){failures.push({tile:tooHigh?tile:blocker,reason:MINE_GRADE_REASON});continue}
    stair=plan
   }
   // The standing tile also needs a real route off the apron.
   const exits=[[dx,dz],[dz,-dx],[-dz,dx]].map(([x,z])=>({x:tile.x+x,z:tile.z+z})).filter(t=>inside(t.x,t.z)&&own(t.x,t.z)&&clear(t));
-  if(!exits.some(t=>Math.abs(mineFrontHeight(t)-step)<=1.05||bridgeAt(t.x,t.z)||bridgeAt(tile.x,tile.z))){
+  if(!exits.some(t=>Math.abs(mineFrontHeight(t)-(stair?bottom:stand))<=1.05||bridgeAt(t.x,t.z)||bridgeAt(tile.x,tile.z))){
    failures.push({tile:exits[0]||tile,reason:exits.length?MINE_GRADE_REASON:'Leave a walkable tile beside or in front of the Mine entrance'});continue
   }
   candidates.push(p);
   if(stair)stairs.push(stair);
  }
- const gradeFailure=failures.find(f=>f.reason===MINE_GRADE_REASON)||null;
- return {candidates,stairs,failure:gradeFailure||failures[0]||null,gradeFailure}
+ const gradeFailure=failures.find(f=>f.reason===MINE_GRADE_REASON)||null,joined=[];
+ for(const stair of stairs.sort((a,b)=>a.lo-b.lo)){
+  const prev=joined.at(-1);
+  if(prev&&Math.abs(prev.hi-stair.lo)<.001&&Math.abs(prev.bottom-stair.bottom)<.015&&prev.steps===stair.steps)prev.hi=stair.hi;
+  else joined.push(stair)
+ }
+ return {candidates,stairs:joined,failure:gradeFailure||failures[0]||null,gradeFailure}
 }
 
 function minePlacementIssue(p,err,ignore,orientation){
@@ -426,7 +440,7 @@ function doorPlacementError(site,ignore=null,ignoreCamp=false){
  if(site.rotation!==null&&!NO_FRONT_DOOR.has(site.type)&&!usableDoorLanding(site,ignore,null,ignoreCamp))return 'Leave one clear block in front of the '+specs[site.type].name+' entrance';
  return '';
 }
-function canBuild(type,x,z,ignore=null,plannedClear=null,orientation=0){if(type==='townmove')return townMoveError(x,z);if(type==='nether'&&R()!=='Overworld')return 'Build the Nether portal in the Overworld; it links automatically';const landmark=type==='ruinmove'?movingWatchtower():null;if(type==='ruinmove'&&!landmark)return 'Choose a restored watchtower first';if(landmark)ignore=landmark;if(type==='civic'||type==='hall'&&R()==='Overworld'&&!ignore)return 'Upgrade the town square instead';if(type==='outpost'&&buildings().filter(b=>b.type==='outpost'&&b.hp>0&&b!==ignore).concat([townPosition()]).some(c=>tile(c.x,c.z)===tile(x,z)||dist2(c,{x,z})<12))return 'Choose another plot at least 12 blocks from a settlement';if(['castle','palace'].includes(type)&&buildings().some(b=>b!==ignore&&b.type===type&&b.hp>0))return 'Only one royal seat of this type';let t=specs[type],size=buildFootprint(type,ignore),s=size/2-.03,locked=techLocked(type),mount=type==='daylightsensor'?redstoneLampAt(x,z):null;if(locked&&!ignore)return locked;if(!ignore){let limit=buildLimit(type);if(limit)return limit;let workshop=assemblyWorkshopRequirement(type);if(workshop)return workshop;}if(['fishdock','harbor'].includes(type)&&(R()!=='Overworld'||!shoreDirection(x,z)))return 'Place on a dry riverbank';if(!footprintOwned(x,z,size))return 'Footprint crosses unclaimed land';if(netherFortressConflict(x,z,size/2-.03))return 'Keep the fortress walls and towers intact';let cells=footprintCells(x,z,size);for(let p of cells)if(!isBridge(type)&&wet(p.x,p.z))return 'Footprint overlaps water';let center=townPosition(),radius=R()==='Overworld'&&S.townPosition?2:1.5;if(R()!=='Nether'&&Math.abs(x-center.x)<radius+s&&Math.abs(z-center.z)<radius+s)return 'Keep the supply camp accessible';if(buildings().some(b=>b!==ignore&&b!==mount&&!(ROAD_TYPES.has(type)&&b.type==='pressureplate'&&complete(b))&&(b.hp>0||cottageRubble(b))&&Math.abs(b.x-x)<(structureSize(b)+size)/2-PLACE_EPS&&Math.abs(b.z-z)<(structureSize(b)+size)/2-PLACE_EPS))return 'Space occupied';if(discoveries().some(d=>d!==landmark&&d.landmark&&!d.dismantled&&d.realm===R()&&Math.abs(d.x-x)<s+.85&&Math.abs(d.z-z)<s+.85))return 'Preserve the landmark site';if(landmark){const heights=cells.map(p=>ground(p.x,p.z));if(Math.max(...heights)-Math.min(...heights)>.16)return 'Choose level ground for the watchtower';}if(buildings().some(b=>b!==ignore&&pistonHead(b)&&Math.abs(b.pistonStroke.x-x)<(1+size)/2-PLACE_EPS&&Math.abs(b.pistonStroke.z-z)<(1+size)/2-PLACE_EPS))return 'Keep the extended piston clear';if(t.cat!=='Roads'&&!['pressureplate','pistonpanel','spiketrap'].includes(type)&&S.roads.some(r=>r.realm===R()&&Math.abs(r.x-x)<(size+1)/2-PLACE_EPS&&Math.abs(r.z-z)<(size+1)/2-PLACE_EPS))return 'Keep existing roads clear';if(t.cat==='Roads'&&S.roads.some(r=>r.realm===R()&&r.x===x&&r.z===z&&((r.type===type&&!isBridge(type)||isBridge(type)&&r.type==='bridge'&&(r.material||'bridge')===type)||['sign','harbor'].includes(type))))return 'Already built';if(t.cat==='Realms'&&!has('hall'))return 'Build a town hall first';if(makeNodes(R()).some(n=>n.id!==plannedClear&&n.type!=='animals'&&!resourceHidden(n)&&(!S.depleted[n.id]||n.type==='wood'&&growStage(n)>0)&&!blocked(n.x,n.z)&&Math.abs(n.x-x)<s+.25&&Math.abs(n.z-z)<s+.25))return 'Clear trees and rocks first';let doorError=doorPlacementError({type,x,z,rotation:landmark?null:orientation,...(type==='grinder'&&ignore?{id:ignore.id,grinderDesign:ignore.grinderDesign}:{})},ignore);if(doorError)return doorError;if(!ignore&&!can(localConstructionQuote(type,{x,z})))return 'Not enough resources';return ''}
+function canBuild(type,x,z,ignore=null,plannedClear=null,orientation=0){if(type==='townmove')return townMoveError(x,z);if(type==='nether'&&R()!=='Overworld')return 'Build the Nether portal in the Overworld; it links automatically';const landmark=type==='ruinmove'?movingWatchtower():null;if(type==='ruinmove'&&!landmark)return 'Choose a restored watchtower first';if(landmark)ignore=landmark;if(type==='civic'||type==='hall'&&R()==='Overworld'&&!ignore)return 'Upgrade the town square instead';if(type==='outpost'&&buildings().filter(b=>b.type==='outpost'&&b.hp>0&&b!==ignore).concat([townPosition()]).some(c=>tile(c.x,c.z)===tile(x,z)||dist2(c,{x,z})<12))return 'Choose another plot at least 12 blocks from a settlement';if(['castle','palace'].includes(type)&&buildings().some(b=>b!==ignore&&b.type===type&&b.hp>0))return 'Only one royal seat of this type';let t=specs[type],size=buildFootprint(type,ignore),s=size/2-.03,locked=techLocked(type),mount=type==='daylightsensor'?redstoneLampAt(x,z):null;if(locked&&!ignore)return locked;if(!ignore){let limit=buildLimit(type);if(limit)return limit;let workshop=assemblyWorkshopRequirement(type);if(workshop)return workshop;}if(['fishdock','harbor'].includes(type)&&(R()!=='Overworld'||!shoreDirection(x,z)))return 'Place on a dry riverbank';if(!footprintOwned(x,z,size))return 'Footprint crosses unclaimed land';if(netherFortressConflict(x,z,size/2-.03))return 'Keep the fortress walls and towers intact';let cells=footprintCells(x,z,size);for(let p of cells)if(!isBridge(type)&&wet(p.x,p.z))return 'Footprint overlaps water';let center=townPosition(),radius=R()==='Overworld'&&S.townPosition?2:1.5;if(R()!=='Nether'&&Math.abs(x-center.x)<radius+s&&Math.abs(z-center.z)<radius+s)return 'Keep the supply camp accessible';if(buildings().some(b=>b!==ignore&&b!==mount&&!roadMountPair(type,b,x,z)&&(b.hp>0||cottageRubble(b))&&Math.abs(b.x-x)<(structureSize(b)+size)/2-PLACE_EPS&&Math.abs(b.z-z)<(structureSize(b)+size)/2-PLACE_EPS))return 'Space occupied';if(discoveries().some(d=>d!==landmark&&d.landmark&&!d.dismantled&&d.realm===R()&&Math.abs(d.x-x)<s+.85&&Math.abs(d.z-z)<s+.85))return 'Preserve the landmark site';if(landmark){const heights=cells.map(p=>ground(p.x,p.z));if(Math.max(...heights)-Math.min(...heights)>.16)return 'Choose level ground for the watchtower';}if(buildings().some(b=>b!==ignore&&pistonHead(b)&&Math.abs(b.pistonStroke.x-x)<(1+size)/2-PLACE_EPS&&Math.abs(b.pistonStroke.z-z)<(1+size)/2-PLACE_EPS))return 'Keep the extended piston clear';if(t.cat!=='Roads'&&!['pressureplate','pistonpanel','spiketrap'].includes(type)&&S.roads.some(r=>r.realm===R()&&!roadMountPair(type,r,x,z)&&Math.abs(r.x-x)<(size+1)/2-PLACE_EPS&&Math.abs(r.z-z)<(size+1)/2-PLACE_EPS))return 'Keep existing roads clear';if(t.cat==='Roads'&&S.roads.some(r=>r.realm===R()&&r.x===x&&r.z===z&&((r.type===type&&!isBridge(type)||isBridge(type)&&r.type==='bridge'&&(r.material||'bridge')===type)||['sign','harbor'].includes(type))))return 'Already built';if(t.cat==='Realms'&&!has('hall'))return 'Build a town hall first';if(makeNodes(R()).some(n=>n.id!==plannedClear&&n.type!=='animals'&&!resourceHidden(n)&&(!S.depleted[n.id]||n.type==='wood'&&growStage(n)>0)&&!blocked(n.x,n.z)&&Math.abs(n.x-x)<s+.25&&Math.abs(n.z-z)<s+.25))return 'Clear trees and rocks first';let doorError=doorPlacementError({type,x,z,rotation:landmark?null:orientation,...(type==='grinder'&&ignore?{id:ignore.id,grinderDesign:ignore.grinderDesign}:{})},ignore);if(doorError)return doorError;if(!ignore&&!can(localConstructionQuote(type,{x,z})))return 'Not enough resources';return ''}
 let navRevision=Date.now();
 function flattenError(x,z,size=flattenBrush){
  let radius=(size-1)/2;
@@ -723,17 +737,21 @@ function bridgeDecorations(r,p){
  // Rail the full crossing envelope, including dry landing cells beside a wet lane.
  if(along<Math.floor(p.lo)||along>Math.ceil(p.hi))return;
  let completed=roadLookup().roads,hasDeck=(xx,zz)=>isBridge(completed.get(xx+','+zz)?.type);
+ const railAt=(xx,zz,side)=>{
+  const at=xx*dx+zz*dz;
+  if(at<Math.floor(p.lo)||at>Math.ceil(p.hi)||!hasDeck(xx,zz))return false;
+  const nx=xx+dz*side,nz=zz+dx*side,landing=completed.get(nx+','+nz);
+  return !hasDeck(nx,nz)&&!(landing&&ROAD_TYPES.has(landing.type)&&!wet(nx,nz)&&Math.abs(ground(nx,nz)+.045-bridgeDeckHeight(xx,zz))<.27)
+ };
  let post=stone?(material==='quartzbridge'?'#d4cfc1':'#777e73'):'#80603d',rail=stone?(material==='quartzbridge'?'#e1dccf':'#9a9e92'):'#b39a70';
  for(let side of [-1,1]){
-  // Rails protect exposed deck edges, not internal lanes or usable bank-side connections.
-  const nx=x+dz*side,nz=z+dx*side,landing=completed.get(nx+','+nz);
-  if(hasDeck(nx,nz)||landing&&ROAD_TYPES.has(landing.type)&&!wet(nx,nz)&&Math.abs(ground(nx,nz)+.045-bridgeDeckHeight(x,z))<.27)continue;
+  if(!railAt(x,z,side))continue;
   let cx=dz*side*.43,cz=dx*side*.43;
   let point=t=>({x:x+dx*t+cx,z:z+dz*t+cz});
   let height=t=>bridgeDeckHeight(x+dx*clamp(t,-.499,.499),z+dz*clamp(t,-.499,.499));
   // One post per tile, plus a terminal post where the next wet span tile ends.
   let posts=[-.44];
-  if(!hasDeck(x+dx,z+dz)||along>=Math.ceil(p.hi))posts.push(.44);
+  if(!railAt(x+dx,z+dz,side))posts.push(.44);
   for(let t of posts){let q=point(t),h=height(t);cube(q.x,h,q.z,stone?.12:.085,stone?.43:.51,stone?.12:.085,post);cube(q.x,h+(stone?.43:.51),q.z,.14,.045,.14,post)}
   // Continuous short rail sections; stepped vertical joins connect differing slab heights.
   for(let level of (stone?[.30]:[.22,.42])){
@@ -748,7 +766,7 @@ function bridgeDecorations(r,p){
     begin=i;h=next;
    }
    let nx=x+dx,nz=z+dz;
-   if(hasDeck(nx,nz)&&along<Math.ceil(p.hi)){let h=height(.375)+level,next=bridgeDeckHeight(nx-dx*.375,nz-dz*.375)+level;if(Math.abs(next-h)>.001){let q=point(.5),th=stone?.09:.035;cube(q.x,Math.min(h,next),q.z,th,Math.abs(next-h)+th,th,rail)}}
+   if(railAt(nx,nz,side)){let h=height(.375)+level,next=bridgeDeckHeight(nx-dx*.375,nz-dz*.375)+level;if(Math.abs(next-h)>.001){let q=point(.5),th=stone?.09:.035;cube(q.x,Math.min(h,next),q.z,th,Math.abs(next-h)+th,th,rail)}}
   }
  }
 }
@@ -879,7 +897,7 @@ function cropGateVisible(b){return !adjoiningFieldIntervals(b)[0].some(e=>e.lo<.
 let netherBridgeDeckOpen=false;
 function cottageRubble(b){return b.type==='house'&&b.hp<=0}
 function cottageRubbleHalf(b){return structureSize(b)*.5-.08}
-function navData(){if(navCache?.revision===navRevision&&navCache.realm===R()&&navCache.state===S)return navCache;const local=buildings();let obs=local.filter(b=>b.hp>0&&!ROAD_TYPES.has(b.type)&&!isBridge(b.type)&&!(['redwire','daylightsensor','pressureplate','repeater','spiketrap'].includes(b.type)&&complete(b))).flatMap(b=>farmEnclosure(b.type)&&complete(b)?fieldFenceObstacles(b):[{x:b.x,z:b.z,rx:structureSize(b)*.5,rz:structureSize(b)*.5,gate:b.type==='gate'&&complete(b),rotation:b.rotation||0,buildingId:b.id,buildingType:b.type}]);const rubble=local.filter(cottageRubble);for(const b of rubble){const half=cottageRubbleHalf(b);obs.push({x:b.x,z:b.z,rx:half,rz:half,buildingId:b.id,buildingType:'cottage-rubble',rubble:true})}for(const b of local)if(pistonHead(b))obs.push({x:b.pistonStroke.x,z:b.pistonStroke.z,rx:.48,rz:.48,buildingId:b.id,buildingType:'piston-head'});let roads=new Map(S.roads.filter(onrealm).map(r=>[r.x+','+r.z,r.type]));let resource=new Map();for(let n of makeNodes(R()))if(!resourceHidden(n)&&(!S.depleted[n.id]||n.type==='wood'&&growStage(n)>=2)&&!blocked(n.x,n.z)&&!roads.has(n.x+','+n.z)&&['wood','food','stone','ore','quartz','gems','redstone'].includes(n.type)){const radius=n.type==='wood'?.24:n.type==='food'?.41:.46;resource.set(n.x+','+n.z,{x:n.x,z:n.z,rx:radius,rz:radius})}let buckets=new Map();for(let o of [...obs,...netherFortressBoxes(),...campObstacles().map(o=>({...o,campObstacle:true})),...resource.values()])for(let x=Math.floor(o.x-o.rx-1);x<=Math.ceil(o.x+o.rx+1);x++)for(let z=Math.floor(o.z-o.rz-1);z<=Math.ceil(o.z+o.rz+1);z++){let k=x+','+z;if(!buckets.has(k))buckets.set(k,[]);buckets.get(k).push(o)}navCache={revision:navRevision,realm:R(),state:S,roads,buckets,hasRubble:rubble.length>0,work:new Set(),burning:R()==='Nether'?new Set(S.roads.filter(r=>netherTimberBridge(r)&&r.burning).map(r=>r.x+','+r.z)):new Set()};navCache.work=pathWorkBypasses();navCache.workGroups=constructionWorkGroups(navCache);navCache.bridgeProofCells=bridgeWorkPlan().cells;return navCache}
+function navData(){if(navCache?.revision===navRevision&&navCache.realm===R()&&navCache.state===S)return navCache;const local=buildings();let obs=local.filter(b=>b.hp>0&&!ROAD_TYPES.has(b.type)&&!isBridge(b.type)&&!(['redwire','lever','daylightsensor','pressureplate','repeater','spiketrap'].includes(b.type)&&complete(b))).flatMap(b=>farmEnclosure(b.type)&&complete(b)?fieldFenceObstacles(b):[{x:b.x,z:b.z,rx:structureSize(b)*.5,rz:structureSize(b)*.5,gate:b.type==='gate'&&complete(b),rotation:b.rotation||0,buildingId:b.id,buildingType:b.type}]);const rubble=local.filter(cottageRubble);for(const b of rubble){const half=cottageRubbleHalf(b);obs.push({x:b.x,z:b.z,rx:half,rz:half,buildingId:b.id,buildingType:'cottage-rubble',rubble:true})}for(const b of local)if(pistonHead(b))obs.push({x:b.pistonStroke.x,z:b.pistonStroke.z,rx:.48,rz:.48,buildingId:b.id,buildingType:'piston-head'});let roads=new Map(S.roads.filter(onrealm).map(r=>[r.x+','+r.z,r.type]));let resource=new Map();for(let n of makeNodes(R()))if(!resourceHidden(n)&&(!S.depleted[n.id]||n.type==='wood'&&growStage(n)>=2)&&!blocked(n.x,n.z)&&!roads.has(n.x+','+n.z)&&['wood','food','stone','ore','quartz','gems','redstone'].includes(n.type)){const radius=n.type==='wood'?.24:n.type==='food'?.41:.46;resource.set(n.x+','+n.z,{x:n.x,z:n.z,rx:radius,rz:radius})}let buckets=new Map();for(let o of [...obs,...netherFortressBoxes(),...campObstacles().map(o=>({...o,campObstacle:true})),...resource.values()])for(let x=Math.floor(o.x-o.rx-1);x<=Math.ceil(o.x+o.rx+1);x++)for(let z=Math.floor(o.z-o.rz-1);z<=Math.ceil(o.z+o.rz+1);z++){let k=x+','+z;if(!buckets.has(k))buckets.set(k,[]);buckets.get(k).push(o)}navCache={revision:navRevision,realm:R(),state:S,roads,buckets,hasRubble:rubble.length>0,work:new Set(),burning:R()==='Nether'?new Set(S.roads.filter(r=>netherTimberBridge(r)&&r.burning).map(r=>r.x+','+r.z)):new Set()};navCache.work=pathWorkBypasses();navCache.workGroups=constructionWorkGroups(navCache);navCache.bridgeProofCells=bridgeWorkPlan().cells;return navCache}
 // Only tape off a component whose entire exterior ring is dry, walkable and grade-connected.
 const PATH_WORK_STEPS=[[1,0],[-1,0],[0,1],[0,-1]];
 function pathWorkBypasses(){
@@ -9300,6 +9318,10 @@ function drawMineStairs(b){
    const z=MINE_FRONT_OUTER-(i+.5)*run/stair.steps,top=mineStairTread(stair,z)-grade;
    const bottom=Math.min(stair.bottom,stair.top)-grade-.05;
    cube(b.x+across,bottom,b.z+z,width,top-bottom,run/stair.steps,i%2?'#7b8278':'#737b73','#a0a597');
+   // Joint lines on a joined entrance read as one wide flight, not one
+   // oversized monolith or several overlapping stairs.
+   const pieces=Math.ceil(width/.57);
+   for(let j=0;j<pieces;j++)cube(b.x+stair.lo+(j+.5)*width/pieces,top,b.z+z,width/pieces-.014,.009,run/stair.steps-.016,j%2?'#959e92':'#a3a99d');
   }
  }
 }
@@ -9350,7 +9372,15 @@ function treeOrchardModel(b,grade){
   for(const q of [-1,1])cube(x-1.68+q*.12,.86,z+1.75,.17,.16,.30,'#a98250');
  }
 }
-function modelBuildingRaw(b){let t=b.type,x=b.x,z=b.z,sz=structureSize(b);stableSeed(x,z,100+b.id);let gy=t==='civic'?(b.previewTown?townHeight(b.previewTown):townHeight()):foundationHeight(x,z,sz);yOffset=gy;if(b.hp<=0){for(let i=0;i<15;i++){let a=(rng()-.5)*sz,d=(rng()-.5)*sz,u=.3+rng()*.65,h=.15+rng()*.55,v=.35+rng()*.5;if(cottageRubble(b)){const half=cottageRubbleHalf(b);a=clamp(a,-half+u*.5,half-u*.5);d=clamp(d,-half+v*.5,half-v*.5)}cube(x+a,0,z+d,u,h,v,pick(['#514b40','#75675a','#60534a']))}yOffset=0;return}if(b.progress<1){if(adviserSensorReady(b)){constructionModel(b);yOffset=gy;constructionTape(b)}yOffset=0;return}if(advancedModel(b)){yOffset=0;return}
+function modelBuildingRaw(b){let t=b.type,x=b.x,z=b.z,sz=structureSize(b);stableSeed(x,z,100+b.id);let gy=t==='civic'?(b.previewTown?townHeight(b.previewTown):townHeight()):ROAD_MOUNT_TYPES.has(t)?roadMountHeight(b)??foundationHeight(x,z,sz):foundationHeight(x,z,sz);yOffset=gy;if(b.hp<=0){for(let i=0;i<15;i++){let a=(rng()-.5)*sz,d=(rng()-.5)*sz,u=.3+rng()*.65,h=.15+rng()*.55,v=.35+rng()*.5;if(cottageRubble(b)){const half=cottageRubbleHalf(b);a=clamp(a,-half+u*.5,half-u*.5);d=clamp(d,-half+v*.5,half-v*.5)}cube(x+a,0,z+d,u,h,v,pick(['#514b40','#75675a','#60534a']))}yOffset=0;return}if(b.progress<1){if(adviserSensorReady(b)){constructionModel(b);yOffset=gy;constructionTape(b)}yOffset=0;return}if(advancedModel(b)){yOffset=0;return}
+if(ROAD_MOUNT_TYPES.has(t)&&t!=='redwire'){
+ const base=ground(x,z),r=roadLookup().roads.get(x+','+z);
+ if(gy-base>.08&&r){
+  const st=stairDirection(r),w=t==='redwire'?.18:t==='spiketrap'?.74:.58;
+  const at=st?roadStepHeight(x-st.dx*w*.44,z-st.dz*w*.44):null;
+  if(at!==null&&gy-at>.025)cube(x,at-gy,z,w,gy-at,w,'#7e8379','#9ca194');
+ }
+}
 if(t==='bench'){for(let a of [-1,1]){cube(x+a*.32,.03,z,.10,.39,.32,'#64665c');cube(x+a*.36,.39,z-.18,.09,.39,.09,'#795335')}for(let i=0;i<3;i++)cube(x,.40,z+(i-1)*.13,.91,.085,.12,'#a47a4b');for(let i=0;i<2;i++)cube(x,.61+i*.15,z-.20,.91,.12,.09,'#a47a4b')}
 else if(t==='flowerbed'){cube(x,0,z,.97,.15,.97,'#886443');cube(x,.15,z,.79,.035,.79,'#594a37');for(let i=0;i<7;i++){let a=(rng()-.5)*.64,c=(rng()-.5)*.64;cube(x+a,.18,z+c,.045,.20,.045,'#568a3f');cube(x+a,.36,z+c,.13,.08,.13,pick(['#dd7896','#eec66b','#f2eee0','#9475c9']))}}
 else if(t==='park'){cube(x,.01,z,4.86,.07,4.86,'#688d47');for(let a of [-1,1]){cube(x+a*1.9,.08,z,.18,.17,4.75,'#a3a499');cube(x,.08,z+a*2.36,4.75,.17,.18,'#a3a499')}cube(x,.08,z,1.04,.045,4.64,'#a58c62');for(let a of [-1,1])for(let c of [-1,1]){let xx=x+a*1.42,zz=z+c*1.42;if(a===c){treeModel(xx,zz,gy+.08,false,3);yOffset=gy}else{for(let j=0;j<6;j++){let u=(rng()-.5)*.85,vv=(rng()-.5)*.85;cube(xx+u,.08,zz+vv,.05,.22,.05,'#51813a');cube(xx+u,.30,zz+vv,.14,.10,.14,pick(['#d78a9a','#f1d16a','#eae8d8']))}}}for(let a of [-1,1]){cube(x+a*1.30,.08,z,.10,.35,.48,'#6f6556');cube(x+a*1.30,.43,z,.55,.10,1.20,'#a77a4a');cube(x+a*1.53,.53,z,.09,.35,1.2,'#93673e')}}
@@ -9390,10 +9420,22 @@ else if(t==='pen'){fence(x,z,sz-.4,sz-.4,true);cube(x,0,z-sz*.3,2,.12,.7,'#bc994
 else if(t==='mine'){let lv=levelOf(b);for(let a of [-1,1]){cube(x+a*1.44,0,z,.94,2.35,3.72,pick(stone));for(let j=0;j<3;j++)cube(x+a*(1.45+rng()*.12),2.30,z+(j-1)*1.1,.82,.20+rng()*.28,.95,pick(stone))}cube(x,0,z-1.53,2.0,2.30,.72,'#747d74');cube(x,2.04,z,2.0,.62,3.7,'#91988b');cube(x,0,z-.77,1.94,2.02,.08,'#171e1b');cube(x,0,z+.52,1.94,.055,2.45,'#514a3c');for(let a of [-1,1])cube(x+a*1.04,0,z+1.68,.24,2.22,.26,lv>=3?'#697773':'#805839');cube(x,2.0,z+1.68,2.30,.28,.32,lv>=3?'#8d9b92':'#96693d');if(lv>=2){for(let j=0;j<7;j++)cube(x,.06,z-.48+j*.35,1.14,.07,.13,'#7b573b');for(let a of [-1,1])cube(x+a*.37,.13,z+.58,.07,.065,2.7,'#a3adb0');for(let a of [-1,1])cube(x+a*1.35,2.67,z-.45,.46,lv>=3?.72:.38,.53,'#89938a');cube(x,1.72,z+1.87,.25,.27,.10,'#cfab56');if(lv>=3){cube(x,2.65,z,1.45,.32,2.7,'#7e8984');for(let a of [-1,1])cube(x+a*1.05,1.20,z+1.82,.22,.12,.18,'#b9bcb1');if(b.realm==='Overworld'){cube(x+.66,.67,z-.71,.50,.49,.14,'#455454');for(let [dx,dy,sz] of [[-.12,.07,.12],[.10,-.10,.14],[.13,.13,.085]])cube(x+.66+dx,.67+dy,z-.626,sz,sz,.024,'#5dcac5')}}}drawMineJunctions(b);drawMineStairs(b);drawMineLevelBadge(b);}
 else if(t==='redwire'){
  const lit=isPowered(b),col=lit?'#ee5139':'#662a28',top=lit?'#ff895b':'#a74638',mask=wireLocalPorts(b);
- const draw=(x,z,w,d)=>cube(x,.034,z,w,.047,d,col,top);
+ const road=roadLookup().roads.get(x+','+z),st=road&&stairDirection(road);
+ const flat=st?fieldLocalPoint(b,x+st.dx,z+st.dz):null;
+ const draw=(u,k,w,d,glow=false)=>{
+  if(!st){cube(u,glow?.081:.034,k,w,glow?.016:.047,d,glow?'#ffae75':col,glow?'#ffae75':top);return}
+  const alongX=!!flat.x,center=alongX?x:z,at=alongX?u:k,half=(alongX?w:d)/2;
+  for(let i=0;i<4;i++){
+   const l=Math.max(at-half,center-.5+i*.25),h=Math.min(at+half,center-.25+i*.25);
+   if(h-l<.003)continue;
+   const xx=alongX?(l+h)*.5:u,zz=alongX?k:(l+h)*.5,p=fieldWorldPoint(b,xx-x,zz-z);
+   const deck=roadStepHeight(p.x,p.z)??ground(x,z);
+   cube(xx,deck-yOffset+(glow?.056:.009),zz,alongX?h-l:w,glow?.016:.047,alongX?d:h-l,glow?'#ffae75':col,glow?'#ffae75':top);
+  }
+ };
  draw(x,z,.28,.28);
  for(const [i,[dx,dz]] of REDSTONE_AXES.entries())if(mask&(1<<i))draw(x+dx*.30,z+dz*.30,dx?.40:.115,dz?.40:.115);
- if(lit)cube(x,.081,z,.14,.016,.14,'#ffae75')
+ if(lit)draw(x,z,.14,.14,true)
 }
 else if(t==='lever'){cube(x,.02,z,.64,.15,.64,'#83847c');let st=v.length;cube(x,.17,z,.13,.54,.13,'#ac8254');transformGeometry(st,0,0,0,0,b.on?-.6:.6,.17,z);cube(x,.18,z+.23,.14,.06,.14,b.on?'#f34332':'#622e29')}
 else if(t==='pistonblock'){cube(x,.02,z,.9,.92,.9,'#8f8d83','#acaa9b')}
@@ -9452,17 +9494,46 @@ if(levelOf(b)>1){let l=levelOf(b),q=sz*.5-.18;
  else if(t!=='civic'&&t!=='storage'&&t!=='barracks'){for(let a of [-1,1]){cube(x+a*q,.05,z+q,.36,.35*l,.36,'#8f958c');if(l===3)cube(x+a*q,.35*l,z+q,.43,.13,.43,'#baad91')}}
  }if(b.upgrade)constructionTape(b);if(b.hp<70){for(let i=0;i<6;i++)cube(x+(rng()-.5)*sz,0,z+(rng()-.5)*sz,.35,.22,.4,'#544e45')}yOffset=0}
 const ROAD_TYPES=new Set(['road','cobble','quartz']);
-let roadLookupCache=null;function roadLookup(){if(roadLookupCache?.state===S&&roadLookupCache.rev===navRevision&&roadLookupCache.realm===R())return roadLookupCache;const roads=new Map(),pending=new Map(),doors=new Map();for(const r of S.roads)if(onrealm(r))roads.set(r.x+','+r.z,r);for(const b of buildings()){
+let roadLookupCache=null;function roadLookup(){if(roadLookupCache?.state===S&&roadLookupCache.rev===navRevision&&roadLookupCache.realm===R()&&roadLookupCache.move===moveId)return roadLookupCache;const roads=new Map(),pending=new Map(),doors=new Map();for(const r of S.roads)if(onrealm(r))roads.set(r.x+','+r.z,r);for(const b of buildings()){
  if(b.hp>0&&ROAD_TYPES.has(b.type)){pending.set(b.x+','+b.z,b);continue}
  if(!complete(b)||specs[b.type]?.cat==='Roads'||['pen','farm','melon','orchard','wall','gate'].includes(b.type))continue;
  const a=(b.rotation||0)*Math.PI/2,dx=Math.round(Math.sin(a)),dz=Math.round(Math.cos(a)),q=structureSize(b)/2;
  for(const p of entranceRoadTiles(b)){const key=p.x+','+p.z,r=roads.get(key);
   if(!r||!ROAD_TYPES.has(r.type))continue;
   const length=dx?(p.x-b.x)*dx-q:(p.z-b.z)*dz-q;
-  if(length>=.44&&length<=1.12)doors.set(key,{dx,dz,length,cx:b.x,cz:b.z});
+  if(length>=.44&&length<=1.12)doors.set(key,{dx,dz,length,cx:b.x,cz:b.z,mine:b.type==='mine'});
  }
-}return roadLookupCache={state:S,rev:navRevision,realm:R(),roads,pending,doors}}function roadNeighbor(x,z){let m=roadLookup(),k=x+','+z,r=m.roads.get(k);return r&&ROAD_TYPES.has(r.type)?r:m.pending.get(k)}
-function stairDirection(r){if(!ROAD_TYPES.has(r.type))return null;let y=ground(r.x,r.z),options=[];for(let [dx,dz] of [[0,1],[1,0],[0,-1],[-1,0]]){let x=r.x+dx,z=r.z+dz,rise=ground(x,z)-y;if(!inside(x,z)||!own(x,z)||wet(x,z)||rise<.24||rise>1.05||!roadNeighbor(x,z))continue;options.push({dx,dz,rise})}return options.sort((a,b)=>b.rise-a.rise)[0]||null}
+}return roadLookupCache={state:S,rev:navRevision,realm:R(),move:moveId,roads,pending,doors}}
+function stairDirection(r){
+ if(!ROAD_TYPES.has(r.type))return null;
+ const m=roadLookup(),k=r.x+','+r.z,cache=m.stairs??=new Map();
+ if(cache.has(k))return cache.get(k);
+ // A queued project does not put steps under a walking villager.
+ const {x,z}=r,y=ground(x,z),options=[];
+ if(m.roads.get(k)===r)for(const [dx,dz] of [[0,1],[1,0],[0,-1],[-1,0]]){
+  const a=x+dx,b=z+dz,rise=ground(a,b)-y;
+  if(!inside(a,b)||!own(a,b)||wet(a,b)||rise<.24||rise>1.05||!ROAD_TYPES.has(m.roads.get(a+','+b)?.type))continue;
+  const continuation=(X,Z,height)=>ROAD_TYPES.has(m.roads.get(X+','+Z)?.type)&&Math.abs(ground(X,Z)-height)<.06;
+  const score=2*Number(continuation(x-dx,z-dz,y))+Number(continuation(a+dx,b+dz,y+rise));
+  // Leave one coherent stair under the entrance. The Mine's own model
+  // and walking surface control this part of the approach.
+  if(mineStairSurface(x,z)!==null||mineStairSurface(x+dx*.32,z+dz*.32)!==null)continue;
+  options.push({dx,dz,rise,score});
+ }
+ const best=options.sort((a,b)=>b.score-a.score||a.rise-b.rise)[0]||null;
+ cache.set(k,best);return best
+}
+function roadStairBounds(r,st){
+ if(st.bounds)return st.bounds;
+ const {x,z}=r,{dx,dz,rise}=st,y=ground(x,z),roads=roadLookup().roads;
+ const lane=s=>{
+  const a=x+dz*s,b=z-dx*s,c=a+dx,d=b+dz;
+  return ROAD_TYPES.has(roads.get(a+','+b)?.type)&&ROAD_TYPES.has(roads.get(c+','+d)?.type)&&
+   Math.abs(ground(a,b)-y)<.06&&Math.abs(ground(c,d)-y-rise)<.06&&
+   stairDirection(roads.get(a+','+b))?.dx===dx&&stairDirection(roads.get(a+','+b))?.dz===dz;
+ };
+ return st.bounds={lo:lane(-1)?-.5:-ROAD_SHOULDER,hi:lane(1)?.5:ROAD_SHOULDER}
+}
 const ROAD_GROUND_ART={
  road:['#8e7654','#978161','#8a7355','#a28b69','#9a8160'],
  cobble:['#586261','#82928e','#929f9a','#74847f','#a5b0a6'],
@@ -9481,12 +9552,14 @@ function roadPavingShape(r,y){
   const bridge=bridgeProfile(q.x,q.z);
   return !bridge||((dx&&bridge.dx)||(dz&&bridge.dz));
  };
- const flat=(dx,dz)=>{
-  const q=cell(dx,dz);
-  return !!q&&(ROAD_TYPES.has(q.type)&&Math.abs(ground(q.x,q.z)-y)<.06||isBridge(q.type)&&Math.abs(bridgeDeckHeight(q.x,q.z)-(y+.045))<.06)
- };
  const west=edge(-1,0),east=edge(1,0),north=edge(0,-1),south=edge(0,1),bands=[];
- const corner=(dx,dz)=>flat(dx,0)&&flat(0,dz)&&flat(dx,dz);
+ const corner=(dx,dz)=>{
+  const a=cell(dx,0),b=cell(0,dz),d=cell(dx,dz);
+  if(![a,b,d].every(q=>q&&(ROAD_TYPES.has(q.type)||isBridge(q.type))))return false;
+  const height=q=>ROAD_TYPES.has(q.type)?ground(q.x,q.z):bridgeDeckHeight(q.x,q.z)-.045;
+  const h1=height(a),h2=height(b),h3=height(d);
+  return [h1-y,h2-y,h3-h1,h3-h2].every(rise=>Math.abs(rise)<=1.05)
+ };
  const add=(left,right,near,far)=>{
   const prev=bands.at(-1);
   if(prev&&prev[0]===left&&prev[1]===right&&prev[3]===near)prev[3]=far;
@@ -9529,6 +9602,7 @@ function roadDoorstep(r,y,shape=roadPavingShape(r,y)){
  const door=roadLookup().doors.get(r.x+','+r.z);
  if(!door)return;
  const {dx,dz,length,cx,cz}=door,start=shape.edge(-dx,-dz)?.5:ROAD_SHOULDER,col=ROAD_GROUND_ART[r.type];
+ if(door.mine&&mineStairSurface(r.x-dx*start,r.z-dz*start)!==null)return;
  const lane=length-start;if(lane<=.006)return;
  const mid=(start+length)*.5,x=r.x-dx*mid+(dx?0:clamp(cx-r.x,-.11,.11)),z=r.z-dz*mid+(dz?0:clamp(cz-r.z,-.11,.11));
  // The apron starts where the paving ends; no stacked stone at the same height.
@@ -9536,10 +9610,45 @@ function roadDoorstep(r,y,shape=roadPavingShape(r,y)){
  if(lane>.024)cube(x,y+.032,z,dx?lane-.016:.534,.011,dz?lane-.016:.534,col[1]);
 }
 function roadSurface(r){let x=r.x,z=r.z,y=ground(x,z),st=stairDirection(r),colors=r.type==='road'?['#a88754','#b39565','#ae8e58','#9d7e4e']:r.type==='cobble'?['#82877d','#9da096','#737b73','#a9aaa0']:['#dfdbcd','#f0ede2','#c9c7bf','#e7e2d6'];stableSeed(x,z,72);yOffset=0;
- if(st){let {dx,dz,rise}=st;for(let i=0;i<4;i++){let p=(i+.5)/4-.5,top=rise*(i+1)/4;cube(x+dx*p,y-.012,z+dz*p,dx?.25:1,top+.034,dz?.25:1,pick(colors));for(let j=0;j<3;j++){let u=(j-1)/3;cube(x+dx*p+dz*u,y+top+.023,z+dz*p+dx*u,dx?.245:.32,.012,dz?.245:.32,pick(colors))}}}
+ if(st){
+  const {dx,dz,rise}=st,{lo,hi}=roadStairBounds(r,st),width=hi-lo,mid=(lo+hi)*.5;
+  // A same-level side approach meets a small flat apron; it does not
+  // force the upper treads to spill wider than the path they reach.
+  for(const side of [-1,1]){
+   if(side<0?lo===-.5:hi===.5)continue;
+   const sx=x+dz*side,sz=z-dx*side,neighbor=roadLookup().roads.get(sx+','+sz);
+   if(!ROAD_TYPES.has(neighbor?.type)||Math.abs(ground(sx,sz)-y)>.06)continue;
+   const u=side*(.5+ROAD_SHOULDER)*.5,w=.5-ROAD_SHOULDER;
+   cube(x+dz*u,y+.006,z-dx*u,dx?.786:w,.026,dz?.786:w,ROAD_GROUND_ART[r.type][0]);
+   cube(x+dz*u,y+.032,z-dx*u,dx?.774:w-.008,.011,dz?.774:w-.008,ROAD_GROUND_ART[r.type][1]);
+  }
+  for(let i=0;i<4;i++){
+   const p=(i+.5)/4-.5,top=rise*(i+1)/4;
+   cube(x+dx*p+dz*mid,y-.012,z+dz*p-dx*mid,dx?.25:width,top+.034,dz?.25:width,pick(colors));
+   for(let j=0;j<3;j++){
+    const u=lo+(j+.5)*width/3;
+    cube(x+dx*p+dz*u,y+top+.023,z+dz*p-dx*u,dx?.241:width/3-.012,.012,dz?.241:width/3-.012,pick(colors));
+   }
+  }
+ }
  else {const shape=roadPavingShape(r,y);roadLanding(r,y,shape);roadDoorstep(r,y,shape);}
  yOffset=0}
-function roadStepHeight(x,z){let X=Math.round(x),Z=Math.round(z),r=roadLookup().roads.get(X+','+Z);if(!r||!ROAD_TYPES.has(r.type))return null;let st=stairDirection(r);return st?ground(X,Z)+st.rise*Math.min(1,Math.max(0,Math.floor(((x-X)*st.dx+(z-Z)*st.dz+.5)*4)+1)/4)+.045:null}
+function roadStepHeight(x,z){
+ const X=Math.round(x),Z=Math.round(z),r=roadLookup().roads.get(X+','+Z),st=r&&stairDirection(r);
+ if(!st)return null;
+ const side=(x-X)*st.dz-(z-Z)*st.dx,{lo,hi}=roadStairBounds(r,st);
+ return side<lo||side>hi?null:ground(X,Z)+st.rise*Math.min(1,Math.max(0,Math.floor(((x-X)*st.dx+(z-Z)*st.dz+.5)*4)+1)/4)+.035
+}
+function roadMountHeight(b){
+ const r=roadLookup().roads.get(b.x+','+b.z);
+ if(!r||!roadMountPair(b.type,r,b.x,b.z))return null;
+ const step=stairDirection(r);
+ if(!step)return ground(b.x,b.z)+.043;
+ // Level controls rest on their highest occupied tread; the bracket
+ // below closes the visible gap, rather than embedding the device.
+ const offset=b.type==='redwire'?.49:b.type==='spiketrap'?.42:.38;
+ return roadStepHeight(b.x+step.dx*offset,b.z+step.dz*offset)
+}
 const SCENERY_KEYS=Array.from({length:16},(_,i)=>'scenery'+i),SCENE_SLOTS=['terrain','objects',...SCENERY_KEYS,'water','dynamic','placement','bridgeGhost'];
 let sceneryState=null,sceneryRevision=-1,sceneryDetail='',sceneryRealm='',scenerySignatures=[],sceneryRenderer=null;
 let sceneryTreeLOD=new Map();
@@ -11803,6 +11912,10 @@ function mayorRoadTick(g,targets,builder){
   // shorter batch drops only optional shoulder tiles along the land path.
   const batch=preferred||(minimum.length<plan.length?adviserRoadGrade(minimum,g):null);
   if(batch&&mayorQueueRoadBatch(batch,builder,b.id)){
+   if(!preferred&&minimum.length<plan.length){
+    const spine=new Set(minimum.map(adviserRoadKey));
+    b.adviserRoadShoulder=plan.filter(q=>!spine.has(adviserRoadKey(q))).map(({x,z})=>({x,z}));
+   }else delete b.adviserRoadShoulder;
    const width=preferred&&minimum.length<plan.length?'two-wide where clear':preferred?'using the clear approach':'one-wide to keep the village reserve';
    g.roadStatus='Connecting '+specs[b.type].name+' with '+specs[batch[0].type].name+' · '+width+(landing?', keeping the aligned bridge landing':'');return true
   }
@@ -11811,8 +11924,26 @@ function mayorRoadTick(g,targets,builder){
  if(bridgeSavings){g.roadStatus='Saving surplus materials for the aligned bridge landing and path';return false}
  if(adviserCompleteBridgeLanding(roads,connected,builder,g))return true;
  if(mayorRepairRoadGap(roads,builder)){g.roadStatus='Repairing a missing tile in the aligned path';return true}
+ if(adviserResumeRoadShoulder(roads,builder,g)){g.roadStatus='Widening an adviser path to two tiles where clear';return true}
  if(candidates.length&&candidates.every(b=>b.roadPlanRetry>S.elapsed)&&!geometry&&g.roadStatus?.startsWith('Saving'))return false;
  g.roadStatus=candidates.length?(geometry?'Saving surplus materials for the approved path':(report.bridgeBlocked?'Bridge landing blocked · clear or level the aligned approach':'No clear owned route to the entrance · clear a path or add a crossing')):'Existing buildings connected';return false
+}
+// A temporary budget fallback needn't permanently leave an adviser route
+// narrow. Only revisit the exact shoulders the original plan validated;
+// never widen arbitrary player-painted roads or the bridge envelope.
+function adviserResumeRoadShoulder(roads,builder,g){
+ const paved=new Set(roads.map(adviserRoadKey)),grades=adviserPathGrades(g);
+ if(!grades.length)return false;
+ for(const b of buildings().filter(b=>complete(b)&&Array.isArray(b.adviserRoadShoulder)&&b.adviserRoadShoulder.length)){
+  const missing=b.adviserRoadShoulder.filter(q=>Number.isInteger(q?.x)&&Number.isInteger(q?.z)&&!paved.has(adviserRoadKey(q)));
+  if(!missing.length){delete b.adviserRoadShoulder;continue}
+  b.adviserRoadShoulder=missing;
+  const fill=missing.filter(q=>!wet(q.x,q.z)&&grades.some(t=>adviserPathGeometry(t,q,true))).map(q=>({...q,type:'road'}));
+  if(!fill.length)continue;
+  const batch=adviserRoadGrade(fill,g);
+  if(batch&&mayorQueueRoadBatch(batch,builder,'road-shoulder'))return true
+ }
+ return false
 }
 function mayorStatus(g,builder){if(g.policies.missions&&g.missionPlan?.status)return g.missionPlan.title+' · '+g.missionPlan.status;let pending=buildings().filter(b=>b.hp>0&&(b.progress<1||b.upgrade));if(!Object.values(g.policies).some(Boolean))return 'No delegated policies enabled';if(pending.length)return 'Waiting for '+pending.length+' construction or upgrade order(s)';if(g.policies.housing&&!vacantHouses().length){if(S.workers.length>=populationCap()&&!localAdults().some(w=>!houseFor(w)))return 'Housing paused: population limit reached';if(buildLimit('house'))return 'Housing paused: chapter cottage limit';if(S.r.wood<20||S.r.stone<8)return 'Housing paused: needs 20 wood and 8 stone';if(!builder)return 'Housing paused: no spare builder';return 'Housing: looking for clear owned land'}if(g.policies.paths||g.policies.signs||g.policies.lighting){if(!builder)return 'Roads and signs paused: no spare builder';if(g.policies.paths&&g.roadStatus)return g.roadStatus;if(S.r.wood<12)return 'Roads and signs paused: timber reserve below 12';if(g.policies.lighting&&g.lampStatus&&!g.policies.paths)return g.lampStatus;if(g.policies.paths&&g.roadStatus)return g.roadStatus}return 'Monitoring village · no action needed'}
 
@@ -12821,8 +12952,8 @@ function adviserWidenPath(centers,out,used,roadMap,free){
  const step=(a,b)=>b&&a&&({dx:b.x-a.x,dz:b.z-a.z});
  const unit=v=>v&&Math.abs(v.dx)+Math.abs(v.dz)===1;
  const propose=sign=>{
-  const segments=[];let run=[];
-  const finish=()=>{if(run.length){segments.push(run);run=[]}};
+  const segments=[];let run=[],last=null;
+  const finish=()=>{if(run.length){segments.push(run);run=[];last=null}};
   for(let i=0;i<centers.length;i++){
    const p=centers[i],a=step(centers[i-1],p),b=step(p,centers[i+1]);
    if(!ROAD_TYPES.has(p.type)||(!unit(a)&&!unit(b))){finish();continue}
@@ -12835,17 +12966,20 @@ function adviserWidenPath(centers,out,used,roadMap,free){
     row.push(exit);
    }
    if(!row.every(q=>ok(p,q))||row.some((q,j)=>j&&!grade(row[j-1],q))){finish();continue}
-   if(run.length){const last=run.at(-1);if(Math.abs(last.x-entry.x)+Math.abs(last.z-entry.z)>1||!grade(last,entry))finish()}
-   run.push(...row);
+   if(last&&(Math.abs(last.x-entry.x)+Math.abs(last.z-entry.z)>1||!grade(last,entry)))finish();
+   run.push(row);last=row.at(-1);
   }
   finish();
-  // Keep a single contiguous shoulder on one side. If a rock or rough
-  // grade breaks it, don't jump to the opposite side tile by tile.
-  return segments.map(r=>[...new Map(r.map(q=>[key(q),q])).values()].filter(q=>!centerKeys.has(key(q))))
-   .sort((a,b)=>b.length-a.length)[0]||[];
+  return segments
  };
- const shoulder=[propose(1),propose(-1)].sort((a,b)=>b.length-a.length)[0];
- for(const q of shoulder){const k=key(q);if(!used.has(k)&&!roadMap.has(k)){used.add(k);out.push(q)}}
+ const count=segments=>new Set(segments.flat().flatMap(row=>row.map(key)).filter(k=>!centerKeys.has(k))).size;
+ const shoulders=[propose(1),propose(-1)].sort((a,b)=>count(b)-count(a))[0];
+ // Keep a consistent side and widen again after a pinch instead of
+ // losing the rest of that side or zig-zagging around the obstacle.
+ for(const run of shoulders)for(const row of run)for(const q of row){
+  const k=key(q);
+  if(!centerKeys.has(k)&&!used.has(k)&&!roadMap.has(k)){used.add(k);out.push(q)}
+ }
 }
 function mayorQueueRoadBatch(plan,w,tag){if(!mayBuildForMayor(w)||!plan.length)return false;let cost={};for(let p of plan){if(canBuild(p.type,p.x,p.z))return false;for(let [k,v] of Object.entries(specs[p.type].cost))cost[k]=(cost[k]||0)+v}if(!(plan.some(p=>isBridge(p.type))?mayorCanSpend(cost):adviserCanSpend(cost)))return false;pay(cost);for(let p of plan)S.buildings.push({id:S.seq++,type:p.type,x:p.x,z:p.z,realm:R(),progress:0,hp:100,fire:0,level:1,rotation:0,priority:3,mayorTag:tag,paidCost:{...specs[p.type].cost}});navRevision++;markDevelopment();objectsDirty=terrainDirty=uiDirty=true;mayorLog('Queued '+plan.length+' connected '+specs[plan[0].type].name+' tiles');return true}
 function mayorRepairRoadGap(roads,w){
@@ -12859,7 +12993,7 @@ function mayorRepairRoadGap(roads,w){
    if(seen.has(k)||tiles.has(k)||wet(p.x,p.z)||!own(p.x,p.z))continue;
    seen.add(k);
    const step=(a,b)=>({x:p.x+a,z:p.z+b});
-   const grade=q=>dry(q)&&Math.abs(ground(q.x,q.z)-ground(p.x,p.z))<=.75;
+   const grade=q=>dry(q)&&Math.abs(ground(q.x,q.z)-ground(p.x,p.z))<=1.05;
    const pairs=[[step(-1,0),step(1,0)],[step(0,-1),step(0,1)]];
    // Only fill a completely surrounded hole or an aligned continuation.
    // Being separated from town is not required: a two-wide path still
