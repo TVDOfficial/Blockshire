@@ -51,6 +51,7 @@ test('Chapter IV teaches a staffed Well on a protected drill and enables rare la
  await p.evaluate(()=>{
   S.progression.chapter=3;S.progression.tutorialDismissed=true;S.day=20;S.time=11;S.events=[];
   S.growingTownThreat={version:1,firstRaidResolved:true,nextDay:999,cycle:0};
+  S.progression.chapter=4;if(storyQuests().find(q=>q.id==='fireResponse')?.done||recordedFireResponse())throw Error('Later chapters must not grant unearned firefighting credit');S.progression.chapter=3;
   const w=S.workers[0];w.x=0;w.z=2;setRole(w,'Forager');w.playerProfession=true;
   const well={id:82,type:'well',x:3,z:4,realm:R(),progress:1,hp:100,level:1,rotation:0};
   const house={id:83,type:'house',x:6,z:0,realm:R(),progress:1,hp:100,level:1,rotation:2,fire:0};

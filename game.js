@@ -4901,8 +4901,8 @@ window.openNetherSupplyLine=()=>{
  row(j.blazeRod,'Deliver a Blaze rod','Protect the outpost, select a dropped Blaze rod and choose Collect loot. A villager must carry it to the local depot. Shared stock alone does not count.')+
  row(j.enderPearl,'Deliver an Ender pearl','Collect a pearl dropped by an Enderman and let a villager unload it at the Nether depot.')+
  row(j.eye,'Craft an Eye of Ender','Open Realms → Craft Eyes of Ender. One Blaze rod and one Ender pearl make an Eye you can use in the required End portal recipe.')+
- (netherSupplyDone()?'<p class="good">✓ Nether Supply Line complete</p>':j.blazeRod&&j.enderPearl?'<button class="gold" onclick="openEyeCraft()">Craft Eyes of Ender</button>':'')+
- '<button onclick="openRealms()">Back to Realms</button>',{kind:'nether-supply'});
+ (netherSupplyDone()?'<p class="good">✓ Nether Supply Line complete</p>':j.blazeRod&&j.enderPearl?'<button class="gold" onclick="guideRealmQuest(&quot;End&quot;,&quot;craft&quot;)">Show crafting controls in Realms</button>':'')+
+ '<button onclick="openObjectives()">Quest journal</button>',{kind:'nether-supply'});
  return true
 };
 function realmQuestState(realm){
@@ -5723,6 +5723,7 @@ function storyQuests(){
  ];
  p.journal??={};for(let item of later){
   if(item.id==='endExpedition'){if(item.done)p.journal.endExpedition=true;continue}
+  if(item.id==='fireResponse'){item.done=recordedFireResponse();continue}
   if(item.id==='lockdownStory'){item.done=lockdownStorySatisfied();continue}
   if(item.id==='assistantBackups'){if(assistantBackupDone())p.journal.assistantBackups=true;continue}
   if(item.id==='riverRuin'){if(item.done)p.journal[item.id]=true;else delete p.journal[item.id];continue}

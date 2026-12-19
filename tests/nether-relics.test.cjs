@@ -149,6 +149,11 @@ test('a Nether guard defeat yields field loot; only a villager delivery unlocks 
  const delivered=await p.evaluate(()=>{speed=0;closeModal();openRealms();return [S.r.blazeRod,S.r.enderPearl,S.r.eyeOfEnder]});
  await p.getByRole('button',{name:'Nether Supply Line',exact:true}).click();
  await p.getByRole('heading',{name:'Nether Supply Line',exact:true}).waitFor();
+ await p.getByRole('button',{name:'Show crafting controls in Realms',exact:true}).click();
+ assert.equal(await p.getByRole('heading',{name:'Eyes of Ender',exact:true}).isVisible(),false);
+ const tools=p.locator('#mobileNav [data-mobile-tab="tools"]');
+ await tools.click();
+ await p.locator('#realmTravelTool').click();
  await p.getByRole('button',{name:'Craft Eyes of Ender',exact:true}).click();
  assert.ok(delivered[0]>=1&&delivered[1]>=1);assert.equal(delivered[2],0);
  await p.getByRole('button',{name:'Craft 1 Eye',exact:true}).click();
