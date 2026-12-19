@@ -381,3 +381,71 @@ test('Raised bridge approaches continue straight to a coherent crest even beside
  assert.ok(result.walking.every(y=>y>0)&&result.walking[2]>result.walking[0]);
  assert.ok(result.savedUnchanged&&result.dry&&result.landing&&result.crossable);assert.deepEqual(errors,[]);
 });
+
+test('Angled desktop drag and phone taps queue the same shore-anchored flat bridge', {timeout:85000},async t=>{
+ for(const mobile of [false,true]){
+  const {p,errors}=await launch(t,mobile);
+  const fixture=await p.evaluate(()=>{
+   S.progression.chapter=2;kingdomState().rank=1;S.terrainVersion=1;delete S.overworldBiomesVersion;
+   S.r={...S.r,wood:200,stone:200,food:200,gold:160};S.owned.Overworld=['0,0','0,1','0,2'];worldBounds();
+   for(const n of makeNodes(R()))if(n.type!=='animals')permanentlyClear(n);
+   S.terrainEdits={};
+   const x=3,water=[];
+   for(let z=7;z<24;z++)if(wet(x,z))water.push(z);
+   const a=Math.min(...water)-1,b=Math.max(...water)+1;
+   for(let xx=0;xx<=7;xx++)for(let z=a-2;z<=b+2;z++)S.terrainEdits[R()+':'+xx+','+z]=z<a||z>=b?1:wet(xx,z)?-.6:1;
+   S.buildings=[];S.roads=[];navRevision++;
+   az=.67;el=.65;distance=22;target=[x,1,a+3];
+   mode='bridge';updatePlacementControls();renderTouchPlacement();
+   const proj=projectionOverlay(canvas.clientWidth,canvas.clientHeight);
+   return {a,b,x,water:proj([x,-.49,a+2]),start:proj([x,1.045,a]),end:proj([x,1.045,b]),stock:S.r.wood};
+  });
+  const use=async(xy)=>mobile?p.touchscreen.tap(...xy):p.mouse.click(...xy);
+  await use(fixture.water);
+  assert.equal(await p.evaluate(()=>lineDraw),null);
+  if(mobile){await use(fixture.start);await use(fixture.end)}
+  else{await p.mouse.move(...fixture.start);await p.mouse.down();await p.mouse.move(...fixture.end,{steps:12});await p.mouse.up()}
+  const draft=await p.evaluate(()=>({start:lineDraw?.start,last:lineDraw?.last,err:lineCheck().err,cells:lineCheck().cells.length}));
+  assert.deepEqual(draft,{start:{x:fixture.x,z:fixture.a},last:{x:fixture.x,z:fixture.b},err:'',cells:fixture.b-fixture.a+1},JSON.stringify({mobile,fixture}));
+  await p.locator(mobile?'#touchBuildConfirm':'#roadBatchBuild').click();
+  const queued=await p.evaluate(()=>{
+   const orders=S.buildings.filter(b=>isBridge(b.type)),heights=orders.map(b=>bridgeDeckHeight(b.x,b.z));
+   const data=orders.map(b=>b.deckPlan),end=orders.at(-1),start=orders[0],cost=S.r.wood;
+   for(const b of [...orders])finishBuilding(b);
+   const extension=bridgeAnchor(end),finished=S.roads.filter(q=>isBridge(q.type));
+   return {data,heights,cost,finished:finished.every(q=>bridgeDeckHeight(q.x,q.z)===data[0][2]),extension:extension?.y,
+    ordered:orders.every((q,i)=>q.z===start.z+i&&q.bridgeOrder[0]===start.id)};
+  });
+  assert.equal(queued.data.length,draft.cells);assert.ok(queued.data.every(d=>JSON.stringify(d)===JSON.stringify([0,1,1.045])));
+  assert.ok(queued.heights.every(y=>y===1.045)&&queued.finished&&queued.ordered);assert.equal(queued.extension,1.045);
+  assert.equal(queued.cost,fixture.stock-draft.cells*3);assert.deepEqual(errors,[]);
+ }
+});
+
+test('Both perpendicular edges of a bridge jog are railed without fencing the through lane or shore', {timeout:85000},async t=>{
+ const {p,errors}=await launch(t);
+ const result=await p.evaluate(()=>{
+  S.terrainVersion=1;delete S.overworldBiomesVersion;S.roads=[];S.buildings=[];S.terrainEdits={};
+  S.owned.Overworld=['0,0','0,1','0,2'];worldBounds();
+  const water=[];for(let z=7;z<24;z++)if([2,3,4].every(x=>wet(x,z)))water.push(z);
+  if(water.length<3)throw Error('Need a wet side offset fixture');
+  const pivot=water[1],a=water[0]-3,b=water.at(-1)+3;
+  for(const x of [2,3,4])for(let z=a-1;z<=b+1;z++)S.terrainEdits[R()+':'+x+','+z]=wet(x,z)?-.6:0;
+  const add=(x,z,type='bridge')=>S.roads.push({x,z,type,realm:R(),deckPlan:[0,1,.045]});
+  for(let z=a;z<=b;z++)add(3,z);
+  for(let z=a;z<=pivot;z++)add(2,z);
+  for(let z=pivot;z<=b;z++)add(4,z);
+  add(3,a-1,'road');add(3,b+1,'road');navRevision++;
+  const rail=(x,z,sign)=>{
+   const r=roadLookup().roads.get(x+','+z),profile=bridgeProfile(x,z),mesh=batches(()=>bridgeDecorations(r,profile));
+   let count=0;
+   for(let i=0;i<mesh.length;i+=9)if(Math.abs(mesh[i+2]-(z+sign*.43))<.05
+    &&mesh[i+1]>.20&&Math.abs(mesh[i]-x)>.30)count++;
+   return {edge:bridgeEndDrop(r,profile,sign),count};
+  };
+  return {turns:[rail(2,pivot,1),rail(4,pivot,-1)],open:[rail(3,pivot,-1),rail(3,pivot,1),rail(3,a,-1),rail(3,b,1)].map(r=>r.edge),
+   crossable:segmentClear(3,a-1,3,b+1)};
+ });
+ assert.ok(result.turns.every(r=>r.edge&&r.count>0),JSON.stringify(result));
+ assert.ok(result.open.every(v=>!v)&&result.crossable);assert.deepEqual(errors,[]);
+});

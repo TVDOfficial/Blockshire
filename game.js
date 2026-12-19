@@ -711,8 +711,22 @@ function bridgeProfiles(){
  for(let lane of lanes.values()){let q=lane[0],a=null,b=null;for(let sign of [-1,1])for(let d=1;d<=32;d++){let x=q.x+dx*d*sign,z=q.z+dz*d*sign;if(!inside(x,z))break;if(!wet(x,z)){let e={pos:x*dx+z*dz,y:ground(x,z)+.045};if(sign<0)a=e;else b=e;break}}
  if(a&&b){ends.push({a,b});coverage+=lane.length/(b.pos-a.pos-1||1)}}
  if(ends.length){let lo=median(ends.map(e=>e.a.pos)),hi=median(ends.map(e=>e.b.pos));options.push({dx,dz,lo,hi,y0:median(ends.map(e=>e.a.y)),y1:median(ends.map(e=>e.b.y)),score:coverage/lanes.size,span:hi-lo})}}
- let p=options.sort((a,b)=>b.score-a.score||a.span-b.span)[0]||null;
- for(let q of group)profiles.set(q.x+','+q.z,p);
+ // Manually plotted crossings keep their chosen axis as lanes are completed,
+ // without rewriting the profiles of adjacent legacy bridge tiles.
+ const inferred=options.sort((a,b)=>b.score-a.score||a.span-b.span)[0]||null,plannedProfiles=new Map();
+ for(const q of group){
+  let p=inferred;
+  if(validBridgeDeckPlan(q.deckPlan)){
+   const [dx,dz,y]=q.deckPlan,key=q.deckPlan.join(',');
+   p=plannedProfiles.get(key);
+   if(!p){
+    const axis=options.find(o=>o.dx===dx&&o.dz===dz);
+    const positions=group.map(q=>q.x*dx+q.z*dz),lo=axis?.lo??Math.min(...positions),hi=axis?.hi??Math.max(...positions);
+    p={dx,dz,lo,hi,y0:y,y1:y,span:hi-lo};plannedProfiles.set(key,p)
+   }
+  }
+  profiles.set(q.x+','+q.z,p)
+ }
  }
  return bridgeProfileCache={state:S,rev:navRevision,realm:R(),tiles,profiles}
 }
@@ -729,11 +743,21 @@ function bridgeGrade(p,x,z){
  if(fromLow<.5)return low;
  return Math.min(high,low+steps*.25)
 }
+function validBridgeDeckPlan(v){return Array.isArray(v)&&((v[0]===1&&v[1]===0)||(v[0]===0&&v[1]===1))&&Number.isFinite(v[2])&&v[2]>=-.45&&v[2]<=64}
 function bridgeDeckHeight(x,z){
- let X=Math.round(x),Z=Math.round(z),p=bridgeProfile(X,Z);
+ let X=Math.round(x),Z=Math.round(z),data=bridgeProfiles(),deck=data.tiles.get(X+','+Z)?.deckPlan,p=data.profiles.get(X+','+Z);
+ if(validBridgeDeckPlan(deck))return deck[2];
  if(!p)return Math.max(0,ground(X,Z))+.045;
  let a=x*p.dx+z*p.dz,sample=Math.floor((a+.5)*4)/4-.375;
  return bridgeGrade(p,p.dx*sample,p.dz*sample)
+}
+// A narrowing or offset lane can end over water while another lane
+// continues. Treat that perpendicular edge as exposed, not as an entry.
+function bridgeEndDrop(r,p,sign){
+ const x=r.x+p.dx*sign,z=r.z+p.dz*sign,neighbor=roadLookup().roads.get(x+','+z);
+ if(isBridge(neighbor?.type))return false;
+ const edge=bridgeDeckHeight(r.x+p.dx*sign*.46,r.z+p.dz*sign*.46);
+ return !inside(x,z)||wet(x,z)||edge-ground(x,z)>.38
 }
 // Decorative rails only: share the existing deck profile and never change collision or deck height.
 function bridgeDecorations(r,p){
@@ -775,6 +799,21 @@ function bridgeDecorations(r,p){
    if(railAt(nx,nz,side)){let h=height(.375)+level,next=bridgeDeckHeight(nx-dx*.375,nz-dz*.375)+level;if(Math.abs(next-h)>.001){let q=point(.5),th=stone?.09:.035;cube(q.x,Math.min(h,next),q.z,th,Math.abs(next-h)+th,th,rail)}}
   }
  }
+ // Join the side rails around the exposed shoulder while leaving the
+ // continuing lane completely open. Posts sit on the same corner lattice.
+ for(const sign of [-1,1]){
+  if(!bridgeEndDrop(r,p,sign))continue;
+  const x0=x+dx*sign*.43,z0=z+dz*sign*.43,h=bridgeDeckHeight(x0,z0);
+  for(const side of [-1,1]){
+   const px=x0+dz*.43*side,pz=z0+dx*.43*side;
+   cube(px,h,pz,stone?.12:.085,stone?.43:.51,stone?.12:.085,post);
+   cube(px,h+(stone?.43:.51),pz,.14,.045,.14,post)
+  }
+  for(const level of (stone?[.30]:[.22,.42])){
+   const th=stone?.09:.035;cube(x0,h+level,z0,dx?th:.86,th,dz?th:.86,rail)
+  }
+ }
+
 }
 // Only genuinely long, completed, high-clearance crossings receive arches.
 function bridgeArchPlan(p){
@@ -822,7 +861,7 @@ function bridgeSurface(r){
  for(let i=0;i<4;i++){
   let off=(i-1.5)*.25,xx=x+dx*off,zz=z+dz*off,h=bridgeDeckHeight(xx,zz);
   // Only thicken the actual riser, never the rest of the deck.
-  let prev=p?bridgeGrade(p,xx-dx*.25,zz-dz*.25):h,next=p?bridgeGrade(p,xx+dx*.25,zz+dz*.25):h;
+  let fixed=validBridgeDeckPlan(r.deckPlan),prev=p&&!fixed?bridgeGrade(p,xx-dx*.25,zz-dz*.25):h,next=p&&!fixed?bridgeGrade(p,xx+dx*.25,zz+dz*.25):h;
   let base=Math.min(h,prev,next)-.13;
   for(let j=0;j<(stone?2:1);j++){let cross=stone?(j-.5)*.5:0;cube(xx+dz*cross,base,zz+dx*cross,dx?.25:(stone?.5:1),h-base,dz?.25:(stone?.5:1),colors[(i+j)%colors.length])}
  }
@@ -1554,7 +1593,7 @@ function dropPoint(w){
  if(search.points.length){const recovery=civicRescue(w);if(recovery){w.dropChoice=recovery;return recovery}}
  return null
 }
-function finishBuilding(b){delete b.accessRoad;delete b.homeRebuildOrder;delete b.playerRebuildOrder;if(isPiston(b))delete b.pistonStroke;debugLog('construction','Completed '+b.type,{building:b.id,x:b.x,z:b.z,level:levelOf(b)});worldSound('complete',b,.85);countConstructionCompletion(b);b.progress=1;recordMineExpansion(b);if(!b.relocating&&!b.farmOutputStart&&FARM_OUTPUT_ROWS[b.type]){const m=farmOutputMeter();b.farmOutputStart={real:m.real,world:m.world}}if(b.type==='storage')markVillagePractice('storage');if(b.type==='treefarm'&&b.realm==='Overworld')markVillagePractice('treefarm');if(b.type==='mine'&&b.realm==='Overworld')villageMineStory().completed=true;navRevision++;objectsDirty=true;if(b.type==='treefarm'&&!b.relocating)b.timberReady=S.elapsed+3*DAY_SECONDS;delete b.relocating;if(specs[b.type].cat==='Roads'&&!['sign','harbor'].includes(b.type)){S.roads=S.roads.filter(r=>!(r.realm===b.realm&&r.x===b.x&&r.z===b.z));S.roads.push({x:b.x,z:b.z,type:isBridge(b.type)?'bridge':b.type,realm:b.realm,...(isBridge(b.type)?{material:b.type}: {})});S.buildings=S.buildings.filter(r=>r!==b);navRevision++;markDevelopment();terrainDirty=true;if(selected?.id===b.id)selected=null;log(specs[b.type].name+' completed.');return}log(`${specs[b.type].name} completed.`);if(b.type==='nether'&&b.realm==='Overworld'){if(!S.unlocks.includes('Nether'))S.unlocks.push('Nether');syncNetherPortalLinks()}if(b.type==='end'&&!S.unlocks.includes('End'))S.unlocks.push('End');if(b.type==='house'){syncHousing();toast('Cottage ready! A vacant home attracts a new settler.');}else toast(`${specs[b.type].name} completed.`)}
+function finishBuilding(b){delete b.accessRoad;delete b.homeRebuildOrder;delete b.playerRebuildOrder;if(isPiston(b))delete b.pistonStroke;debugLog('construction','Completed '+b.type,{building:b.id,x:b.x,z:b.z,level:levelOf(b)});worldSound('complete',b,.85);countConstructionCompletion(b);b.progress=1;recordMineExpansion(b);if(!b.relocating&&!b.farmOutputStart&&FARM_OUTPUT_ROWS[b.type]){const m=farmOutputMeter();b.farmOutputStart={real:m.real,world:m.world}}if(b.type==='storage')markVillagePractice('storage');if(b.type==='treefarm'&&b.realm==='Overworld')markVillagePractice('treefarm');if(b.type==='mine'&&b.realm==='Overworld')villageMineStory().completed=true;navRevision++;objectsDirty=true;if(b.type==='treefarm'&&!b.relocating)b.timberReady=S.elapsed+3*DAY_SECONDS;delete b.relocating;if(specs[b.type].cat==='Roads'&&!['sign','harbor'].includes(b.type)){S.roads=S.roads.filter(r=>!(r.realm===b.realm&&r.x===b.x&&r.z===b.z));S.roads.push({x:b.x,z:b.z,type:isBridge(b.type)?'bridge':b.type,realm:b.realm,...(isBridge(b.type)?{material:b.type,...(b.deckPlan?{deckPlan:b.deckPlan}:null)}: {})});S.buildings=S.buildings.filter(r=>r!==b);navRevision++;markDevelopment();terrainDirty=true;if(selected?.id===b.id)selected=null;log(specs[b.type].name+' completed.');return}log(`${specs[b.type].name} completed.`);if(b.type==='nether'&&b.realm==='Overworld'){if(!S.unlocks.includes('Nether'))S.unlocks.push('Nether');syncNetherPortalLinks()}if(b.type==='end'&&!S.unlocks.includes('End'))S.unlocks.push('End');if(b.type==='house'){syncHousing();toast('Cottage ready! A vacant home attracts a new settler.');}else toast(`${specs[b.type].name} completed.`)}
 function nightHours(){return S.time>=BEDTIME||S.time<SUNRISE}
 function lampsOn(){return R()==='Overworld'&&(S.time>=SUNSET||S.time<SUNRISE)}function nightLight(){return lampsOn()?(S.time>=SUNSET?.45+.55*clamp((S.time-SUNSET)/2,0,1):.45+.55*clamp((SUNRISE-S.time)/2,0,1)):0}
 function buildingEntrance(b,offset=.6){let q=structureSize(b)/2+offset,a=(b.rotation||0)*Math.PI/2;return {x:b.x+Math.sin(a)*q,z:b.z+Math.cos(a)*q}}
@@ -6153,10 +6192,88 @@ function drawConnectedRoadPreview(g,project){
 }
 function lineTool(type=mode){return moveId===null&&['road','cobble','quartz','wall','bridge','cobblebridge','quartzbridge','redwire'].includes(type)}
 // Roads share one draft across clicks, taps and desktop strokes.
-function roadBatch(type=mode){return sizedPath(type)&&!removePathMode}
+function roadBatch(type=mode){return (sizedPath(type)||isBridge(type)&&moveId===null)&&!removePathMode}
+const BRIDGE_DIRECTIONS=[[1,0],[-1,0],[0,1],[0,-1]];
+const BRIDGE_START_HINT='Select dry shore or a finished bridge, then choose an endpoint';
+let bridgeAnchorCache=null;
+function bridgeAnchor(p){
+ if(bridgeAnchorCache?.state!==S||bridgeAnchorCache.rev!==navRevision||bridgeAnchorCache.realm!==R())bridgeAnchorCache={state:S,rev:navRevision,realm:R(),items:new Map()};
+ const cache=bridgeAnchorCache.items,key=roadCellKey(p);
+ if(!cache.has(key)){if(cache.size>=96)cache.clear();cache.set(key,findBridgeAnchor(p))}
+ return cache.get(key)
+}
+function findBridgeAnchor(p){
+ if(!inside(p.x,p.z)||!own(p.x,p.z))return null;
+ const roads=roadLookup().roads,existing=roads.get(roadCellKey(p)),onDeck=isBridge(existing?.type);
+ if(!onDeck)return !wet(p.x,p.z)&&walkable(p.x,p.z)?{...p,y:ground(p.x,p.z)+.045}:null;
+ // A legacy floating platform is not a valid extension anchor. Prove a
+ // nearby approach through finished, passable tiles, never blueprints.
+ const queue=[p],seen=new Set([roadCellKey(p)]);
+ for(let i=0;i<queue.length&&i<256;i++){
+  const q=queue[i];
+  for(const [dx,dz] of BRIDGE_DIRECTIONS){
+   const x=q.x+dx,z=q.z+dz,k=roadCellKey({x,z});
+   if(seen.has(k)||!inside(x,z)||!segmentClear(q.x,q.z,x,z))continue;
+   seen.add(k);
+   if(isBridge(roads.get(k)?.type)){queue.push({x,z});continue}
+   if(!wet(x,z)&&own(x,z)&&Math.abs(bridgeDeckHeight(q.x,q.z)-ground(x,z))<=1.05){
+    return {...p,y:bridgeDeckHeight(p.x,p.z),axis:bridgeProfile(p.x,p.z)};
+   }
+  }
+ }
+ return null
+}
+function beginBridgeDraft(p){
+ const at={x:p.x,z:p.z},anchor=bridgeAnchor(at);
+ if(!anchor){toast(BRIDGE_START_HINT);return false}
+ lineDraw={type:mode,realm:R(),start:at,last:at,anchor,cells:new Map([[roadCellKey(at),at]])};
+ updateRoadBatch();return true
+}
+function bridgePointer(e){
+ const a=lineDraw?.anchor;
+ if(!a)return rayGround(e.clientX,e.clientY);
+ const plane=panPlane(e.clientX,e.clientY,a.y);
+ return plane?{x:Math.round(plane[0]),z:Math.round(plane[2])}:null
+}
+function extendBridgeDraft(p){
+ if(!p||!lineDraw?.anchor)return;
+ const d=lineDraw,a=d.anchor,dx=p.x-a.x,dz=p.z-a.z;
+ const axis=a.axis||(Math.abs(dx)>=Math.abs(dz)?{dx:1,dz:0}:{dx:0,dz:1});
+ const cells=lineSegment(a,{x:a.x+axis.dx*clamp(dx,-32,32),z:a.z+axis.dz*clamp(dz,-32,32)},true);
+ const end=cells.at(-1);
+ if(end.x===d.last.x&&end.z===d.last.z)return;
+ d.cells=new Map(cells.map(q=>[roadCellKey(q),q]));d.last=end;d.axis=axis;updateRoadBatch()
+}
+function bridgeDraftCheck(d){
+ const anchor=bridgeAnchor(d.start),cost={},cells=[],invalid=[];
+ if(!anchor||Math.abs(anchor.y-d.anchor.y)>.001)return {cells,invalid,cost,err:'The bridge anchor changed. Clear selection and start at the shore again.'};
+ const selected=[...d.cells.values()],roads=roadLookup().roads;
+ const add=(q,err)=>invalid.push({...q,err});
+ for(const q of selected){
+  const existing=roads.get(roadCellKey(q));
+  if(isBridge(existing?.type)){
+   if(Math.abs(bridgeDeckHeight(q.x,q.z)-anchor.y)>.26)add(q,'This bridge is on a different level');
+   continue;
+  }
+  if(q===selected[0]&&ROAD_TYPES.has(existing?.type))continue;
+  const water=wet(q.x,q.z),geometry=canBuild(d.type,q.x,q.z);
+  if(existing||geometry&&geometry!=='Not enough resources')add(q,existing?'Keep existing paths clear':geometry);
+  else if(!water&&Math.abs(ground(q.x,q.z)+.045-anchor.y)>.26)add(q,'The shore is at a different height · stop at the edge and add a landing');
+  cells.push(q);
+  for(const [k,v] of Object.entries(localConstructionQuote(d.type,q)))cost[k]=(cost[k]||0)+v;
+ }
+ const throughWater=selected.some(q=>wet(q.x,q.z));
+ const err=invalid[0]?.err||(!throughWater?BRIDGE_START_HINT:!cells.length?'No new tiles selected':buildLimit(d.type,cells.length)||(!can(cost)?'Not enough resources for entire selection':''));
+ return {cells,invalid,cost,err}
+}
 function roadCellKey({x,z}){return x+','+z}
 function updateRoadBatch(){lineVersion++;overlayKey='';touchBuildStatusKey='';renderTouchPlacement()}
 function toggleRoadCell(p){
+ if(isBridge(mode)){
+  if(lineDraw?.anchor){if(p.x===lineDraw.start.x&&p.z===lineDraw.start.z)clearLine();else extendBridgeDraft(p)}
+  else beginBridgeDraft(p);
+  updateRoadBatch();return
+ }
  const at={x:p.x,z:p.z},key=roadCellKey(at);
  if(!lineDraw||lineDraw.type!==mode||lineDraw.realm!==R())lineDraw={type:mode,realm:R(),start:at,last:at,cells:new Map()};
  if(lineDraw.cells.has(key))lineDraw.cells.delete(key);
@@ -6166,6 +6283,7 @@ function toggleRoadCell(p){
  updateRoadBatch()
 }
 function roadBatchSummary(check){
+ if(isBridge(mode)&&(!check?.cells.length||check.err===BRIDGE_START_HINT))return check?.err||BRIDGE_START_HINT;
  if(!check?.cells.length)return check?.err==='No new tiles selected'?check.err:'Select tiles to build. Tap or click again to deselect.';
  const valid=check.cells.length-(check.invalid?.length||0),count=valid+' '+(valid===1?'tile':'tiles');
  return count+(check.invalid?.length?' ready · '+check.invalid.length+' blocked':'')+' · '+(Object.entries(check.cost).map(([k,v])=>v+' '+k).join(' + ')||'No material cost')+(check.err?' · '+check.err:'')
@@ -6183,12 +6301,13 @@ function clearLine(){lineDraw=null;lineVersion++;overlayKey=''}
 window.setLineStyle=style=>{if(!['follow','straight'].includes(style))return;if(!roadBatch())clearLine();lineStyle=style;updatePlacementControls();toast(style==='follow'?'Drag to draw bends':'Drag to draw a straight line')};
 function lineSegment(a,b,straight=false){let x=a.x,z=a.z,dx=b.x-x,dz=b.z-z;if(straight){if(Math.abs(dx)>=Math.abs(dz))dz=0;else dx=0}let nx=Math.abs(dx),nz=Math.abs(dz),sx=Math.sign(dx),sz=Math.sign(dz),ix=0,iz=0,out=[{x,z}];while(ix<nx||iz<nz){if(ix<nx&&(iz>=nz||(ix+.5)/nx<=(iz+.5)/nz)){x+=sx;ix++}else{z+=sz;iz++}out.push({x,z})}return out}
 function extendLine(p){if(!lineDraw||!p)return;let at={x:Math.round(p.x),z:Math.round(p.z)},d=lineDraw;if(d.last.x===at.x&&d.last.z===at.z)return;let points=lineSegment(lineStyle==='straight'?d.start:d.last,at,lineStyle==='straight');if(lineStyle==='straight')d.cells=new Map();for(let q of points)d.cells.set(q.x+','+q.z,q);d.last=at;lineVersion++;overlayKey=''}
-function lineCheck(){if(!lineDraw)return {cells:[],cost:{},err:'No selection'};if(removePathMode){let cells=[...lineDraw.cells.values()].filter(p=>pathAt(p.x,p.z));return {cells,invalid:[],cost:{},err:cells.length?'':'No paths selected'}}let type=lineDraw.type,cells=[],invalid=[],cost={};for(let q of lineDraw.cells.values()){let same=S.roads.some(r=>onrealm(r)&&(r.type===type||isBridge(type)&&r.type==='bridge'&&(r.material||'bridge')===type)&&r.x===q.x&&r.z===q.z)||buildings().some(b=>b.hp>0&&b.type===type&&b.x===q.x&&b.z===q.z);if(same)continue;let err=canBuild(type,q.x,q.z);if(err&&(!roadBatch(type)||err!=='Not enough resources'))invalid.push({...q,err});cells.push(q);if(roadBatch(type)&&(!err||err==='Not enough resources'))for(const [k,v] of Object.entries(localConstructionQuote(type,q)))cost[k]=(cost[k]||0)+v}if(!roadBatch(type))for(let [k,v] of Object.entries(specs[type].cost))cost[k]=v*cells.length;return {cells,invalid,cost,err:invalid.length?invalid[0].err:buildLimit(type,cells.length)||(!cells.length?'No new tiles selected':!can(cost)?'Not enough resources for entire selection':'')}}
+function lineCheck(){if(!lineDraw)return {cells:[],cost:{},err:'No selection'};if(lineDraw.anchor&&!removePathMode)return bridgeDraftCheck(lineDraw);if(removePathMode){let cells=[...lineDraw.cells.values()].filter(p=>pathAt(p.x,p.z));return {cells,invalid:[],cost:{},err:cells.length?'':'No paths selected'}}let type=lineDraw.type,cells=[],invalid=[],cost={};for(let q of lineDraw.cells.values()){let same=S.roads.some(r=>onrealm(r)&&(r.type===type||isBridge(type)&&r.type==='bridge'&&(r.material||'bridge')===type)&&r.x===q.x&&r.z===q.z)||buildings().some(b=>b.hp>0&&b.type===type&&b.x===q.x&&b.z===q.z);if(same)continue;let err=canBuild(type,q.x,q.z);if(err&&(!roadBatch(type)||err!=='Not enough resources'))invalid.push({...q,err});cells.push(q);if(roadBatch(type)&&(!err||err==='Not enough resources'))for(const [k,v] of Object.entries(localConstructionQuote(type,q)))cost[k]=(cost[k]||0)+v}if(!roadBatch(type))for(let [k,v] of Object.entries(specs[type].cost))cost[k]=v*cells.length;return {cells,invalid,cost,err:invalid.length?invalid[0].err:buildLimit(type,cells.length)||(!cells.length?'No new tiles selected':!can(cost)?'Not enough resources for entire selection':'')}}
 function confirmLine(){if(!lineDraw)return;let check=lineCheck();if(removePathMode){modal('<div class="eyebrow">Demolition selection</div><h1>Remove '+check.cells.length+' path tiles?</h1><p>No material refund. Other buildings are unaffected.</p><button class="gold" '+(check.err?'disabled':'')+' onclick="confirmPathRemoval()">Remove selection</button> <button onclick="clearDrawnLine()">Clear selection</button>');return}modal('<div class="eyebrow">Construction selection</div><h1>'+specs[lineDraw.type].name+' · '+check.cells.length+' tiles</h1><p>Total cost: '+costText(check.cost)+'</p><p class="muted">Existing matching tiles are skipped. Builders construct the new tiles in order.</p>'+(check.err?'<p class="bad">'+escapeText(check.err)+'</p>':'')+'<button class="gold" '+(check.err?'disabled':'')+' onclick="buildDrawnLine()">Build selection</button> <button onclick="clearDrawnLine()">Clear selection</button>')}
 window.confirmPathRemoval=()=>{if(!removePathMode||!lineDraw||lineDraw.realm!==R())return;let check=lineCheck();if(check.err)return;clearLine();closeModal();removePathTiles(check.cells)};window.clearDrawnLine=()=>{clearLine();closeModal();renderUI()};
 window.buildDrawnLine=()=>{if(!lineDraw||lineDraw.type!==mode||lineDraw.realm!==R())return window.clearDrawnLine();let check=lineCheck();if(check.err){toast(check.err);return}let type=lineDraw.type;const start=lineDraw.start,last=[...lineDraw.cells.values()].at(-1)||start;
  const bridgeOrder=isBridge(type)?[S.seq,start.x,start.z,Math.sign(last.x-start.x),Math.sign(last.z-start.z)]:null;
- pay(check.cost);for(let p of check.cells)S.buildings.push({id:S.seq++,type,x:p.x,z:p.z,realm:R(),progress:0,hp:100,fire:0,level:1,rotation:0,...(bridgeOrder?{bridgeOrder}:null)});navRevision++;markDevelopment();terrainDirty=objectsDirty=true;worldSound('place',check.cells[0],.8);log(check.cells.length+' '+specs[type].name+' tiles queued.');clearLine();closeModal();saveGame(true);renderUI();if(localAdults().some(trainedBuilder))toast('Construction queued · '+check.cells.length+' tiles')};
+ const deckPlan=lineDraw.anchor&&lineDraw.axis?[lineDraw.axis.dx,lineDraw.axis.dz,lineDraw.anchor.y]:null;
+ pay(check.cost);for(let p of check.cells)S.buildings.push({id:S.seq++,type,x:p.x,z:p.z,realm:R(),progress:0,hp:100,fire:0,level:1,rotation:0,...(bridgeOrder?{bridgeOrder}:null),...(deckPlan?{deckPlan}:null)});navRevision++;markDevelopment();terrainDirty=objectsDirty=true;worldSound('place',check.cells[0],.8);log(check.cells.length+' '+specs[type].name+' tiles queued.');clearLine();closeModal();saveGame(true);renderUI();if(localAdults().some(trainedBuilder))toast('Construction queued · '+check.cells.length+' tiles')};
 let keepPlacing=false;
 const SINGLE_PLACEMENTS=new Set(['civic','hall','town','townmove','ruinmove','nether','end','castle','palace','ironfarm']);
 function canKeepPlacing(type=mode){const t=specs[type];return !!t&&moveId===null&&!removePathMode&&t.cat!=='Roads'&&!SINGLE_PLACEMENTS.has(type)&&!['wall','redwire'].includes(type)}
@@ -6204,7 +6323,7 @@ window.toggleKeepPlacing=()=>{
  keepPlacing=!keepPlacing;touchBuildStatusKey='';updatePlacementControls();renderTouchPlacement();return keepPlacing
 };
 let pathSize=1;function sizedPath(type){return ['road','cobble','quartz'].includes(type)&&moveId===null}function pathCells(x,z){let dx=Math.round(Math.sin(rotation*Math.PI/2)),dz=Math.round(Math.cos(rotation*Math.PI/2));return Array.from({length:pathSize},(_,i)=>({x:x+i*dx,z:z+i*dz}))}function pathCost(type){return Object.fromEntries(Object.entries(specs[type].cost).map(([k,v])=>[k,v*pathSize]))}function pathError(type,x,z){for(let p of pathCells(x,z)){let err=canBuild(type,p.x,p.z);if(err)return err}return can(pathCost(type))?'':'Not enough resources for entire path'}window.setPathSize=n=>{if(![1,2,3].includes(n))return;pathSize=n;overlayKey='';placementCache.key='';updatePlacementControls();renderSelection(true)};function canRotateBlueprint(type){return sizedPath(type)?pathSize>1:!!specs[type]&&!['road','cobble','quartz','bridge','cobblebridge','quartzbridge','redwire'].includes(type)}
-function updatePlacementControls(){let bar=$('placementControls'),active=!!(mode&&specs[mode]);if(!bar)return;let sizes=$('pathSizes');if(!sizes){sizes=document.createElement('span');sizes.id='pathSizes';sizes.style.cssText='display:flex;gap:4px;align-items:center';sizes.innerHTML='<span>Length:</span>'+[1,2,3].map(n=>`<button class="tiny" onclick="setPathSize(${n})" data-path-size="${n}">${n}×1</button>`).join('');bar.append(sizes)}sizes.hidden=!active||!sizedPath(mode)||removePathMode;sizes.style.display=sizes.hidden?'none':'flex';for(let b of sizes.querySelectorAll('button')){let on=+b.dataset.pathSize===pathSize;b.classList.toggle('active',on);b.setAttribute('aria-pressed',String(on));b.style.background=on?'#cbe2a4':'';b.style.color=on?'#21331d':''}let line=$('lineStyles');if(!line){line=document.createElement('span');line.id='lineStyles';line.style.cssText='display:flex;gap:4px;align-items:center';line.innerHTML='<button class="tiny" data-line="follow" onclick="setLineStyle(\'follow\')">Freehand</button><button class="tiny" data-line="straight" onclick="setLineStyle(\'straight\')">Straight line</button>';bar.append(line)}line.hidden=!active||!lineTool();line.style.display=line.hidden?'none':'flex';for(let b of line.querySelectorAll('button')){let on=b.dataset.line===lineStyle;b.setAttribute('aria-pressed',String(on));b.style.background=on?'#cbe2a4':'';b.style.color=on?'#21331d':''}let status=$('placementStatus');if(!status){status=document.createElement('span');status.id='placementStatus';status.style.cssText='font-size:11px;font-weight:600;white-space:normal';bar.append(status)}bar.hidden=!active;syncKeepPlacingControl('placementRepeat');renderRoadBatchActions(roadBatch()?lineDraw?lineCheck():null:null);if(!active){status.textContent='';return}let rotatable=!removePathMode&&canRotateBlueprint(mode);let grid=$('placementGrid'),snap=$('placementSnap');if(grid){grid.textContent='Grid: '+(placementGrid?'On':'Off');grid.setAttribute('aria-pressed',String(placementGrid))}if(snap){snap.textContent=tileStructure(mode)?'Snap: Tile':('Snap: '+(placementSnap?'On':'Off'));snap.disabled=tileStructure(mode);snap.setAttribute('aria-pressed',String(tileStructure(mode)||placementSnap));snap.title=tileStructure(mode)?'Single-tile structures must align to terrain squares':'Snap the building edges to terrain squares'}$('placementName').textContent=removePathMode?'Remove paths':(moveId!==null?'Move ':'Place ')+specs[mode].name;$('placementRotate').hidden=!rotatable;$('placementAngle').hidden=!rotatable;const mechanicalFacing=mode==='repeater'||mode==='piston'||mode==='stickypiston';$('placementAngle').textContent=mechanicalFacing?'Output: '+['East →','North ↑','West ←','South ↓'][rotation%4]:'Front: '+['South ↓','East →','North ↑','West ←'][rotation%4];$('placementRotate').setAttribute('aria-label','Rotate blueprint 90 degrees. Current orientation '+rotation*90+' degrees')}
+function updatePlacementControls(){let bar=$('placementControls'),active=!!(mode&&specs[mode]);if(!bar)return;let sizes=$('pathSizes');if(!sizes){sizes=document.createElement('span');sizes.id='pathSizes';sizes.style.cssText='display:flex;gap:4px;align-items:center';sizes.innerHTML='<span>Length:</span>'+[1,2,3].map(n=>`<button class="tiny" onclick="setPathSize(${n})" data-path-size="${n}">${n}×1</button>`).join('');bar.append(sizes)}sizes.hidden=!active||!sizedPath(mode)||removePathMode;sizes.style.display=sizes.hidden?'none':'flex';for(let b of sizes.querySelectorAll('button')){let on=+b.dataset.pathSize===pathSize;b.classList.toggle('active',on);b.setAttribute('aria-pressed',String(on));b.style.background=on?'#cbe2a4':'';b.style.color=on?'#21331d':''}let line=$('lineStyles');if(!line){line=document.createElement('span');line.id='lineStyles';line.style.cssText='display:flex;gap:4px;align-items:center';line.innerHTML='<button class="tiny" data-line="follow" onclick="setLineStyle(\'follow\')">Freehand</button><button class="tiny" data-line="straight" onclick="setLineStyle(\'straight\')">Straight line</button>';bar.append(line)}line.hidden=!active||!lineTool()||isBridge(mode)&&!removePathMode;line.style.display=line.hidden?'none':'flex';for(let b of line.querySelectorAll('button')){let on=b.dataset.line===lineStyle;b.setAttribute('aria-pressed',String(on));b.style.background=on?'#cbe2a4':'';b.style.color=on?'#21331d':''}let status=$('placementStatus');if(!status){status=document.createElement('span');status.id='placementStatus';status.style.cssText='font-size:11px;font-weight:600;white-space:normal';bar.append(status)}bar.hidden=!active;syncKeepPlacingControl('placementRepeat');renderRoadBatchActions(roadBatch()?lineDraw?lineCheck():null:null);if(!active){status.textContent='';return}let rotatable=!removePathMode&&canRotateBlueprint(mode);let grid=$('placementGrid'),snap=$('placementSnap');if(grid){grid.textContent='Grid: '+(placementGrid?'On':'Off');grid.setAttribute('aria-pressed',String(placementGrid))}if(snap){snap.textContent=tileStructure(mode)?'Snap: Tile':('Snap: '+(placementSnap?'On':'Off'));snap.disabled=tileStructure(mode);snap.setAttribute('aria-pressed',String(tileStructure(mode)||placementSnap));snap.title=tileStructure(mode)?'Single-tile structures must align to terrain squares':'Snap the building edges to terrain squares'}$('placementName').textContent=removePathMode?'Remove paths':(moveId!==null?'Move ':'Place ')+specs[mode].name;$('placementRotate').hidden=!rotatable;$('placementAngle').hidden=!rotatable;const mechanicalFacing=mode==='repeater'||mode==='piston'||mode==='stickypiston';$('placementAngle').textContent=mechanicalFacing?'Output: '+['East →','North ↑','West ←','South ↓'][rotation%4]:'Front: '+['South ↓','East →','North ↑','West ←'][rotation%4];$('placementRotate').setAttribute('aria-label','Rotate blueprint 90 degrees. Current orientation '+rotation*90+' degrees')}
 window.rotateBlueprint=()=>{if(!canRotateBlueprint(mode))return false;rotation=(rotation+1)%4;placementCache.key='';overlayKey='';updatePlacementControls();renderSelection();return true};window.moveBuilding=id=>{let b=buildings().find(b=>b.id===id);if(b?.linkedNetherOrigin!=null||b?.type==='nether'&&realmJournal().trips.Nether?.portal===id)return toast('Change this portal from the Overworld after villagers return.');if(!b||b.type==='civic'||!complete(b)||b.upgrade||b.fire)return;if(pistonHead(b))return toast('Cut power and retract the piston before moving it.');if(adviserSensorOrders(b).length)return toast('Finish or cancel the mounted sensor before moving this lantern.');if(expandMode)toggleExpansion(false);resetTools();moveId=id;objectsDirty=true;lastDynamic=0;hover={rawX:b.x,rawZ:b.z,x:b.x,z:b.z};rotation=b.rotation||0;mode=b.type;selected=null;if(touchPlacement()){window.gameHUD?.hidePanels();touchInitPreview()}else revealInspector();renderUI();if(!touchPlacement())toast('Choose a new location · R rotates · Esc cancels')};
 const BUILDING_FACINGS=['South','East','North','West'];
 const BUILDING_ROTATION_CHOICES=[1,2,3];
@@ -10964,7 +11083,7 @@ let groups=[];let tan=Math.tan(.73/2),tanX=tan*w/h;for(let k of SCENE_SLOTS)for(
   return [dot(a,right),dot(a,up),dot(a,forward),u,v,glow]
  });if(poly.every(p=>p[2]<.2))continue;if(poly.some(p=>p[2]<.2))poly=clipNear(poly);let pp=poly.map(p=>{let iz=1/p[2];return [w/2+p[0]*sc*iz,h/2-p[1]*sc*iz,iz,p[3]*iz,p[4]*iz,p[5]*iz]});if(pp.every(p=>p[0]<0)||pp.every(p=>p[0]>w)||pp.every(p=>p[1]<0)||pp.every(p=>p[1]>h))continue;for(let j=1;j<pp.length-1;j++)raster(pp[0],pp[j],pp[j+1],w,h,rgb,mat,mat===4&&weatherMotion.matches?0:now,lr,lg,lb,emit,k==='bridgeGhost'?BRIDGE_GHOST_OPACITY:1)}ctx.putImageData(image,0,0);dirty=false;renderedFrames++;lastCost=performance.now()-started;if(resolution==='Auto'&&renderedFrames%6===0){if(lastCost>32){cpuScale=Math.max(.3,cpuScale-.05);settledFrames=0}else if(lastCost<17&&!cameraMoving){if(++settledFrames>=3){cpuScale=Math.min(1,cpuScale+.05);settledFrames=0}}else settledFrames=0}},stats(){return {renderedFrames,visibleFaces,scale:cpuScale,lastCost,width:out.width,height:out.height,fps:drawFPS}}}
 }
-function rayGround(clientX,clientY){let rect=canvas.getBoundingClientRect(),u=(clientX-rect.left)/rect.width*2-1,vs=1-(clientY-rect.top)/rect.height*2,eye=eyePosition(),forward=norm(sub(target,eye)),right=norm(cross(forward,[0,1,0])),up=cross(right,forward),f=Math.tan(.73/2),ray=norm(forward.map((a,i)=>a+right[i]*u*f*rect.width/rect.height+up[i]*vs*f));if(ray[1]>=-.005)return null;for(let t=0;t<360;t+=.25){let p=eye.map((v,i)=>v+t*ray[i]),x=Math.round(p[0]),z=Math.round(p[2]);if(!inside(x,z))continue;if(p[1]<=(wet(x,z)?-.49:ground(x,z))+.045)return {x,z,rawX:p[0],rawZ:p[2]}}return null}
+function rayGround(clientX,clientY){let rect=canvas.getBoundingClientRect(),u=(clientX-rect.left)/rect.width*2-1,vs=1-(clientY-rect.top)/rect.height*2,eye=eyePosition(),forward=norm(sub(target,eye)),right=norm(cross(forward,[0,1,0])),up=cross(right,forward),f=Math.tan(.73/2),ray=norm(forward.map((a,i)=>a+right[i]*u*f*rect.width/rect.height+up[i]*vs*f));if(ray[1]>=-.005)return null;for(let t=0;t<360;t+=.25){let p=eye.map((v,i)=>v+t*ray[i]),x=Math.round(p[0]),z=Math.round(p[2]);if(!inside(x,z))continue;if(p[1]<=(isBridge(mode)&&!removePathMode&&bridgeAt(x,z)?bridgeDeckHeight(p[0],p[2]):wet(x,z)?-.49:ground(x,z))+.045)return {x,z,rawX:p[0],rawZ:p[2]}}return null}
 function rayBox(ray,lo,hi){let near=0,far=360;for(let i=0;i<3;i++){let d=ray.dir[i],o=ray.eye[i];if(Math.abs(d)<1e-7){if(o<lo[i]||o>hi[i])return Infinity;continue}let a=(lo[i]-o)/d,b=(hi[i]-o)/d;near=Math.max(near,Math.min(a,b));far=Math.min(far,Math.max(a,b));if(near>far)return Infinity}return near}
 let expandMode=false,previousCamera=null,moveId=null,rotation=0,flattenMode=false,flattenLevel=null,flattenBrush=3,flattenTarget=null;
 function resetTools(){keepPlacing=false;pendingCottageStyle=null;touchBuildDrawing=false;touchBuildStatusKey='';removePathMode=false;clearLine();pathSize=1;if(moveId!==null){objectsDirty=true;lastDynamic=0;placementCache.key='';overlayKey=''}mode=null;moveId=null;flattenMode=false;flattenLevel=null;flattenTarget=null;rotation=0;hover=null;$('flattenTool').classList.remove('active')}
@@ -11024,7 +11143,7 @@ function touchPlacement(){return touchGame()&&!!mode&&!!specs[mode]&&!removePath
 function touchPlacementCheck(){
  if(!touchPlacement())return {err:'No blueprint selected',cost:{}};
  if(lineDraw){let check=lineCheck();return {...check,line:true}}
- if(roadBatch())return {cells:[],err:'Select tiles to build',cost:{},line:true};
+ if(roadBatch())return {cells:[],err:isBridge(mode)?BRIDGE_START_HINT:'Select tiles to build',cost:{},line:true};
  let cost=moveId!==null?{}:sizedPath(mode)?pathCost(mode):localConstructionQuote(mode,placementPoint(mode,hover)||buildCataloguePoint());
  if(!hover)return {err:'Tap clear ground to position the preview',cost};
  let p=placementPoint(mode,hover),ignore=moveId===null?null:buildings().find(b=>b.id===moveId);
@@ -11165,7 +11284,7 @@ function renderTouchPlacement(){
  confirm.disabled=interacting||!!check.err||offscreen;
  confirm.textContent=moveId!==null?'Move here':check.line?(check.cells.length?'Build '+check.cells.length:'Build'):'Build here';
  $('touchBuildRotate').hidden=!canRotateBlueprint(mode);$('touchBuildLength').hidden=!sizedPath(mode);$('touchBuildLength').textContent='Length '+pathSize;$('touchBuildDraw').hidden=!lineTool()||batch;$('touchBuildClear').hidden=!batch;$('touchBuildClear').disabled=!lineDraw||interacting;$('touchBuildDraw').textContent=touchBuildDrawing?'Drawing on':'Draw line';$('touchBuildDraw').classList.toggle('draw-active',touchBuildDrawing);$('touchBuildDraw').setAttribute('aria-pressed',String(touchBuildDrawing));$('touchBuildGrid').textContent=placementGrid?'Grid on':'Grid off';$('touchBuildSnap').textContent=tileStructure(mode)?'Tile snap':placementSnap?'Snap on':'Snap off';$('touchBuildSnap').disabled=tileStructure(mode);
- $('touchBuildHint').textContent=batch?'Tap tiles to select or deselect. Drag to pan; pinch to zoom.':touchBuildDrawing?'Drag to draw. Pinch to move the camera.':touchCanGrabPreview()?'Drag the preview to move it. Drag elsewhere to pan or pinch to zoom.':'Tap ground to move preview. Drag to pan; pinch to zoom.';
+ $('touchBuildHint').textContent=batch?(isBridge(mode)?'Tap shore, then tap the endpoint. Drag to pan; pinch to zoom.':'Tap tiles to select or deselect. Drag to pan; pinch to zoom.'):touchBuildDrawing?'Drag to draw. Pinch to move the camera.':touchCanGrabPreview()?'Drag the preview to move it. Drag elsewhere to pan or pinch to zoom.':'Tap ground to move preview. Drag to pan; pinch to zoom.';
 }
 $('touchBuildDock').querySelector('details').addEventListener('toggle',()=>{if(touchPlacement())renderTouchPlacement()});
 window.touchBuildConfirm=()=>{if(!touchPlacement()||drag||touchPoints.size)return;let check=touchPlacementCheck();if(check.err){toast(check.err);return}if(!roadBatch()&&!placementVisible(check.p,lineDraw)){toast('Tap Find to see the preview before building.');return}if(check.line){window.buildDrawnLine();hover=null;if(roadBatch())renderTouchPlacement();else touchInitPreview();return}let type=mode,p=check.p;if(sizedPath(type)&&pathSize>1){let cells=pathCells(p.x,p.z);for(let cell of cells)if(!build(type,cell.x,cell.z))break}else if(!build(type,p.x,p.z))return;
@@ -11182,7 +11301,7 @@ window.touchBuildCenter=()=>{
  }else if(hover){refocusPlacement(placementPoint(mode,hover));renderTouchPlacement()}
  else touchInitPreview()
 };
-function clickWorld(e){if(window.gameHUD?.worldTap())return;let p=rayGround(e.clientX,e.clientY);if(militaryState().placing){if(p&&own(p.x,p.z)&&walkable(p.x,p.z)){militaryState().placing=false;militaryState().rally={...p,realm:R()};saveGame(true);window.gameHUD?.sync();toast('Guard rally point set')}else toast('Choose clear owned land');return}if(expandMode){if(p&&validPlot(tile(p.x,p.z))){selected={kind:'territory',key:tile(p.x,p.z)};revealInspector();renderUI()}return}if(flattenMode){if(p)flattenClick(p);return}if(!mode){let hit=pickWorld(e.clientX,e.clientY);if(hit){workerSheet='details';selected={kind:hit.kind,id:hit.id};revealInspector();renderUI();return}}if(!p)return;if(removePathMode){window.removeSinglePath(p.x,p.z);return}if(mode==='patrol'){if(!own(p.x,p.z))return toast('Patrols must be inside owned territory.');S.patrol.push({x:p.x,z:p.z,realm:R()});cover=true;toast('Patrol waypoint added.');return}if(mode){if(roadBatch()){toggleRoadCell(p);return}if(touchPlacement()){touchPreviewAt(p);return}let at=placementPoint(mode,p);if(sizedPath(mode)&&pathSize>1){let err=pathError(mode,at.x,at.z);if(err){toast(err);return}for(let p of pathCells(at.x,at.z))build(mode,p.x,p.z)}else build(mode,at.x,at.z);return}if(e.pointerType==='touch'&&!inspectTool&&!pathAt(p.x,p.z)){selected=null;window.gameHUD?.hidePanels();return}revealInspector();selected=inspectTool||pathAt(p.x,p.z)?{kind:'block',x:p.x,z:p.z}:{kind:'territory',key:tile(p.x,p.z)};renderUI()}
+function clickWorld(e){if(window.gameHUD?.worldTap())return;let p=isBridge(mode)&&!removePathMode?bridgePointer(e):rayGround(e.clientX,e.clientY);if(militaryState().placing){if(p&&own(p.x,p.z)&&walkable(p.x,p.z)){militaryState().placing=false;militaryState().rally={...p,realm:R()};saveGame(true);window.gameHUD?.sync();toast('Guard rally point set')}else toast('Choose clear owned land');return}if(expandMode){if(p&&validPlot(tile(p.x,p.z))){selected={kind:'territory',key:tile(p.x,p.z)};revealInspector();renderUI()}return}if(flattenMode){if(p)flattenClick(p);return}if(!mode){let hit=pickWorld(e.clientX,e.clientY);if(hit){workerSheet='details';selected={kind:hit.kind,id:hit.id};revealInspector();renderUI();return}}if(!p)return;if(removePathMode){window.removeSinglePath(p.x,p.z);return}if(mode==='patrol'){if(!own(p.x,p.z))return toast('Patrols must be inside owned territory.');S.patrol.push({x:p.x,z:p.z,realm:R()});cover=true;toast('Patrol waypoint added.');return}if(mode){if(roadBatch()){toggleRoadCell(p);return}if(touchPlacement()){touchPreviewAt(p);return}let at=placementPoint(mode,p);if(sizedPath(mode)&&pathSize>1){let err=pathError(mode,at.x,at.z);if(err){toast(err);return}for(let p of pathCells(at.x,at.z))build(mode,p.x,p.z)}else build(mode,at.x,at.z);return}if(e.pointerType==='touch'&&!inspectTool&&!pathAt(p.x,p.z)){selected=null;window.gameHUD?.hidePanels();return}revealInspector();selected=inspectTool||pathAt(p.x,p.z)?{kind:'block',x:p.x,z:p.z}:{kind:'territory',key:tile(p.x,p.z)};renderUI()}
 
 function screenRay(cx,cy){let rect=canvas.getBoundingClientRect(),eye=eyePosition(),forward=norm(sub(target,eye)),right=norm(cross(forward,[0,1,0])),up=cross(right,forward),f=Math.tan(.73/2),u=(cx-rect.left)/rect.width*2-1,v=1-(cy-rect.top)/rect.height*2;return {eye,dir:norm(forward.map((a,i)=>a+right[i]*u*f*rect.width/rect.height+up[i]*v*f))}}
 function panPlane(cx,cy,y){let {eye,dir}=screenRay(cx,cy);if(dir[1]>-.065)return null;let t=(y-eye[1])/dir[1];if(t<0||t>distance*6)return null;return [eye[0]+dir[0]*t,y,eye[2]+dir[2]*t]}
@@ -11458,10 +11577,15 @@ canvas.onpointermove=e=>{
   if(drag.ghost){moveTouchGhost(e,drag.ghost);return}
   if(drag.roadStart&&!drag.line){
    const p=drag.roadStart;
+   if(isBridge(mode)){
+    if(!lineDraw?.anchor&&!beginBridgeDraft(p))return;
+    drag.line=true;
+   }else{
    lineDraw={type:mode,realm:R(),start:p,last:p,cells:new Map([[roadCellKey(p),p]])};
    drag.line=true;lineVersion++;overlayKey=''
+   }
   }
-  if(drag.line){extendLine(rayGround(e.clientX,e.clientY));return}
+  if(drag.line){if(isBridge(mode)&&!removePathMode)extendBridgeDraft(bridgePointer(e));else extendLine(rayGround(e.clientX,e.clientY));return}
   if(drag.pan)panCamera(drag.x,drag.y,e.clientX,e.clientY);
   else{stopFollowing();const sensitivity=e.pointerType==='touch'?.006:.005;az+=(e.pointerType==='touch'?dx:-dx)*sensitivity;el=clamp(el+dy*sensitivity,.23,1.52)}
   drag.x=e.clientX;drag.y=e.clientY
@@ -11496,6 +11620,7 @@ function endDrag(e,click=false){
  }
  if(d.line){
   if(d.moved){
+   if(isBridge(mode)&&!removePathMode){extendBridgeDraft(bridgePointer(e));updateRoadBatch();return}
    extendLine(rayGround(e.clientX,e.clientY));
    if(roadBatch()&&d.roadStart&&lineDraw){
     const prior=d.beforeLine?.line;if(prior?.type===mode&&prior.realm===R())lineDraw={...prior,cells:new Map([...prior.cells,...lineDraw.cells])};
@@ -11698,7 +11823,7 @@ function drawTraderGlow(g,p,w,h,t){
  gold.addColorStop(.62,'rgba(245,191,75,'+strength+')');gold.addColorStop(1,'rgba(245,191,75,0)');
  g.fillStyle=gold;g.fillRect(-1,-1,2,2);g.restore()
 }
-function drawPlacementOverlay(){let out=$('placementOverlay');if(!out)return;let w=canvas.clientWidth,h=canvas.clientHeight;if(!w||!h)return;let d=Math.min(window.devicePixelRatio||1,2);let bounds=selectionBounds(),guest=traderGlowGuest(),guestBounds=guest&&actorOverlayBounds(guest),damageBars=player?.firstPerson?[]:buildingConditionBars();let overlaySignature=[w,h,d,damageBars.map(r=>r.damage.id+':'+Math.ceil(r.damage.hp)).join(','),az,el,distance,guest?.id,guest?.x,guest?.z,guestBounds?.lo[1],guestBounds?.hi[1],graphics.bloom,...target,navRevision,kingdomState().rank,R(),S.owned[R()].join(';'),expandMode,flattenMode,flattenLevel,flattenBrush,flattenTarget?.x,flattenTarget?.z,mode,moveId,rotation,pathSize,lineVersion,roadBatch()&&!!drag,removePathMode,placementGrid,placementSnap,hover?.x,hover?.z,mode&&specs[mode]?placementPoint(mode,hover)?.x:null,mode&&specs[mode]?placementPoint(mode,hover)?.z:null,selected?.kind,selected?.id,selected?.key,selected?.x,selected?.z,connectedRoadVersion,...(bounds?[...bounds.lo,...bounds.hi].map(v=>v.toFixed(3)):[]),mode?Object.values(S.r).join(','):''].join('|');if(overlaySignature===overlayKey)return;overlayKey=overlaySignature;if(out.width!==Math.round(w*d)||out.height!==Math.round(h*d)){out.width=Math.round(w*d);out.height=Math.round(h*d)}let g=out.getContext('2d');g.setTransform(d,0,0,d,0,0);g.clearRect(0,0,w,h);if(roadBatch()&&!lineDraw)renderRoadBatchActions(null);if(player?.firstPerson){if(player.kit?.open)drawWalkKitAim(g,projectionOverlay(w,h));return}if(placementGrid&&mode&&specs[mode]&&hover){let a=placementPoint(mode,hover);drawBuildGrid(g,projectionOverlay(w,h),a.x,a.z)}drawTerritories(g,projectionOverlay(w,h),w,h);drawSelectionBox(g,projectionOverlay(w,h),bounds);if(guest&&guestBounds)drawTraderGlow(g,projectionOverlay(w,h),w,h,guest);drawConnectedRoadPreview(g,projectionOverlay(w,h));drawSignLabels(g,projectionOverlay(w,h),w,h);if(damageBars.length)drawConditionBars(g,projectionOverlay(w,h),w,h,damageBars);if(lineDraw&&lineDraw.type===mode){let p=projectionOverlay(w,h),check=lineCheck(),bad=new Set(check.invalid?.map(q=>q.x+','+q.z)||[]),fresh=new Set(check.cells.map(q=>q.x+','+q.z));for(let q of lineDraw.cells.values()){let y=ground(q.x,q.z)+.12,pts=[[-.48,-.48],[.48,-.48],[.48,.48],[-.48,.48]].map(([a,b])=>p([q.x+a,y,q.z+b]));if(pts.some(v=>!v))continue;let k=q.x+','+q.z,invalid=removePathMode?fresh.has(k):bad.has(k)||!can(check.cost);g.beginPath();pts.forEach((v,i)=>i?g.lineTo(v[0],v[1]):g.moveTo(v[0],v[1]));g.closePath();g.fillStyle=invalid?'#ff766966':fresh.has(k)?'#a8db7977':'#ffffff33';g.strokeStyle=invalid?'#ff9389':'#d1eab2';g.lineWidth=2;g.fill();g.stroke()}if(roadBatch())renderRoadBatchActions(check);let status=$('placementStatus');if(status&&!roadBatch())status.textContent=removePathMode?check.cells.length+' path tiles to remove':check.cells.length+' tiles · '+costText(check.cost)+(check.err?' · '+check.err:'');return}if(removePathMode&&hover){let p=projectionOverlay(w,h),x=hover.x,z=hover.z,y=ground(x,z)+.14,pts=[[-.48,-.48],[.48,-.48],[.48,.48],[-.48,.48]].map(([a,b])=>p([x+a,y,z+b]));if(pts.every(Boolean)){g.beginPath();pts.forEach((v,i)=>i?g.lineTo(v[0],v[1]):g.moveTo(v[0],v[1]));g.closePath();g.fillStyle='#ff766966';g.strokeStyle='#ff9389';g.lineWidth=2;g.fill();g.stroke()}let status=$('placementStatus');if(status)status.textContent='Click or drag paths to remove';return}if(expandMode)return;if(flattenMode){drawFlattenPreview(g,projectionOverlay(w,h));return}if(!mode||mode==='patrol'||!hover||!specs[mode]){let status=$('placementStatus');if(status&&!roadBatch())status.textContent=mode&&specs[mode]?'Point at terrain':'';return;}let p=projectionOverlay(w,h),{x,z}=placementPoint(mode,hover),q=previewFootprint(mode)/2,y=foundationHeight(x,z,previewFootprint(mode)),err=sizedPath(mode)?pathError(mode,x,z):canBuild(mode,x,z,moveId===null?null:buildings().find(b=>b.id===moveId),null,rotation),ok=!err,col=ok?'#d1eab2':'#ff9389',corners=[[-q,-q],[q,-q],[q,q],[-q,q]].map(([a,b])=>p([x+a,y+.055,z+b]));if(corners.some(a=>!a))return;function poly(a){g.beginPath();g.moveTo(a[0][0],a[0][1]);a.slice(1).forEach(v=>g.lineTo(v[0],v[1]));g.closePath()}poly(corners);g.fillStyle=ok?'#a8d8793d':'#f16d603d';g.fill();g.lineWidth=touchPlacement()?5:2;g.strokeStyle=touchPlacement()?'#12251de8':col;g.stroke();
+function drawPlacementOverlay(){let out=$('placementOverlay');if(!out)return;let w=canvas.clientWidth,h=canvas.clientHeight;if(!w||!h)return;let d=Math.min(window.devicePixelRatio||1,2);let bounds=selectionBounds(),guest=traderGlowGuest(),guestBounds=guest&&actorOverlayBounds(guest),damageBars=player?.firstPerson?[]:buildingConditionBars();let overlaySignature=[w,h,d,damageBars.map(r=>r.damage.id+':'+Math.ceil(r.damage.hp)).join(','),az,el,distance,guest?.id,guest?.x,guest?.z,guestBounds?.lo[1],guestBounds?.hi[1],graphics.bloom,...target,navRevision,kingdomState().rank,R(),S.owned[R()].join(';'),expandMode,flattenMode,flattenLevel,flattenBrush,flattenTarget?.x,flattenTarget?.z,mode,moveId,rotation,pathSize,lineVersion,roadBatch()&&!!drag,removePathMode,placementGrid,placementSnap,hover?.x,hover?.z,mode&&specs[mode]?placementPoint(mode,hover)?.x:null,mode&&specs[mode]?placementPoint(mode,hover)?.z:null,selected?.kind,selected?.id,selected?.key,selected?.x,selected?.z,connectedRoadVersion,...(bounds?[...bounds.lo,...bounds.hi].map(v=>v.toFixed(3)):[]),mode?Object.values(S.r).join(','):''].join('|');if(overlaySignature===overlayKey)return;overlayKey=overlaySignature;if(out.width!==Math.round(w*d)||out.height!==Math.round(h*d)){out.width=Math.round(w*d);out.height=Math.round(h*d)}let g=out.getContext('2d');g.setTransform(d,0,0,d,0,0);g.clearRect(0,0,w,h);if(roadBatch()&&!lineDraw)renderRoadBatchActions(null);if(player?.firstPerson){if(player.kit?.open)drawWalkKitAim(g,projectionOverlay(w,h));return}if(placementGrid&&mode&&specs[mode]&&hover){let a=placementPoint(mode,hover);drawBuildGrid(g,projectionOverlay(w,h),a.x,a.z)}drawTerritories(g,projectionOverlay(w,h),w,h);drawSelectionBox(g,projectionOverlay(w,h),bounds);if(guest&&guestBounds)drawTraderGlow(g,projectionOverlay(w,h),w,h,guest);drawConnectedRoadPreview(g,projectionOverlay(w,h));drawSignLabels(g,projectionOverlay(w,h),w,h);if(damageBars.length)drawConditionBars(g,projectionOverlay(w,h),w,h,damageBars);if(lineDraw&&lineDraw.type===mode){let p=projectionOverlay(w,h),check=lineCheck(),bad=new Set(check.invalid?.map(q=>q.x+','+q.z)||[]),fresh=new Set(check.cells.map(q=>q.x+','+q.z));for(let q of lineDraw.cells.values()){let y=lineDraw.anchor?lineDraw.anchor.y+.08:ground(q.x,q.z)+.12,pts=[[-.48,-.48],[.48,-.48],[.48,.48],[-.48,.48]].map(([a,b])=>p([q.x+a,y,q.z+b]));if(pts.some(v=>!v))continue;let k=q.x+','+q.z,invalid=removePathMode?fresh.has(k):bad.has(k)||!can(check.cost);g.beginPath();pts.forEach((v,i)=>i?g.lineTo(v[0],v[1]):g.moveTo(v[0],v[1]));g.closePath();g.fillStyle=invalid?'#ff766966':fresh.has(k)?'#a8db7977':'#ffffff33';g.strokeStyle=invalid?'#ff9389':'#d1eab2';g.lineWidth=2;g.fill();g.stroke()}if(roadBatch())renderRoadBatchActions(check);let status=$('placementStatus');if(status&&!roadBatch())status.textContent=removePathMode?check.cells.length+' path tiles to remove':check.cells.length+' tiles · '+costText(check.cost)+(check.err?' · '+check.err:'');return}if(removePathMode&&hover){let p=projectionOverlay(w,h),x=hover.x,z=hover.z,y=ground(x,z)+.14,pts=[[-.48,-.48],[.48,-.48],[.48,.48],[-.48,.48]].map(([a,b])=>p([x+a,y,z+b]));if(pts.every(Boolean)){g.beginPath();pts.forEach((v,i)=>i?g.lineTo(v[0],v[1]):g.moveTo(v[0],v[1]));g.closePath();g.fillStyle='#ff766966';g.strokeStyle='#ff9389';g.lineWidth=2;g.fill();g.stroke()}let status=$('placementStatus');if(status)status.textContent='Click or drag paths to remove';return}if(expandMode)return;if(flattenMode){drawFlattenPreview(g,projectionOverlay(w,h));return}if(!mode||mode==='patrol'||!hover||!specs[mode]){let status=$('placementStatus');if(status&&!roadBatch())status.textContent=mode&&specs[mode]?'Point at terrain':'';return;}let p=projectionOverlay(w,h),{x,z}=placementPoint(mode,hover),q=previewFootprint(mode)/2,y=foundationHeight(x,z,previewFootprint(mode)),err=sizedPath(mode)?pathError(mode,x,z):canBuild(mode,x,z,moveId===null?null:buildings().find(b=>b.id===moveId),null,rotation),ok=!err,col=ok?'#d1eab2':'#ff9389',corners=[[-q,-q],[q,-q],[q,q],[-q,q]].map(([a,b])=>p([x+a,y+.055,z+b]));if(corners.some(a=>!a))return;function poly(a){g.beginPath();g.moveTo(a[0][0],a[0][1]);a.slice(1).forEach(v=>g.lineTo(v[0],v[1]));g.closePath()}poly(corners);g.fillStyle=ok?'#a8d8793d':'#f16d603d';g.fill();g.lineWidth=touchPlacement()?5:2;g.strokeStyle=touchPlacement()?'#12251de8':col;g.stroke();
  if(touchPlacement()){g.lineWidth=2.2;g.strokeStyle=col;g.stroke();const centre=p([x,y+.11,z]);if(centre){g.save();g.lineWidth=4;g.strokeStyle='#13261d';g.beginPath();g.arc(centre[0],centre[1],8,0,Math.PI*2);g.stroke();g.lineWidth=2;g.strokeStyle=col;g.stroke();g.fillStyle=col;g.beginPath();g.arc(centre[0],centre[1],2.1,0,Math.PI*2);g.fill();g.restore()}}
  if(sizedPath(mode)&&pathSize>1){for(let cell of pathCells(x,z).slice(1)){let Y=foundationHeight(cell.x,cell.z,1),pts=[[-.5,-.5],[.5,-.5],[.5,.5],[-.5,.5]].map(([a,b])=>p([cell.x+a,Y+.055,cell.z+b]));if(pts.every(Boolean)){poly(pts);g.fill();g.stroke()}}}
 
