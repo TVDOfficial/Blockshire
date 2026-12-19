@@ -649,3 +649,55 @@ test('A newly ordered grinder needs two reachable Workshop trips but ordinary ci
  A.deepEqual(settled,{required:2,delivered:2,stock:order.stock,produces:true,story:true});
  A.deepEqual(errors,[]);
 });
+
+for(const mobile of [false,true])test('Every visible Redstone plan has distinct vector art without changing catalogue actions on '+(mobile?'320px touch':'desktop'),{timeout:60000},async t=>{
+ const {page,errors}=await boot(t,mobile);
+ page.setDefaultTimeout(8000);
+ if(mobile)await page.setViewportSize({width:320,height:640});
+ await page.evaluate(()=>{
+  S.progression.chapter=4;kingdomState().rank=3;
+  researchState().done.engineering=true;
+  for(let i=0;i<6;i++)S.workers.push({...newWorker(),id:150+i,realm:R(),ageStage:'adult',hp:100});
+  const mk=(type,x,z)=>({id:S.seq++,type,x,z,realm:R(),hp:100,progress:1,level:2,rotation:0});
+  if(!has('hall'))S.buildings.push(mk('civic',0,0));
+  S.buildings.push(mk('smelter',-6,5),mk('redstoneworkshop',5,-6));navRevision++;
+
+  for(const k of Object.keys(S.r))S.r[k]=300;
+  for(const k of ['iron','redstone','quartz'])S.r[k]=300;
+  closeModal();gameHUD.open('build');renderTabs();
+ });
+ await page.locator('#tabs').getByRole('button',{name:'Redstone',exact:true}).click();
+ const read=await page.locator('#tiles .tile').evaluateAll(rows=>rows.map(row=>{
+  const svg=row.querySelector('.build-plan-art svg'),name=row.querySelector('b'),r=svg?.getBoundingClientRect(),card=row.getBoundingClientRect();
+  return {title:name.textContent,art:svg?.innerHTML,hidden:svg?.getAttribute('aria-hidden'),text:row.querySelector('.build-plan-art')?.textContent,width:r?.width,height:r?.height,inside:r&&r.x>=card.x&&r.right<=card.right&&r.y>=card.y&&r.bottom<=card.bottom,accessible:row.getAttribute('aria-label')||row.textContent}
+ }));
+ A.equal(read.length,16,JSON.stringify(read.map(q=>q.title)));A.equal(new Set(read.map(q=>q.art)).size,16);
+ for(const q of read){
+  A.ok(q.art?.includes('<path'),q.title);A.equal(q.hidden,'true');A.equal(q.text,'');
+  A.ok(q.width>=24&&q.height>=24&&q.inside,JSON.stringify({...q,art:undefined}));A.ok(q.accessible.includes(q.title));
+ }
+ const search=page.locator('#blueprintSearch');
+ await search.fill('sticky');
+ A.deepEqual(await page.locator('#tiles .tile:visible b').allTextContents(),['Sticky piston']);
+ await search.clear();
+ if(process.env.BLOCKSHIRE_WORKSHOP_EVIDENCE)await page.locator('#buildDock').screenshot({path:path.join(process.env.BLOCKSHIRE_WORKSHOP_EVIDENCE,mobile?'redstone-blueprints-320.png':'redstone-blueprints-desktop.png')});
+ await page.locator('#tiles').getByRole('button',{name:/^Redstone plans/}).click();
+ const archive=page.locator('#dialog');
+ await archive.getByRole('heading',{name:'Redstone plans',exact:true}).waitFor();
+ A.equal(await archive.locator('h1 svg.blueprint-icon').count(),1);
+ await page.evaluate(()=>{closeModal();gameHUD.open('build');changeTab('Redstone')});
+ await page.locator('#tiles').getByRole('button',{name:/^Redstone wire,/}).click();
+ A.equal(await page.evaluate(()=>mode),'redwire');
+ if(mobile)await page.locator('#touchBuildIcon svg.blueprint-icon').waitFor({state:'attached'});
+ await page.evaluate(()=>{
+  closeModal();const b={type:'redbutton',id:S.seq++,x:5,z:5,realm:R(),hp:100,progress:1,rotation:0,level:1};S.buildings.push(b);selectBuilding(b.id);
+ });
+ const inspector=page.locator('#selection');
+ A.equal(await inspector.locator('b svg.blueprint-icon').count(),1);
+ const pulse=await page.evaluate(()=>{
+  const b=S.buildings.find(b=>b.id===selected.id);
+  return redstoneSignalInfo(b).includes('Press button')&&pressRedButton(b.id)&&circuitSource(b);
+ });
+ A.equal(pulse,true);
+ A.deepEqual(errors,[]);
+});
