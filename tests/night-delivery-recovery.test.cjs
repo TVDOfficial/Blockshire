@@ -195,3 +195,50 @@ test('An unresolved return probe does not prevent a second automatic target whos
  });
  assert.equal(r.chosen,r.expected);assert.deepEqual(errors,[]);
 });
+
+for(const mobile of [false,true])test('worker diagnostics enable only the actual safe route retry on '+(mobile?'320px touch':'desktop'),{timeout:80000},async t=>{
+ const {p,errors}=await launch(t,mobile),act=l=>mobile?l.tap():l.click();
+ const id=await p.evaluate(()=>{
+  const w=S.workers[0];
+  speed=0;S.time=12;S.autoSkipNight=false;S.progression.tutorialDismissed=true;S.progression.onboardingGraduated=true;S.storageMaterialLimits={wood:1000};
+  S.buildings.push({id:79,type:'windmill',realm:R(),x:8,z:4,rotation:0,progress:1,hp:100,level:1});
+  Object.assign(w,{role:'Miner',primaryRole:'Miner',phase:'return',carry:{food:6},sleepState:'going',sleepHome:31,waitReason:'Heading to bed'});
+  inspectWorker(w.id);return w.id
+ });
+ await act(p.locator('#selection').getByRole('button',{name:'Help',exact:true}));
+ const dialog=p.locator('#dialog'),button=dialog.locator('#workerRouteRetry'),reason=dialog.locator('#workerRouteReason');
+ await dialog.getByRole('heading',{name:/Work status/}).waitFor();
+ assert.equal(await button.isDisabled(),true);assert.match(await reason.innerText(),/heading to bed/);
+ const set=extra=>p.evaluate(({id,extra})=>{
+  speed=0;const w=S.workers.find(w=>w.id===id);Object.assign(w,extra);refreshWorkerDiagnostics();
+  return {disabled:document.getElementById('workerRouteRetry').disabled,reason:document.getElementById('workerRouteReason').textContent};
+ },{id,extra});
+ let current=await set({sleepState:null,mineEntry:{id:77}});
+ assert.equal(current.disabled,true);assert.match(current.reason,/mine manages/);
+ current=await set({mineEntry:null,ferryOrder:{id:78}});
+ assert.equal(current.disabled,true);assert.match(current.reason,/harbour journey/);
+ current=await set({ferryOrder:null,manualOrder:{kind:'tree',previous:'Miner'}});
+ assert.equal(current.disabled,true);assert.match(current.reason,/Work orders/);
+ await set({manualOrder:null,role:'Miller',primaryRole:'Miller',workplaceId:79,carry:{food:6},phase:'return'});
+ assert.equal(await button.innerText(),'Retry delivery route');assert.equal(await button.isEnabled(),true);
+ assert.deepEqual(await p.evaluate(id=>{
+  const w=S.workers.find(w=>w.id===id);w.sleepState='going';const accepted=retryWorkerJob(id);
+  return {accepted,sleep:w.sleepState,cargo:w.carry,disabled:document.getElementById('workerRouteRetry').disabled};
+ },id),{accepted:false,sleep:'going',cargo:{food:6},disabled:true});
+ await set({sleepState:null,role:'Miller',primaryRole:'Miller',workplaceId:79,waitReason:'Storage route blocked',dropRetry:9999,dropFailures:{old:9999},dropChecking:true});
+ await act(button);
+ const rerouted=await p.evaluate(id=>{
+  const w=S.workers.find(w=>w.id===id);
+  return [w.role,w.primaryRole,w.phase,w.carry,w.dropRetry??null,w.dropFailures??null,w.dropChecking??null,w.waitReason];
+ },id);
+ assert.deepEqual(rerouted,['Miller','Miller','return',{food:6},null,null,null,'Retrying delivery route']);
+ await set({role:'Woodcutter',primaryRole:'Woodcutter',phase:'seek',carry:null,target:{id:'failed'},jobFailures:{old:9999},jobRetryAt:9999});
+ assert.equal(await button.innerText(),'Retry gathering route');assert.equal(await button.isEnabled(),true);
+ await act(button);
+ assert.deepEqual(await p.evaluate(id=>{
+  const w=S.workers.find(w=>w.id===id);return [w.target,w.jobRetryAt,w.jobFailures??null,w.waitReason];
+ },id),[null,0,null,'Retrying gathering route']);
+ await set({role:'Smith',primaryRole:'Smith'});
+ assert.equal(await button.isDisabled(),true);assert.match(await reason.innerText(),/profession does not use a gathering route/);
+ assert.deepEqual(errors,[]);
+});
