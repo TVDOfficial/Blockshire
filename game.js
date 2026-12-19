@@ -1885,6 +1885,57 @@ function usefulGatherRoute(t,p,from){
 }
 // Use the resource's own plot, not the edge of its approach or the worker's position.
 function localGatheringSource(n){return !!n.building||own(n.x,n.z)}
+// Automatic wild trips beyond the claim need a confirmed way back with the material.
+let gatheringReturnCache=null;
+function gatheringReturnStatus(n,p){
+ if(R()!=='Overworld'||localGatheringSource(n))return 'ready';
+ let cache=gatheringReturnCache;
+ if(cache?.state!==S||cache.rev!==navRevision){
+  cache=gatheringReturnCache={state:S,rev:navRevision,checks:new Map(),ports:null,receiving:{}};
+ }
+ const material=n.type==='wood'?'wood':'general';
+ const key=material+'|'+Math.round(p.x*20)+','+Math.round(p.z*20);
+ let c=cache.checks.get(key);
+ if(!c){
+  const points=cache.receiving[material]??=[...storageSites({x:0,z:0,carry:material==='wood'?{wood:1}:{stone:1}}),...hallStorageApproaches()]
+   .filter(q=>walkable(q.x,q.z)).filter((q,j,a)=>a.findIndex(o=>dist2(o,q)<.03)===j);
+  c={from:{x:p.x,z:p.z},points:points.slice().sort((a,b)=>dist2(p,a)-dist2(p,b)),index:0,ferry:0,status:'checking'};
+  if(cache.checks.size>=160)cache.checks.delete(cache.checks.keys().next().value);
+  cache.checks.set(key,c)
+ }
+ if(c.status!=='checking')return c.status;
+ const reaches=(a,b)=>{
+  const distance=dist2(a,b);if(distance>SETTLEMENT_MAX_ROUTE_RADIUS)return false;
+  const t=requestLandRoute(a,b,Math.min(SETTLEMENT_MAX_ROUTE_RADIUS,Math.max(SETTLEMENT_DETOUR_RADIUS,Math.ceil(distance)+16)));
+  return !t?.done?null:!!(t.result?.final&&dist2(t.result.route.at(-1)||a,b)<.22)
+ };
+ // Do not flood pathfinding: at most one queued land check, or one ferry option per candidate pass.
+ if(c.index<c.points.length){
+  const result=reaches(c.from,c.points[c.index]);
+  if(result)c.status='ready';
+  else if(result===false)c.index++;
+  return c.status
+ }
+ if(!c.ferries){
+  const ports=cache.ports??=harbors().map(h=>({h,access:harborAccess(h)})).filter(a=>a.access);
+  const nearby=ports.slice().sort((a,b)=>dist2(c.from,a.access.land)-dist2(c.from,b.access.land)).slice(0,3);
+  c.ferries=[];
+  for(const a of nearby)for(const b of ports){
+   if(a===b||!harborWaterRoute(a.h,b.h))continue;
+   const ends=c.points.slice().sort((x,y)=>dist2(b.access.land,x)-dist2(b.access.land,y)).slice(0,3);
+   for(const end of ends)c.ferries.push([a.access.land,b.access.land,end]);
+  }
+ }
+ if(c.ferry>=c.ferries.length)return c.status='blocked';
+ const [a,b,end]=c.ferries[c.ferry],start=reaches(c.from,a);
+ if(start===false){c.ferry++;return c.status}
+ if(start){
+  const last=reaches(b,end);
+  if(last)c.status='ready';
+  else if(last===false)c.ferry++;
+ }
+ return c.status
+}
 function probeGatheringJob(w,candidates,role=w.role){
  const local=[],outside=[];
  for(const n of candidates)(localGatheringSource(n)?local:outside).push(n);
@@ -1901,29 +1952,39 @@ function probeGatheringTier(w,candidates,role,tier,holdFallback=false){
  const key=role+'|'+tier;
  let scan=byRole.get(key),signature=candidates.map(n=>n.id).join('|');
  const same=scan&&scan.state===S&&scan.realm===R()&&scan.signature===signature&&dist2(w,scan.origin)<=.38;
- if(!same||scan.blocked&&S.elapsed>=scan.retry){
-  scan={state:S,realm:R(),signature,origin:{x:w.x,z:w.z},order:candidates.slice().sort((a,b)=>dist2(w,a)-dist2(w,b)).map(n=>({n})),index:0,round:0,pending:[],checked:0,rechecking:!!same};
+ if(!same||scan.blocked&&(S.elapsed>=scan.retry||scan.blockedRevision!==navRevision)){
+  scan={state:S,realm:R(),signature,origin:{x:w.x,z:w.z},order:candidates.slice().sort((a,b)=>dist2(w,a)-dist2(w,b)).map(n=>({n})),index:0,round:0,pending:[],returns:new Map(),checked:0,rechecking:!!same};
   byRole.set(key,scan)
  }
  const usable=(n,p)=>walkable(p.x,p.z)&&gatheringLine(p,n)&&(w.jobFailures?.[gatherKey(n,p)]||0)<=S.elapsed;
  if(scan.found?.rev===navRevision&&usable(scan.found.n,scan.found.p))return {status:'ready',target:{...scan.found.n,approach:scan.found.p}};
  if(scan.found){scan.found=null;scan.done=false;scan.round=0;scan.index=0}
- if(scan.blocked)return {status:'blocked'};
- const ready=(n,p)=>{scan.rechecking=false;scan.found={n,p,rev:navRevision};return {status:'ready',target:{...n,approach:p}}};
+ if(scan.blocked)return {status:scan.returnBlocked?'unloadBlocked':'blocked'};
+ const ready=(n,p)=>{
+  const status=tier==='outside'?gatheringReturnStatus(n,p):'ready';
+  if(status==='checking'){scan.returns.set(gatherKey(n,p),{n,p,rev:navRevision});return null}
+  if(status==='blocked'){scan.returnBlocked=true;return null}
+  scan.rechecking=false;scan.found={n,p,rev:navRevision};return {status:'ready',target:{...n,approach:p}}
+ };
+ if(scan.returns.size)for(const [id,q] of [...scan.returns]){
+  scan.returns.delete(id);
+  if(q.rev!==navRevision||!usable(q.n,q.p))continue;
+  const result=ready(q.n,q.p);if(result)return result
+ }
  for(let i=scan.pending.length-1;i>=0;i--){
   const q=scan.pending[i],t=q.task;
   if(t.nav.revision!==navRevision||!usable(q.n,q.p)){scan.pending.splice(i,1);continue}
   if(!t.done)continue;
   scan.checked++;scan.pending.splice(i,1);
   if(!usefulGatherRoute(t,q.p,q.from))continue;
-  if(t.result.final)return ready(q.n,q.p);
+  if(t.result.final){const result=ready(q.n,q.p);if(result)return result;continue}
   // Verify the far end as well; a first leg alone could end at a river bank.
   const end=t.result.route.at(-1);
   const next=requestLandRoute({...end,id:w.id,kind:w.kind,role},q.p);
   if(next&&q.parts<10)scan.pending.push({...q,task:next,from:end,parts:q.parts+1});
  }
  let budget=6;
- while(!scan.done&&scan.pending.length<4&&budget-->0){
+ while(!scan.done&&scan.pending.length+scan.returns.size<4&&budget-->0){
   const e=scan.order[scan.index];
   if(e.rev!==navRevision){e.rev=navRevision;e.points=gatheringApproaches(w,e.n)}
   const p=e.points[scan.round];
@@ -1931,14 +1992,14 @@ function probeGatheringTier(w,candidates,role,tier,holdFallback=false){
    const task=requestLandRoute(w.role===role?w:{...w,role,buildSite:null},p);
    if(!task)break;
    if(task.done)scan.checked++;
-   if(task.done&&task.result?.final&&usefulGatherRoute(task,p,w))return ready(e.n,p);
-   if(!task.done||usefulGatherRoute(task,p,w))scan.pending.push({n:e.n,p,task,from:scan.origin,parts:0})
+   if(task.done&&task.result?.final&&usefulGatherRoute(task,p,w)){const result=ready(e.n,p);if(result)return result}
+   else if(!task.done||usefulGatherRoute(task,p,w))scan.pending.push({n:e.n,p,task,from:scan.origin,parts:0})
   }else if(scan.round===0&&!p)scan.checked++;
   if(++scan.index>=scan.order.length){scan.index=0;if(++scan.round>=16)scan.done=true}
  }
- if(scan.done&&!scan.pending.length){
+ if(scan.done&&!scan.pending.length&&!scan.returns.size){
   if(!scan.checked&&!scan.rechecking){scan.done=false;scan.round=0;scan.index=0;return {status:'checking'}}
-  scan.blocked=true;scan.retry=S.elapsed+6;return {status:'blocked'}
+  scan.blocked=true;scan.blockedRevision=navRevision;scan.retry=S.elapsed+6;return {status:scan.returnBlocked?'unloadBlocked':'blocked'}
  }
  return {status:scan.rechecking&&!holdFallback?'blocked':'checking'}
 }
@@ -1951,7 +2012,7 @@ function nextGatheringJob(w,candidates){
  if(S.elapsed<(w.jobRetryAt||0))return null;
  if(routedWildJob(w)){
   const access=probeGatheringJob(w,candidates);
-  const reason={empty:'No available resources within gathering range',blocked:'No safe route to an in-range resource · check roads or bridges',checking:'Checking routes to nearby resources'}[access.status];
+  const reason={empty:'No available resources within gathering range',blocked:'No safe route to an in-range resource · check roads or bridges',checking:'Checking routes to nearby resources',unloadBlocked:'No reachable storage from this work area'}[access.status];
   if(reason){w.waitReason=reason;return null}
   clearLeisure(w);delete w.gatherWatch;w.waitReason=null;
   debugLog('worker','Gathering target selected',{worker:w.id,name:w.name,role:w.role,target:access.target.id,resource:access.target.type,approach:access.target.approach},'gather-target-'+w.id,3);
@@ -1962,15 +2023,23 @@ function nextGatheringJob(w,candidates){
  // the same preference. A temporary failed approach won't be retried immediately.
  const preferLocal=!w.manualOrder&&WILD_ROLES.includes(w.role);
  let options=candidates.slice().sort((a,b)=>(preferLocal?Number(localGatheringSource(b))-Number(localGatheringSource(a)):0)||dist2(w,a)-dist2(w,b));
+ let returnPendingCount=0,returnBlocked=false;
  for(let n of preferLocal?options:options.slice(0,12)){
   const points=gatheringApproaches(w,n).filter(p=>(w.jobFailures?.[gatherKey(n,p)]||0)<=S.elapsed);
   let p=(w.manualOrder?points.find(q=>segmentClear(w.x,w.z,q.x,q.z)):null)||points[0];
   if(!p)continue;
+  if(preferLocal&&!localGatheringSource(n)){
+   if(returnPendingCount>=4)break;
+   const status=gatheringReturnStatus(n,p);
+   if(status==='checking'){returnPendingCount++;continue}
+   if(status==='blocked'){returnBlocked=true;continue}
+  }
   clearLeisure(w);delete w.gatherWatch;w.waitReason=null;
   debugLog('worker','Gathering target selected',{worker:w.id,name:w.name,role:w.role,target:n.id,resource:n.type,approach:p},'gather-target-'+w.id,3);
   return {...n,approach:p}
  }
- w.jobRetryAt=S.elapsed+2;return null
+ if(returnPendingCount||returnBlocked)w.waitReason=returnPendingCount?'Checking return routes to storage':'No reachable storage from this work area';
+ w.jobRetryAt=S.elapsed+(returnPendingCount?.35:2);return null
 }
 function gatherTravel(w,dt){
  let t=w.target,p=t?.approach,field=cropField(t?.building),clear=(from,to)=>field?segmentClear(from.x,from.z,to.x,to.z):gatheringLine(from,to);if(!p||!walkable(p.x,p.z)||!clear(p,t)){resetGatherRoute(w,'Resource access changed · finding another approach');return false}
@@ -4966,7 +5035,7 @@ function workerInspectorMarkup(w,child,suggestion){
   const description='<p class="worker-identity-note" data-inspector-part="identity">Currently '+escapeText(professionLabel(current).toLowerCase())+(site?' · '+escapeText(specs[site.type].name):'')+'</p>';
   return '<div class="building-details worker-inspector">'+description+professionPicker(w,suggestion)+backupControls(w)+'</div>'+footer
  }
- let why=t.blocked?(/no available/i.test(t.status)?'No eligible supplies in range. Try another profession, or wait for resources to regrow.':/storage route/i.test(t.status)?'Connect a path or bridge to a storage entrance. The villager keeps the load.':/storage/i.test(t.status)?'Check storage space and access.':'The villager is retrying access. Check nearby terrain.'):'';
+ let why=t.blocked?(/no available/i.test(t.status)?'No eligible supplies in range. Try another profession, or wait for resources to regrow.':/storage route/i.test(t.status)?'Connect a path or bridge to a storage entrance. The villager keeps the load.':/no reachable storage/i.test(t.status)?'Build a reachable depot or connect the work area to existing storage.':/storage/i.test(t.status)?'Check storage space and access.':'The villager is retrying access. Check nearby terrain.'):'';
  const watchLabel=defenderShiftLabel(w);let activity='<section class="compact-activity '+(t.blocked?'activity-warning':'')+'" data-inspector-part="activity"><small>CURRENT ACTIVITY</small><b>'+escapeText(t.status)+'</b>'+(watchLabel?'<p>'+escapeText(watchLabel)+'</p>':'')+(why?'<p>'+escapeText(why)+'</p>':'')+'<details data-inspector-section="task-details"><summary>Task details</summary><div class="task-grid"><span>Target</span><span>'+escapeText(t.name)+'</span><span>Carrying</span><span>'+escapeText(t.cargo)+'</span><span>Drop-off</span><span>'+escapeText(t.drop)+'</span></div></details></section>';
  let extras='<div class="worker-advanced" data-inspector-part="advanced"><details class="inspector-extra" data-inspector-section="household"><summary>Household &amp; wellbeing</summary>'+familyInfo(w)+needsInspector(w)+'</details>'+'<details class="inspector-extra" data-inspector-section="orders"><summary>Work orders</summary>'+clearingControls(w)+clearingButtons(w)+'</details></div>';
  let footer='<div class="building-actions worker-footer"><button onclick="peekWorker('+w.id+')">Focus</button><button class="'+(followedWorkerId===w.id?'gold':'')+'" onclick="worldFollowWorker('+w.id+')" aria-pressed="'+(followedWorkerId===w.id)+'">'+(followedWorkerId===w.id?'Unfollow':'Follow')+'</button><button onclick="openWorkerHelp('+w.id+')">Help</button></div>';
@@ -11693,7 +11762,7 @@ function workerDropOff(w,status){
  if(/storage route blocked|storage route stalled|no accessible drop-off/i.test(status))return 'No reachable storage · load kept';
  return 'Finding a drop-off'
 }
-function workerTask(w){let t=w.target,cargo=carryingAssemblyKit(w)?'Redstone component kit':Object.keys(w.carry||{}).length?costText(w.carry):'Empty',status=workerStatus(w),blocked=/blocked|no available|unreachable|not enough room|material limit|waiting for space|waiting with supplies|searching for a reachable/i.test(status),site=assignedWorkplace(w);return {status,blocked,name:t?(t.type==='wood'?'Tree':t.type==='food'?'Food source':'Mineral deposit')+' ('+Math.round(t.x)+', '+Math.round(t.z)+')':w.buildSite?'Construction #'+w.buildSite:site?specs[site.type].name:'Not assigned',cargo,stage:w.sleepState?'Resting':w.carry?'Delivering':w.phase==='work'?'Working':t?'Travelling':blocked?'Waiting for access':'Seeking work',drop:workerDropOff(w,status)}}
+function workerTask(w){let t=w.target,cargo=carryingAssemblyKit(w)?'Redstone component kit':Object.keys(w.carry||{}).length?costText(w.carry):'Empty',status=workerStatus(w),blocked=/blocked|no available|no reachable storage|unreachable|not enough room|material limit|waiting for space|waiting with supplies|searching for a reachable/i.test(status),site=assignedWorkplace(w);return {status,blocked,name:t?(t.type==='wood'?'Tree':t.type==='food'?'Food source':'Mineral deposit')+' ('+Math.round(t.x)+', '+Math.round(t.z)+')':w.buildSite?'Construction #'+w.buildSite:site?specs[site.type].name:'Not assigned',cargo,stage:w.sleepState?'Resting':w.carry?'Delivering':w.phase==='work'?'Working':t?'Travelling':blocked?'Waiting for access':'Seeking work',drop:workerDropOff(w,status)}}
 function workerTaskHtml(w){let t=workerTask(w),shift=defenderShiftLabel(w);return '<div class="task-status '+(t.blocked?'task-blocked':'')+'"><small>CURRENT ACTIVITY · '+escapeText(t.stage)+'</small><b>'+escapeText(t.status)+'</b>'+(shift?'<small>'+escapeText(shift)+'</small>':'')+'<div class="task-grid"><span>Target</span><span>'+escapeText(t.name)+'</span><span>Carrying</span><span>'+escapeText(t.cargo)+'</span><span>Drop-off</span><span>'+escapeText(t.drop)+'</span></div></div>'}
 function deliveryQuestDetail(){let w=firstGatherer();return S.harvest?'Delivered':!w?'Assign a Woodcutter, Miner or Forager':w.name+' · '+workerStatus(w)}
 window.openWorkerHelp=id=>{let w=S.workers.find(w=>w.id===id);if(!w)return;let t=workerTask(w),tip=w.sleepState||nightHours()?'Villagers rest at night. Let the game run until daylight.':storageFree()<=0?'Storage is full. Free some space so deliveries can continue.':/storage route/i.test(t.status)?'Clear an accessible route to the supply chest or depot.':/no available/i.test(t.status)?'No eligible resources remain in range. Try another profession or expand when available.':t.blocked?'The worker is retrying accessible positions. Inspect the terrain and clear obstacles or build a bridge if necessary.':'No specific access problem is currently reported. Gathering and delivery require travel time.';modal('<div class="eyebrow">Worker diagnostics</div><h1>'+escapeText(w.name)+' · Work status</h1>'+workerTaskHtml(w)+'<p>'+escapeText(tip)+'</p><div class="diagnostic-actions"><button class="gold" onclick="closeModal();focusWorker('+id+')">Focus villager</button><button onclick="retryWorkerJob('+id+')">Retry gathering route</button><button onclick="openDebugLogs(\'worker\')">Worker logs</button></div><p class="muted">Retry preserves cargo and the assigned profession.</p>')};

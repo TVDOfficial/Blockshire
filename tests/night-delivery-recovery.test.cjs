@@ -149,3 +149,49 @@ test('Villager details distinguish blocked, checking and actual storage assignme
  await panel.getByText('Town supplies',{exact:true}).waitFor();
  assert.deepEqual(await p.evaluate(()=>S.workers[0].carry),{redstone:5,stone:2});assert.deepEqual(errors,[]);
 });
+
+test('Automatic wild work beyond the claim waits for a material-compatible real return route',async t=>{
+ const {p,errors}=await launch(t);
+ const r=await p.evaluate(async()=>{
+  S.time=8;S.owned.Overworld=['0,0','0,1','0,2'];
+  const w=S.workers[0];Object.assign(w,{x:-5,z:42.5,role:'Woodcutter',primaryRole:'Woodcutter'});
+  const nearby=baseNodes('Overworld').filter(n=>!own(n.x,n.z)&&n.x>=-12&&n.x<=9&&n.z>40&&n.z<55).sort((a,b)=>dist2(w,a)-dist2(w,b));
+  const wood=nearby.find(n=>n.type==='wood'),stone=nearby.find(n=>['stone','redstone','ore'].includes(n.type));if(!wood||!stone)throw Error('need forest and minerals');
+  for(const n of baseNodes('Overworld'))if(n!==wood&&n!==stone)S.cleared[n.id]=true;navRevision++;
+  const choose=async(n,role)=>{
+   let check;
+   for(let i=0;i<560;i++){S.elapsed+=.05;check=probeGatheringJob(w,[n],role);if(check.status==='ready'||check.status==='unloadBlocked')return check.status;if(i%2===0)await new Promise(r=>setTimeout(r,4))}
+   return check?.status
+  };
+  const noRoute=await choose(wood,'Woodcutter');
+  S.buildings.push({id:841,type:'lumber',x:-4,z:35.5,realm:'Overworld',hp:100,progress:1,level:1,rotation:0});navRevision++;
+  const lumber=await choose(wood,'Woodcutter'),notMiner=await choose(stone,'Miner');
+  for(let z=6;z<20;z++)if(wet(-4,z))S.roads.push({x:-4,z,realm:'Overworld',type:'bridge',material:'cobblebridge'});navRevision++;
+  const bridge=await choose(stone,'Miner');
+  const before=routeMetrics.searches;
+  for(let i=0;i<80;i++)probeGatheringJob(w,[stone],'Miner');
+  return {noRoute,lumber,notMiner,bridge,newRequests:routeMetrics.searches-before,carrying:w.carry??null};
+ });
+ assert.deepEqual(r,{noRoute:'unloadBlocked',lumber:'ready',notMiner:'unloadBlocked',bridge:'ready',newRequests:0,carrying:null});
+ assert.deepEqual(errors,[]);
+});
+test('An unresolved return probe does not prevent a second automatic target whose return is verified',async t=>{
+ const {p,errors}=await launch(t);
+ const r=await p.evaluate(async()=>{
+  S.time=8;S.owned.Overworld=['0,0','0,1','0,2'];
+  const w=S.workers[0];Object.assign(w,{x:-5,z:42.5,role:'Woodcutter',primaryRole:'Woodcutter'});
+  const wood=baseNodes('Overworld').filter(n=>n.type==='wood'&&!own(n.x,n.z)&&n.x>=-7&&n.x<=0&&n.z>41&&n.z<49).sort((a,b)=>dist2(a,w)-dist2(b,w)).slice(0,2);
+  if(wood.length<2)throw Error('need two outside targets');
+  for(const n of baseNodes('Overworld'))if(!wood.includes(n))S.cleared[n.id]=true;navRevision++;
+  const original=gatheringReturnStatus;gatheringReturnStatus=n=>n===wood[0]?'checking':'ready';
+  try{
+   let chosen;
+   for(let i=0;i<350&&!chosen;i++){
+    const check=probeGatheringJob(w,wood,'Woodcutter');
+    chosen=check.target?.id;if(i%2===0)await new Promise(r=>setTimeout(r,5));
+   }
+   return {chosen,expected:wood[1].id}
+  }finally{gatheringReturnStatus=original}
+ });
+ assert.equal(r.chosen,r.expected);assert.deepEqual(errors,[]);
+});
