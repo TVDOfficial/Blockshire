@@ -2136,9 +2136,72 @@ function finishManual(w){if(!w.manualOrder)return;delete w.manualBlockedSince;le
 function clearWorkerRoute(w){walkRequests.delete(w);autoFerries.delete(w);w.route=null;w.routeKey=null;w.routeRetry=0;w.routePartial=false}
 function exactRoute(w,p){if(!walkable(p.x,p.z))return null;let route=pathfind(w,p);if(route===null)return null;let end=route.at(-1)||w;return dist2(end,p)<.22?route:null}
 function accessibleApproaches(w,b){let q=structureSize(b)/2+.68,points=[];for(let d of [[0,1],[1,0],[0,-1],[-1,0]])for(let k of [0,-.65,.65,-1.3,1.3]){let p={x:b.x+d[0]*q+d[1]*k,z:b.z+d[1]*q+d[0]*k};if(own(Math.round(p.x),Math.round(p.z))&&walkable(p.x,p.z))points.push(p)}return points.sort((a,b)=>dist2(w,a)-dist2(w,b))}
-function clearLeisure(w){delete w.leisureSite;delete w.leisureUntil;delete w.resting;delete w.idleGoal;delete w.idleProgress;clearWorkerRoute(w)}
+function clearLeisure(w){ruinLeisure.delete(w);delete w.leisureSite;delete w.leisureUntil;delete w.resting;delete w.idleGoal;delete w.idleProgress;clearWorkerRoute(w)}
 function chooseLeisure(w,home){let sites=buildings().filter(b=>complete(b)&&['park','bench','fountain'].includes(b.type)&&(!isChild(w)||b.type!=='bench')&&(!home||dist2(home,b)<12)&&!workers().some(v=>v!==w&&v.leisureSite===b.id&&b.type==='bench'));for(let b of sites.sort((a,b)=>dist2(w,a)-dist2(w,b)).slice(0,5)){for(let p of accessibleApproaches(w,b)){let route=exactRoute(w,p);if(route!==null){w.leisureSite=b.id;return {p,route}}}}return null}
+// Monument visits run only from the existing idle branch. A failed optional
+// walking route never replaces work or triggers ferry/recovery travel.
+const ruinLeisure=new WeakMap(),ruinVisitRetry=new WeakMap();
+function visitableLandmark(d){
+ return d.realm===R()&&[1,2,3].includes(d.landmark)&&d.restored&&!d.dismantled&&!d.work&&own(d.x,d.z);
+}
+function landmarkViewingSpots(d){
+ // Keep the visitor clear of the monument's widest step, including rotation.
+ return [[0,1.55],[1.55,0],[0,-1.55],[-1.55,0]].map(([x,z])=>({x:d.x+x,z:d.z+z}))
+  .filter(p=>own(p.x,p.z)&&!wet(Math.round(p.x),Math.round(p.z))&&walkable(p.x,p.z)&&
+   Math.abs(ground(p.x,p.z)-ground(d.x,d.z))<=1.05);
+}
+function canVisitLandmarks(w){
+ return !nightHours()&&!activeHostiles(w.realm)&&!w.carry&&!w.manualOrder&&!w.clearOrder&&!w.regionalDuty&&
+  !w.boatTrip&&!w.ferryOrder&&!w.station&&!w.sleepState;
+}
+function startLandmarkVisit(w,home){
+ if(!canVisitLandmarks(w)||S.elapsed<(ruinVisitRetry.get(w)||0))return false;
+ ruinVisitRetry.set(w,S.elapsed+24+Math.random()*12);
+ const candidates=discoveries().filter(d=>visitableLandmark(d)&&dist2(w,d)<20&&(!home||dist2(home,d)<12)&&
+  !workers().some(v=>v!==w&&ruinLeisure.get(v)?.site===d)).sort((a,b)=>dist2(w,a)-dist2(w,b)).slice(0,2)
+  .flatMap(site=>landmarkViewingSpots(site).sort((a,b)=>dist2(w,a)-dist2(w,b)).slice(0,2).map(p=>({site,p})));
+ if(!candidates.length)return false;
+ ruinLeisure.set(w,{candidates,realm:R(),revision:navRevision,started:S.elapsed,task:null});
+ return true
+}
+function stepLandmarkVisit(w,dt){
+ const v=ruinLeisure.get(w);if(!v)return false;
+ const end=()=>{clearLeisure(w);return false};
+ if(v.realm!==R()||!canVisitLandmarks(w))return end();
+ if(!v.site){
+  if(v.revision!==navRevision){v.revision=navRevision;v.task=null}
+  if(!v.candidates.length||S.elapsed-v.started>4)return end();
+  const {site,p}=v.candidates[0];
+  if(!visitableLandmark(site)||workers().some(other=>other!==w&&ruinLeisure.get(other)?.site===site)){
+   v.task=null;v.candidates.shift();return true
+  }
+  v.task??=requestLandRoute(w,p,true);
+  if(!v.task?.done)return true;
+  const path=v.task.result?.route||[],last=path.at(-1)||w;
+  let length=0,previous=w;
+  for(const step of path||[]){length+=dist2(previous,step);previous=step}
+  if(!v.task.result?.final||dist2(last,p)>.22||length>28){v.task=null;v.candidates.shift();return true}
+  clearWorkerRoute(w);w.route=path.map(step=>({...step}));w.routeKey=routeKeyFor(p);
+  Object.assign(v,{site,p,moved:S.elapsed});delete v.candidates;delete v.task
+ }
+ if(!visitableLandmark(v.site)||!walkable(v.p.x,v.p.z)||dist2(v.p,v.site)>2)return end();
+ const title=v.site.landmark===3?'restored watchtower':lifeLandmark(v.site).toLowerCase();
+ if(v.until!==undefined){
+  if(S.elapsed>=v.until)return end();
+  w.waitReason='Admiring the '+title;w.angle=Math.atan2(v.site.x-w.x,v.site.z-w.z);return true
+ }
+ w.waitReason='Walking to the '+title;
+ const old={x:w.x,z:w.z},arrived=walk(w,v.p,dt*.7,false,true);
+ if(dist2(old,w)>.002)v.moved=S.elapsed;
+ if((arrived&&dist2(w,v.p)<.32)||dist2(w,v.p)<.18){
+  v.until=S.elapsed+5+Math.random()*4;w.waitReason='Admiring the '+title;
+  w.angle=Math.atan2(v.site.x-w.x,v.site.z-w.z);clearWorkerRoute(w);return true
+ }
+ if(w.route===null||S.elapsed-v.moved>6)return end();
+ return true
+}
 function idleWander(w,dt,reason='Available',home=null){
+ if(stepLandmarkVisit(w,dt))return;
  if(w.leisureSite&&!buildings().some(b=>b.id===w.leisureSite&&complete(b))){clearLeisure(w)}
  if(w.leisureUntil>S.elapsed){w.waitReason=w.resting?'Resting by a bench':isChild(w)?'Playing at the park':'Enjoying the village';return}
  if(w.leisureUntil){clearLeisure(w);w.idleUntil=S.elapsed+1}
@@ -2147,6 +2210,7 @@ function idleWander(w,dt,reason='Available',home=null){
   if((arrived&&dist2(w,p)<.35)||dist2(w,p)<.20){let b=buildings().find(b=>b.id===w.leisureSite&&complete(b));w.idleGoal=null;clearWorkerRoute(w);if(b){w.leisureUntil=S.elapsed+4+Math.random()*5;w.resting=b.type==='bench';w.angle=Math.atan2(b.x-w.x,b.z-w.z)}else w.idleUntil=S.elapsed+1.5+Math.random()*3;return}
   if(w.route===null||arrived||S.elapsed-w.idleProgress>8){clearLeisure(w);w.idleUntil=S.elapsed+2}return}
  if(S.elapsed<(w.idleUntil||0))return;
+ if(Math.random()<.28&&startLandmarkVisit(w,home))return;
  let visit=Math.random()<.5?chooseLeisure(w,home):null;if(visit){w.idleGoal=visit.p;w.idleProgress=S.elapsed;clearWorkerRoute(w);return}
  let center=home||w,choices=[];for(let i=0;i<24;i++){let a=Math.random()*Math.PI*2,r=home?structureSize(home)/2+1.2+Math.random()*3:1.5+Math.random()*3;choices.push({x:Math.round(center.x+Math.sin(a)*r),z:Math.round(center.z+Math.cos(a)*r)})}
  for(let p of choices){if(!own(p.x,p.z)||dist2(w,p)<1||!walkable(p.x,p.z))continue;let route=exactRoute(w,p);if(route===null||!route.length)continue;w.idleGoal=p;w.idleProgress=S.elapsed;clearWorkerRoute(w);return}
@@ -11437,13 +11501,56 @@ function drawRestoredWatchtower(d){
  const r=d.rotation||0,cos=Math.round(Math.cos(r*Math.PI/2)),sin=Math.round(Math.sin(r*Math.PI/2));
  yOffset=ground(d.x,d.z);
  const part=(x,z,width,height,depth,y,color)=>cube(d.x+x*cos+z*sin,y,d.z+z*cos-x*sin,r%2?depth:width,height,r%2?width:depth,color);
- part(0,0,1.58,.16,1.39,.01,'#7a847a');
- for(const a of [-1,1])for(const b of [-1,1]){part(a*.55,b*.49,.28,2.4,.28,.16,'#8e968c');part(a*.55,b*.49,.28,.47,.28,2.47,'#69513d')}
+ part(0,0,1.58,.16,1.39,.01,'#747b70');
+ for(const a of [-1,1])for(const b of [-1,1]){
+  for(let i=0;i<8;i++)part(a*.55,b*.49,.28,.296,.28,.16+.3*i,['#7f887d','#989b89','#8b8e82'][(i+2+(a===b?1:0))%3]);
+  part(a*.55,b*.49,.28,.47,.28,2.47,'#69513d')
+ }
+ // Uneven patches stay flush against the old stone, including in move previews.
+ for(const [x,z,w,h,dep,y,tone] of [
+  [-.60,.635,.16,.25,.018,.17,'#4f6248'],[-.49,.635,.11,.11,.02,.17,'#64714e'],
+  [-.62,.636,.10,.13,.02,.41,'#667954'],[.58,-.633,.15,.17,.02,.18,'#4c6147'],
+  [.696,.51,.02,.21,.14,.19,'#596e48'],[-.70,-.48,.018,.24,.15,.24,'#596a50']
+ ])part(x,z,w,h,dep,y,tone);
+ part(.62,.44,.25,.026,.29,.17,'#667653');part(-.56,-.32,.32,.022,.17,.17,'#536947');
  part(0,0,1.61,.17,1.46,2.38,'#8a6c4b');part(0,0,1.63,.18,1.39,2.92,'#5f6250');
  part(.52,.58,.23,.46,.033,2.65,'#8a4b41');
  yOffset=0;
 }
-function drawDiscoveries(){for(let d of discoveries())if(d.realm===R()&&d.landmark&&!d.restored&&!d.dismantled&&!blocked(d.x,d.z))drawRuinedLandmark(d);for(let d of discoveries().filter(d=>d.realm===R()&&d.restored&&!d.dismantled&&watchtowerMoveKey(d)!==moveId)){yOffset=ground(d.x,d.z);if(d.landmark===2){for(let a of [-1,1]){cube(d.x+a*.65,0,d.z,.28,.65,1.5,'#8a9387');cube(d.x,0,d.z+a*.65,1.5,.65,.28,'#8a9387')}cube(d.x,.1,d.z,.95,.15,.95,'#5c9ea8')}else if(d.landmark===3){drawRestoredWatchtower(d)}else{for(let a of [-1,1])cube(d.x+a*.6,0,d.z,.45,1.8,.6,'#92978c');cube(d.x,1.8,d.z,1.7,.4,.75,'#a5a79c')}yOffset=0}for(let d of discoveries().filter(d=>d.realm===R()&&!d.claimed&&!d.dismantled&&watchtowerMoveKey(d)!==moveId)){yOffset=ground(d.x,d.z);cube(d.x,0,d.z,.75,.48,.54,'#93673e');cube(d.x,.48,d.z,.80,.13,.58,'#b39159');for(let q of [-1,1])cube(d.x+q*.23,.15,d.z+.28,.07,.4,.035,'#777e79');cube(d.x,.35,d.z+.30,.12,.13,.045,'#f2ca65');yOffset=0}}
+function drawRestoredStoneLandmark(d){
+ const {x,z}=d;yOffset=ground(x,z);
+ if(d.landmark===2){
+  for(const a of [-1,1]){
+   cube(x+a*.65,0,z,.28,.52,1.5,a<0?'#7b8779':'#929888');
+   cube(x,0,z+a*.65,1.5,.52,.28,a<0?'#8d9282':'#798373');
+   cube(x+a*.64,.52,z-.25,.34,.10,.82,'#9d9f8e');
+  }
+  cube(x,.13,z,.95,.11,.95,'#5e9093');
+  cube(x-.62,.621,z-.51,.41,.024,.37,'#697a52');
+  cube(x+.34,.52,z+.62,.36,.024,.21,'#51694a');
+  cube(x-.797,.06,z+.43,.02,.26,.37,'#5e7052');
+  cube(x-.797,.05,z+.68,.02,.17,.17,'#536748');
+ }else{
+  for(const a of [-1,1])for(let i=0;i<6;i++){
+   cube(x+a*.6,i*.3,z,.45,.291,.60,['#828b7f','#9b9e8c','#8e9384'][(i+(a>0?1:0))%3])
+  }
+  cube(x,1.80,z,1.72,.26,.75,'#a0a28f');
+  cube(x-.31,2.06,z+.04,.53,.09,.67,'#8c947f');
+  cube(x-.61,.01,z+.309,.25,.41,.021,'#556b4d');
+  cube(x-.71,.29,z+.312,.17,.16,.026,'#6d7c57');
+  cube(x+.82,.04,z-.10,.025,.30,.28,'#53674a');
+  cube(x+.50,2.062,z-.19,.40,.025,.35,'#637650');
+ }
+ yOffset=0
+}
+function drawDiscoveries(){
+ for(const d of discoveries()){
+  if(d.realm!==R()||!d.landmark||d.dismantled||watchtowerMoveKey(d)===moveId)continue;
+  if(d.restored){if(d.landmark===3)drawRestoredWatchtower(d);else drawRestoredStoneLandmark(d)}
+  else if(!blocked(d.x,d.z))drawRuinedLandmark(d)
+ }
+ for(let d of discoveries().filter(d=>d.realm===R()&&!d.claimed&&!d.dismantled&&watchtowerMoveKey(d)!==moveId)){yOffset=ground(d.x,d.z);cube(d.x,0,d.z,.75,.48,.54,'#93673e');cube(d.x,.48,d.z,.80,.13,.58,'#b39159');for(let q of [-1,1])cube(d.x+q*.23,.15,d.z+.28,.07,.4,.035,'#777e79');cube(d.x,.35,d.z+.30,.12,.13,.045,'#f2ca65');yOffset=0}}
+
 window.claimDiscovery=id=>{let d=discoveries().find(q=>q.id===id&&!q.claimed&&q.realm===R());if(!d||!own(d.x,d.z))return;if(!storageFits(d.reward))return toast('Make room in storage before collecting this discovery.');d.claimed=true;for(let [k,v] of Object.entries(d.reward))add(k,v);let blueprint=lifeChest();if(blueprint)log('Blueprint recovered: '+blueprint);if(d.landmark)lifeLog(lifeLandmark(d)+' discovered.');objectsDirty=true;selected=null;log('Recovered '+d.name.toLowerCase()+'.');saveGame(true);renderUI();toast('Recovered '+costText(d.reward)+(blueprint?' · '+blueprint+' blueprint':''))};
 window.focusDiscovery=id=>{let d=discoveries().find(q=>q.id===id&&!q.dismantled&&(q.landmark||!q.claimed)&&q.realm===R());if(!d)return;closeModal();resetTools();stopFollowing();target=[d.x,ground(d.x,d.z),d.z];distance=14;selected={kind:'discovery',id};revealInspector();renderUI()};
 function villageAlerts(){let out=[],p=S.workers.length,local=workers();if(!activeHostiles()&&(scheduledRaidNotice()||townThreatType()))out.push(['Raid warning','Lookouts reported an approaching threat. Ready your defenders.','defence']);if(R()==='Nether'&&local.some(w=>w.carry)&&!buildings().some(b=>complete(b)&&['storage','warehouse','outpost'].includes(b.type)))out.push(['Nether deliveries need a depot','Build Storage or an outpost so villagers can unload supplies.','storage']);if(storagePressure()>=.9)out.push([storagePressure()>=1?'A material store is full':'A material store is nearly full','Check material limits, or build or upgrade storage.','storage']);if(S.r.food<p*4)out.push(['Food supplies low','Assign a Farmer, Fisher or Forager.','people']);if(local.some(w=>!isChild(w)&&!houseFor(w)))out.push(['Villagers need homes','Build cottages for homeless villagers.','house']);if(buildings().some(b=>b.fire>0&&b.hp>0))out.push(['Building fire','Build wells and assign firefighters.','well']);if(activeHostiles())out.push(['Hostiles nearby','Your defenders are responding.','defence']);if(buildings().some(buildJob)&&!local.some(w=>w.role==='Builder'&&!w.clearOrder))out.push(['Construction needs a builder','Assign a Builder to finish queued work.','people']);if(local.some(w=>w.route===null&&w.waitReason?.includes('blocked')))out.push(['Access blocked','Check paths and clear obstructions.','people']);return out}
@@ -13548,8 +13655,8 @@ window.confirmWatchtowerDemolition=()=>{
 function ruinInspect(d){
  const title=lifeLandmark(d),args=escapeText(JSON.stringify(d.id));
  if(d.restored){
-  if(d.landmark!==3)return '<div class="inspect-kicker">RESTORED LANDMARK</div><b>'+title+'</b><p>Restored by your builders.</p>';
-  return '<section class="watchtower-inspector" aria-labelledby="watchtower-inspector-title"><div class="inspect-kicker">RESTORED LANDMARK</div><h3 id="watchtower-inspector-title">Restored watchtower</h3><p>Restored by your builders.</p>'+
+  if(d.landmark!==3)return '<div class="inspect-kicker">RESTORED LANDMARK</div><b>'+title+'</b><p>Restored by your builders. Villagers may stop to admire it in their free time.</p>';
+  return '<section class="watchtower-inspector" aria-labelledby="watchtower-inspector-title"><div class="inspect-kicker">RESTORED LANDMARK</div><h3 id="watchtower-inspector-title">Restored watchtower</h3><p>Restored by your builders. Villagers may stop to admire it in their free time.</p>'+
    '<div class="watchtower-actions" role="group" aria-label="Watchtower actions"><button type="button" class="gold" onclick="viewRuinLookout('+args+')">View from the lookout</button><button type="button" onclick="moveRestoredWatchtower('+args+')">Move watchtower</button><button type="button" class="danger" onclick="demolishRestoredWatchtower('+args+')">Demolish watchtower</button></div></section>';
  }
  if(d.riverRuin&&!d.work&&!newRiverWorkUnlocked())return '<div class="inspect-kicker">RUINED WATCHTOWER</div><b>'+title+'</b><p>A ruined watchtower across the river. '+(globalCivic()?(kingdomState().rank>=1?'Finish your village mine to begin this quest.':'Proclaim your Village to begin this quest.'):'Complete your Town Hall and proclaim your Village to begin this quest.')+'</p>';
