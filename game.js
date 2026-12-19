@@ -2903,15 +2903,15 @@ function builderAtFront(b,p,slack=0){
  const x=p.x-b.x,z=p.z-b.z;
  return x*dx+z*dz>=half+.50-slack-1e-7&&Math.abs(x*dz-z*dx)<=Math.min(1.3,half-.24)+slack+1e-7;
 }
+function builderFrontPoints(b){
+ const {dx,dz,half}=builderFrontVector(b),points=[];
+ for(const offset of [0,-.65,.65,-1.3,1.3])if(Math.abs(offset)<=half-.24)
+  points.push({x:b.x+dx*(half+.68)+dz*offset,z:b.z+dz*(half+.68)-dx*offset});
+ return points
+}
 function builderApproaches(w,b){
  if(!BUILDER_FRONT_TYPES.has(b.type))return accessibleApproaches(w,b);
- const {dx,dz,half}=builderFrontVector(b),points=[];
- for(const offset of [0,-.65,.65,-1.3,1.3]){
-  if(Math.abs(offset)>half-.24)continue;
-  const p={x:b.x+dx*(half+.68)+dz*offset,z:b.z+dz*(half+.68)-dx*offset};
-  if(own(Math.round(p.x),Math.round(p.z))&&walkable(p.x,p.z))points.push(p);
- }
- return points.sort((a,b)=>dist2(w,a)-dist2(w,b));
+ return builderFrontPoints(b).filter(p=>own(Math.round(p.x),Math.round(p.z))&&walkable(p.x,p.z)).sort((a,b)=>dist2(w,a)-dist2(w,b));
 }
 function builderApproachFree(w,b,p,peers){
  return peers.every(q=>{
@@ -9187,7 +9187,7 @@ function mayorLog(msg){debugLog('mayor',msg);let g=governance();g.status=msg;g.l
 function civicRequirements(b=civicCore()){let lv=b?levelOf(b):0;const watch=lv===1?archerLesson():null;return [{ok:chapterIndex()>=Math.max(1,lv),text:lv===0?'Complete Chapter I objectives':'Reach the required chapter'},{ok:localAdults().length>=[4,8,16][lv],text:[4,8,16][lv]+' adult villagers'},{ok:familyHouses().length>=[1,4,8][lv],text:[1,4,8][lv]+' completed cottages'},...(lv===1?[{ok:assistantQuestSatisfied(b),text:'Appoint an Adviser'}]:[]),...(lv===2?[{ok:lockdownStorySatisfied(),text:'Complete Lockdown'}]:[]),...(watch&&!watch.grandfathered?[{ok:kingdomState().rank>=1,text:'Proclaim your Village'},{ok:watch.completed,text:'Prepare the village watch: staff an Archer Tower'}]:[])]}
 function civicCost(b=civicCore()){return !b?specs.civic.cost:b.hp<=0?{wood:20,stone:15}:levelOf(b)===1?{wood:45,stone:35,gold:30}:{wood:80,stone:65,gold:70}}
 window.selectTownCore=()=>{if(R()!=='Overworld')return toast('Return to the Overworld.');if(expandMode)toggleExpansion(false);resetTools();revealInspector();selected={kind:'town',id:'core'};renderUI()};
-window.upgradeTownCore=(automatic=false)=>{if(R()!=='Overworld')return false;let b=civicCore(),cost=civicCost(b);if(b&&b.hp>0&&(!complete(b)||b.upgrade||levelOf(b)>=3||b.fire>0||b.hp<70))return false;if((!b||b.hp>0)&&civicRequirements(b).some(r=>!r.ok))return toast('Meet the town upgrade requirements first.');if(!can(cost))return toast('Collect the required materials first.');pay(cost);if(!b){b={id:S.seq++,type:'civic',...townLocal(0,-.35),realm:'Overworld',progress:0,hp:100,fire:0,level:1,rotation:townPosition().rotation||0};S.buildings.push(b)}else if(b.hp<=0){b.hp=100;b.fire=0;b.progress=0;delete b.upgrade;delete b.destroyedBy;delete b.lastIncident;delete b.fireOrigin}else b.upgrade={progress:0,to:levelOf(b)+1};navRevision++;objectsDirty=terrainDirty=true;if(!automatic)selected={kind:'town',id:'core'};log('Town centre construction queued.');renderUI();return true};
+window.upgradeTownCore=(automatic=false)=>{if(R()!=='Overworld')return false;let b=civicCore(),cost=civicCost(b);if(b&&b.hp>0&&(!complete(b)||b.upgrade||levelOf(b)>=3||b.fire>0||b.hp<70))return false;if((!b||b.hp>0)&&civicRequirements(b).some(r=>!r.ok))return toast('Meet the town upgrade requirements first.');if(!can(cost))return toast('Collect the required materials first.');if(!civicFrontStatus(b).ok){if(!automatic)toast('Town Hall front access blocked. Clear its entrance before upgrading.');return false}pay(cost);if(!b){b={id:S.seq++,type:'civic',...townLocal(0,-.35),realm:'Overworld',progress:0,hp:100,fire:0,level:1,rotation:townPosition().rotation||0};S.buildings.push(b)}else if(b.hp<=0){b.hp=100;b.fire=0;b.progress=0;delete b.upgrade;delete b.destroyedBy;delete b.lastIncident;delete b.fireOrigin}else b.upgrade={progress:0,to:levelOf(b)+1};navRevision++;objectsDirty=terrainDirty=true;if(!automatic)selected={kind:'town',id:'core'};log('Town centre construction queued.');renderUI();return true};
 let mayorTab='overview';
 const MAYOR_GROUPS=[['Workforce',['roles','backups','food']],['Infrastructure',['zoning','relocation','planningReview','paths','paving','housing','repairs','upgrades','clearing','lighting','signs','expansion']],['Economy & community',['storage','wellbeing','research','industry']],['Security & progression',['defence','missions','realms','royalty']]];
 window.setMayorTab=t=>{if(['overview','policies','planning','activity','requests'].includes(t)){mayorTab=t;window.openGovernance()}};
@@ -9300,7 +9300,42 @@ function civicGovernanceActions(m){
  return '<button class="gold" onclick="openGovernance()">'+title+' &amp; policies</button><button onclick="inspectWorker('+m.id+')">Inspect appointee</button>';
 }
 function civicUpgradeShortage(cost){const missing=Object.entries(cost).filter(([key,required])=>(S.r[key]||0)<required).map(([key,required])=>'Need '+Math.ceil(required-(S.r[key]||0))+' more '+key);return missing.length?'<p id="civicUpgradeShortage" class="bad">'+escapeText(missing.join(' · '))+'</p>':''}
-function civicInspector(){let b=civicCore(),cost=civicCost(b),m=electedMayor(),lv=b?levelOf(b):0,req=civicRequirements(b),canUpgrade=(!b||b.hp<=0||complete(b)&&!b.upgrade&&b.hp>=70&&!b.fire&&lv<3),reqOK=b?.hp<=0||req.every(r=>r.ok),affordable=can(cost),shortage=canUpgrade&&reqOK&&!affordable?civicUpgradeShortage(cost):'';return '<div class="inspect-kicker">SETTLEMENT CENTRE · LEVEL '+lv+'</div><b>'+civicName(b)+'</b><p>Population '+S.workers.length+' / '+populationCap()+'</p><p>'+localAdults().length+' adults · '+workers().filter(isChild).length+' children</p><p>'+familyHouses().length+' homes · '+vacantHouses().length+' vacant</p><p>'+immigrationStatus()+'</p>'+(b?buildingIncidentInfo(b):'')+(b&&complete(b)?civicRankCard():'')+(b&&b.hp>0&&b.progress<1?'<p>Construction '+Math.floor(b.progress*100)+'%</p>':b?.upgrade?'<p>Upgrade '+Math.floor(b.upgrade.progress*100)+'%</p>':'')+(b&&b.hp>0&&(b.progress<1||b.upgrade)?buildStaffHint():'')+(canUpgrade?'<div class="upgrade-box"><b>'+(b?.hp<=0?'Rebuild Town Hall':['Upgrade to Town Hall','Upgrade to Grand Town Hall','Upgrade to Civic Palace'][lv])+'</b><p class="muted">'+(b?.hp<=0?'Restore governance.':'Population limit '+[6,16,32][lv]+' → '+[16,32,64][lv]+(lv===0?' · Unlocks local administration and advanced technology.':' · Higher daily income.'))+'</p>'+(b?.hp<=0?'':req.map(r=>'<p class="'+(r.ok?'good':'muted')+'">'+(r.ok?'✓ ':'○ ')+r.text+'</p>').join(''))+'<button class="gold" '+(!reqOK||!affordable?'disabled':'')+(shortage?' aria-describedby="civicUpgradeShortage"':'')+' onclick="upgradeTownCore()">'+costText(cost)+'</button>'+shortage+'</div>':'')+(b&&complete(b)?'<p>'+(m?deputyTitle()+': '+escapeText(m.name)+(m.insideMayorHall===b.id?' · Inside office':' · '+escapeText(workerStatus(m))):'You are '+playerTitle())+'</p>'+civicGovernanceActions(m)+(b.hp<100?'<button onclick="repairBuilding('+b.id+')">Repair hall</button>':''):'')+'<div class="civic-actions">'+(!b||complete(b)&&!b.upgrade&&!b.fire?'<button onclick="moveTownCore()">Move '+escapeText(civicName(b))+'</button>':'')+'<button onclick="openFamilies()">Households</button><button onclick="openTownStorage()">Storage</button></div>'}
+let civicFrontCache=null;
+function civicFrontStatus(b=civicCore()){
+ if(civicFrontCache?.world===S&&civicFrontCache.rev===navRevision&&civicFrontCache.b===b)return civicFrontCache.result;
+ const hall=b||{type:'civic',...townLocal(0,-.35),realm:'Overworld',rotation:townPosition().rotation||0};
+ const points=builderFrontPoints(hall),{dx,dz}=builderFrontVector(hall),outs=[[dx,dz],[dz,-dx],[-dz,dx],[dx+dz,dz-dx],[dx-dz,dz+dx]],nav=navData();
+ const pass=p=>own(Math.round(p.x),Math.round(p.z))&&walkable(p.x,p.z);
+ const ok=points.some(p=>pass(p)&&outs.some(([x,z])=>{
+  const q={x:p.x+x*.78,z:p.z+z*.78};
+  return pass(q)&&Math.abs(ground(Math.round(p.x),Math.round(p.z))-ground(Math.round(q.x),Math.round(q.z)))<=1.05&&
+    segmentClear(p.x,p.z,q.x,q.z)&&workConnector(nav,{workAssigned:null,workExit:null},p,q)
+ }));
+ let blocker=null;
+ if(!ok){const possible=points.flatMap(p=>[p,...outs.map(([x,z])=>({x:p.x+x*.55,z:p.z+z*.55}))]);let highest=0;
+  for(const other of buildings()){
+   if(other.id===hall.id||other.hp<=0||isBridge(other.type)||ROAD_TYPES.has(other.type)||
+    ['redwire','repeater','pressureplate','daylightsensor','spiketrap'].includes(other.type))continue;
+   const radius=structureSize(other)*.5+ACTOR_RADIUS;
+   const n=possible.filter(p=>Math.abs(other.x-p.x)<radius&&Math.abs(other.z-p.z)<radius).length;
+   if(n>highest){highest=n;blocker=other}
+  }
+ }
+ const result={ok,blocker,point:points[0]||hall};civicFrontCache={world:S,rev:navRevision,b,result};return result
+}
+function civicFrontNotice(result,queued=false){
+ if(!result||result.ok)return '';const thing=result.blocker&&specs[result.blocker.type]?.name;
+ return '<div class="upgrade-box civic-front-notice"><p id="civicFrontBlocked" class="bad"><b>Town Hall front access blocked</b> · '+
+  (thing?escapeText(thing)+' #'+result.blocker.id+' is in the approach. Move it or clear a path in front.':'Clear trees, obstacles or uneven ground from the marked front approach.')+'</p>'+
+  '<p class="muted">'+(queued?'Already queued. Builders will resume once the entrance is clear; there is no extra upgrade charge.':'Clear the approach before placing an order. No materials will be charged.')+'</p>'+
+  '<button type="button" onclick="locateCivicFront()">'+(thing?'Locate '+escapeText(thing):'Locate Hall entrance')+'</button></div>'
+}
+window.locateCivicFront=()=>{
+ const a=civicFrontStatus();if(a.ok)return false;
+ const p=a.blocker||a.point;stopFollowing();target=[p.x,ground(p.x,p.z)+(a.blocker ? .9 : 0),p.z];distance=14;
+ if(a.blocker){selectBuilding(a.blocker.id);return true}toast('Clear the ground in front of the Hall.');return true
+};
+function civicInspector(){let b=civicCore(),cost=civicCost(b),m=electedMayor(),lv=b?levelOf(b):0,req=civicRequirements(b),canUpgrade=(!b||b.hp<=0||complete(b)&&!b.upgrade&&b.hp>=70&&!b.fire&&lv<3),reqOK=b?.hp<=0||req.every(r=>r.ok),affordable=can(cost),front=(canUpgrade||b?.progress<1||b?.upgrade)?civicFrontStatus(b):null,frontNotice=civicFrontNotice(front,!!(b?.progress<1||b?.upgrade)),shortage=canUpgrade&&reqOK&&!affordable?civicUpgradeShortage(cost):'';return '<div class="inspect-kicker">SETTLEMENT CENTRE · LEVEL '+lv+'</div><b>'+civicName(b)+'</b><p>Population '+S.workers.length+' / '+populationCap()+'</p><p>'+localAdults().length+' adults · '+workers().filter(isChild).length+' children</p><p>'+familyHouses().length+' homes · '+vacantHouses().length+' vacant</p><p>'+immigrationStatus()+'</p>'+(b?buildingIncidentInfo(b):'')+(b&&complete(b)?civicRankCard():'')+(b&&b.hp>0&&b.progress<1?'<p>Construction '+Math.floor(b.progress*100)+'%</p>':b?.upgrade?'<p>Upgrade '+Math.floor(b.upgrade.progress*100)+'%</p>':'')+(b&&b.hp>0&&(b.progress<1||b.upgrade)?buildStaffHint():'')+(canUpgrade?'<div class="upgrade-box"><b>'+(b?.hp<=0?'Rebuild Town Hall':['Upgrade to Town Hall','Upgrade to Grand Town Hall','Upgrade to Civic Palace'][lv])+'</b><p class="muted">'+(b?.hp<=0?'Restore governance.':'Population limit '+[6,16,32][lv]+' → '+[16,32,64][lv]+(lv===0?' · Unlocks local administration and advanced technology.':' · Higher daily income.'))+'</p>'+(b?.hp<=0?'':req.map(r=>'<p class="'+(r.ok?'good':'muted')+'">'+(r.ok?'✓ ':'○ ')+r.text+'</p>').join(''))+'<button class="gold" '+(!reqOK||!affordable||front?.ok===false?'disabled':'')+(front?.ok===false?' aria-describedby="civicFrontBlocked"':shortage?' aria-describedby="civicUpgradeShortage"':'')+' onclick="upgradeTownCore()">'+costText(cost)+'</button>'+shortage+'</div>':'')+frontNotice+(b&&complete(b)?'<p>'+(m?deputyTitle()+': '+escapeText(m.name)+(m.insideMayorHall===b.id?' · Inside office':' · '+escapeText(workerStatus(m))):'You are '+playerTitle())+'</p>'+civicGovernanceActions(m)+(b.hp<100?'<button onclick="repairBuilding('+b.id+')">Repair hall</button>':''):'')+'<div class="civic-actions">'+(!b||complete(b)&&!b.upgrade&&!b.fire?'<button onclick="moveTownCore()">Move '+escapeText(civicName(b))+'</button>':'')+'<button onclick="openFamilies()">Households</button><button onclick="openTownStorage()">Storage</button></div>'}
 window.openTownStorage=()=>{revealInspector();selected={kind:'chest',id:'camp'};renderUI()};
 // Static closed chest for the depot: the camp chest's proportions, lid, and
 // brass catch without duplicating the hollow interior or moving hinge geometry.
