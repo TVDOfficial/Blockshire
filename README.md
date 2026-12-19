@@ -45,6 +45,8 @@ node --test tests/version-rules.test.cjs
 git add index.html
 ```
 
+Pushes that change only Markdown notes (`docs/**/*.md` or root `*.md`) keep the current version and still pass the check; every other change needs a higher version.
+
 The first versioned release is already set to **0.1.0**; on that release run `check` without bumping again. To resync asset URLs after an HTML merge, run `node scripts/version.cjs sync`. Use plain semantic versions (for example `0.1.9` → `0.1.10`), not zero-padded fields. Preview releases use the same preflight against the currently deployed baseline; a promotion reuses the version of the tested build.
 
 Release tested Blockshire updates to `TVDOfficial/Blockshire`'s `main` branch with a non-forced push. Verify both the new commit on `main` and the version shown at the bottom of Settings on [blockshire.vercel.app](https://blockshire.vercel.app/). A successful push or a separate Preview link does not establish that the live game has updated.

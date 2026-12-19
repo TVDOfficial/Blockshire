@@ -99,3 +99,32 @@ for(const touch of [false,true])test((touch?'Touch':'Desktop')+' refinery amount
  assert.equal(await p.evaluate(()=>S.buildings.find(x=>x.id===902).refining??null),null);
  assert.deepEqual(errors,[]);
 });
+for(const touch of [false,true])test((touch?'Touch':'Desktop')+' minimum finished stock draws on the raw reserve, scales by percentage and keeps older limits working',{timeout:120000},async t=>{
+ const {p,errors}=await launch(t,touch),act=e=>touch?e.tap():e.click();
+ await p.evaluate(()=>{
+  speed=0;closeModal();S.progression.tutorialDismissed=true;
+  Object.assign(S.r,{wood:32,planks:0});S.storageMaterialLimits={planks:40};
+  const b={id:901,type:'sawmill',x:6,z:-6,realm:R(),level:1,progress:1,hp:100,rotation:0,refining:{target:{planks:{mode:'amount',value:20}},reserve:{wood:30},orders:{}}};
+  S.buildings.push(b);navRevision++;selectBuilding(901);
+ });
+ const decide=planks=>p.evaluate(planks=>{const b=S.buildings.find(b=>b.id===901);S.r.planks=planks;return [refinerMinimum(b,'planks'),refinerTarget(b,'planks'),refinerDecision(b,refinerRecipes(b)[0]).reason]},planks);
+ const old=await decide(0);assert.deepEqual(old.slice(0,2),[0,20]);assert.match(old[2],/Keeping 30 Wood in reserve/i,'limits saved before minimums existed behave as before');
+ const box=p.locator('#dialog'),open=async()=>{await act(p.locator('#selection').getByRole('button',{name:'Set production limits'}));await p.locator('#dialog[data-window=refiner-limits]').waitFor({timeout:5000})};
+ const submit=()=>act(box.getByRole('button',{name:'Save limits'}));
+ await open();
+ const layout=await p.evaluate(()=>{const d=$('dialog'),r=d.getBoundingClientRect();return {over:d.scrollWidth-d.clientWidth,tight:[...d.querySelectorAll('.refiner-card')].filter(c=>parseFloat(getComputedStyle(c).paddingLeft)<8).length,out:[...d.querySelectorAll('input,select,button')].filter(e=>{const q=e.getBoundingClientRect();return q.width&&(q.left<r.left||q.right>r.right+1)}).length}});
+ assert.deepEqual(layout,{over:0,tight:0,out:0});
+ const low=box.locator('#refiner-minimum-planks');
+ await low.fill('25');await submit();
+ assert.equal(await box.locator('#refiner-minimum-planks').count(),1,'a minimum above the maximum keeps the dialog open');
+ await low.fill('8');await submit();
+ assert.deepEqual(await decide(0),[8,20,'']);
+ assert.match((await decide(8))[2],/reserve/i);
+ assert.match((await decide(20))[2],/target met/i);
+ await p.evaluate(()=>selectBuilding(901));await open();
+ await box.locator('#refiner-mode-planks').selectOption('percent');await box.locator('#refiner-target-planks').fill('75');await low.fill('25');await submit();
+ assert.deepEqual(await decide(9),[10,30,'']);
+ await p.evaluate(()=>saveGame(true));await p.reload({waitUntil:'domcontentloaded'});await p.locator('#loading.hidden').waitFor({state:'attached',timeout:30000});
+ assert.deepEqual(await p.evaluate(()=>S.buildings.find(b=>b.id===901).refining.minimum),{planks:{mode:'percent',value:25}});
+ assert.deepEqual(errors,[]);
+});

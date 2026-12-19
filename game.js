@@ -7105,6 +7105,11 @@ function endGatewayModel(x,z,stage){
 function buildTileArt(type,icon){
  return '<span class="emoji build-plan-art" aria-hidden="true">'+blueprintIcon(type,icon)+'</span>'
 }
+// These tiles come from build-icons.webp, drawn from the real building models by
+// scripts/render-build-icons.cjs. Append new types, then redraw the sheet.
+const BUILD_ICON_ORDER=['windmill','bakery','cartwright','sawmill','smelter','weaver','tailor','library','tavern','clinic','school','warehouse','park','bench','flowerbed','fountain','outpost','castle','palace','grinder','sign','fishdock','harbor','treefarm','lamp','hall','well','storage','farm','melon','pen','mine','lumber','forge','market','tower','wall','gate','barracks','ballista','road','cobble','quartz','bridge','cobblebridge','quartzbridge','house','nether','end','civic'];
+// Animals, crops and light are drawn outside the building mesh in the world.
+function buildIconDetails(b){}
 function blueprintIcon(type,fallback=''){
  const art=redstoneBlueprintArt[type]||blueprintArt[type];
  return art?'<svg class="blueprint-icon" viewBox="0 0 32 32" aria-hidden="true" focusable="false">'+art+'</svg>':fallback
@@ -12883,18 +12888,25 @@ function refinerTarget(b,key){
  if(key==='arrows')return Math.min(cap,Math.max(24,S.workers.filter(w=>(w.primaryRole||w.role)==='Archer').length*48));
  return Math.floor(cap*.6)
 }
+// Below its minimum a workshop may draw on the protected raw reserve; above it
+// only surplus raw stock is used, up to the maximum.
+function refinerMinimum(b,key){
+ const rule=b.refining?.minimum?.[key],n=refinerCount(rule?.value,rule?.mode==='percent'?100:999999);
+ if(n===null||!['amount','percent'].includes(rule?.mode))return 0;
+ return Math.min(refinerTarget(b,key),rule.mode==='percent'?Math.floor(storageMaterialCap(key)*n/100):n)
+}
 function refinerOrders(b,k){return refinerCount(b.refining?.orders?.[k],20)??0}
 function refinerDecision(b,recipe){
  const manual=refinerOrders(b,recipe.key)>0;
  if(!can(recipe.input))return {reason:'Waiting for '+costText(recipe.input),manual};
- if(!manual)for(const [k,n] of Object.entries(recipe.input)){
-  const reserve=refinerReserve(b,k);
-  if((S.r[k]||0)-n<reserve)return {reason:'Keeping '+reserve+' '+storageName(k)+' in reserve',manual}
- }
  for(const [k,n] of Object.entries(recipe.output)){
   const stock=refinerStock(k);
   if(stock+n>storageMaterialCap(k))return {reason:'Waiting for '+storageName(k)+' storage space',manual};
   if(k===recipe.key&&!manual&&stock+n>refinerTarget(b,k))return {reason:storageName(k)+' target met or next batch would exceed it',manual}
+ }
+ if(!manual&&refinerStock(recipe.key)>=refinerMinimum(b,recipe.key))for(const [k,n] of Object.entries(recipe.input)){
+  const reserve=refinerReserve(b,k);
+  if((S.r[k]||0)-n<reserve)return {reason:'Keeping '+reserve+' '+storageName(k)+' in reserve',manual}
  }
  return {reason:'',manual}
 }
@@ -12906,7 +12918,7 @@ function refinerFinish(b,recipe,manual){
 }
 function refinerControls(b){
  const recipes=refinerRecipes(b);if(!recipes.length)return '';
- return '<div class="upgrade-box"><b>Production limits</b><p class="muted">'+recipes.map(r=>escapeText(storageName(r.key)+' '+refinerStock(r.key)+' / '+refinerTarget(b,r.key)+(refinerOrders(b,r.key)?' · '+refinerOrders(b,r.key)+' extra batches queued':''))).join(' · ')+'</p><button type="button" onclick="openRefinerLimits('+b.id+')">Set production limits</button></div>'
+ return '<div class="upgrade-box"><b>Production limits</b><p class="muted">'+recipes.map(r=>escapeText(storageName(r.key)+' '+refinerStock(r.key)+' / '+refinerTarget(b,r.key)+(refinerMinimum(b,r.key)?' · minimum '+refinerMinimum(b,r.key):'')+(refinerOrders(b,r.key)?' · '+refinerOrders(b,r.key)+' extra batches queued':''))).join(' · ')+'</p><button type="button" onclick="openRefinerLimits('+b.id+')">Set production limits</button></div>'
 }
 let refinerDialog=null;
 function refinerBuilding(id){return S.buildings.find(b=>b.id===id&&b.realm===R()&&complete(b)&&!b.relocating&&Object.hasOwn(REFINERS,b.type))}
@@ -12916,12 +12928,13 @@ window.openRefinerLimits=id=>{
  const recipes=refinerRecipes(b),inputs=[...new Set(recipes.flatMap(r=>Object.keys(r.input)))],defaults={...b,refining:null};
  const field=(id,label,control,help='')=>'<div class="panel-field"><label for="'+id+'">'+label+'</label>'+control+(help?'<small class="muted" id="'+id+'-help">'+help+'</small>':'')+'</div>';
  modal('<div class="eyebrow">Production</div><h1>'+escapeText(specs[b.type].name)+' limits</h1>'+
- '<div class="refiner-form"><p class="refiner-intro">Set a maximum for finished stock and a minimum raw reserve. Stock includes batches being delivered; percentages use the finished material’s storage capacity.</p>'+
+ '<div class="refiner-form"><p class="refiner-intro">Production stops at the maximum. Below the minimum, the workshop may use the raw stock you normally keep back. Stock includes batches being delivered; percentages use the finished material’s storage capacity, so they grow with your storage.</p>'+
  recipes.map(r=>{const k=r.key,p=b.refining?.target?.[k],mode=['amount','percent'].includes(p?.mode)?p.mode:'default',fallback=refinerTarget(defaults,k);
- const m='refiner-mode-'+k,t='refiner-target-'+k,o='refiner-order-'+k;
- return '<section class="upgrade-box panel-card refiner-card"><b>'+escapeText(storageName(k))+'</b><p class="muted">Stock '+refinerStock(k)+' · maximum '+refinerTarget(b,k)+' · capacity '+storageMaterialCap(k)+'. '+escapeText(refinerDecision(b,r).reason||'Ready to produce')+'</p>'+
- '<div class="panel-field-grid">'+field(m,'Target type','<select id="'+m+'" onchange="changeRefinerMode(&quot;'+k+'&quot;)"><option value="default">Default ('+fallback+')</option><option value="amount" '+(mode==='amount'?'selected':'')+'>Amount</option><option value="percent" '+(mode==='percent'?'selected':'')+'>Percent of storage</option></select>')+
- field(t,'Target value','<input id="'+t+'" type="number" inputmode="numeric" min="0" max="'+(mode==='percent'?100:999999)+'" step="1" value="'+(refinerCount(p?.value)??fallback)+'" '+(mode==='default'?'disabled':'')+'>')+
+ const m='refiner-mode-'+k,t='refiner-target-'+k,o='refiner-order-'+k,low='refiner-minimum-'+k,min=b.refining?.minimum?.[k];
+ return '<section class="upgrade-box panel-card refiner-card"><b>'+escapeText(storageName(k))+'</b><p class="muted">Stock '+refinerStock(k)+(refinerMinimum(b,k)?' · minimum '+refinerMinimum(b,k):'')+' · maximum '+refinerTarget(b,k)+' · capacity '+storageMaterialCap(k)+'. '+escapeText(refinerDecision(b,r).reason||'Ready to produce')+'</p>'+
+ '<div class="panel-field-grid">'+field(m,'Set limits by','<select id="'+m+'" onchange="changeRefinerMode(&quot;'+k+'&quot;)"><option value="default">Default ('+fallback+')</option><option value="amount" '+(mode==='amount'?'selected':'')+'>Amount</option><option value="percent" '+(mode==='percent'?'selected':'')+'>Percent of storage</option></select>')+
+ field(t,'Maximum finished stock','<input id="'+t+'" type="number" inputmode="numeric" min="0" max="'+(mode==='percent'?100:999999)+'" step="1" value="'+(refinerCount(p?.value)??fallback)+'" '+(mode==='default'?'disabled':'')+'>')+
+ field(low,'Minimum finished stock','<input id="'+low+'" type="number" inputmode="numeric" min="0" max="'+(mode==='percent'?100:999999)+'" step="1" value="'+(mode==='default'?0:refinerCount(min?.value)??0)+'" '+(mode==='default'?'disabled':'')+'>')+
  field(o,'Extra batches (0–20)','<input id="'+o+'" type="number" inputmode="numeric" min="0" max="20" step="1" value="'+refinerOrders(b,k)+'">')+
  '</div></section>'
  }).join('')+
@@ -12933,23 +12946,30 @@ window.openRefinerLimits=id=>{
  '<div class="window-actions"><button type="button" class="gold" onclick="saveRefinerLimits()">Save limits</button><button type="button" onclick="saveRefinerLimits(true)">Reset defaults</button><button type="button" onclick="closeModal()">Cancel</button></div>',{kind:'refiner-limits'})
 };
 window.changeRefinerMode=k=>{
- const m=$('refiner-mode-'+k),v=$('refiner-target-'+k);
- if(!m||!v)return;
- v.disabled=m.value==='default';v.max=m.value==='percent'?100:999999;
- if(m.value==='percent'&&Number(v.value)>100)v.value=60
+ const m=$('refiner-mode-'+k),v=$('refiner-target-'+k),low=$('refiner-minimum-'+k);
+ if(!m||!v||!low)return;
+ v.disabled=low.disabled=m.value==='default';v.max=low.max=m.value==='percent'?100:999999;
+ if(m.value==='percent'&&Number(v.value)>100)v.value=60;
+ if(m.value==='default'||m.value==='percent'&&Number(low.value)>100)low.value=0
 };
 window.saveRefinerLimits=(reset=false)=>{
  const b=refinerDialog?.state===S&&refinerBuilding(refinerDialog.id);
  if(!b||$('dialog').dataset.window!=='refiner-limits'||!$('modal').classList.contains('show'))return;
  if(reset)delete b.refining;else{
-  const target={},reserve={},orders={};
+  const target={},minimum={},reserve={},orders={};
   for(const r of refinerRecipes(b)){
    const k=r.key,mode=$('refiner-mode-'+k).value,v=$('refiner-target-'+k).valueAsNumber,extra=$('refiner-order-'+k).valueAsNumber;
    if(!['default','amount','percent'].includes(mode)||mode!=='default'&&refinerCount(v,mode==='percent'?100:999999)===null||refinerCount(extra,20)===null)return toast('Enter a valid target and whole batch count.');
-   if(mode!=='default')target[k]={mode,value:v};if(extra)orders[k]=extra;
+   if(mode!=='default'){
+    const low=$('refiner-minimum-'+k).valueAsNumber;
+    if(refinerCount(low,mode==='percent'?100:999999)===null)return toast('Enter a whole number for the minimum finished stock.');
+    if(low>v)return toast('The minimum for '+storageName(k).toLowerCase()+' cannot be above its maximum.');
+    target[k]={mode,value:v};if(low)minimum[k]={mode,value:low}
+   }
+   if(extra)orders[k]=extra;
    for(const input of Object.keys(r.input)){const field=$('refiner-reserve-'+input);if(field.value==='')continue;const n=refinerCount(field.valueAsNumber);if(n===null)return toast('Enter a whole number for the raw reserve.');reserve[input]=n}
   }
-  b.refining={target,reserve,orders};
+  b.refining={target,minimum,reserve,orders};
  }
  refinerDialog=null;saveGame(true);closeModal();selectBuilding(b.id);toast(reset?'Default production limits restored.':'Production limits saved.')
 };

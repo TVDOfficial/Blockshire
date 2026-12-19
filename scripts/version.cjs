@@ -44,8 +44,15 @@ function verifyAssets(html) {
   if(stale.length)throw new Error('Asset cache version does not match '+version+': '+[...new Set(stale)].join(', ')+'. Run sync.');
   return version;
 }
-function verifyPush(currentHtml,baseHtml) {
+// Only Markdown notes may reach main without a release. Anything the browser
+// loads, plus tests, scripts and workflows, still needs a higher version.
+const NOTES=/^(?:docs\/(?:[^/]+\/)*[^/]+|[^/]+)\.md$/i;
+function documentationOnly(files) {
+  return files.length>0&&files.every(file=>NOTES.test(file));
+}
+function verifyPush(currentHtml,baseHtml,{changed=[]}={}) {
   const current=verifyAssets(currentHtml), previous=versionFrom(baseHtml,{allowMissing:true});
+  if(previous!==null&&current===previous&&documentationOnly(changed))return {current,previous,notesOnly:true};
   if(previous===null) {
     if(current!=='0.1.0')throw new Error('The first versioned release must be 0.1.0.');
   } else if(compareVersions(current,previous)<=0) {
@@ -53,9 +60,19 @@ function verifyPush(currentHtml,baseHtml) {
   }
   return {current,previous};
 }
-function indexAt(ref) {
+function checkRef(ref) {
   if(/^0{40}$/.test(ref))throw new Error('No prior main revision in this push. Run the preflight against a known release ref.');
   if(!/^[0-9A-Za-z][0-9A-Za-z._/-]*$/.test(ref)||ref.includes('..'))throw new Error('Use a local branch or commit as the comparison base.');
+}
+// Renames are split into a removal and an addition, so moving a game file into
+// docs/ is never mistaken for a notes change. Untracked files count as well.
+function changedSince(ref) {
+  checkRef(ref);
+  const list=args=>execFileSync('git',args,{cwd:ROOT,encoding:'utf8'}).split('\0').filter(Boolean);
+  return [...new Set([...list(['diff','--name-only','--no-renames','-z',ref,'--']),...list(['ls-files','--others','--exclude-standard','-z'])])];
+}
+function indexAt(ref) {
+  checkRef(ref);
   return execFileSync('git',['show',ref+':index.html'],{cwd:ROOT,encoding:'utf8'});
 }
 if(require.main===module){
@@ -71,9 +88,10 @@ if(require.main===module){
       console.log('Asset version tokens synced to '+version+'.');
     } else if(command==='check'){
       if(!arg)throw new Error('Supply the current deployed ref, e.g. origin/main.');
-      const {current,previous}=verifyPush(html,indexAt(arg));
-      console.log('Blockshire version check: '+(previous||'unversioned')+' → '+current+'.');
+      const {current,previous,notesOnly}=verifyPush(html,indexAt(arg),{changed:changedSince(arg)});
+      if(notesOnly)console.log('Only Markdown notes changed. Blockshire stays at '+current+'.');
+      else console.log('Blockshire version check: '+(previous||'unversioned')+' → '+current+'.');
     } else throw new Error('Usage: node scripts/version.cjs bump <patch|minor|major> | sync | check <base-ref>');
   } catch(error){console.error(error.message);process.exitCode=1;}
 }
-module.exports={compareVersions,nextVersion,verifyAssets,verifyPush,versionFrom,writeVersion};
+module.exports={changedSince,compareVersions,documentationOnly,nextVersion,verifyAssets,verifyPush,versionFrom,writeVersion};
