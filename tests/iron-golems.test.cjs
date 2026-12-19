@@ -312,3 +312,36 @@ test('A golem and a patrol guard stay still between checkpoints but respond to n
  });
  assert.match(r.rest[0],/Resting/);assert.match(r.rest[1],/Resting/);assert.ok(r.still&&r.health<90);assert.deepEqual([r.idG,r.idW,r.gRest,r.wRest],[951,951,0,0]);assert.deepEqual(errors,[]);
 });
+
+test('A storage-blocked reserve Forager never doubles as a Golem caregiver, and only an actual threat interrupts care',{timeout:55000},async t=>{
+ const {p,errors}=await launch(t);
+ const result=await p.evaluate(()=>{
+  S.time=13;S.events=[];S.roads=[];S.buildings=[];S.elapsed+=40;navRevision++;
+  let post=null,door=null;
+  for(let x=-7;x<=7&&!post;x++)for(let z=-7;z<=7&&!post;z++){
+   if(dist2({x,z},townPosition())<4)continue;
+   const b={id:971,type:'barracks',x,z,realm:R(),hp:100,progress:1,level:1,rotation:0},pt=buildingEntrance(b,.8);
+   if(!walkable(pt.x,pt.z)||wet(x,z))continue;
+   S.buildings.push(b);navRevision++;
+   if(walkable(pt.x,pt.z)){post=b;door=pt}else{S.buildings.pop();navRevision++}
+  }
+  if(!door)throw Error('Cannot arrange a reachable Barracks door');
+  const w={...newWorker(970),...door,id:970,role:'Forager',primaryRole:'Forager',backupManual:true,backupRole:'Guard',backupSiteId:post.id,
+   reserveDefenceApproved:true,backupBlockedSince:S.elapsed-12,carry:null,phase:'seek',target:null};
+  S.workers=[w];
+  const near={x:door.x+.4,z:door.z},g={...near,id:930,settlementId:0,realm:R(),hp:60,patrolRestUntil:S.elapsed+12};
+  S.golems=[g];S.r.food=golemCareReserve()+30;S.storageMaterialLimits={food:S.r.food};
+  golemCareState().job={g,w,stage:'collect',since:S.elapsed,from:door,at:near};
+  const before=S.r.food;
+  workerTick(w,.08);
+  const kept=[w.role,golemCareState().job?.w===w,w.reserveDefenceDuty??false,S.r.food===before,w.waitReason];
+  S.events=[{id:299,realm:R(),x:near.x,z:near.z+.7,kind:'raider',hp:8}];S.elapsed+=1;
+  workerTick(w,.08);
+  const alert=[w.role,w.primaryRole,w.reserveDefenceDuty,w.workplaceId,golemCareState().job==null,S.r.food===before,g.hp];
+  return {kept,alert}
+ });
+ assert.deepEqual(result.kept.slice(0,4),['Forager',true,false,true],JSON.stringify(result));
+ assert.match(result.kept[4],/food for Iron golem/);
+ assert.deepEqual(result.alert,['Guard','Forager',true,971,true,true,60]);
+ assert.deepEqual(errors,[])
+});
