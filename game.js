@@ -1488,7 +1488,7 @@ function dropPoint(w){
  if(search.points.length){const recovery=civicRescue(w);if(recovery){w.dropChoice=recovery;return recovery}}
  return null
 }
-function finishBuilding(b){delete b.accessRoad;if(isPiston(b))delete b.pistonStroke;debugLog('construction','Completed '+b.type,{building:b.id,x:b.x,z:b.z,level:levelOf(b)});worldSound('complete',b,.85);countConstructionCompletion(b);b.progress=1;recordMineExpansion(b);if(!b.relocating&&!b.farmOutputStart&&FARM_OUTPUT_ROWS[b.type]){const m=farmOutputMeter();b.farmOutputStart={real:m.real,world:m.world}}if(b.type==='storage')markVillagePractice('storage');if(b.type==='treefarm'&&b.realm==='Overworld')markVillagePractice('treefarm');if(b.type==='mine'&&b.realm==='Overworld')villageMineStory().completed=true;navRevision++;objectsDirty=true;if(b.type==='treefarm'&&!b.relocating)b.timberReady=S.elapsed+3*DAY_SECONDS;delete b.relocating;if(specs[b.type].cat==='Roads'&&!['sign','harbor'].includes(b.type)){S.roads=S.roads.filter(r=>!(r.realm===b.realm&&r.x===b.x&&r.z===b.z));S.roads.push({x:b.x,z:b.z,type:isBridge(b.type)?'bridge':b.type,realm:b.realm,...(isBridge(b.type)?{material:b.type}: {})});S.buildings=S.buildings.filter(r=>r!==b);navRevision++;markDevelopment();terrainDirty=true;if(selected?.id===b.id)selected=null;log(specs[b.type].name+' completed.');return}log(`${specs[b.type].name} completed.`);if(b.type==='nether'&&b.realm==='Overworld'){if(!S.unlocks.includes('Nether'))S.unlocks.push('Nether');syncNetherPortalLinks()}if(b.type==='end'&&!S.unlocks.includes('End'))S.unlocks.push('End');if(b.type==='house'){syncHousing();toast('Cottage ready! A vacant home attracts a new settler.');}else toast(`${specs[b.type].name} completed.`)}
+function finishBuilding(b){delete b.accessRoad;delete b.homeRebuildOrder;if(isPiston(b))delete b.pistonStroke;debugLog('construction','Completed '+b.type,{building:b.id,x:b.x,z:b.z,level:levelOf(b)});worldSound('complete',b,.85);countConstructionCompletion(b);b.progress=1;recordMineExpansion(b);if(!b.relocating&&!b.farmOutputStart&&FARM_OUTPUT_ROWS[b.type]){const m=farmOutputMeter();b.farmOutputStart={real:m.real,world:m.world}}if(b.type==='storage')markVillagePractice('storage');if(b.type==='treefarm'&&b.realm==='Overworld')markVillagePractice('treefarm');if(b.type==='mine'&&b.realm==='Overworld')villageMineStory().completed=true;navRevision++;objectsDirty=true;if(b.type==='treefarm'&&!b.relocating)b.timberReady=S.elapsed+3*DAY_SECONDS;delete b.relocating;if(specs[b.type].cat==='Roads'&&!['sign','harbor'].includes(b.type)){S.roads=S.roads.filter(r=>!(r.realm===b.realm&&r.x===b.x&&r.z===b.z));S.roads.push({x:b.x,z:b.z,type:isBridge(b.type)?'bridge':b.type,realm:b.realm,...(isBridge(b.type)?{material:b.type}: {})});S.buildings=S.buildings.filter(r=>r!==b);navRevision++;markDevelopment();terrainDirty=true;if(selected?.id===b.id)selected=null;log(specs[b.type].name+' completed.');return}log(`${specs[b.type].name} completed.`);if(b.type==='nether'&&b.realm==='Overworld'){if(!S.unlocks.includes('Nether'))S.unlocks.push('Nether');syncNetherPortalLinks()}if(b.type==='end'&&!S.unlocks.includes('End'))S.unlocks.push('End');if(b.type==='house'){syncHousing();toast('Cottage ready! A vacant home attracts a new settler.');}else toast(`${specs[b.type].name} completed.`)}
 function nightHours(){return S.time>=BEDTIME||S.time<SUNRISE}
 function lampsOn(){return R()==='Overworld'&&(S.time>=SUNSET||S.time<SUNRISE)}function nightLight(){return lampsOn()?(S.time>=SUNSET?.45+.55*clamp((S.time-SUNSET)/2,0,1):.45+.55*clamp((SUNRISE-S.time)/2,0,1)):0}
 function buildingEntrance(b,offset=.6){let q=structureSize(b)/2+offset,a=(b.rotation||0)*Math.PI/2;return {x:b.x+Math.sin(a)*q,z:b.z+Math.cos(a)*q}}
@@ -2555,6 +2555,11 @@ function safeBuilderRescue(w,b,peers){
  debugLog('navigation','Stranded Builder returned to civic entrance',{worker:w.id,building:b.id,from:origin,to:{x:w.x,z:w.z}},'civic-builder-'+w.id,DAY_SECONDS);
  log(w.name+' returned to Town Hall after repeated blocked routes. The same work order is still assigned.');saveGame(true);return true
 }
+function urgentHomeRepair(b){return b.type==='house'&&complete(b)&&b.hp<=75&&!b.fire&&!b.upgrade}
+function homeWorkRank(b){
+ return b.type!=='house'?0:(b.rebuildRequest||b.progress<1&&(b.homeRebuildOrder||b.previousIncident))?2:urgentHomeRepair(b)?1:0
+}
+function priorityBackupJob(b,keep=false){return queuedConstruction(b)||urgentHomeRepair(b)||keep&&b.type==='house'&&complete(b)&&b.hp<100&&!b.fire&&!b.upgrade}
 function builderTick(w,dt){
  if(!workingBuilder(w)){clearBuildJob(w);return}
  // A backup waiting for a verified next tile must not take an arbitrary crew slot.
@@ -2568,7 +2573,7 @@ function builderTick(w,dt){
   if(w.buildSite!=null||w.buildApproach||w.buildProbe)clearBuildJob(w);
   const occupied=new Map(jobs.map(b=>[b.id,assigned(b).length]));
   let free=jobs.filter(b=>occupied.get(b.id)<builderCrewLimit(b)&&(w.buildFailures?.[b.id]||0)<=S.elapsed);
-  free.sort((a,b)=>(b.priority||0)-(a.priority||0)||Number(!!occupied.get(a.id))-Number(!!occupied.get(b.id))||Number(builderCrewLimit(b)>1)-Number(builderCrewLimit(a)>1)||occupied.get(a.id)-occupied.get(b.id)||a.id-b.id);
+  free.sort((a,b)=>homeWorkRank(b)-homeWorkRank(a)||(b.priority||0)-(a.priority||0)||Number(!!occupied.get(a.id))-Number(!!occupied.get(b.id))||Number(builderCrewLimit(b)>1)-Number(builderCrewLimit(a)>1)||occupied.get(a.id)-occupied.get(b.id)||a.id-b.id);
   b=free[0];if(!b){if(!jobs.length&&releaseBuilder(w))return;idleWander(w,dt,jobs.length?(jobs.some(j=>BUILDER_FRONT_TYPES.has(j.type)&&(w.buildFailures?.[j.id]||0)>S.elapsed)?'Waiting for clear front access to construction':'Waiting for accessible construction'):'Awaiting construction orders');return}clearLeisure(w);w.buildSite=b.id
  }
  w.idleGoal=null;w.waitReason=null;
@@ -5984,7 +5989,7 @@ function renderSelectionContent(el){if(removePathMode){el.innerHTML='<b>Remove p
  let w=S.workers.find(w=>w.id===selected.id);if(!w){el.innerHTML='No villager selected.';return}
  let child=isChild(w),step=onboardingPlan(activeQuest()),suggestion=step?.kind==='role'&&step.worker?.id===w.id?step:null;
  el.innerHTML=workerInspectorMarkup(w,child,suggestion);return
- }let b=S.buildings.find(b=>b.id===selected.id);if(!b){selected=null;return renderSelectionContent(el)}if(netherLegacyHall(b)){el.innerHTML='<div class="inspect-kicker">NETHER · LANDMARK</div><b>Old arrival hall</b><p>This hall is an old landmark, not a Town Hall or local depot. Build Storage or an outpost for villagers to unload supplies.</p>';return}if(b.type==='civic'){el.innerHTML=civicInspector();return}if(b.linkedNetherOrigin!=null){el.innerHTML='<div class="inspect-kicker">NETHER · LINKED</div><b>Nether portal</b><p>Linked to the same coordinates in the Overworld. Move or remove it there.</p>'+netherLinkMarkup(realmPortal('Nether',b.linkedNetherOrigin));return}let t=specs[b.type],lv=levelOf(b),up=b.upgrade,c=complete(b)&&!up&&lv<3&&upgradeInfo[b.type]?upgradeCost(b):null;el.innerHTML=`<div class="building-details">${assemblyKitStatus(b)}${archerPostStatus(b)}<div class="inspect-kicker">${b.hp<=0?'RUINS':complete(b)?'LEVEL '+lv:'CONSTRUCTION SITE'}</div><b>${t.icon} ${t.name}</b><p class="muted">${b.type==='grinder'&&structureSize(b)===4?'Legacy 4 × 4 grinder. Its production and redstone connections are unchanged.':t.desc}</p>${constructionCapacityText(b.type)?'<p class="muted">'+escapeText(constructionCapacityText(b.type))+'</p>':''}${farmBuildingRateText(b)}${cropField(b.type)&&complete(b)?farmCropStatus(b):''}<p>${b.hp<=0?'<span class="bad">Destroyed</span>':b.progress<1?'Building '+Math.floor(b.progress*100)+'%':'Condition '+Math.ceil(b.hp)+'%'} ${b.fire>0?'<span class="bad">🔥 On fire</span>':''}</p><div class="meter"><i style="width:${b.hp<=0?0:b.progress<1?b.progress*100:b.hp}%"></i></div>${b.hp>0&&(b.progress<1||up)?buildStaffHint():''}${buildingIncidentInfo(b)}${storageBuildingCapacity(b)&&b.hp>0?'<p>'+(b.relocating?'Storage retained while moving · ':complete(b)?'Storage capacity · ':'Adds when finished · ')+storageBasicBuildingDescription(b)+'</p>':''}${b.hp>0&&up?`<p>Upgrading to level ${up.to} · ${Math.floor(up.progress*100)}%</p><div class="meter"><i style="width:${up.progress*100}%"></i></div>`:''}${complete(b)&&b.type==='house'?houseOccupancyMarkup(b):''}${complete(b)?workplaceInfo(b):''}${complete(b)&&b.type==='treefarm'?`<p>${farmTreeStage(b)===3?'Timber ready for a woodcutter':'Growing · '+Math.ceil(((b.timberReady??0)-S.elapsed)/DAY_SECONDS)+' day(s) remaining'}</p>`:''}${c?`<div class="upgrade-box"><b>Upgrade to level ${lv+1}</b><p class="muted">${upgradeBenefit(b)}${jobSlots(b)?' · Worker capacity '+jobSlots(b)+' → '+jobSlots(b,lv+1):''}</p>${upgradeRequirements(b).map(r=>`<p class="${r.ok?'good':'muted'}">${r.ok?'✓':'○'} ${r.text}</p>`).join('')}<p class="muted">Requires 70% condition and no fire.</p><button class="gold" ${!can(c)||upgradeRequirements(b).some(r=>!r.ok)||b.hp<70||b.fire>0?'disabled':''} onclick="upgradeBuilding(${b.id})">Upgrade · ${costText(c)}</button></div>`:complete(b)&&lv>=3?'<p class="good">Maximum level reached</p>':''}${complete(b)&&electrical(b)?`${redstoneSignalInfo(b)}${b.type==='ironfarm'?ironFarmStatus(b):b.type==='autofarm'?autoFarmStatus(b):''}`:''}${complete(b)&&b.type==='sign'?`<p>Sign: ${escapeText(b.label||'Village')}</p>`:''}${complete(b)?`<p class="building-orientation">Orientation · ${((b.rotation||0)%4)*90}°</p>`:''}</div><div class="building-actions">${b.hp>0&&b.progress<1?`<button onclick="prioritizeBuild(${b.id})">${b.priority?'Normal priority':'Prioritize construction'}</button><button onclick="cancelBuildOrder(${b.id})">Cancel construction</button>`:''}${complete(b)&&b.type==='mine'?mineWorkerActions(b):''}${complete(b)&&b.type==='lever'?`<button onclick="toggleLever(${b.id})">Switch ${b.on?'off':'on'}</button>`:''}${complete(b)&&b.type==='sign'?`<button onclick="editRoadSign(${b.id})">Edit text</button>`:''}${complete(b)&&Object.values(PORTAL_REALMS).includes(b.type)?'<button onclick="realmUI()">Realm travel</button>':''}${complete(b)&&b.type==='nether'?netherLinkMarkup(b):''}${complete(b)&&b.type==='harbor'?`<button onclick="openHarbor(${b.id})">Boat travel</button>`:''}${complete(b)&&b.type==='outpost'?`<button onclick="openSettlement(${b.id})">Manage settlement</button>`:''}${complete(b)&&['castle','palace'].includes(b.type)?`<button onclick="openKingdom()">Royal government</button>`:''}${complete(b)&&!up&&!b.fire?`<button onclick="moveBuilding(${b.id})">Move</button><button onclick="rotateBuilding(${b.id})">Rotate</button>`:''}${b.hp>0&&b.hp<100?`<button class="repair-action" onclick="repairBuilding(${b.id})">Repair · 5🪵 3🪨</button>`:''}${ruinsRebuildMarkup(b)}<button class="demolish-action" onclick="removeBuilding(${b.id})">${b.hp<=0?'Clear ruins':'Demolish'}</button></div>`}
+ }let b=S.buildings.find(b=>b.id===selected.id);if(!b){selected=null;return renderSelectionContent(el)}if(netherLegacyHall(b)){el.innerHTML='<div class="inspect-kicker">NETHER · LANDMARK</div><b>Old arrival hall</b><p>This hall is an old landmark, not a Town Hall or local depot. Build Storage or an outpost for villagers to unload supplies.</p>';return}if(b.type==='civic'){el.innerHTML=civicInspector();return}if(b.linkedNetherOrigin!=null){el.innerHTML='<div class="inspect-kicker">NETHER · LINKED</div><b>Nether portal</b><p>Linked to the same coordinates in the Overworld. Move or remove it there.</p>'+netherLinkMarkup(realmPortal('Nether',b.linkedNetherOrigin));return}let t=specs[b.type],lv=levelOf(b),up=b.upgrade,c=complete(b)&&!up&&lv<3&&upgradeInfo[b.type]?upgradeCost(b):null;el.innerHTML=`<div class="building-details">${assemblyKitStatus(b)}${archerPostStatus(b)}<div class="inspect-kicker">${b.hp<=0?'RUINS':complete(b)?'LEVEL '+lv:'CONSTRUCTION SITE'}</div><b>${t.icon} ${t.name}</b><p class="muted">${b.type==='grinder'&&structureSize(b)===4?'Legacy 4 × 4 grinder. Its production and redstone connections are unchanged.':t.desc}</p>${constructionCapacityText(b.type)?'<p class="muted">'+escapeText(constructionCapacityText(b.type))+'</p>':''}${farmBuildingRateText(b)}${cropField(b.type)&&complete(b)?farmCropStatus(b):''}<p>${b.hp<=0?'<span class="bad">Destroyed</span>':b.progress<1?'Building '+Math.floor(b.progress*100)+'%':'Condition '+Math.ceil(b.hp)+'%'} ${b.fire>0?'<span class="bad">🔥 On fire</span>':''}</p><div class="meter"><i style="width:${b.hp<=0?0:b.progress<1?b.progress*100:b.hp}%"></i></div>${b.hp>0&&(b.progress<1||up)?buildStaffHint():''}${buildingIncidentInfo(b)}${homeRepairMarkup(b)}${storageBuildingCapacity(b)&&b.hp>0?'<p>'+(b.relocating?'Storage retained while moving · ':complete(b)?'Storage capacity · ':'Adds when finished · ')+storageBasicBuildingDescription(b)+'</p>':''}${b.hp>0&&up?`<p>Upgrading to level ${up.to} · ${Math.floor(up.progress*100)}%</p><div class="meter"><i style="width:${up.progress*100}%"></i></div>`:''}${complete(b)&&b.type==='house'?houseOccupancyMarkup(b):''}${complete(b)?workplaceInfo(b):''}${complete(b)&&b.type==='treefarm'?`<p>${farmTreeStage(b)===3?'Timber ready for a woodcutter':'Growing · '+Math.ceil(((b.timberReady??0)-S.elapsed)/DAY_SECONDS)+' day(s) remaining'}</p>`:''}${c?`<div class="upgrade-box"><b>Upgrade to level ${lv+1}</b><p class="muted">${upgradeBenefit(b)}${jobSlots(b)?' · Worker capacity '+jobSlots(b)+' → '+jobSlots(b,lv+1):''}</p>${upgradeRequirements(b).map(r=>`<p class="${r.ok?'good':'muted'}">${r.ok?'✓':'○'} ${r.text}</p>`).join('')}<p class="muted">Requires 70% condition and no fire.</p><button class="gold" ${!can(c)||upgradeRequirements(b).some(r=>!r.ok)||b.hp<70||b.fire>0?'disabled':''} onclick="upgradeBuilding(${b.id})">Upgrade · ${costText(c)}</button></div>`:complete(b)&&lv>=3?'<p class="good">Maximum level reached</p>':''}${complete(b)&&electrical(b)?`${redstoneSignalInfo(b)}${b.type==='ironfarm'?ironFarmStatus(b):b.type==='autofarm'?autoFarmStatus(b):''}`:''}${complete(b)&&b.type==='sign'?`<p>Sign: ${escapeText(b.label||'Village')}</p>`:''}${complete(b)?`<p class="building-orientation">Orientation · ${((b.rotation||0)%4)*90}°</p>`:''}</div><div class="building-actions">${b.hp>0&&b.progress<1?`<button onclick="prioritizeBuild(${b.id})">${b.priority?'Normal priority':'Prioritize construction'}</button><button onclick="cancelBuildOrder(${b.id})">Cancel construction</button>`:''}${complete(b)&&b.type==='mine'?mineWorkerActions(b):''}${complete(b)&&b.type==='lever'?`<button onclick="toggleLever(${b.id})">Switch ${b.on?'off':'on'}</button>`:''}${complete(b)&&b.type==='sign'?`<button onclick="editRoadSign(${b.id})">Edit text</button>`:''}${complete(b)&&Object.values(PORTAL_REALMS).includes(b.type)?'<button onclick="realmUI()">Realm travel</button>':''}${complete(b)&&b.type==='nether'?netherLinkMarkup(b):''}${complete(b)&&b.type==='harbor'?`<button onclick="openHarbor(${b.id})">Boat travel</button>`:''}${complete(b)&&b.type==='outpost'?`<button onclick="openSettlement(${b.id})">Manage settlement</button>`:''}${complete(b)&&['castle','palace'].includes(b.type)?`<button onclick="openKingdom()">Royal government</button>`:''}${complete(b)&&!up&&!b.fire?`<button onclick="moveBuilding(${b.id})">Move</button><button onclick="rotateBuilding(${b.id})">Rotate</button>`:''}${b.hp>0&&b.hp<100?`<button class="repair-action" onclick="repairBuilding(${b.id})">Repair · 5🪵 3🪨</button>`:''}${ruinsRebuildMarkup(b)}<button class="demolish-action" onclick="removeBuilding(${b.id})">${b.hp<=0?'Clear ruins':'Demolish'}</button></div>`}
 let inspectorLastMarkup='',inspectorLastKey='',inspectorActionMarkup='';
 function renderSelection(force=false){
  if(connectedRoadDraft&&(selected?.kind!=='block'||!connectedRoadPreview(selected.x,selected.z))){connectedRoadDraft=null;connectedRoadVersion++;overlayKey=''}
@@ -11463,6 +11468,7 @@ function rebuildCost(b){return Object.fromEntries(Object.entries(baseConstructio
 function startRuinRebuild(b,paidCost){
  pay(paidCost);b.paidCost=paidCost;delete b.completedUpgradeCost;b.previousIncident=b.destroyedBy||b.lastIncident;
  b.hp=100;b.progress=0;b.fire=0;b.priority=2;
+ if(b.type==='house')b.homeRebuildOrder=true;
  delete b.rebuildRequest;delete b.upgrade;delete b.destroyedBy;delete b.lastIncident;delete b.fireOrigin;
  navRevision++;terrainDirty=objectsDirty=uiDirty=true;return true
 }
@@ -11498,16 +11504,16 @@ function ruinRebuildError(b,cost=rebuildCost(b)){
 }
 const playerRebuildWalks=new WeakMap(),playerRebuildChecks=new WeakMap(),playerRebuildScan=new WeakMap(),playerRebuildFailures=new WeakMap();
 function rebuildBuilderFree(w){
- return mayBuildForMayor(w)&&!w.fishCargo&&!w.foodRelief&&!w.insideMayorHall&&!w.station&&!w.resting&&w.defenceTarget==null&&!assignedRuin(w)&&
+ return (mayBuildForMayor(w)||builderFree(w)&&primaryBuilder(w)&&w.backupActive)&&!w.fishCargo&&!w.foodRelief&&!w.insideMayorHall&&!w.station&&!w.resting&&w.defenceTarget==null&&!assignedRuin(w)&&
   !(w.phase==='work'&&w.target)&&!(w.buildSite!=null&&buildings().some(b=>b.id===w.buildSite&&buildJob(b)))
 }
 function pendingRebuildStatus(b){
  const w=workers().find(w=>playerRebuildWalks.get(w)?.site===b&&rebuildBuilderFree(w));
  if(w)return w.name+' is heading to the work site.';
- if(!workers().some(rebuildBuilderFree))return 'Waiting for an available Builder.';
  const blocked=playerRebuildChecks.get(b);
  if(blocked?.rev===navRevision&&S.elapsed<blocked.until)return blocked.reason;
- return 'Waiting for a Builder to check site access.'
+ if(!workers().some(rebuildBuilderFree))return 'Waiting for an available Builder.'+(b.type==='house'?' This home takes priority once a Builder finishes current work or delivery.':'');
+ return b.type==='house'?'Priority rebuild. Waiting for a Builder to verify the front approach.':'Waiting for a Builder to check site access.'
 }
 function ruinsRebuildMarkup(b){
  if(b.hp>0||b.type==='civic')return '';
@@ -11521,7 +11527,7 @@ function ruinsRebuildMarkup(b){
 window.rebuildRuins=id=>{
  const b=buildings().find(b=>b.id===id&&b.hp<=0);
  if(!b||b.type==='civic')return false;
- if(!b.rebuildRequest){b.rebuildRequest={requestedAt:S.elapsed};log('Rebuild queued for '+specs[b.type].name+'.');saveGame(true)}
+ if(!b.rebuildRequest){b.rebuildRequest={requestedAt:S.elapsed};for(const w of workers())playerRebuildScan.delete(w);log('Rebuild queued for '+specs[b.type].name+'.');saveGame(true)}
  renderUI();renderSelection(true);toast('Rebuild queued. Nothing spent yet.');return true
 };
 window.cancelRuinRebuild=id=>{
@@ -11534,23 +11540,33 @@ window.cancelRuinRebuild=id=>{
 function playerRebuildTick(w,dt){
  let job=playerRebuildWalks.get(w);
  if(!job&&!trainedBuilder(w))return false;
- if(!job){if((playerRebuildScan.get(w)||0)>S.elapsed)return false;playerRebuildScan.set(w,S.elapsed+.45)}
  if(!rebuildBuilderFree(w)){
   if(job){playerRebuildWalks.delete(w);clearWorkerRoute(w)}
+  playerRebuildScan.delete(w);
   return false
  }
- if(job&&(job.revision!==navRevision||!job.site.rebuildRequest||job.site.hp>0||!S.buildings.includes(job.site))){
+ if(!job){if((playerRebuildScan.get(w)||0)>S.elapsed)return false;playerRebuildScan.set(w,S.elapsed+.45)}
+ if(job&&(!job.site.rebuildRequest||job.site.hp>0||!S.buildings.includes(job.site))){
   playerRebuildWalks.delete(w);clearWorkerRoute(w);job=null
+ }
+ if(job&&job.revision!==navRevision){
+  // Finishing a routine road updates navRevision. Keep the home job
+  // assigned and recheck its current front from here, not from scratch.
+  const points=builderApproaches(w,job.site);
+  if(!job.point||!points.some(p=>dist2(p,job.point)<.10)){job.point=null;job.index=0}
+  else job.index=Math.max(0,points.findIndex(p=>dist2(p,job.point)<.10));
+  job.revision=navRevision;job.points=points;job.request=null;job.last={x:w.x,z:w.z};job.since=S.elapsed;
+  clearWorkerRoute(w)
  }
  if(!job){
   const ruins=buildings().filter(b=>b.hp<=0&&b.rebuildRequest&&!workers().some(other=>playerRebuildWalks.get(other)?.site===b&&rebuildBuilderFree(other)));
-  for(const b of ruins.sort((a,b)=>(a.rebuildRequest?.requestedAt||0)-(b.rebuildRequest?.requestedAt||0)||a.id-b.id)){
+  for(const b of ruins.sort((a,b)=>homeWorkRank(b)-homeWorkRank(a)||(a.rebuildRequest?.requestedAt||0)-(b.rebuildRequest?.requestedAt||0)||a.id-b.id)){
    const blocked=playerRebuildFailures.get(w)?.get(b.id);
    if(blocked?.rev===navRevision&&blocked.until>S.elapsed||ruinRebuildError(b))continue;
    const points=builderApproaches(w,b);
    if(!points.length){const door=buildingEntrance(b,.68);playerRebuildChecks.set(b,{rev:navRevision,until:S.elapsed+3,reason:'No walkable work spot by the entrance · X '+Math.round(door.x)+' · Z '+Math.round(door.z)});continue}
    job={site:b,revision:navRevision,points,index:0,request:null,point:null,last:{x:w.x,z:w.z},since:S.elapsed};
-   playerRebuildWalks.set(w,job);clearWorkerRoute(w);break
+   playerRebuildWalks.set(w,job);clearWorkerRoute(w);uiDirty=true;break
   }
   if(!job)return false;
  }
@@ -11561,14 +11577,14 @@ function playerRebuildTick(w,dt){
    const door=buildingEntrance(b,.68),reason={rev:navRevision,until:S.elapsed+3,reason:'No Builder walking route to the work spot · X '+Math.round(door.x)+' · Z '+Math.round(door.z)};
    let failures=playerRebuildFailures.get(w);if(!failures){failures=new Map();playerRebuildFailures.set(w,failures)}
    failures.set(b.id,reason);if(failures.size>24)failures.delete(failures.keys().next().value);playerRebuildChecks.set(b,reason);
-   playerRebuildWalks.delete(w);return false
+   playerRebuildWalks.delete(w);uiDirty=true;return false
   }
   if(!job.request)job.request=requestLandRoute(w,p,SETTLEMENT_MAX_ROUTE_RADIUS);
   if(!job.request?.done){w.waitReason='Checking route to queued rebuild';return true}
   const proven=job.request.result;
   job.request=null;
   if(!proven?.final||dist2(proven.route.at(-1)||w,p)>.22){job.index++;return true}
-  if(!workingBuilder(w)&&!switchBackup(w,'Builder')){playerRebuildWalks.delete(w);return false}
+  if(!workingBuilder(w)&&!switchBackup(w,'Builder',primaryBuilder(w)&&!!w.backupActive)){playerRebuildWalks.delete(w);return false}
   if(!builderApproaches(w,b).some(q=>dist2(q,p)<.10)){job.index++;return true}
   job.point=p;job.since=S.elapsed;job.last={x:w.x,z:w.z};
  }
@@ -11584,23 +11600,39 @@ function playerRebuildTick(w,dt){
  startRuinRebuild(b,cost);clearBuildJob(w);w.buildSite=b.id;
  log(w.name+' started rebuilding '+specs[b.type].name+'.');saveGame(true);uiDirty=true;return true
 }
+function homeRepairMarkup(b){
+ if(b.type!=='house'||!complete(b)||b.hp>=100||b.upgrade)return '';
+ const crew=workers().find(w=>w.buildSite===b.id&&workingBuilder(w)&&builderFree(w));
+ let why='';
+ if(b.fire)why='Repairs wait until the fire is out.';
+ else if(!repairMaterialsReady(b))why=mayorRunsTownReview()?(governance().policies.repairs?'Waiting for wood and stone above the village reserve.':'Automatic repairs are off.'):rebuildShortage({wood:1,stone:1});
+ else if(crew)why=crew.name+' is assigned to the front approach.';
+ else if(!builderApproaches({x:b.x,z:b.z},b).length)why='No clear work spot at the front entrance.';
+ else if(urgentHomeRepair(b))why='Urgent home repair. The next available Builder takes this before new road work.';
+ return why?'<p class="muted">'+escapeText(why)+'</p>':''
+}
 function adviserRepairCost(b){const amount=Math.max(1,10-Math.floor(b.hp/10));return {wood:amount,stone:amount}}
 function repairMaterialsReady(b){return b.realm==='Overworld'&&mayorRunsTownReview()?governance().policies.repairs&&adviserCanSpend(adviserRepairCost(b)):S.r.wood>=1&&S.r.stone>=1}
 function mayorRecovery(g){
  const status=text=>(g.recoveryStatus=text,false);
  if(!g.policies.repairs)return status('Automatic repairs are off');
- const damaged=buildings().filter(b=>complete(b)&&b.hp<100&&!b.fire&&!b.upgrade).sort((a,b)=>a.hp-b.hp),ruins=buildings().filter(b=>b.hp<=0&&!b.rebuildRequest&&!['civic','nether','end','hall'].includes(b.type)).sort((a,b)=>Number(['house','barracks','tower','market','farm'].includes(b.type))-Number(['house','barracks','tower','market','farm'].includes(a.type)));
+ const damaged=buildings().filter(b=>complete(b)&&b.hp<100&&!b.fire&&!b.upgrade).sort((a,b)=>homeWorkRank(b)-homeWorkRank(a)||a.hp-b.hp),ruins=buildings().filter(b=>b.hp<=0&&!b.rebuildRequest&&!['civic','nether','end','hall'].includes(b.type)).sort((a,b)=>Number(['house','barracks','tower','market','farm'].includes(b.type))-Number(['house','barracks','tower','market','farm'].includes(a.type)));
  if(!damaged.length&&!ruins.length)return status('No damaged buildings or eligible ruins');
  if(S.elapsed<(g.nextRepairReview||0))return false;g.nextRepairReview=S.elapsed+5;
- if(damaged.some(b=>workers().some(w=>w.buildSite===b.id&&workingBuilder(w)&&builderFree(w))))return status('A Builder is already handling repairs');
- const w=mayorBuilder();if(!w||w.buildSite&&buildings().some(b=>b.id===w.buildSite&&buildJob(b)))return status('Repairs waiting for an available Builder');
+ const occupied=b=>workers().some(w=>w.buildSite===b.id&&workingBuilder(w)&&builderFree(w));
+ const crew=localAdults().filter(w=>!playerRebuildWalks.has(w)&&rebuildBuilderFree(w));
+ const w=crew.find(workingBuilder)||crew[0];
+ if(!w)return status(damaged.some(urgentHomeRepair)?'Urgent home repairs waiting for an available Builder':'Repairs waiting for an available Builder');
+ const priorityHomes=buildings().filter(b=>b.type==='house'&&b.hp<=0&&b.rebuildRequest&&!ruinRebuildError(b)&&!workers().some(v=>playerRebuildWalks.get(v)?.site===b&&rebuildBuilderFree(v)));
+ if(priorityHomes.some(b=>crew.some(v=>{const f=playerRebuildFailures.get(v)?.get(b.id);return f?.rev!==navRevision||f.until<=S.elapsed})))return status('An available Builder will check the queued home rebuild first');
  const reachable=b=>builderApproaches(w,b).some(p=>exactRoute(w,p)!==null);
- let b=damaged.find(b=>adviserCanSpend(adviserRepairCost(b))&&reachable(b));
+ let b=damaged.find(b=>!occupied(b)&&adviserCanSpend(adviserRepairCost(b))&&reachable(b));
  if(b){
-  if(!workingBuilder(w)&&!switchBackup(w,'Builder'))return status('Repairs waiting for a Builder able to switch jobs');
+  if(!workingBuilder(w)&&!switchBackup(w,'Builder',primaryBuilder(w)&&!!w.backupActive))return status('Repairs waiting for a Builder able to switch jobs');
   b.priority=Math.max(2,b.priority||0);clearBuildJob(w);w.buildSite=b.id;
   g.recoveryStatus='Sent '+w.name+' to repair '+specs[b.type].name;mayorLog(g.recoveryStatus);return true
  }
+ if(damaged.length&&damaged.every(occupied))return status('A Builder is already handling repairs');
  if(damaged.length)return status(damaged.some(b=>adviserCanSpend(adviserRepairCost(b)))?'Damaged building has no reachable work approach':'Saving wood and stone for repairs without using the reserve');
  b=ruins.find(b=>adviserCanSpend(rebuildCost(b))&&!canBuild(b.type,b.x,b.z,b,null,b.rotation||0)&&reachable(b));
  if(b&&queueRebuild(b,w)){g.recoveryStatus='Rebuilding destroyed '+specs[b.type].name+' at its original location';mayorLog(g.recoveryStatus);return true}
@@ -11954,8 +11986,8 @@ function openPriorityBuildSites(w,returning=false){
  if(returning)return jobs.filter(b=>(occupied.get(b.id)||0)<builderCrewLimit(b)&&!siteFailureActive(w,b));
  const primaryAvailable=localAdults().filter(q=>q!==w&&primaryBuilder(q)&&constructionStaffFree(q)&&
   (workingBuilder(q)||q.backupActive)&&(!assigned.has(q.buildSite)||siteFailureActive(q,assigned.get(q.buildSite))));
- return jobs.filter(b=>queuedConstruction(b)&&!occupied.has(b.id)&&!siteFailureActive(w,b)&&
-  !primaryAvailable.some(q=>!siteFailureActive(q,b)&&!exhaustedPrimaryRoute(q,b)&&accessibleApproaches(q,b).length));
+ return jobs.filter(b=>priorityBackupJob(b)&&!occupied.has(b.id)&&!siteFailureActive(w,b)&&
+  !primaryAvailable.some(q=>!siteFailureActive(q,b)&&!exhaustedPrimaryRoute(q,b)&&builderApproaches(q,b).length));
 }
 function verifyPriorityBuildLeg(probe,actor,p){
  probe.from??=actor;
@@ -11995,7 +12027,7 @@ function checkPriorityBuild(w,returning=false,previousTile=null){
  // Old saves without a line ID can continue on an adjacent bridge tile.
  if(previousTile)jobs=jobs.filter(b=>isBridge(b.type)&&b.progress<1&&
   (order!=null?b.bridgeOrder?.[0]===order:b.bridgeOrder==null&&dist2(previousTile,b)===1));
- jobs.sort((a,b)=>(b.priority||0)-(a.priority||0)||dist2(w,a)-dist2(w,b)||a.id-b.id);
+ jobs.sort((a,b)=>homeWorkRank(b)-homeWorkRank(a)||(b.priority||0)-(a.priority||0)||dist2(w,a)-dist2(w,b)||a.id-b.id);
  if(!jobs.length){priorityBuildSearch.delete(w);return null}
  const ids=jobs.map(b=>b.id).join('|');
  let scan=priorityBuildSearch.get(w);
@@ -12008,7 +12040,7 @@ function checkPriorityBuild(w,returning=false,previousTile=null){
  let budget=4;
  while(budget-->0){
   const entry=scan.entries[scan.index],b=entry.b;
-  entry.points??=accessibleApproaches(w,b);
+  entry.points??=builderApproaches(w,b);
   const p=entry.points[scan.round];
   if(p){
    actor.buildSite=b.id;
@@ -12086,7 +12118,7 @@ function backupProfessionTick(w){if(w.foodRelief)return;if(guardBackupConflict(w
 if(w.backupActive&&workingBuilder(w)&&assignedRuin(w))return;
 if(w.priorityBuildId!=null){
  const site=buildings().find(b=>b.id===w.priorityBuildId);
- if(w.backupActive&&w.role==='Builder'&&w.backupRole==='Builder'&&site&&w.buildSite===site.id&&queuedConstruction(site)&&buildJob(site))return;
+ if(w.backupActive&&w.role==='Builder'&&w.backupRole==='Builder'&&site&&w.buildSite===site.id&&priorityBackupJob(site,true)&&buildJob(site))return;
  const handoff=bridgeHandoffs.get(w);
  if(handoff&&continueBackupBridge(w,primary,handoff))return;
  bridgeHandoffs.delete(w);
@@ -12097,7 +12129,7 @@ if(w.priorityBuildId!=null){
 if(w.backupManual&&w.backupRole==='Builder'&&primary!=='Builder'){
  if(w.backupActive&&w.role==='Builder'){
   // Older saves may have qualified backup labour already on an actual job.
-  const site=buildings().find(b=>b.id===w.buildSite&&queuedConstruction(b)&&buildJob(b));
+  const site=buildings().find(b=>b.id===w.buildSite&&priorityBackupJob(b,true)&&buildJob(b));
   if(site){w.priorityBuildId=site.id;return}
   if(!assignedRuin(w))switchBackup(w,primary,true);
   return

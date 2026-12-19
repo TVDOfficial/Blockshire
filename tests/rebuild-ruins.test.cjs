@@ -99,3 +99,50 @@ for(const mobile of [false,true])test('old destroyed Cottage can queue unpaid, e
  assert.deepEqual(after,{id:98,front:true,level:2,rotation:2,queued:false,cost,stocks:[100-cost.wood,100-cost.stone],stockOnDisk:cost,active:98});
  assert.deepEqual(errors,[]);
 });
+
+test('Queued cottage rebuilds and urgent repairs get the next Builder without interrupting work or cargo',{timeout:80000},async t=>{
+ const {p,errors}=await launch(t);
+ const fixture=await p.evaluate(()=>{
+  speed=0;S.day=27;S.time=14;S.events=[];S.roads=[];S.progression.chapter=2;S.progression.tutorialDismissed=true;
+  S.owned.Overworld=['0,0','1,0','-1,0','0,-1','1,-1','-1,-1'];worldBounds();
+  for(const n of makeNodes(R()))if(n.type!=='animals')permanentlyClear(n);
+  for(let x=-14;x<=14;x++)for(let z=-16;z<=5;z++)if(!wet(x,z))S.terrainEdits[R()+':'+x+','+z]=0;
+  const make=(id,type,x,z,hp=100,progress=1)=>({id,type,x,z,realm:R(),hp,progress,fire:0,level:1,rotation:0});
+  const ruined={...make(98,'house',6.5,-6.5,0),level:2,rebuildRequest:{requestedAt:S.elapsed-75}},
+   healthy=make(16,'house',-8.5,-7.5),repair=make(21,'house',-4.5,-10.5,55),
+   old=make(22,'bench',12,-6,0),active={...make(601,'road',-4,-4,100,.35),priority:3},
+   waiting={...make(602,'road',8,-2,100,0),priority:3};
+  old.rebuildRequest={requestedAt:S.elapsed-200};
+  S.buildings=[ruined,healthy,repair,old,active,waiting];S.seq=620;
+  S.workers=Array.from({length:4},(_,i)=>({...newWorker(i),name:'Builder '+i,role:'Builder',primaryRole:'Builder',x:5+i*.4,z:-1,phase:'seek'}));
+  const [busy,carrying,free,spare]=S.workers;
+  busy.buildSite=active.id;busy.x=-4;busy.z=-3;
+  carrying.phase='return';carrying.carry={wood:4};
+  Object.assign(spare,{x:-4.5,z:-5.5});
+  S.r.wood=130;S.r.stone=120;navRevision++;
+  const ready=ruinRebuildError(ruined),row=ruinsRebuildMarkup(ruined),damage=homeRepairMarkup(repair);
+  workerTick(busy,.01);const still=busy.buildSite;
+  const keepCargo=playerRebuildTick(carrying,.01)===false&&carrying.carry?.wood===4;
+  workerTick(free,.01);const selected=playerRebuildWalks.get(free)?.site.id;
+  builderTick(spare,.01);const next=spare.buildSite;
+  return {ready,row,damage,still,keepCargo,selected,next,oldRequest:!!old.rebuildRequest,healthy:healthy.hp,prices:rebuildCost(ruined)};
+ });
+ assert.equal(fixture.ready,'');assert.match(fixture.row,/Priority rebuild/);assert.match(fixture.damage,/Urgent home repair/);
+ assert.equal(fixture.still,601);assert.equal(fixture.keepCargo,true);assert.equal(fixture.selected,98);assert.equal(fixture.next,21);
+ assert.equal(fixture.oldRequest,true);assert.equal(fixture.healthy,100);
+ const paid=await p.waitForFunction(()=>{
+  const later=S.buildings.find(b=>b.id===98),active=S.buildings.find(b=>b.id===601),w=S.workers[2];
+  for(let i=0;i<4;i++){
+   S.elapsed+=.06;
+   if(!window.testRoadRevision&&playerRebuildWalks.get(w)?.point){
+    finishBuilding(active);window.testRoadRevision=true;
+   }
+   workerTick(w,.06);
+  }
+  return later.hp>0?{active:w.buildSite,front:builderAtFront(later,w,.20),wood:S.r.wood,stone:S.r.stone,
+   paid:later.paidCost,revision:window.testRoadRevision,roadStillWaiting:S.buildings.find(b=>b.id===602).progress===0}:false
+ },null,{timeout:28000,polling:16});
+ const data=await paid.jsonValue();
+ assert.deepEqual(data,{active:98,front:true,wood:130-fixture.prices.wood,stone:120-fixture.prices.stone,paid:fixture.prices,revision:true,roadStillWaiting:true});
+ assert.deepEqual(errors,[]);
+});
