@@ -1955,35 +1955,62 @@ function probeGatheringTier(w,candidates,role,tier,holdFallback=false){
  let scan=byRole.get(key),signature=candidates.map(n=>n.id).join('|');
  const same=scan&&scan.state===S&&scan.realm===R()&&scan.signature===signature&&dist2(w,scan.origin)<=.38;
  if(!same||scan.blocked&&(S.elapsed>=scan.retry||scan.blockedRevision!==navRevision)){
-  scan={state:S,realm:R(),signature,origin:{x:w.x,z:w.z},order:candidates.slice().sort((a,b)=>dist2(w,a)-dist2(w,b)).map(n=>({n})),index:0,round:0,pending:[],returns:new Map(),checked:0,rechecking:!!same};
+  scan={state:S,realm:R(),signature,origin:{x:w.x,z:w.z},order:candidates.slice().sort((a,b)=>dist2(w,a)-dist2(w,b)).map(n=>({n})),index:0,round:0,pending:[],wide:new Map(),wideSeen:new Map(),wideActive:null,returns:new Map(),checked:0,rechecking:!!same};
   byRole.set(key,scan)
  }
  const usable=(n,p)=>walkable(p.x,p.z)&&gatheringLine(p,n)&&(w.jobFailures?.[gatherKey(n,p)]||0)<=S.elapsed;
- if(scan.found?.rev===navRevision&&usable(scan.found.n,scan.found.p))return {status:'ready',target:{...scan.found.n,approach:scan.found.p}};
+ if(scan.found?.rev===navRevision&&usable(scan.found.n,scan.found.p))return {status:'ready',target:{...scan.found.n,approach:scan.found.p,approachRadius:scan.found.radius}};
  if(scan.found){scan.found=null;scan.done=false;scan.round=0;scan.index=0}
  if(scan.blocked)return {status:scan.returnBlocked?'unloadBlocked':'blocked'};
- const ready=(n,p)=>{
+ const ready=(n,p,radius)=>{
   const status=tier==='outside'?gatheringReturnStatus(n,p):'ready';
-  if(status==='checking'){scan.returns.set(gatherKey(n,p),{n,p,rev:navRevision});return null}
+  if(status==='checking'){scan.returns.set(gatherKey(n,p),{n,p,radius,rev:navRevision});return null}
   if(status==='blocked'){scan.returnBlocked=true;return null}
-  scan.rechecking=false;scan.found={n,p,rev:navRevision};return {status:'ready',target:{...n,approach:p}}
+  scan.rechecking=false;scan.found={n,p,radius,rev:navRevision};return {status:'ready',target:{...n,approach:p,approachRadius:radius}}
  };
  if(scan.returns.size)for(const [id,q] of [...scan.returns]){
   scan.returns.delete(id);
   if(q.rev!==navRevision||!usable(q.n,q.p))continue;
-  const result=ready(q.n,q.p);if(result)return result
+  const result=ready(q.n,q.p,q.radius);if(result)return result
+ }
+ const walker=w.role===role?w:{...w,role,buildSite:null};
+ // A nearby destination can require a detour outside the local 20-cell window.
+ // Queue at most two representative approaches per resource and one wide probe at a time.
+ const deferWide=(n,p)=>{
+  const d=dist2(w,p);if(d>SETTLEMENT_MAX_ROUTE_RADIUS-2)return;
+  const prev=scan.wideSeen.get(n.id);
+  if(prev?.rev===navRevision&&prev.points.length>=2)return;
+  const points=prev?.rev===navRevision?prev.points:[];
+  const key=gatherKey(n,p);if(points.includes(key))return;
+  points.push(key);scan.wideSeen.set(n.id,{rev:navRevision,points});
+  scan.wide.set(key,{n,p,radius:Math.min(SETTLEMENT_MAX_ROUTE_RADIUS,Math.max(SETTLEMENT_DETOUR_RADIUS,Math.ceil(d)+16)),rev:navRevision})
+ };
+ if(scan.wideActive){
+  const q=scan.wideActive,t=q.task;
+  if(q.rev!==navRevision||!usable(q.n,q.p))scan.wideActive=null;
+  else if(t.done){
+   scan.wideActive=null;scan.checked++;
+   if(t.result?.final&&usefulGatherRoute(t,q.p,w)){const result=ready(q.n,q.p,q.radius);if(result)return result}
+  }
+ }
+ if(!scan.wideActive&&scan.wide.size&&scan.returns.size<4){
+  const [key,q]=scan.wide.entries().next().value;
+  if(q.rev!==navRevision||!usable(q.n,q.p))scan.wide.delete(key);
+  else{
+   const task=requestLandRoute(walker,q.p,q.radius);
+   if(task){scan.wide.delete(key);scan.wideActive={...q,task}}
+  }
  }
  for(let i=scan.pending.length-1;i>=0;i--){
   const q=scan.pending[i],t=q.task;
   if(t.nav.revision!==navRevision||!usable(q.n,q.p)){scan.pending.splice(i,1);continue}
   if(!t.done)continue;
   scan.checked++;scan.pending.splice(i,1);
-  if(!usefulGatherRoute(t,q.p,q.from))continue;
-  if(t.result.final){const result=ready(q.n,q.p);if(result)return result;continue}
-  // Verify the far end as well; a first leg alone could end at a river bank.
-  const end=t.result.route.at(-1);
-  const next=requestLandRoute({...end,id:w.id,kind:w.kind,role},q.p);
-  if(next&&q.parts<10)scan.pending.push({...q,task:next,from:end,parts:q.parts+1});
+  if(t.result?.final&&usefulGatherRoute(t,q.p,w)){const result=ready(q.n,q.p);if(result)return result}
+  else if(t.result?.route?.length&&dist2(w,q.p)>SETTLEMENT_MAX_ROUTE_RADIUS-2&&q.parts<10){
+   const end=t.result.route.at(-1),task=requestLandRoute({...end,role},q.p);
+   if(task)scan.pending.push({...q,task,parts:q.parts+1})
+  }else deferWide(q.n,q.p)
  }
  let budget=6;
  while(!scan.done&&scan.pending.length+scan.returns.size<4&&budget-->0){
@@ -1991,15 +2018,16 @@ function probeGatheringTier(w,candidates,role,tier,holdFallback=false){
   if(e.rev!==navRevision){e.rev=navRevision;e.points=gatheringApproaches(w,e.n)}
   const p=e.points[scan.round];
   if(p&&usable(e.n,p)){
-   const task=requestLandRoute(w.role===role?w:{...w,role,buildSite:null},p);
+   const task=requestLandRoute(walker,p);
    if(!task)break;
    if(task.done)scan.checked++;
    if(task.done&&task.result?.final&&usefulGatherRoute(task,p,w)){const result=ready(e.n,p);if(result)return result}
-   else if(!task.done||usefulGatherRoute(task,p,w))scan.pending.push({n:e.n,p,task,from:scan.origin,parts:0})
+   else if(!task.done||(task.result?.route?.length&&dist2(w,p)>SETTLEMENT_MAX_ROUTE_RADIUS-2))scan.pending.push({n:e.n,p,task,parts:0});
+   else deferWide(e.n,p)
   }else if(scan.round===0&&!p)scan.checked++;
   if(++scan.index>=scan.order.length){scan.index=0;if(++scan.round>=16)scan.done=true}
  }
- if(scan.done&&!scan.pending.length&&!scan.returns.size){
+ if(scan.done&&!scan.pending.length&&!scan.returns.size&&!scan.wide.size&&!scan.wideActive){
   if(!scan.checked&&!scan.rechecking){scan.done=false;scan.round=0;scan.index=0;return {status:'checking'}}
   scan.blocked=true;scan.blockedRevision=navRevision;scan.retry=S.elapsed+6;return {status:scan.returnBlocked?'unloadBlocked':'blocked'}
  }
@@ -2048,7 +2076,7 @@ function gatherTravel(w,dt){
  let watch=w.gatherWatch;if(!watch||watch.key!==gatherKey(t,p)||dist2(w,watch)>.35)watch=w.gatherWatch={key:gatherKey(t,p),x:w.x,z:w.z,since:S.elapsed};
  if(dist2(w,p)<.22&&clear(w,t)){delete w.gatherWatch;clearWorkerRoute(w);w.angle=Math.atan2(t.x-w.x,t.z-w.z);return true}
  w.waitReason=field?(t.building==='melon'?'Walking into the market garden':'Walking into the wheat field'):'Walking to '+(t.type==='wood'?'tree':t.type==='food'?'berries or crops':'mineral deposit');
- let arrived=walk(w,p,dt);
+ let arrived=walk(w,p,dt,true,t.approachRadius||false);
  if(arrived&&dist2(w,p)<.25&&clear(w,t)){delete w.gatherWatch;w.angle=Math.atan2(t.x-w.x,t.z-w.z);return true}
  if(w.route===null&&w.routeKey||S.elapsed-watch.since>12){debugLog('worker','Gathering approach failed; retrying',{worker:w.id,name:w.name,target:t.id,approach:p,position:{x:w.x,z:w.z}},'gather-retry-'+w.id,3);resetGatherRoute(w,'Access blocked · trying another route')}
  return false

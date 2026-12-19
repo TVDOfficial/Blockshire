@@ -245,3 +245,29 @@ test('a deliberate surface-resource order still overrides ordinary targeting',{t
  assert.equal(result.previous,'Woodcutter');
  assert.deepEqual(errors,[]);
 });
+
+test('An empty Woodcutter at the reported storage-door coordinates walks a real wide detour instead of rejecting close timber',async t=>{
+ const {p,errors}=await start(t,false,false);
+ const result=await p.evaluate(async()=>{
+  const w=S.workers[0];S.day=22;S.time=18.84;S.r.wood=40;S.owned.Overworld=['0,0','-1,0','1,0','-2,0','0,-1','-1,-1'];
+  S.buildings=[[-6.5,-5.5],[-10.5,-5.5]].map(([x,z],id)=>({id:id+4,type:'storage',x,z,realm:R(),level:2,progress:1,hp:100,rotation:0}));
+  for(let x=-25;x<=17;x++)S.buildings.push({id:300+x,type:'wall',x,z:-9,realm:R(),level:1,progress:1,hp:100});
+  Object.assign(w,{x:-5.444939290802783,z:-3.21,homeId:null,role:'Woodcutter',primaryRole:'Woodcutter',carry:null,target:null,phase:'seek'});clearWorkerRoute(w);
+  S.roads=[];S.cleared={};S.depleted={};
+  const target=baseNodes('Overworld').find(n=>n.type==='wood'&&n.x>=-11&&n.x<=1&&n.z<=-13&&n.z>=-19);
+  if(!target)throw Error('Expected tree behind the old dense building row');
+  for(const n of baseNodes('Overworld'))if(n!==target)S.cleared[n.id]=true;
+  navRevision++;const old=()=>requestLandRoute(w,gatheringApproaches(w,target)[0]);
+  while(!old()?.done)await new Promise(r=>setTimeout(r,5));
+  const local=!!old()?.result?.final;let selected=false,maxStep=0,range=0,t=0,previous={x:w.x,z:w.z};
+  for(;t<1300&&S.r.wood===40;t++){
+   S.elapsed+=.10;workerTick(w,.10);
+   if(w.target?.id===target.id){selected=true;range=Math.max(range,w.target?.approachRadius||0)}
+   maxStep=Math.max(maxStep,dist2(w,previous));previous={x:w.x,z:w.z};
+   if(t%3===0)await new Promise(r=>setTimeout(r,2));
+  }
+  return {local,selected,range,maxStep,gain:S.r.wood-40,status:workerStatus(w),xy:[w.x,w.z],ticks:t}
+ });
+ assert.equal(result.local,false);assert.equal(result.selected,true,JSON.stringify(result));assert.ok(result.range>=44);
+ assert.ok(result.maxStep<=.35,JSON.stringify(result));assert.ok(result.gain>=7,JSON.stringify(result));assert.deepEqual(errors,[]);
+});
