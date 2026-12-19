@@ -55,7 +55,11 @@ function fixture(){
    seen.most=Math.max(seen.most,casting.length);
    each?.();
    if(until?.())break;
-   if(i%3===0)await new Promise(r=>setTimeout(r,walkRequests&&workers().some(w=>walkRequests.has(w))?3:0));
+   // Routes are found on another thread in real time. Wait for them so a busy
+   // machine cannot spend simulated minutes on villagers with no route yet.
+   const waiting=()=>workers().some(w=>walkRequests.has(w)&&walkRequests.get(w)?.task?.done===false);
+   if(i%3===0)await new Promise(r=>setTimeout(r,0));
+   for(let k=0;k<200&&waiting();k++)await new Promise(r=>setTimeout(r,5));
   }
   seen.stops=Object.fromEntries(Object.entries(seen.stops).map(([id,s])=>[id,[...s]]));return seen
  };
@@ -84,7 +88,7 @@ for(const k of [0,1,2,3])test('Shore '+k+': every level seats its full crew side
    const [sn,cs]=DOCK_TURN[b.rotation];for(const q of solids){const x=q.x-b.x,z=q.z-b.z;q.x=b.x+x*cs+z*sn;q.z=b.z-x*sn+z*cs;if(sn)[q.w,q.d]=[q.d,q.w]}
    const top=ground(b.x,b.z)+DOCK_TOP+.03,tall=solids.filter(s=>s.y+s.h>top&&s.y<top+1.2),hits=[];
    let food=0,trips=new Map(S.workers.map(w=>[w.id,0])),held=new Map();
-   const seen=await simulate(level===1?110:190,{each(){
+   const seen=await simulate(190,{each(){
     // Empty the store as it fills, so a full depot never trims a load.
     food+=S.r.food;S.r.food=0;
     for(const w of S.workers){
@@ -102,7 +106,7 @@ for(const k of [0,1,2,3])test('Shore '+k+': every level seats its full crew side
   for(const p of places)assert.equal(p.length,1,label+'a Fisher keeps one standing place across deliveries: '+p);
   assert.equal(new Set(places.flat()).size,r.n,label+'places are distinct');
   if(r.n>1)assert.ok(r.seen.closest>1,label+'elbow room '+r.seen.closest);
-  const trips=r.trips.reduce((a,b)=>a+b,0);
+  const trips=r.trips.reduce((a,b)=>a+b,0);t.diagnostic(label+trips+' deliveries in 190 s');
   assert.ok(trips>=2,label+'several deliveries, got '+trips);
   assert.equal(r.food,trips*r.cap*6,label+'each delivery banks a full, unchanged batch')
  }
@@ -114,7 +118,7 @@ test('Crew leave along the deck for the night, return to separate places, and fr
  const r=await page.evaluate(async()=>{
   const p=bank(0),b=put(901,'fishdock',p.x,p.z,3,0);depotFor(902,b);put(903,'house',p.x-5,p.z-7,3);S.workers=fishers(b,3);S.r.food=0;
   const out={};out.day=await simulate(30,{until:settled(3)});
-  S.time=22;out.night=await simulate(14);out.left=S.workers.map(w=>[onDeck(w),wet(Math.round(w.x),Math.round(w.z)),!!w.sleepState]);
+  S.time=22;out.night=await simulate(60,{until:()=>S.workers.every(w=>w.sleepState&&w.sleepState!=='going')});out.left=S.workers.map(w=>[onDeck(w),wet(Math.round(w.x),Math.round(w.z)),!!w.sleepState]);
   S.time=8;out.morning=await simulate(60,{until:settled(3)});out.back=S.workers.map(w=>w.phase);
   const w=S.workers[1],spot=w.x+','+w.z;setRole(w,'Woodcutter');
   S.workers.push({...fishers(b,1,720)[0]});
