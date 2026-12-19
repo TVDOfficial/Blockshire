@@ -28,7 +28,9 @@ async function launch(t){
   S.progression.tutorialStone=null;
   for(const node of makeNodes('Overworld'))permanentlyClear(node);
   S.discoveries=[{id:'test-landmark',realm:'Overworld',landmark:3,restored:true,claimed:true,x:5,z:5,rotation:1}];
-  const worker=S.workers[0];Object.assign(worker,{x:3,z:3,role:'Idle',phase:'seek',waitReason:null});delete worker.carry;
+  // A real frame between leaving the guide and pausing can already have
+  // given the founding villager an idle cooldown. Start with a fresh fixture.
+  S.workers=[{...newWorker(),x:3,z:3,waitReason:null}];
   navRevision++;objectsDirty=true
  });
  return {page,errors}
