@@ -136,3 +136,28 @@ test('New villagers consume the actual daily ration once; winter and saved night
  assert.deepEqual(low,{afterReload:[22,70],afterShortage:[23,0]});
  assert.deepEqual(errors,[]);
 });
+
+test('A short daily ration lowers nutrition; pen food can fund the exact winter meal across a night skip',async t=>{
+ const {p,errors}=await launch(t);
+ const result=await p.evaluate(()=>{
+  S.workers=Array.from({length:3},(_,i)=>newWorker(i));
+  S.workers[2].ageStage='child';
+  S.events=[];S.r.bread=0;
+  const snapshot=()=>({day:S.day,stock:S.r.food,nutrition:S.workers.map(w=>needs(w).nutrition)});
+  S.day=1;S.time=23.99;S.r.food=10;
+  S.workers.forEach(w=>needs(w).nutrition=60);
+  advanceClock(.5);
+  const short=snapshot();
+  S.day=21;S.time=23;S.r.food=15;
+  S.workers.forEach(w=>{needs(w).nutrition=60;w.sleepState='camp'});
+  S.buildings.push({id:S.seq++,type:'pen',realm:'Overworld',hp:100,level:1,progress:1,x:6,z:6,animals:4});
+  const skipped=skipNight(),exact=snapshot(),afterRepeat=skipNight();
+  return {short,skipped,exact,afterRepeat,final:snapshot()}
+ });
+ assert.deepEqual(result.short,{day:2,stock:0,nutrition:[38,38,38]});
+ assert.equal(result.skipped,true);
+ assert.deepEqual(result.exact,{day:22,stock:0,nutrition:[72,72,72]});
+ assert.equal(result.afterRepeat,false);
+ assert.deepEqual(result.final,result.exact);
+ assert.deepEqual(errors,[]);
+});
