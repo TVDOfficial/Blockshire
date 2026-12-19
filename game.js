@@ -479,7 +479,8 @@ function workplaceAssignmentSite(id){
  return b&&workplaceRoles(b).length?b:null
 }
 function workplaceWorkerBlock(w,b,role,kind){
- if(!w||w.realm!==b.realm||isChild(w)||w.hp<=0)return 'Choose a healthy local adult';
+ if(!w||w.realm!==b.realm||w.hp<=0)return 'Choose a healthy local adult';
+ if(isChild(w))return 'Child · not old enough to work';
  if(w.role==='Mayor'||w.primaryRole==='Mayor'||w.id===governance().mayorId)return 'Running Town governance';
  if(w.regionalDuty||w.boatTrip||w.ferryOrder)return 'Away on a trip';
  if(w.carry&&Object.keys(w.carry).length||w.phase==='return')return 'Carrying supplies';
@@ -511,15 +512,16 @@ window.openWorkplaceAssignment=(id,kind='main',selectedRole=null)=>{
  const backupPermitted=role!=='Guard',mode=kind==='backup'&&backupPermitted?'backup':'main';
  workplaceAssignment={state:S,id,mode,role};
  const rolePicker=rolesHere.length>1?'<label for="workplaceRole">Workplace profession</label><select id="workplaceRole" onchange="openWorkplaceAssignment('+id+',&quot;'+mode+'&quot;,this.value)">'+rolesHere.map(r=>'<option value="'+r+'" '+(r===role?'selected':'')+'>'+escapeText(professionLabel(r))+' · '+workplaceStaff(b,r).length+'/'+jobSlots(b,levelOf(b),r)+'</option>').join('')+'</select>':'';
- const workers=localAdults().filter(w=>w.hp>0),blocked=new Map(workers.map(w=>[w.id,workplaceWorkerBlock(w,b,role,mode)])),
-  eligible=workers.filter(w=>!blocked.get(w.id));
+ const workers=S.workers.filter(w=>w.realm===b.realm&&w.hp>0),blocked=new Map(workers.map(w=>[w.id,workplaceWorkerBlock(w,b,role,mode)])),
+  eligible=workers.filter(w=>!blocked.get(w.id)),order=w=>blocked.get(w.id)?2:displayedRole(w)==='Idle'?0:1;
+ workers.sort((a,b)=>order(a)-order(b));
  const options=workers.map(w=>'<option value="'+w.id+'" '+(blocked.get(w.id)?'disabled':'')+'>'+escapeText(w.name+' · '+professionLabel(displayedRole(w))+(blocked.get(w.id)?' · '+blocked.get(w.id):''))+'</option>').join('');
  modal('<div class="eyebrow">Workplace assignment</div><h1>Assign worker to '+escapeText(name)+'</h1>'+
  rolePicker+(backupPermitted?'<div class="settings-tabs" aria-label="Assignment type"><button type="button" aria-pressed="'+(mode==='main')+'" onclick="openWorkplaceAssignment('+id+',&quot;main&quot;,&quot;'+role+'&quot;)">Main profession</button><button type="button" aria-pressed="'+(mode==='backup')+'" onclick="openWorkplaceAssignment('+id+',&quot;backup&quot;,&quot;'+role+'&quot;)">Backup profession</button></div>':'<p class="muted">Guard is a main profession only.</p>')+
  '<p>'+ (mode==='backup'?'Keeps their main job. They work at this '+escapeText(name)+' only when their main job is idle and there is a free slot. Choosing a new backup replaces their previous backup.':'Changes their main profession to '+escapeText(professionLabel(role))+'. They will be assigned to this exact workplace.')+'</p>'+(role==='Market Seller'?'<p class="muted">The seller meets the visiting trader to sell village surplus.</p>':'')+
  (full?'<p class="muted">All '+escapeText(professionLabel(role))+' slots are occupied here.'+(backupPermitted?' Backups wait for a free slot and never replace an assigned worker.':'')+'</p>':'')+
  '<label for="workplaceWorker">Choose villager</label><select id="workplaceWorker"><option value="">Choose an adult</option>'+options+'</select>'+
- (!workers.length?'<p class="muted">No living adults in this realm are available for assignment.</p>':!eligible.length?'<p class="muted">No eligible adults right now. The villager list explains why.</p>':'')+
+ (!workers.some(w=>!isChild(w))?'<p class="muted">No living adults in this realm are available for assignment.</p>':!eligible.length?'<p class="muted">No eligible adults right now. The villager list explains why.</p>':'')+
  '<div class="window-actions"><button type="button" class="gold" onclick="confirmWorkplaceAssignment()" '+(!eligible.length?'disabled':'')+'>Assign '+mode+'</button><button type="button" onclick="closeModal()">Cancel</button></div>',{kind:'workplace-assignment',focus:'#workplaceWorker'})
 };
 window.confirmWorkplaceAssignment=()=>{

@@ -163,3 +163,45 @@ for(const touch of [false,true])test((touch?'Touch':'Desktop')+' assigns Archer,
  assert.equal(state.farmer&&state.hauler&&state.tower,true);assert.equal(state.rotation,1);assert.equal(state.cart,'underground');assert.deepEqual(state.cargo,{wood:4});
  assert.deepEqual(errors,[]);
 });
+
+for(const touch of [false,true])test((touch?'Touch':'Desktop')+' lists idle adults first and assigns at the exact Sawmill and Fishing Dock',{timeout:120000},async t=>{
+ const {p,errors}=await launch(t,touch),act=l=>touch?l.tap():l.click();
+ const audit=await p.evaluate(()=>{
+  speed=0;closeModal();S.time=12;S.progression.tutorialDismissed=true;
+  const site=(id,type,x,z,level=1)=>({id,type,x,z,realm:R(),level,progress:1,hp:100,rotation:0});
+  const saw=site(971,'sawmill',-5,-3),fish=site(972,'fishdock',-4,3);
+  S.buildings.push(saw,fish,site(973,'sawmill',4,-3),site(974,'fishdock',4,3));navRevision++;
+  const worker=(id,name,role,extra={})=>Object.assign(newWorker(id),{id,name,...townLocal(0,2.6),x:4,z:0,realm:R(),hp:100,role,primaryRole:role,phase:'seek'},extra);
+  S.workers=[worker(601,'Experienced saw backup','Woodcutter'),worker(602,'Currently on expedition','Idle',{regionalDuty:'scout'}),worker(603,'Young villager','Idle',{ageStage:'child'}),worker(604,'Idle first adult','Idle'),worker(605,'Idle second adult','Idle'),worker(606,'Experienced fishing backup','Forager')];
+  const types=[...new Set(Object.values(JOB_RULES).flatMap(rule=>rule.types))];
+  const buildingTypesMissing=types.filter((type,i)=>!workplaceInfo(site(1000+i,type,0,0,3)).includes('Assign worker'));
+  const mineRoles=workplaceRoles(site(1100,'mine',0,0,2));
+  selectBuilding(saw.id);
+  return {buildingTypesMissing,mineRoles,types:types.length};
+ });
+ assert.ok(audit.types>=21);assert.deepEqual(audit.buildingTypesMissing,[]);assert.deepEqual(audit.mineRoles,['Miner','Hauler']);
+ const dialog=p.locator('#dialog'),worker=dialog.getByLabel('Choose villager',{exact:true});
+ const open=()=>act(p.locator('#selection').getByRole('button',{name:'Assign worker',exact:true}));
+ const ids=()=>worker.locator('option:enabled').evaluateAll(items=>items.filter(o=>o.value).map(o=>Number(o.value)));
+ const submit=async(id,kind)=>{await worker.selectOption(String(id));await act(dialog.getByRole('button',{name:'Assign '+kind,exact:true}));};
+ await open();
+ await dialog.getByRole('heading',{name:'Assign worker to Sawmill',exact:true}).waitFor();
+ assert.deepEqual(await ids(),[604,605,601,606]);
+ assert.equal(await worker.locator('option[value="602"]').isDisabled(),true);
+ assert.match(await worker.locator('option[value="602"]').textContent(),/Away on a trip/);
+ assert.equal(await worker.locator('option[value="603"]').isDisabled(),true);
+ assert.match(await worker.locator('option[value="603"]').textContent(),/Child.*not old enough/);
+ await submit(604,'main');
+ await open();await act(dialog.getByRole('button',{name:'Backup profession',exact:true}));
+ assert.equal((await ids())[0],605);
+ await submit(601,'backup');
+ await p.evaluate(()=>selectBuilding(972));await open();
+ await dialog.getByRole('heading',{name:/^Assign worker to Fishing dock$/i}).waitFor();
+ assert.equal((await ids())[0],605);
+ await submit(605,'main');
+ await open();await act(dialog.getByRole('button',{name:'Backup profession',exact:true}));
+ await submit(606,'backup');
+ const result=await p.evaluate(()=>S.workers.map(w=>[w.id,w.primaryRole||w.role,w.workplaceId??null,w.backupRole??null,w.backupSiteId??null]));
+ assert.deepEqual(result,[[601,'Woodcutter',null,'Sawyer',971],[602,'Idle',null,null,null],[603,'Idle',null,null,null],[604,'Sawyer',971,null,null],[605,'Fisher',972,null,null],[606,'Forager',null,'Fisher',972]]);
+ assert.deepEqual(errors,[]);
+});
