@@ -151,7 +151,7 @@ test('inside plots beat nearer outside resources for each routine job, and reser
     return w.waitReason
    }
    const first=await choose();
-   const peer=newWorker(88);Object.assign(peer,{role,phase:'work',target:{...reachableLocal,approach:{x:7,z:2}}});S.workers.push(peer);
+   const peer=newWorker(88);Object.assign(peer,{role,primaryRole:role,backupRole:'Builder',phase:'work',target:{...reachableLocal,approach:{x:7,z:2}}});S.workers.push(peer);
    const reserved=await choose();S.workers.pop();
    S.depleted[reachableLocal.id]=S.elapsed+1000;
    const depleted=await choose();
