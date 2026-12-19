@@ -137,21 +137,12 @@
   width: 20px; height: 20px; overflow: visible; stroke: currentColor;
   stroke-width: 1.65; stroke-linecap: round; stroke-linejoin: round; fill: none
 }
-#walkKitPanel .tool-grip { stroke: #bd9259; stroke-width: 3.9 }
-#walkKitPanel .tool-metal { fill: #c7d2c8; stroke: #273930 }
-#walkKitPanel .tool-flame { fill: #ffce74; stroke: #c77136 }
-#walkHeldTool {
-  position: absolute; right: 0; bottom: 0; z-index: 1; pointer-events: none;
-  width: clamp(150px, 22vw, 360px); height: clamp(142px, 24dvh, 265px);
-  filter: drop-shadow(-2px 4px 4px #0c170d55)
-}
+#walkKitPanel .walk-tool-art { width: 27px; height: 27px; margin: -4px 0 -3px; stroke-width: .18; stroke-linejoin: round }
+/* Placed and sized by drawWalkViewModel. It sits beneath every control and never takes a pointer. */
+#walkHeldTool { position: absolute; z-index: -1; pointer-events: none }
 .phone-shell #walkKitPanel {
   width: min(350px, calc(100vw - var(--walk-left) - var(--walk-right)));
   bottom: calc(var(--walk-controls-bottom) + var(--walk-stick) + 10px)
-}
-.phone-shell #walkHeldTool {
-  right: 0; bottom: calc(var(--walk-controls-bottom) + var(--walk-stick) + 65px);
-  width: clamp(103px, 34vw, 177px); height: clamp(101px, 26dvh, 164px)
 }
 .phone-shell .walk-kit-row [data-walk-tool] { width: 48px; min-height: 44px; padding-inline: 2px; gap: 2px; font-size: .68rem }
 .phone-shell .walk-kit-row button > kbd { display: none }
@@ -160,6 +151,7 @@
   min-width: 44px; min-height: 44px; max-width: 73px; padding-inline: 5px; font-size: .72rem; white-space: normal
 }
 .phone-shell #walkKitPanel svg { width: 18px; height: 18px }
+.phone-shell #walkKitPanel .walk-tool-art { width: 24px; height: 24px }
 .phone-shell .walk-kit-info { font-size: .69rem; margin-bottom: 3px }
 @media (max-width: 559px) {
  .phone-shell #playerActions:has(#walkKitToggle:not([hidden])) { grid-template-columns: repeat(3,minmax(0,1fr)) }
@@ -170,8 +162,6 @@
    bottom: calc(var(--walk-bottom) + 49px);
    width: min(353px, calc(100vw - var(--walk-left) - var(--walk-right) - 2 * var(--walk-stick) - 10px))
  }
- .phone-shell #walkHeldTool { bottom: calc(var(--walk-controls-bottom) + var(--walk-stick) * .62);
-   width: clamp(136px,28vw,186px); height: clamp(100px,36dvh,149px) }
 }
 
 /* Distinct HUD action; the unpainted gap separates it from the clock card. */
