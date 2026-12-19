@@ -284,9 +284,10 @@ test('old Chapter II map remains gated by supplies and separate from ranks and C
 test('Scout is a selectable job, permits an idle backup, and reports a real ruin without changing profession', {timeout:90000},async t=>{
  const f=await launch(t,{width:1280,height:780}),{p,click,button,snapshot,step}=f;
  await p.evaluate(()=>{riverStoryState().grandfathered=true;window.inspectWorker(1)});
- const more=p.locator('#right details.profession-more summary');
- if(await more.isVisible())await click(more);
+ await click(p.locator('#selection').getByRole('button',{name:/Change role|Assign role/}));
  await click(p.locator('#right [data-profession="Scout"]'));
+ const details=p.locator('#selection').getByRole('button',{name:'Details',exact:true});
+ if(await details.isVisible())await click(details);
  assert.equal((await snapshot()).people[0].role,'Scout');
  let backup=await p.evaluate(()=>{
   const w=S.workers[1];if(!assignPrimaryRole(w,'Builder'))throw Error('fixture Builder unavailable');
