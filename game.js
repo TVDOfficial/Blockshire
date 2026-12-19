@@ -810,6 +810,7 @@ function bridgeSurface(r){
 const ACTOR_RADIUS=.29;let navCache=null;
 // Match the completed wheat fence and its open front aisle, not a solid square.
 function cropField(type){return type==='farm'||type==='melon'}
+function farmEnclosure(type){return cropField(type)||type==='treefarm'}
 let adjoiningFieldsCache=null;
 // Local sides are front (+z), right (+x), rear (-z), left (-x).
 function fieldSidePoint(side,t,q){return side===0?[t,q]:side===1?[q,t]:side===2?[t,-q]:[-q,t]}
@@ -817,10 +818,10 @@ function fieldRotation(b){const a=(b.rotation||0)*Math.PI/2;return [Math.round(M
 function fieldWorldPoint(b,x,z){const [c,s]=fieldRotation(b);return {x:b.x+x*c+z*s,z:b.z+z*c-x*s}}
 function fieldLocalPoint(b,x,z){const [c,s]=fieldRotation(b),dx=x-b.x,dz=z-b.z;return {x:dx*c-dz*s,z:dz*c+dx*s}}
 function adjoiningFieldIntervals(b){
- if(!cropField(b.type)||!complete(b)||b.relocating||!S.buildings.includes(b))return [[],[],[],[]];
+ if(!farmEnclosure(b.type)||!complete(b)||b.relocating||!S.buildings.includes(b))return [[],[],[],[]];
  const cache=adjoiningFieldsCache;
  if(cache?.state!==S||cache.realm!==b.realm||cache.revision!==navRevision)adjoiningFieldsCache={state:S,realm:b.realm,revision:navRevision,
-  fields:S.buildings.filter(f=>f.realm===b.realm&&cropField(f.type)&&complete(f)&&!f.relocating),edges:new WeakMap()};
+  fields:S.buildings.filter(f=>f.realm===b.realm&&farmEnclosure(f.type)&&complete(f)&&!f.relocating),edges:new WeakMap()};
  const {fields,edges}=adjoiningFieldsCache;
  if(edges.has(b))return edges.get(b);
  const result=[[],[],[],[]],size=specs[b.type].size,q=(size-.3)/2,grade=foundationHeight(b.x,b.z,size);
@@ -829,6 +830,9 @@ function adjoiningFieldIntervals(b){
   if(other===b||other.type!==b.type)continue;
   const delta=fieldLocalPoint(b,other.x,other.z);
   const side=[[delta.z,delta.x],[delta.x,delta.z],[-delta.z,delta.x],[-delta.x,delta.z]].findIndex(([normal,t])=>Math.abs(normal-size)<.04&&Math.abs(t)<size-1.4);
+  // Orchards retain each authored front gate. Rear/side seams may
+  // still join when either plot is rotated away from the shared edge.
+  if(b.type==='treefarm'&&(side===0||Math.abs(fieldLocalPoint(other,b.x,b.z).z-size)<.04))continue;
   if(side<0||Math.abs(grade-foundationHeight(other.x,other.z,size))>.075||
    b.realm==='Overworld'&&settlementOf(b)!==settlementOf(other))continue;
   const t=side%2?delta.z:delta.x,lo=Math.max(-q,t-q),hi=Math.min(q,t+q);
@@ -855,19 +859,27 @@ function fieldFenceRuns(b){
  }
  return runs
 }
-function wheatFenceObstacles(b){
+function fieldFenceObstacles(b){
  const q=(specs[b.type].size-.3)/2,[c,s]=fieldRotation(b);
- return fieldFenceRuns(b).map(({side,lo,hi})=>{
+ const fences=fieldFenceRuns(b).map(({side,lo,hi})=>{
   const [x,z]=fieldSidePoint(side,(lo+hi)/2,q),p=fieldWorldPoint(b,x,z),span=(hi-lo)/2;
   const rx=side%2?.075:span,rz=side%2?span:.075;
   return {...p,rx:Math.abs(c)*rx+Math.abs(s)*rz,rz:Math.abs(c)*rz+Math.abs(s)*rx,buildingId:b.id,buildingType:b.type}
- })
+ });
+ if(b.type==='treefarm'){
+  for(const x of [-1.25,1.25])for(const z of [-1.25,1.25]){
+   const p=fieldWorldPoint(b,x,z);fences.push({...p,rx:.24,rz:.24,buildingId:b.id,buildingType:b.type})
+  }
+  if(levelOf(b)>=2){const p=fieldWorldPoint(b,1.68,1.76);fences.push({...p,rx:.32,rz:.32,buildingId:b.id,buildingType:b.type})}
+  if(levelOf(b)>=3){const p=fieldWorldPoint(b,-1.68,1.76);fences.push({...p,rx:.34,rz:.33,buildingId:b.id,buildingType:b.type})}
+ }
+ return fences
 }
 function cropGateVisible(b){return !adjoiningFieldIntervals(b)[0].some(e=>e.lo<.75&&e.hi>-.75)}
 let netherBridgeDeckOpen=false;
 function cottageRubble(b){return b.type==='house'&&b.hp<=0}
 function cottageRubbleHalf(b){return structureSize(b)*.5-.08}
-function navData(){if(navCache?.revision===navRevision&&navCache.realm===R()&&navCache.state===S)return navCache;const local=buildings();let obs=local.filter(b=>b.hp>0&&!ROAD_TYPES.has(b.type)&&!isBridge(b.type)&&!(['redwire','daylightsensor','pressureplate','repeater','spiketrap'].includes(b.type)&&complete(b))).flatMap(b=>cropField(b.type)&&complete(b)?wheatFenceObstacles(b):[{x:b.x,z:b.z,rx:structureSize(b)*.5,rz:structureSize(b)*.5,gate:b.type==='gate'&&complete(b),rotation:b.rotation||0,buildingId:b.id,buildingType:b.type}]);const rubble=local.filter(cottageRubble);for(const b of rubble){const half=cottageRubbleHalf(b);obs.push({x:b.x,z:b.z,rx:half,rz:half,buildingId:b.id,buildingType:'cottage-rubble',rubble:true})}for(const b of local)if(pistonHead(b))obs.push({x:b.pistonStroke.x,z:b.pistonStroke.z,rx:.48,rz:.48,buildingId:b.id,buildingType:'piston-head'});let roads=new Map(S.roads.filter(onrealm).map(r=>[r.x+','+r.z,r.type]));let resource=new Map();for(let n of makeNodes(R()))if(!resourceHidden(n)&&(!S.depleted[n.id]||n.type==='wood'&&growStage(n)>=2)&&!blocked(n.x,n.z)&&!roads.has(n.x+','+n.z)&&['wood','food','stone','ore','quartz','gems','redstone'].includes(n.type)){const radius=n.type==='wood'?.24:n.type==='food'?.41:.46;resource.set(n.x+','+n.z,{x:n.x,z:n.z,rx:radius,rz:radius})}let buckets=new Map();for(let o of [...obs,...netherFortressBoxes(),...campObstacles().map(o=>({...o,campObstacle:true})),...resource.values()])for(let x=Math.floor(o.x-o.rx-1);x<=Math.ceil(o.x+o.rx+1);x++)for(let z=Math.floor(o.z-o.rz-1);z<=Math.ceil(o.z+o.rz+1);z++){let k=x+','+z;if(!buckets.has(k))buckets.set(k,[]);buckets.get(k).push(o)}navCache={revision:navRevision,realm:R(),state:S,roads,buckets,hasRubble:rubble.length>0,work:new Set(),burning:R()==='Nether'?new Set(S.roads.filter(r=>netherTimberBridge(r)&&r.burning).map(r=>r.x+','+r.z)):new Set()};navCache.work=pathWorkBypasses();navCache.workGroups=constructionWorkGroups(navCache);navCache.bridgeProofCells=bridgeWorkPlan().cells;return navCache}
+function navData(){if(navCache?.revision===navRevision&&navCache.realm===R()&&navCache.state===S)return navCache;const local=buildings();let obs=local.filter(b=>b.hp>0&&!ROAD_TYPES.has(b.type)&&!isBridge(b.type)&&!(['redwire','daylightsensor','pressureplate','repeater','spiketrap'].includes(b.type)&&complete(b))).flatMap(b=>farmEnclosure(b.type)&&complete(b)?fieldFenceObstacles(b):[{x:b.x,z:b.z,rx:structureSize(b)*.5,rz:structureSize(b)*.5,gate:b.type==='gate'&&complete(b),rotation:b.rotation||0,buildingId:b.id,buildingType:b.type}]);const rubble=local.filter(cottageRubble);for(const b of rubble){const half=cottageRubbleHalf(b);obs.push({x:b.x,z:b.z,rx:half,rz:half,buildingId:b.id,buildingType:'cottage-rubble',rubble:true})}for(const b of local)if(pistonHead(b))obs.push({x:b.pistonStroke.x,z:b.pistonStroke.z,rx:.48,rz:.48,buildingId:b.id,buildingType:'piston-head'});let roads=new Map(S.roads.filter(onrealm).map(r=>[r.x+','+r.z,r.type]));let resource=new Map();for(let n of makeNodes(R()))if(!resourceHidden(n)&&(!S.depleted[n.id]||n.type==='wood'&&growStage(n)>=2)&&!blocked(n.x,n.z)&&!roads.has(n.x+','+n.z)&&['wood','food','stone','ore','quartz','gems','redstone'].includes(n.type)){const radius=n.type==='wood'?.24:n.type==='food'?.41:.46;resource.set(n.x+','+n.z,{x:n.x,z:n.z,rx:radius,rz:radius})}let buckets=new Map();for(let o of [...obs,...netherFortressBoxes(),...campObstacles().map(o=>({...o,campObstacle:true})),...resource.values()])for(let x=Math.floor(o.x-o.rx-1);x<=Math.ceil(o.x+o.rx+1);x++)for(let z=Math.floor(o.z-o.rz-1);z<=Math.ceil(o.z+o.rz+1);z++){let k=x+','+z;if(!buckets.has(k))buckets.set(k,[]);buckets.get(k).push(o)}navCache={revision:navRevision,realm:R(),state:S,roads,buckets,hasRubble:rubble.length>0,work:new Set(),burning:R()==='Nether'?new Set(S.roads.filter(r=>netherTimberBridge(r)&&r.burning).map(r=>r.x+','+r.z)):new Set()};navCache.work=pathWorkBypasses();navCache.workGroups=constructionWorkGroups(navCache);navCache.bridgeProofCells=bridgeWorkPlan().cells;return navCache}
 // Only tape off a component whose entire exterior ring is dry, walkable and grade-connected.
 const PATH_WORK_STEPS=[[1,0],[-1,0],[0,1],[0,-1]];
 function pathWorkBypasses(){
@@ -2179,7 +2191,7 @@ function gatheringCandidates(w,role,storageState=null){
  else{
   choices=makeNodes(R()).filter(n=>(n.type===type||role==='Miner'&&['ore','quartz','gems','redstone'].includes(n.type))&&
    (!w.manualOrder||n.id===w.manualOrder.id)&&validNode(n,!!w.manualOrder,range));
-  if(role==='Woodcutter')choices.push(...buildings().filter(b=>b.type==='treefarm'&&complete(b)&&S.elapsed>=(b.timberReady??0)).map(b=>({x:b.x,z:b.z+structureSize(b)/2+.6,type:'wood',id:'b'+b.id,building:'treefarm'})));
+  if(role==='Woodcutter')choices.push(...buildings().filter(b=>b.type==='treefarm'&&complete(b)&&S.elapsed>=(b.timberReady??0)).map(b=>({...buildingEntrance(b,.60),type:'wood',id:'b'+b.id,building:'treefarm'})));
  }
  if(role==='Herder')choices=choices.map(n=>{let a=animalStates.get(n.id);return a?{...n,x:a.x,z:a.z}:n});
  if(!w.manualOrder){
@@ -2971,7 +2983,7 @@ let storageState={},candidates=gatheringCandidates(w,role,storageState);
 if(role==='Woodcutter'&&!storageState.limited&&timberWaitStaging(w,dt))return;
 if(w.manualOrder&&!candidates.length){finishManual(w);uiDirty=true;return}
 if(w.target?.villageStone&&!candidates.some(n=>n.id===w.target.id)){resetGatherRoute(w,'Village stone is no longer available',false);return}
-if(!w.target?.approach||!candidates.find(n=>n.id===w.target.id&&(!cropField(n.building)||dist2(n,w.target)<.08))){w.target=nextGatheringJob(w,candidates);w.timer=0;w.phase='seek'}if(!w.target){if(storageState.limited){if(role==='Woodcutter')timberWaiting.delete(w);w.waitReason='Not enough room for an available harvest · check material limits';return}if(w.manualOrder&&!nightHours()){
+if(!w.target?.approach||!candidates.find(n=>n.id===w.target.id&&(!farmEnclosure(n.building)||dist2(n,w.target)<.08))){w.target=nextGatheringJob(w,candidates);w.timer=0;w.phase='seek'}if(!w.target){if(storageState.limited){if(role==='Woodcutter')timberWaiting.delete(w);w.waitReason='Not enough room for an available harvest · check material limits';return}if(w.manualOrder&&!nightHours()){
  w.manualBlockedSince??=S.elapsed;
  if(S.elapsed-w.manualBlockedSince>20){
   manualHarvestScan=null;
@@ -6321,7 +6333,7 @@ function fieldGateOpenness(b,crew){
  }
  return open
 }
-function gateLeaves(b,open=0){if(cropField(b.type)&&!cropGateVisible(b))return;let q=(structureSize(b)-(b.type==='pen'?.4:.3))/2,z=q,base=foundationHeight(b.x,b.z,structureSize(b)),turn=(b.rotation||0)*Math.PI/2;yOffset=0;let start=v.length;for(let a of [-1,1]){cube(a*.78,base,z,.13,.88,.15,'#795132');let st=v.length;for(let y of [.29,.61])cube(-a*.35,base+y,0,.70,.105,.10,'#b7824b');cube(-a*.65,base+.15,0,.10,.65,.10,'#8d633d');transformGeometry(st,a*.75,0,z,a*open*Math.PI/2)}transformGeometry(start,b.x,0,b.z,turn)}
+function gateLeaves(b,open=0){if(farmEnclosure(b.type)&&!cropGateVisible(b))return;let q=(structureSize(b)-(b.type==='pen'?.4:.3))/2,z=q,base=foundationHeight(b.x,b.z,structureSize(b)),turn=(b.rotation||0)*Math.PI/2;yOffset=0;let start=v.length;for(let a of [-1,1]){cube(a*.78,base,z,.13,.88,.15,'#795132');let st=v.length;for(let y of [.29,.61])cube(-a*.35,base+y,0,.70,.105,.10,'#b7824b');cube(-a*.65,base+.15,0,.10,.65,.10,'#8d633d');transformGeometry(st,a*.75,0,z,a*open*Math.PI/2)}transformGeometry(start,b.x,0,b.z,turn)}
 function farm(x,z,w,d,type,stage=3,field=null){if(field)fieldFenceModel(field);else fence(x,z,w,d,true);tilledRows(x,z,w,d,Infinity,type==='wheat'?'farm':'melon');for(let a=-w/2+.48;a<w/2-.2;a+=.72)for(let b=-d/2+.48;b<d/2-.2;b+=.72){if(type==='wheat'){if(Math.abs(a)<.36||stage===0)continue;for(let i=0;i<(stage===1?2:4);i++){let xx=x+a+(rng()-.5)*.37,zz=z+b+(rng()-.5)*.45,h=(.35+rng()*.32)*[0,.31,.66,1][stage];cube(xx,.12,zz,.045,h,.045,stage===3?'#c5a74a':stage===1?'#79a04d':'#8da64a');if(stage>=2)cube(xx,.12+h,zz,.095,stage===3?.17:.09,.095,pick(stage===3?['#d5ac43','#e4c05c','#c99b39']:['#9eb759','#a3b65a','#92aa4a']))}}else{for(let i=0;i<3;i++){let xx=x+a+(rng()-.5)*.4,zz=z+b+(rng()-.5)*.4;cube(xx,.12,zz,.19,.13,.18,'#c96d36');cube(xx,.24,zz,.27,.13,.25,pick(['#4d8e31','#66a23b','#7bb348']))}}}}
 function lamp(x,z,lit=lampsOn()){cube(x,0,z,.35,.28,.35,'#8c9188');cube(x,.28,z,.13,1.65,.13,'#765337');cube(x,1.9,z,.35,.42,.35,lit?'#edc36e':'#706a54');cube(x,1.86,z,.45,.09,.45,'#514b39');cube(x,2.31,z,.45,.12,.45,'#514b39');for(let a of [-1,1])for(let b of [-1,1])cube(x+a*.15,1.95,z+b*.15,.05,.35,.05,'#6b5837')}
 // Articulated voxel rigs share local-space geometry transforms for every limb.
@@ -7354,7 +7366,7 @@ function tilledRows(x,z,w,d,stage,type){
 }
 function farmWork(b,stage){
  const {x,z,type}=b,s=specs[type].size,pen=type==='pen',orchard=type==='treefarm',w=s-(pen?.4:orchard?.35:.30);
- fenceWork(x,z,w,w,!orchard,stage);
+ fenceWork(x,z,w,w,true,stage);
  if(pen){if(stage>=7)cube(x,0,z-s*.3,stage>=10?2:1.15,.12,.7,'#bc9948');return}
  if(orchard){
   if(stage>=2){const depth=(s-.4)*Math.min(1,stage/7);cube(x,.012,z-(s-.4-depth)*.5,s-.4,.07,depth,'#8c7650')}
@@ -9035,6 +9047,28 @@ function drawMineLevelBadge(b){
  cube(x,2.095,z+1.858,.69,.292,.14,'#423d35');
  for(let i=0;i<lv;i++)cube(x+(i-(lv-1)*.5)*.145,2.154,z+1.937,.071,.133,.034,metal);
 }
+function treeOrchardModel(b,grade){
+ const {x,z}=b,sz=structureSize(b),level=levelOf(b);
+ cube(x,.012,z,sz-.33,.069,sz-.33,'#8c7650');
+ fieldFenceModel(b);
+ cube(x,.083,z,.74,.034,4.19,'#a28a63','#b2986e');
+ for(let u of [-1.25,1.25])for(let v of [-1.25,1.25])treeModel(x+u,z+v,grade+.075,false,farmTreeStage(b));
+ yOffset=grade;
+ // Each orchard keeps a visible level badge beside its own gate.
+ const signX=x-.89,signZ=z+2.335;
+ cube(signX,.72,signZ,.45,.29,.09,'#594333','#785741');
+ for(let i=0;i<level;i++)cube(signX+(i-(level-1)*.5)*.092,.784,signZ+.054,.050,.150,.020,['#d0a775','#e2c882','#97c8ab'][level-1]);
+ if(level>=2){
+  cube(x+1.68,.07,z+1.76,.56,.46,.57,'#76563d','#a78051');
+  cube(x+1.68,.48,z+1.76,.62,.12,.61,'#987044','#bc8e57');
+ }
+ if(level>=3){
+  for(const q of [-1,1])cube(x-1.68+q*.25,.07,z+1.76,.10,.99,.10,'#6b513c');
+  cube(x-1.68,.78,z+1.76,.60,.09,.62,'#72553c');
+  cube(x-1.68,1.045,z+1.76,.68,.12,.65,'#55665a','#697d6d');
+  for(const q of [-1,1])cube(x-1.68+q*.12,.86,z+1.75,.17,.16,.30,'#a98250');
+ }
+}
 function modelBuildingRaw(b){let t=b.type,x=b.x,z=b.z,sz=structureSize(b);stableSeed(x,z,100+b.id);let gy=t==='civic'?(b.previewTown?townHeight(b.previewTown):townHeight()):foundationHeight(x,z,sz);yOffset=gy;if(b.hp<=0){for(let i=0;i<15;i++){let a=(rng()-.5)*sz,d=(rng()-.5)*sz,u=.3+rng()*.65,h=.15+rng()*.55,v=.35+rng()*.5;if(cottageRubble(b)){const half=cottageRubbleHalf(b);a=clamp(a,-half+u*.5,half-u*.5);d=clamp(d,-half+v*.5,half-v*.5)}cube(x+a,0,z+d,u,h,v,pick(['#514b40','#75675a','#60534a']))}yOffset=0;return}if(b.progress<1){if(adviserSensorReady(b)){constructionModel(b);yOffset=gy;constructionTape(b)}yOffset=0;return}if(advancedModel(b)){yOffset=0;return}
 if(t==='bench'){for(let a of [-1,1]){cube(x+a*.32,.03,z,.10,.39,.32,'#64665c');cube(x+a*.36,.39,z-.18,.09,.39,.09,'#795335')}for(let i=0;i<3;i++)cube(x,.40,z+(i-1)*.13,.91,.085,.12,'#a47a4b');for(let i=0;i<2;i++)cube(x,.61+i*.15,z-.20,.91,.12,.09,'#a47a4b')}
 else if(t==='flowerbed'){cube(x,0,z,.97,.15,.97,'#886443');cube(x,.15,z,.79,.035,.79,'#594a37');for(let i=0;i<7;i++){let a=(rng()-.5)*.64,c=(rng()-.5)*.64;cube(x+a,.18,z+c,.045,.20,.045,'#568a3f');cube(x+a,.36,z+c,.13,.08,.13,pick(['#dd7896','#eec66b','#f2eee0','#9475c9']))}}
@@ -9068,7 +9102,7 @@ else if(t==='autofarm'){
 else if(t==='storage'){storageDepotModel(b)}
 else if(t==='barracks'){barracksModel(b)}
 else if(t==='outpost'){house(x,z,2.55,2.55,3.1,'hall');cube(x,3.9,z,.12,1.2,.12,'#775439');cube(x+.35,4.6,z,.65,.36,.08,'#44877e')}else if(t==='castle'||t==='palace'){let royal=t==='palace',q=sz/2-.75;cube(x,0,z,sz-.2,.35,sz-.2,'#8c9690');for(let a of [-1,1])for(let c of [-1,1]){let top=royal?5.95:4.95;cube(x+a*q,.35,z+c*q,1.15,top-.35,1.15,'#a6ada4');cube(x+a*q,top,z+c*q,1.4,.25,1.4,'#727d76');for(let u of [-1,1])for(let j of [-1,1])cube(x+a*q+u*.52,top+.25,z+c*q+j*.52,.25,.42,.25,'#d4d0b7')}cube(x,.35,z,4.25,royal?4.8:3.9,3.8,'#c0b9a4');cube(x,royal?5.15:4.25,z,4.55,.32,4.1,royal?'#b49a58':'#737f76');cube(x,.36,z+1.92,1.2,2.1,.12,'#654b3d');for(let a of [-1,1]){cube(x+a*1.5,2.5,z+1.94,.48,.9,.08,'#455a61');cube(x+a*1.5,3.6,z+1.96,.4,.55,.08,'#946447')}cube(x,4.5,z,.14,2.7,.14,'#775439');cube(x+.65,6.4,z,1.2,.65,.1,royal?'#8063a0':'#b14943')}else if(t==='civic'){let l=levelOf(b);house(x,z,2.08,1.55,2.3+l*.66,'hall');cube(x,3.1+l*.66,z,.12,1.1,.12,'#72533a');cube(x+.33,3.8+l*.66,z,.61,.32,.055,'#718b78');if(l>=2)for(let a of [-1,1])cube(x+a*.96,.3,z,.24,2.8,.25,'#a6a99d');if(l>=3){cube(x,4.5,z,.95,.7,.95,'#8f988c');cube(x,5.2,z,1.15,.2,1.15,'#c6a86c')}}else if(['house','hall','storage','lumber','forge','market','barracks'].includes(t)){house(x,z,sz-.3,sz-.3,(t==='hall'?3.9:2.7)+(levelOf(b)-1)*.65,t==='hall'||t==='barracks'?'hall':'house',t==='house'?b.style:0);if(t==='forge'){cube(x+sz*.25,0,z+sz*.55,1,.95,1,'#66655e');cube(x+sz*.25,.4,z+sz*.56,1,.25,.96,'#ff9c37')}if(t==='lumber'||t==='storage')for(let i=0;i<3;i++)cube(x-sz*.3+i*.46,0,z+sz*.6,.42,.4,.65,t==='lumber'?'#ad7849':'#8e968a');if(t==='market'){for(let i=-2;i<=2;i++)cube(x+i*.45,2.1,z+sz*.65,.45,.14,1.3,i%2?'#e2d2a6':'#9e5368');for(let a of [-1,1])cube(x+a*.95,0,z+sz*.95,.12,2.1,.12,'#795131')}}
-else if(t==='treefarm'){let y=gy;cube(x,.012,z,sz-.4,.07,sz-.4,'#8c7650');fence(x,z,sz-.35,sz-.35);for(let a of [-1,1])for(let c of [-1,1])treeModel(x+a*1.25,z+c*1.25,y+.075,false,farmTreeStage(b));yOffset=gy}
+else if(t==='treefarm'){treeOrchardModel(b,gy)}
 else if(t==='farm')farm(x,z,sz-.3,sz-.3,'wheat',wheatStage(b),b);
 else if(t==='melon')marketGardenModel(b);
 else if(t==='pen'){fence(x,z,sz-.4,sz-.4,true);cube(x,0,z-sz*.3,2,.12,.7,'#bc9948')}
@@ -9972,7 +10006,7 @@ function drawNetherNative(e,now){
  }
  transformGeometry(start,e.x,y,e.z,e.angle||0)
 }
-function dynamicGeometry(now){const gateCrew=workers(),cropGateCrew=gateCrew.filter(w=>w.route?.length);actorOverlayFrame={state:S,realm:R(),bounds:new Map()};prepareDynamicView();weatherProps=sampleWeatherProps();return batches(()=>{drawFogLanternGlass();drawSnowTraces();drawMerchantTent();campFlame(now);drawWalkTorches(now);netherPortalEffects(now);drawNetherBridgeWarnings(now);for(let b of buildings())if(b.id!==moveId&&b.type==='mine'&&complete(b)&&levelOf(b)>=2)mineCartModel(b);drawJumpingFish();drawJumpingDolphin(now);for(let b of buildings())if(b.id!==moveId&&complete(b)&&['pen','farm','melon'].includes(b.type)){let o=b.type==='pen'?gateCrew.find(w=>w.herd?.pen===b.id&&['enter','exit'].includes(w.herd.stage))?.herd:null,open=cropField(b.type)?fieldGateOpenness(b,cropGateCrew):o?(o.stage==='enter'?Math.min(1,o.progress*5):Math.min(1,(1-o.progress)*4)):0;gateLeaves(b,open)}if(player&&!player.firstPerson)actor(player,now);if(R()==='Overworld'&&S.incoming)actor(S.incoming,now);if(traderVisible()&&S.trader.phase!=='camping')actor(S.trader,now);for(let w of workers()){if(w.regionalDuty&&!portalDuty(w)&&!regionalWorld().expeditions.some(e=>e.kind==='scout'&&e.units.includes(w.id)&&e.phase!=='survey'))continue;if(w.boatTrip){boatModel(w);continue}if(w.sleepState==='indoors'||w.insideMineId||w.insideMayorHall){campRestCache.delete(w);continue}if(!w.station&&!w.herd&&!dynamicVisible(w.x,w.z)){dynamicCounts.culled++;continue}const rest=campRestPose(w,now);if(rest){const lod=rest.p>.99&&selected?.id!==w.id&&distantWorker(w);campSleeper(w,now,rest,lod);dynamicCounts[lod?'lod':'full']++;continue}let t=w.role==='Archer'&&assignedWorkplace(w);if(!t&&!w.herd&&!w.huntOrder&&!mountedScout(w)&&w.transport?.stage!=='ready'&&selected?.id!==w.id&&distantWorker(w)){farWorker(w);dynamicCounts.lod++}else{const rig=transportActorModel(w,now);actor(w,now,t&&w.station===t.id?t:null,0,rig);dynamicCounts.full++}if(w.herd)leashModel(w)}for(const g of localIronGolems())if(dynamicVisible(g.x,g.z))ironGolemModel(g);animateAnimals(now);for(let e of S.events.filter(onrealm)){if(e.kind==='dragon')dragonModel(e,now);else if(netherSpecies(e))drawNetherNative(e,now);else if(e.mobType==='spider')spiderModel(e,now);else actor({...e,role:e.mobType==='skeleton'?'Archer':'Guard',equip:false,id:e.id},now)}for(let b of buildings())if(b.fire>0&&b.hp>0){yOffset=ground(b.x,b.z);for(let i=0;i<7;i++){let a=hash(i,b.id,1)*2-1,c=hash(i,b.id,2)*2-1,h=.5+Math.sin(now*9+i)*.25;cube(b.x+a*structureSize(b)*.35,.8+hash(i,b.id,3)*2.6,b.z+c*structureSize(b)*.35,.24,h,.23,i%2?'#ffb534':'#ed6332');cube(b.x+a*.6+Math.sin(now+i)*.3,2.8+(now*.7+i*.7)%3,b.z+c*.6,.37,.32,.38,'#89857c')}yOffset=0}for(let f of fx){let a=1-f.ttl/f.max,x=f.x+(f.tx-f.x)*a,z=f.z+(f.tz-f.z)*a,y=f.y+(f.ty-f.y)*a;cube(x,y,z,f.kind==='fire'?.6:.10,f.kind==='fire'?.5:.1,f.kind==='fire'?.6:.35,f.kind==='fire'?'#ff9033':'#e6d5a1')}if(cover){for(let b of buildings().filter(b=>complete(b)&&specs[b.type].range)){let range=defenceRange(b);for(let i=0;i<64;i++){let a=i*Math.PI/32,x=b.x+Math.cos(a)*range,z=b.z+Math.sin(a)*range;if(inside(x,z))cube(x,ground(x,z)+.05,z,.27,.045,.27,'#bce789')}}for(let p of S.patrol.filter(onrealm))cube(p.x,ground(p.x,p.z)+.09,p.z,.4,.09,.4,'#e6cc6b')}})}
+function dynamicGeometry(now){const gateCrew=workers(),cropGateCrew=gateCrew.filter(w=>w.route?.length);actorOverlayFrame={state:S,realm:R(),bounds:new Map()};prepareDynamicView();weatherProps=sampleWeatherProps();return batches(()=>{drawFogLanternGlass();drawSnowTraces();drawMerchantTent();campFlame(now);drawWalkTorches(now);netherPortalEffects(now);drawNetherBridgeWarnings(now);for(let b of buildings())if(b.id!==moveId&&b.type==='mine'&&complete(b)&&levelOf(b)>=2)mineCartModel(b);drawJumpingFish();drawJumpingDolphin(now);for(let b of buildings())if(b.id!==moveId&&complete(b)&&['pen','farm','melon','treefarm'].includes(b.type)){let o=b.type==='pen'?gateCrew.find(w=>w.herd?.pen===b.id&&['enter','exit'].includes(w.herd.stage))?.herd:null,open=farmEnclosure(b.type)?fieldGateOpenness(b,cropGateCrew):o?(o.stage==='enter'?Math.min(1,o.progress*5):Math.min(1,(1-o.progress)*4)):0;gateLeaves(b,open)}if(player&&!player.firstPerson)actor(player,now);if(R()==='Overworld'&&S.incoming)actor(S.incoming,now);if(traderVisible()&&S.trader.phase!=='camping')actor(S.trader,now);for(let w of workers()){if(w.regionalDuty&&!portalDuty(w)&&!regionalWorld().expeditions.some(e=>e.kind==='scout'&&e.units.includes(w.id)&&e.phase!=='survey'))continue;if(w.boatTrip){boatModel(w);continue}if(w.sleepState==='indoors'||w.insideMineId||w.insideMayorHall){campRestCache.delete(w);continue}if(!w.station&&!w.herd&&!dynamicVisible(w.x,w.z)){dynamicCounts.culled++;continue}const rest=campRestPose(w,now);if(rest){const lod=rest.p>.99&&selected?.id!==w.id&&distantWorker(w);campSleeper(w,now,rest,lod);dynamicCounts[lod?'lod':'full']++;continue}let t=w.role==='Archer'&&assignedWorkplace(w);if(!t&&!w.herd&&!w.huntOrder&&!mountedScout(w)&&w.transport?.stage!=='ready'&&selected?.id!==w.id&&distantWorker(w)){farWorker(w);dynamicCounts.lod++}else{const rig=transportActorModel(w,now);actor(w,now,t&&w.station===t.id?t:null,0,rig);dynamicCounts.full++}if(w.herd)leashModel(w)}for(const g of localIronGolems())if(dynamicVisible(g.x,g.z))ironGolemModel(g);animateAnimals(now);for(let e of S.events.filter(onrealm)){if(e.kind==='dragon')dragonModel(e,now);else if(netherSpecies(e))drawNetherNative(e,now);else if(e.mobType==='spider')spiderModel(e,now);else actor({...e,role:e.mobType==='skeleton'?'Archer':'Guard',equip:false,id:e.id},now)}for(let b of buildings())if(b.fire>0&&b.hp>0){yOffset=ground(b.x,b.z);for(let i=0;i<7;i++){let a=hash(i,b.id,1)*2-1,c=hash(i,b.id,2)*2-1,h=.5+Math.sin(now*9+i)*.25;cube(b.x+a*structureSize(b)*.35,.8+hash(i,b.id,3)*2.6,b.z+c*structureSize(b)*.35,.24,h,.23,i%2?'#ffb534':'#ed6332');cube(b.x+a*.6+Math.sin(now+i)*.3,2.8+(now*.7+i*.7)%3,b.z+c*.6,.37,.32,.38,'#89857c')}yOffset=0}for(let f of fx){let a=1-f.ttl/f.max,x=f.x+(f.tx-f.x)*a,z=f.z+(f.tz-f.z)*a,y=f.y+(f.ty-f.y)*a;cube(x,y,z,f.kind==='fire'?.6:.10,f.kind==='fire'?.5:.1,f.kind==='fire'?.6:.35,f.kind==='fire'?'#ff9033':'#e6d5a1')}if(cover){for(let b of buildings().filter(b=>complete(b)&&specs[b.type].range)){let range=defenceRange(b);for(let i=0;i<64;i++){let a=i*Math.PI/32,x=b.x+Math.cos(a)*range,z=b.z+Math.sin(a)*range;if(inside(x,z))cube(x,ground(x,z)+.05,z,.27,.045,.27,'#bce789')}}for(let p of S.patrol.filter(onrealm))cube(p.x,ground(p.x,p.z)+.09,p.z,.4,.09,.4,'#e6cc6b')}})}
 // Shared geometry is rendered by Three.js where available, with an offline WebGL2 renderer.
 const DEFAULT_CAMERA_PITCH=.86;
 let touchTiltUsed=false;
@@ -10885,7 +10919,7 @@ const accessIssue=entrancePlacementIssue(mode,{x,z},err,buildings().find(b=>b.id
   if(pts.every(Boolean)){g.save();g.lineWidth=2.4;g.fillStyle='#e86f5355';g.strokeStyle='#ff9b7f';poly(pts);g.fill();g.stroke();g.restore()}
  }
  let status=$('placementStatus');if(status&&!roadBatch()){status.textContent=(accessIssue?.text||err|| (moveId!==null?'Ready to move':lineTool()?'Click to place · drag to draw':'Ready to build'))+(netherBuildWarning(mode)?' · '+netherBuildWarning(mode):'')+(moveId===null?' · '+(costText(sizedPath(mode)?pathCost(mode):localConstructionQuote(mode,{x,z}))||'No material cost')+growthPriceLabel(mode,{x,z}):'');status.style.color=ok?'#cbe2a4':'#ff9389'}}
-function placementGeometry(x,z){let y=foundationHeight(x,z,previewFootprint(mode));return batches(()=>{if(mode==='ruinmove'){drawRestoredWatchtower({x,z,rotation})}else if(mode==='townmove'){let p={x,z,rotation,preview:true},b=civicCore();camp(p,!!b);if(b){let q=townLocal(0,-.35,p);modelBuilding({...b,...q,rotation,previewTown:p})}}else if(specs[mode].cat==='Roads'&&!['sign','harbor'].includes(mode)){if(ROAD_TYPES.has(mode)){for(let cell of sizedPath(mode)?pathCells(x,z):[{x,z}])roadSurface({type:mode,...cell})}else if(isBridge(mode))bridgeSurface({x,z,type:mode});else cube(x,y+.08,z,.91,.12,.91,'#a98452')}else {let source=moveId===null?null:buildings().find(b=>b.id===moveId);let preview={...source,id:source?.id??0,type:mode,x,z,realm:R(),progress:1,hp:source?.hp??100,level:source?.level??1,rotation,grinderDesign:mode==='grinder'?(source?source.grinderDesign:2):undefined,style:mode==='house'?(source?.style??cottagePlacementStyle()):source?.style};modelBuilding(preview);if(['pen','farm','melon'].includes(mode))gateLeaves(preview,0)}})}
+function placementGeometry(x,z){let y=foundationHeight(x,z,previewFootprint(mode));return batches(()=>{if(mode==='ruinmove'){drawRestoredWatchtower({x,z,rotation})}else if(mode==='townmove'){let p={x,z,rotation,preview:true},b=civicCore();camp(p,!!b);if(b){let q=townLocal(0,-.35,p);modelBuilding({...b,...q,rotation,previewTown:p})}}else if(specs[mode].cat==='Roads'&&!['sign','harbor'].includes(mode)){if(ROAD_TYPES.has(mode)){for(let cell of sizedPath(mode)?pathCells(x,z):[{x,z}])roadSurface({type:mode,...cell})}else if(isBridge(mode))bridgeSurface({x,z,type:mode});else cube(x,y+.08,z,.91,.12,.91,'#a98452')}else {let source=moveId===null?null:buildings().find(b=>b.id===moveId);let preview={...source,id:source?.id??0,type:mode,x,z,realm:R(),progress:1,hp:source?.hp??100,level:source?.level??1,rotation,grinderDesign:mode==='grinder'?(source?source.grinderDesign:2):undefined,style:mode==='house'?(source?.style??cottagePlacementStyle()):source?.style};modelBuilding(preview);if(['pen','farm','melon','treefarm'].includes(mode))gateLeaves(preview,0)}})}
 let placementMeshKey='',placementMeshRenderer=null,placementMeshData=null;
 function placementKey(p){return [R(),mode,p.x,p.z,rotation,pathSize,moveId,pendingCottageStyle,navRevision].join('|')}
 function updatePlacementMesh(next){
