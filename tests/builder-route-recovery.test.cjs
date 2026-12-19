@@ -52,14 +52,17 @@ async function runCase(p,kind){return p.evaluate(async kind=>{
  S.buildings=[cottage,hall,house(111,-18.5,-10.5,2),house(112,-14.5,-10.5,2),house(113,-10.5,-10.5,2),{...house(117,-10.5,-5.5),type:'storage',level:2}];
  S.seq=200;S.progression.tutorialDismissed=true;Object.assign(S.r,{wood:70,stone:70});navRevision++;
  const w=newWorker(2);S.workers=[w];
- const origin=kind==='near'?{x:-13,z:-3}:{x:4,z:-18};
- if(kind!=='near'){
+ const origin=['near','exact edge'].includes(kind)?{x:-13.090576470397298,z:-2.9184811766424326}:{x:4,z:-18};
+ if(!['near','exact edge'].includes(kind)){
   for(let x=-2;x<=2;x++)for(let z=-2;z<=2;z++)if(Math.max(Math.abs(x),Math.abs(z))===2){
     if(kind==='connected'&&x===0&&z===2)continue;
     S.buildings.push({...house(S.seq++,origin.x+x,origin.z+z),type:'wall'});
   }navRevision++;
  }
  Object.assign(w,{...origin,role:'Builder',primaryRole:'Builder',backupRole:'Smith',workplaceId:null,buildSite:cottage.id,movedAt:S.elapsed});
+ if(kind==='exact edge')Object.assign(w,{buildApproach:{x:-13.2,z:-2.82},buildRouteRevision:navRevision,route:[{x:-13,z:-3},{x:-13.2,z:-2.82}],routeKey:routeKeyFor({x:-13.2,z:-2.82})});
+ const frontChecks=[[-14.5,-5.5,0,-13.2,-2.82],[9.5,-10.5,2,10.8,-13.18],[21.5,-10.5,2,20.2,-13.18],[17.5,-10.5,2,16.2,-13.18],[13.5,-10.5,2,12.2,-13.18]].map(([x,z,rotation,px,pz])=>builderAtFront(house(16,x,z,rotation),{x:px,z:pz}));
+ const exact=kind!=='exact edge'||frontChecks.every(Boolean);if(!exact)return {frontChecks};
  const started=S.elapsed;let rescue=0,elapsed=null,max=0;
  for(let i=0;i<520&&cottage.hp<100;i++){
   S.elapsed+=.25;builderTick(w,.25);max=Math.max(max,dist2(w,origin));
@@ -68,7 +71,7 @@ async function runCase(p,kind){return p.evaluate(async kind=>{
  }
  return {rescue,elapsed,max,hp:cottage.hp,start:origin,at:{x:w.x,z:w.z},walk:w.walkDistance,role:w.primaryRole,backup:w.backupRole,reason:w.waitReason,hall:hallStorageApproaches(),log:S.log.slice(0,6)}
 },kind)}
-for(const kind of ['near','connected','isolated'])test('Builder route recovery: '+kind,{timeout:65000},async t=>{
+for(const kind of ['near','connected','isolated','exact edge'])test('Builder route recovery: '+kind,{timeout:65000},async t=>{
  const {p,errors}=await launch(t),r=await runCase(p,kind);
  assert.equal(r.hp,100,JSON.stringify(r));assert.equal(r.rescue,kind==='isolated'?1:0,JSON.stringify(r));
  if(r.rescue)assert(r.elapsed>=30&&r.walk>5,JSON.stringify(r));

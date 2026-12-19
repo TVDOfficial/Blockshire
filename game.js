@@ -2502,7 +2502,7 @@ function builderFrontVector(b){
 function builderAtFront(b,p,slack=0){
  const {dx,dz,half}=builderFrontVector(b);
  const x=p.x-b.x,z=p.z-b.z;
- return x*dx+z*dz>=half+.50-slack&&Math.abs(x*dz-z*dx)<=Math.min(1.3,half-.24)+slack;
+ return x*dx+z*dz>=half+.50-slack-1e-7&&Math.abs(x*dz-z*dx)<=Math.min(1.3,half-.24)+slack+1e-7;
 }
 function builderApproaches(w,b){
  if(!BUILDER_FRONT_TYPES.has(b.type))return accessibleApproaches(w,b);
