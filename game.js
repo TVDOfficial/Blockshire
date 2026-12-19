@@ -11146,8 +11146,9 @@ function startRuinRebuild(b,paidCost){
  delete b.rebuildRequest;delete b.upgrade;delete b.destroyedBy;delete b.lastIncident;delete b.fireOrigin;
  navRevision++;terrainDirty=objectsDirty=uiDirty=true;return true
 }
+function rubbleStillOccupied(b){return cottageRubble(b)&&workers().some(w=>w.hp>0&&!w.boatTrip&&touchingCottageRubble(w)?.some(o=>o.buildingId===b.id))}
 function queueRebuild(b,builder){
- if(!b||b.hp>0||b.rebuildRequest||!mayBuildForMayor(builder)||b.type==='civic'||!can(rebuildCost(b))||canBuild(b.type,b.x,b.z,b,null,b.rotation||0))return false;
+ if(!b||b.hp>0||b.rebuildRequest||rubbleStillOccupied(b)||!mayBuildForMayor(builder)||b.type==='civic'||!can(rebuildCost(b))||canBuild(b.type,b.x,b.z,b,null,b.rotation||0))return false;
  startRuinRebuild(b,rebuildCost(b));saveGame(true);return true
 }
 function rebuildShortage(cost){
@@ -11155,6 +11156,7 @@ function rebuildShortage(cost){
  return missing.length?'Need '+missing.join(' + ')+'.':''
 }
 function ruinRebuildError(b,cost=rebuildCost(b)){
+ if(rubbleStillOccupied(b))return 'Waiting for a villager to get out of the rubble.';
  const at={x:b.x,z:b.z},orientation=b.rotation||0,tiles=footprintCells(b.x,b.z,structureSize(b));
  const err=buildLimit(b.type)||canBuild(b.type,b.x,b.z,b,null,orientation);
  if(err&&err!=='Not enough resources'){
