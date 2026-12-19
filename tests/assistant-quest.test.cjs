@@ -336,11 +336,13 @@ test('Delegation copy follows the appointed role on desktop and touch',async t=>
    assert(text.includes('You lead the settlement.'));
    assert(text.includes('your '+role.toLowerCase()+' handles'));
    assert.doesNotMatch(text,/Mayor authority|Village mayor|Your mayor manages|of 23/i);
-   assert.match(text,new RegExp('Available policies enabled\\s+6 of '+available));
+   // Newly eligible defaults activate once, but backups always start off.
+   assert.match(text,new RegExp('Available policies enabled\\s+'+(available-1)+' of '+available));
    assert.equal(await p.getByRole('button',{name:'Local steward',exact:true}).count(),available===16?1:0);
    await act(p.getByRole('button',{name:'Policies',exact:true}));
    await p.getByText('Choose which tasks your '+role.toLowerCase()+' may handle.',{exact:false}).waitFor();
    assert.equal(await p.getByRole('switch').count(),available);
+   assert.equal(await p.getByRole('switch',{name:'Manage backup professions'}).getAttribute('aria-checked'),'false');
    assert.equal(await p.locator('.gov-group h3 span').evaluateAll(nodes=>nodes.reduce((n,e)=>n+Number(e.textContent.split('/')[1]),0)),available);
    assert.equal(await p.getByRole('switch',{name:'Reorganise existing buildings'}).count(),0);
    await act(p.getByRole('button',{name:'Planning',exact:true}));
@@ -368,8 +370,11 @@ test('configured advisers keep their existing switches while an already-enabled 
   S.workers.push(newWorker(1));
   S.governance={mayorId:1,preset:'custom',policies:{roles:false,backups:true,paths:false,paving:false},actions:[]};
   renderUI();window.openGovernance();$('mayorCandidate').value='2';window.electMayor();
-  return {adviser:electedMayor()?.id,policy:governance().policies,learned:assistantBackupDone()};
+  const policy={...governance().policies},learned=assistantBackupDone(),adviser=electedMayor()?.id;
+  kingdomState().rank=4;S.elapsed+=11;renderUI();
+  return {adviser,policy,learned,expanded:{...governance().policies},preset:governance().preset,newPolicyCount:mayorPolicyKeys().length};
  });
- assert.deepEqual(result,{adviser:2,policy:{roles:false,backups:true,paths:false,paving:false},learned:true});
+ const custom={roles:false,backups:true,paths:false,paving:false};
+ assert.deepEqual(result,{adviser:2,policy:custom,learned:true,expanded:custom,preset:'custom',newPolicyCount:16});
  assert.deepEqual(errors,[]);
 });
