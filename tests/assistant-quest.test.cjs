@@ -378,9 +378,9 @@ test('configured advisers keep their existing switches while an already-enabled 
   renderUI();window.openGovernance();$('mayorCandidate').value='2';window.electMayor();
   const policy={...governance().policies},learned=assistantBackupDone(),adviser=electedMayor()?.id;
   kingdomState().rank=4;S.elapsed+=11;renderUI();
-  return {adviser,policy,learned,expanded:{...governance().policies},preset:governance().preset,newPolicyCount:mayorPolicyKeys().length};
+  return {adviser,policy,learned,expanded:{...governance().policies},preset:governance().preset,streetEligible:mayorPolicyKeys().includes('streetProposals'),streetEnabled:!!governance().policies.streetProposals};
  });
  const custom={roles:false,backups:true,paths:false,paving:false};
- assert.deepEqual(result,{adviser:2,policy:custom,learned:true,expanded:custom,preset:'custom',newPolicyCount:16});
+ assert.deepEqual(result,{adviser:2,policy:custom,learned:true,expanded:custom,preset:'custom',streetEligible:true,streetEnabled:false});
  assert.deepEqual(errors,[]);
 });
