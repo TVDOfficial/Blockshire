@@ -2753,6 +2753,17 @@ function herdCandidate(w,pen,horseOpen,stockOpen){
  const held=new Set();for(const v of workers()){if(v!==w&&v.herd?.animal!=null)held.add(v.herd.animal);if(v.huntOrder?.animal!=null)held.add(v.huntOrder.animal)}
  return animalList().filter(a=>a.pen==null&&!a.cosmetic&&!a.juvenile&&(a.kind==='horse'?horseOpen:stockOpen)&&own(Math.round(a.x),Math.round(a.z))&&!held.has(a.id)&&(w.herdFailures?.[a.id]||0)<=S.elapsed).sort((a,b)=>dist2(pen,a)-dist2(pen,b)||String(a.id).localeCompare(String(b.id)))[0];
 }
+// Cow and pig can stand close enough for their default leash pickup spots to
+// overlap. Prefer a clear shoulder, but still try all eight positions where
+// terrain leaves only one usable approach. Never change an in-flight route.
+function herdApproachOrder(w,a){
+ const others=workers().filter(v=>v!==w&&v.herd).map(v=>v.herd.stage==='seek'?(v.herd.approach||v.herd.approachProbe||v):v);
+ return Array.from({length:8},(_,i)=>{
+  const angle=i*Math.PI/4,p={x:a.x+Math.sin(angle)*1.05,z:a.z+Math.cos(angle)*1.05};
+  const crowded=others.some(v=>dist2(p,v)<.65);
+  return {p,i,crowded}
+ }).sort((a,b)=>Number(a.crowded)-Number(b.crowded)||a.i-b.i).map(q=>q.p)
+}
 function herderTick(w,dt){let b=assignedWorkplace(w);if(!b){cancelHerd(w);idleWander(w,dt,'Needs an animal pen');return}let o=w.herd;
  if(o?.stage==='exit'){let f=Math.min(1,(o.progress||0)+dt/1.0);o.progress=f;let p=penPoint(b,1.3+(specs.pen.size/2+.78-1.3)*f);w.x=p.x;w.z=p.z;w.angle=Math.atan2(o.outside.x-b.x,o.outside.z-b.z);w.movedAt=S.elapsed;w.walkDistance=(w.walkDistance||0)+dt*1.5;w.waitReason='Closing pen gate';if(f===1){w.x=o.outside.x;w.z=o.outside.z;cancelHerd(w);w.herdRetry=S.elapsed+1/(1+.25*(levelOf(b)-1))}return}
  const horseRoom=penHorses(b).length<penHorseCapacity(b),livestockRoom=(b.animals||0)<5+5*levelOf(b);
@@ -2762,16 +2773,16 @@ function herderTick(w,dt){let b=assignedWorkplace(w);if(!b){cancelHerd(w);idleWa
  function fail(reason){w.herdFailures??={};w.herdFailures[o.animal]=S.elapsed+12;cancelHerd(w);w.herdRetry=S.elapsed+1.5;w.waitReason=reason}
  if(a.kind==='horse'?!horseRoom:!livestockRoom){fail(a.kind==='horse'?'Horse stalls full':'Livestock pen full');return}
  if(o.stage==='seek'){
-  if(o.revision!==navRevision){o.revision=navRevision;o.probe=0;delete o.approach;delete o.approachProbe;delete o.retry;clearWorkerRoute(w)}
+  if(o.revision!==navRevision){o.revision=navRevision;o.probe=0;delete o.approach;delete o.approachProbe;delete o.approachOrder;delete o.retry;clearWorkerRoute(w)}
   if(!o.approach){
    if(S.elapsed<(o.retry||0))return;
-   const angle=(o.probe%8)*Math.PI/4,p=o.approachProbe??={x:a.x+Math.sin(angle)*1.05,z:a.z+Math.cos(angle)*1.05},outside=penPoint(b,specs.pen.size/2+.78);
+   const p=o.approachProbe??=(o.approachOrder??=herdApproachOrder(w,a))[o.probe%8],outside=penPoint(b,specs.pen.size/2+.78);
    const route=walkable(p.x,p.z)&&segmentClear(a.x,a.z,p.x,p.z)?checkedSettlementArrival(w,p,false):{state:'blocked'};
    const lead=route.state==='ready'?checkedSettlementArrival(p,outside,false):route;
    if(route.state==='checking'||lead.state==='checking'){w.waitReason='Checking a safe route for '+a.kind;return}
    delete o.approachProbe;
    if(route.state!=='ready'||lead.state!=='ready'){if(++o.probe>=8)fail('Animal or pen gate access blocked');else o.retry=S.elapsed+.25;return}
-   o.approach=p;o.approachRadius=route.full;o.leadRadius=lead.full;clearWorkerRoute(w)
+   delete o.approachOrder;o.approach=p;o.approachRadius=route.full;o.leadRadius=lead.full;clearWorkerRoute(w)
   }
   w.waitReason='Approaching '+a.kind;
   if(walk(w,o.approach,dt,false,o.approachRadius)&&dist2(w,o.approach)<.3){o.stage='lead';o.outside=penPoint(b,specs.pen.size/2+.78);o.trail=[{x:a.x,z:a.z},{x:w.x,z:w.z}];o.lastMove=S.elapsed;clearWorkerRoute(w);w.waitReason='Leading '+a.kind+' to pen';uiDirty=true}

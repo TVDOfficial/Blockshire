@@ -133,3 +133,43 @@ test('A wild horse is herded into a dedicated stall and actually loaned to one s
  assert.equal(result.shownInPen,false);assert.deepEqual(result.released,sent.mount);assert.ok(result.stillScouting);
  f.check();
 });
+
+test('Overlapping herders collect nearby cow and pig through the same gate without losing either', {timeout:90000},async t=>{
+ const {p,check}=await launch(t,{width:1140,height:720});
+ const result=await p.evaluate(async()=>{
+  const b={id:93,type:'pen',x:5,z:0,realm:R(),progress:1,hp:100,level:2,rotation:0};
+  S.buildings.push(b);navRevision++;S.time=11;
+  const gate=penPoint(b,3.28), candidates=makeNodes(R()).filter(n=>n.type==='animals');
+  const animals=['pig','cow'].map((kind,i)=>{
+   const n=candidates.find(n=>wildAnimalKind(n)===kind);
+   if(!n)throw Error('No wild '+kind+' in fixture');
+   if(!own(n.x,n.z))S.owned.Overworld.push(tile(n.x,n.z));
+   delete S.cleared[n.id];delete S.depleted[n.id];
+   const a=getAnimal(n.id,n.x,n.z,kind);
+   a.x=gate.x;a.z=gate.z+1.1+i*.23;a.wait=S.elapsed+90;return a;
+  });
+  for(const n of candidates)if(!animals.some(a=>a.id===n.id))S.depleted[n.id]=S.elapsed+90;
+  navRevision++;
+  S.workers.forEach((w,i)=>{w.x=gate.x;w.z=gate.z+2.19+i*.08;setRole(w,'Herder');w.workplaceId=b.id;clearWorkerRoute(w)});
+  const approaches={},gates=new Set(),peaks=[];
+  for(let i=0;i<600&&(b.animals!==2||S.workers.some(w=>w.herd));i++){
+   S.elapsed+=.08;
+   for(const w of S.workers){
+    const x=w.x,z=w.z;workerTick(w,.08);
+    peaks.push(Math.hypot(x-w.x,z-w.z));
+    const o=w.herd;
+    if(o?.approach)approaches[o.kind]=o.approach;
+    if(o?.stage==='enter')gates.add(o.kind);
+   }
+   if(S.workers.filter(w=>['enter','exit'].includes(w.herd?.stage)).length>1)throw Error('Pen gate admitted two groups together');
+   if(i%4===0)await new Promise(r=>setTimeout(r,5));
+  }
+  return {count:b.animals,approaches,gates:[...gates],peak:Math.max(...peaks),remaining:S.workers.map(w=>w.herd||w.waitReason)};
+ });
+ assert.equal(result.count,2,JSON.stringify(result));
+ assert.deepEqual(result.gates.sort(),['cow','pig']);
+ const {cow,pig}=result.approaches;
+ assert.ok(Math.hypot(cow.x-pig.x,cow.z-pig.z)>=.65,JSON.stringify(result));
+ assert.ok(result.peak<.4,JSON.stringify(result));
+ check();
+});
