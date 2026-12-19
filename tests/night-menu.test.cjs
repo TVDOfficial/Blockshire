@@ -179,3 +179,45 @@ test('Growing Town warns before non-skippable creature nights, caps Griefer dama
  assert.equal(defence.calm,true);assert.equal(defence.noAttack,true);
  assert.deepEqual(errors,[]);
 });
+
+test('Town-rank daytime raids give advance warning and cannot erase a cottage; City raids can', {timeout:75000},async t=>{
+ const ctx=await browser.newContext({viewport:{width:1120,height:720},serviceWorkers:'block'});t.after(()=>ctx.close());
+ await ctx.route('**/*',r=>new URL(r.request().url()).origin===origin?r.continue():r.abort());
+ const page=await ctx.newPage(),errors=[];page.on('pageerror',e=>errors.push(e.message));
+ await page.goto(origin+'/?cpu=1&offline=1',{waitUntil:'domcontentloaded'});await page.locator('#loading.hidden').waitFor({state:'attached'});
+ await page.locator('#beginGuided').click();
+ const result=await page.evaluate(()=>{
+  speed=0;closeModal();S.day=24;S.time=8.75;S.elapsed=100;
+  S.progression.chapter=3;kingdomState().rank=2;S.events=[];S.seq=900;S.kills=2;
+  const b={id:98,type:'house',realm:'Overworld',x:-18.5,z:-5.5,progress:1,hp:100,level:2,fire:0,rotation:0};
+  const barracks={id:99,type:'barracks',realm:'Overworld',x:16,z:8,progress:1,hp:100,level:1,fire:0,rotation:0};
+  S.buildings=[b,barracks];const guard=S.workers[0];Object.assign(guard,{hp:100,role:'Guard',primaryRole:'Guard',workplaceId:99,x:14,z:7});
+  const g=hostileSchedule();Object.assign(g,{ready:true,nextMob:50,nextRaid:calendarNow()});delete g.raidNotice;
+  const realSpawn=hostileSpawn;
+  try{
+   hostileSpawn=()=>({x:-20.6,z:-5.5});
+   hostileTick();
+   const notice=scheduledRaidNotice(),key=notice?.key,early=[S.events.length,raidCueState().raidAlert===key,sleepReadiness().scheduled,notice?.mature];
+   S.elapsed+=7;hostileTick();const lead=S.events.length===0;
+   S.elapsed+=1.2;hostileTick();
+   const wave=S.events.map(e=>[e.encounter,e.raidMature,e.raidAlert]);const sameKey=raidCueState().raidAlert===key&&!raidCueState().warning;
+   if(!wave.length)throw Error('No real scheduled raid');
+   for(let i=0;i<30;i++){for(const e of S.events)e.timer=0;eventTick(.10,guard)}
+   const town={condition:b.hp,cause:b.lastIncident?.cause,destroyed:!!b.destroyedBy};
+   b.hp=18;delete b.lastIncident;
+   for(const e of S.events){delete e.raidMature;delete e.raidAlert;e.timer=0}eventTick(.1,guard);
+   const legacy={hp:b.hp,fire:b.fire,key:!!raidCueState().raidAlert};
+   S.events=[];kingdomState().rank=3;b.hp=25;delete b.destroyedBy;
+   startEvent('raid','scheduled-raid',guard,{key:'city-fixture',mature:true});
+   for(let i=0;i<5;i++){for(const e of S.events)e.timer=0;eventTick(.10,guard)}
+   const city={condition:b.hp,cause:b.destroyedBy?.cause};
+   return {early,lead,wave,sameKey,town,legacy,city}
+  }finally{hostileSpawn=realSpawn}
+ });
+ assert.deepEqual(result.early,[0,true,'raid',false]);assert.ok(result.lead&&result.sameKey);
+ assert.ok(result.wave.length<=3&&result.wave.every(e=>e[0]==='scheduled-raid'&&e[1]===false&&e[2]===result.wave[0][2]));
+ assert.deepEqual(result.town,{condition:45,cause:'Raider attack',destroyed:false});
+ assert.deepEqual(result.legacy,{hp:18,fire:0,key:true});
+ assert.deepEqual(result.city,{condition:0,cause:'Raider attack'});
+ assert.deepEqual(errors,[]);
+});

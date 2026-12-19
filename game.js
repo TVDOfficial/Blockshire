@@ -2765,11 +2765,26 @@ function hostileSchedule(){
  return g
 }
 function introductoryDefence(){return !(S.kills>0||S.progression?.goals?.defence||S.progression?.chapter>0)}
+const RAID_NOTICE_LEAD=.045,RAID_NOTICE_MIN_SECONDS=8;
+function scheduledRaidNotice(){return R()==='Overworld'&&S.hostileSchedule?.ready?S.hostileSchedule.raidNotice:null}
+function raidCueState(){
+ const wave=S.events.filter(e=>e.realm===R()&&e.hp>0&&(e.encounter==='scheduled-raid'||e.introHazard));
+ const current=wave.find(e=>e.raidAlert)?.raidAlert;
+ if(current)return {raidAlert:current,warning:false};
+ if(wave.length){
+  // Old mid-raid saves do not have the shared wave ID yet. Restore it once for the entire encounter.
+  const key='legacy-raid:'+wave[0].id;for(const e of wave)e.raidAlert=key;
+  return {raidAlert:key,warning:false}
+ }
+ if(townThreatType())return {raidAlert:'town-threat:'+townThreatNight(),warning:true};
+ const notice=scheduledRaidNotice();
+ return {raidAlert:notice?.key||'',warning:!!notice}
+}
 function hostileTick(){
  if(R()!=='Overworld')return null;
  growingTownThreatTick();
  let guard=readyDefence(),g=hostileSchedule(),now=calendarNow(),interval=difficultySettings().interval;
- if(!guard){g.ready=false;return null}
+ if(!guard){g.ready=false;delete g.raidNotice;return null}
  let starter=introductoryDefence();
  if(!g.ready){
   g.ready=true;
@@ -2778,12 +2793,20 @@ function hostileTick(){
   if(!g.announced){g.announced=true;log('Barracks staffed. '+(starter?'A single zombie will approach soon.':'Wandering zombies may appear near the frontier.'))}
  }
  if(activeHostiles()||townThreatType())return guard;
- if(!starter&&chapterIndex()>=3&&now>=(g.nextRaid??Infinity)){
-  if(startEvent(chapterIndex()>=2&&Math.random()<.2?'dragon':'raid','scheduled-raid',guard)){
+ if(!starter&&chapterIndex()>=3&&(g.raidNotice||now>=(g.nextRaid??Infinity)-RAID_NOTICE_LEAD)){
+  const mature=kingdomState().rank>=3;
+  if(!g.raidNotice){
+   g.raidNotice={key:'scheduled-raid:'+S.seq++,due:Math.max(g.nextRaid,now),earliest:S.elapsed+RAID_NOTICE_MIN_SECONDS,kind:mature&&Math.random()<.2?'dragon':'raid',mature};
+   const warning=g.raidNotice.kind==='dragon'?'Lookouts spotted a dragon. Ready your Archers.':'Raiders spotted outside town. Ready your defenders.';
+   toast(warning);log(warning);debugLog('combat','Scheduled raid warning',{day:S.day,time:S.time,mature});uiDirty=true;saveGame(true);return guard
+  }
+  const notice=g.raidNotice;
+  if(now<notice.due||S.elapsed<notice.earliest)return guard;
+  if(startEvent(notice.kind,'scheduled-raid',guard,notice)){
    g.nextRaid=now+(4+Math.random()*3)*interval;
    g.nextMob=Math.max(g.nextMob||0,now+1)
-  }else g.nextRaid=now+.15;
-  return guard
+  }else{g.nextRaid=now+.15;delete g.raidNotice}
+  delete g.raidNotice;return guard
  }
  if(now>=(g.nextMob??Infinity)){
   if(startEvent('mob',starter?'starter':'wanderer',guard)){
@@ -2805,11 +2828,11 @@ function startTownThreat(kind,spawn=hostileSpawn()){
  const houses=kind==='griefer'?worldBuildings('house').sort((a,b)=>dist2(spawn,a)-dist2(spawn,b)).map(b=>({b,approach:accessibleApproaches(spawn,b)[0]})).filter(site=>site.approach).slice(0,2):[];
  if(kind==='griefer'&&!houses.length)return false;
  const wave=kind==='griefer'?houses.map(site=>({introHazard:'griefer',targetHouse:site.b.id,approach:site.approach,hp:18})):['zombie','skeleton'].map((mobType,i)=>({introHazard:'mobs',mobType,hp:i?16:20}));
- const resolvedIds=[];for(let i=0;i<wave.length;i++){const entry=wave[i],offset={x:spawn.x+(i?.65:0),z:spawn.z};const at=walkable(offset.x,offset.z)?offset:spawn,id=S.seq++;S.events.push({id,realm:'Overworld',kind:'raid',...at,maxhp:entry.hp,timer:1,age:0,angle:0,...entry});resolvedIds.push(id)}
+ const resolvedIds=[];for(let i=0;i<wave.length;i++){const entry=wave[i],offset={x:spawn.x+(i?.65:0),z:spawn.z};const at=walkable(offset.x,offset.z)?offset:spawn,id=S.seq++;S.events.push({id,realm:'Overworld',kind:'raid',...at,maxhp:entry.hp,timer:1,age:0,angle:0,raidAlert:'town-threat:'+townThreatNight(),...entry});resolvedIds.push(id)}
  const g=S.growingTownThreat;if(g?.version===1&&!g.firstRaidResolved&&!g.firstRaidActive?.length)g.firstRaidActive=resolvedIds;
  for(const w of workers().filter(w=>['Guard','Archer'].includes(w.role))){delete w.defenceTarget;delete w.defenceGoal;clearWorkerRoute(w);w.waitReason='Alert · responding to hostile threat'}
  const text=kind==='griefer'?'Griefers spotted near the cottages!':'Skeletons and zombies are approaching after dark.';
- worldSound('alert');toast(text);log(text);uiDirty=true;return true
+ toast(text);log(text);uiDirty=true;return true
 }
 function growingTownThreatTick(){
  if(!townThreatIntroEligible())return;
@@ -2817,7 +2840,7 @@ function growingTownThreatTick(){
  const g=S.growingTownThreat,day=townThreatNight();
  if(day>g.nextDay)g.nextDay=S.day+1;
  const kind=townThreatType(g);if(!kind)return;
- if(g.warnedDay!==day){g.warnedDay=day;const text=kind==='griefer'?'Lookouts spotted Griefers near the village. Ready the watch before bedtime.':'Lookouts spotted restless mobs. Put an Archer on duty and keep arrows ready.';log(text);toast(text);worldSound('alert');uiDirty=true}
+ if(g.warnedDay!==day){g.warnedDay=day;const text=kind==='griefer'?'Lookouts spotted Griefers near the village. Ready the watch before bedtime.':'Lookouts spotted restless mobs. Put an Archer on duty and keep arrows ready.';log(text);toast(text);uiDirty=true}
  if((S.time>=BEDTIME+.35||S.time<SUNRISE)&&!activeHostiles()){
   const spawn=hostileSpawn(),started=spawn&&(startTownThreat(kind,spawn)||kind==='griefer'&&!lockdownRaidReady()&&startTownThreat('mobs',spawn));
   if(!started){
@@ -3017,7 +3040,7 @@ function scheduledMobSpawn(guard,starter){
  }
  return null
 }
-function startEvent(kind,encounter,guard){
+function startEvent(kind,encounter,guard,notice=null){
  if(R()!=='Overworld')return toast('World raids happen in the Overworld.');
  if(activeHostiles())return toast('An attack is already active.');
  if(!guard||!['starter','wanderer','scheduled-raid'].includes(encounter))return false;
@@ -3025,11 +3048,13 @@ function startEvent(kind,encounter,guard){
  let spawn=planned?scheduledMobSpawn(guard,encounter==='starter'):hostileSpawn();
  if(!spawn){debugLog('combat','Spawn failed: no accessible location',{},'spawn-failed',10);return false}
  debugLog('combat','Encounter started',{kind,encounter,spawn,defenders:workers().filter(w=>['Guard','Archer'].includes(w.role)).map(w=>({id:w.id,role:w.role,x:w.x,z:w.z}))});
- worldSound('alert');
- let n=planned?1:kind==='mob'?(chapterIndex()===0?1:1+Math.floor(Math.random()*2)):kind==='dragon'?1:Math.min([3,5,7,10,15,20][kingdomState().rank],2+Math.floor(S.workers.length/3));
+ const mature=notice?.mature??(kingdomState().rank>=3);
+ if(planned)worldSound('alert');
+ const raid=encounter==='scheduled-raid',raidAlert=raid?(notice?.key||'scheduled-raid:'+S.seq):null;
+ let n=planned?1:kind==='mob'?(chapterIndex()===0?1:1+Math.floor(Math.random()*2)):kind==='dragon'?1:Math.min(mature?[3,5,7,10,15,20][kingdomState().rank]:3,2+Math.floor(S.workers.length/3));
  for(let i=0;i<n;i++){
   let hp=kind==='dragon'?125:encounter==='wanderer'?27:kind==='mob'?20:35;
-  S.events.push({id:S.seq++,realm:R(),kind:kind==='mob'?'raid':kind,mobType:planned?'zombie':kind==='mob'?chooseMob():null,x:spawn.x,z:spawn.z,hp,maxhp:hp,timer:0,age:0,angle:0,...(encounter?{encounter,origin:spawn}:{})})
+  S.events.push({id:S.seq++,realm:R(),kind:kind==='mob'?'raid':kind,mobType:planned?'zombie':kind==='mob'?chooseMob():null,x:spawn.x,z:spawn.z,hp,maxhp:hp,timer:0,age:0,angle:0,...(encounter?{encounter,origin:spawn}:{}) ,...(raid?{raidAlert,raidMature:mature}:{})})
  }
  for(let w of workers().filter(w=>['Guard','Archer'].includes(w.role))){delete w.defenceTarget;delete w.defenceGoal;clearWorkerRoute(w);w.waitReason='Alert · responding to hostile threat'}
  log(encounter==='starter'?'A single zombie is approaching. The Guard will respond.':encounter==='wanderer'?'A wandering zombie was spotted at the frontier.':kind==='mob'?'Hostile creatures spotted near the village!':kind==='dragon'?'A fire dragon has been sighted!':'Raiders spotted at the frontier!');
@@ -3187,7 +3212,11 @@ function attackNearbyGolem(e,dt){
  return true
 }
 function ironGolemInspector(g){return g?'<div class="inspect-kicker">FRIENDLY DEFENDER</div><b>Iron golem</b><p>'+escapeText(g.waitReason||'Patrolling')+' · '+Math.ceil(g.hp)+' / '+IRON_GOLEM_HEALTH+' HP</p><p class="muted">'+GOLEM_GUIDE+'</p>':'This golem is no longer here.'}
-function eventTick(dt,guard){let lostProtection=false;for(let e of S.events.filter(e=>e.realm===R()&&e.hp>0)){e.age+=dt;e.timer-=dt;if(e.netherNative){netherNativeTick(e,dt);continue}if(e.introHazard){townThreatCombat(e,dt);continue}if(e.encounter&&(!guard||guard.hp<=0||guard.role!=='Guard')&&(e.encounter==='starter'||!golemForAttacker(e))){retireScheduledThreat(e,lostProtection?'':'The threat withdrew while the Barracks had no available Guard.');lostProtection=true;continue}if(attackNearbyGolem(e,dt)){if(e.age>(e.encounter==='wanderer'?75:e.mobType?110:65))retireScheduledThreat(e,'The attacker broke off and withdrew.');continue}if(e.encounter==='starter'||e.encounter==='wanderer'){wanderingZombieTick(e,dt,guard);continue}if(mobCombat(e,dt))continue;let targets=buildings().filter(b=>b.hp>0);let t=nearest(e,targets);let p=t||{x:0,z:0};if(e.kind==='dragon'){let a=e.age*.7;e.x=p.x+Math.cos(a)*6;e.z=p.z+Math.sin(a)*6;e.angle=-a;if(e.timer<=0){e.timer=5.5;if(t){t.fire=Math.max(t.fire,.75);t.hp=Math.max(0,t.hp-9/(1+.3*(levelOf(t)-1)));t.fireOrigin='Dragon attack';buildingIncident(t,'Dragon attack',t.hp<=0?'Destroyed directly by dragon fire.':'Struck by a dragon and set alight.');if(t.hp===0){t.fire=0;navRevision++;log(`${specs[t.type].name} destroyed by dragon fire.`)}fx.push({kind:'fire',x:e.x,z:e.z,y:6,tx:t.x,tz:t.z,ty:1.2,ttl:.9,max:.9});log(`Dragon set ${specs[t.type].name.toLowerCase()} alight!`);objectsDirty=true}else S.r.wood=Math.max(0,S.r.wood-2)}if(e.age>48){e.hp=0;log('The dragon flew away. Repair the damage.')}}else{if(t){let wall=nearest(e,targets.filter(b=>['wall','gate'].includes(b.type)&&dist2(b,e)<3));if(wall)p=wall}if((dist2(e,p)<(t?specs[p.type].size/2+1.5:1.5)||walk(e,p,dt*.57))&&e.timer<=0&&dist2(e,p)<(t?specs[p.type].size/2+1.5:1.5)){e.timer=3.2;e.attackAt=S.elapsed;e.attackingBuilding=t?p.id:null;if(t){p.hp=Math.max(0,p.hp-(e.mobType?3:12)*difficultySettings().damage/(1+.35*(levelOf(p)-1)));buildingIncident(p,e.mobType?'Hostile mob attack':'Raider attack',p.hp<=0?'Destroyed by '+hostileName(e)+'.':'Damaged by '+hostileName(e)+'.');if(p.hp===0){navRevision++;log(`${specs[p.type].name} destroyed by raiders.`)};objectsDirty=true}else{S.r.gold=Math.max(0,S.r.gold-5);S.r.food=Math.max(0,S.r.food-2)}}if(e.age>(e.mobType?110:65)){e.hp=0;log(e.mobType?'The hostile creature wandered away.':'Surviving raiders withdrew.')}}}S.events=S.events.filter(e=>e.hp>0);recordFirstTownRaidResolved()}
+function protectedRaid(e){return e.encounter==='scheduled-raid'&&!(e.raidMature??(kingdomState().rank>=3))}
+function raidBuildingDamage(e,b,damage){
+ return protectedRaid(e)&&b.type==='house'?Math.min(damage,Math.max(0,b.hp-45)):damage
+}
+function eventTick(dt,guard){let lostProtection=false;for(let e of S.events.filter(e=>e.realm===R()&&e.hp>0)){e.age+=dt;e.timer-=dt;if(e.netherNative){netherNativeTick(e,dt);continue}if(e.introHazard){townThreatCombat(e,dt);continue}if(e.encounter&&(!guard||guard.hp<=0||guard.role!=='Guard')&&(e.encounter==='starter'||!golemForAttacker(e))){retireScheduledThreat(e,lostProtection?'':'The threat withdrew while the Barracks had no available Guard.');lostProtection=true;continue}if(attackNearbyGolem(e,dt)){if(e.age>(e.encounter==='wanderer'?75:e.mobType?110:protectedRaid(e)?38:65))retireScheduledThreat(e,'The attacker broke off and withdrew.');continue}if(e.encounter==='starter'||e.encounter==='wanderer'){wanderingZombieTick(e,dt,guard);continue}if(mobCombat(e,dt))continue;let targets=buildings().filter(b=>b.hp>0);let t=nearest(e,targets);let p=t||{x:0,z:0};if(e.kind==='dragon'){let a=e.age*.7;e.x=p.x+Math.cos(a)*6;e.z=p.z+Math.sin(a)*6;e.angle=-a;if(e.timer<=0){e.timer=5.5;if(t&&protectedRaid(e)){const n=raidBuildingDamage(e,t,Math.min(5,Math.max(0,t.hp-1)));if(n){t.hp-=n;buildingIncident(t,'Dragon attack','Scorched by a frontier dragon; no building fire started.');objectsDirty=true}}else if(t){t.fire=Math.max(t.fire,.75);t.hp=Math.max(0,t.hp-9/(1+.3*(levelOf(t)-1)));t.fireOrigin='Dragon attack';buildingIncident(t,'Dragon attack',t.hp<=0?'Destroyed directly by dragon fire.':'Struck by a dragon and set alight.');if(t.hp===0){t.fire=0;navRevision++;log(`${specs[t.type].name} destroyed by dragon fire.`)}fx.push({kind:'fire',x:e.x,z:e.z,y:6,tx:t.x,tz:t.z,ty:1.2,ttl:.9,max:.9});log(`Dragon set ${specs[t.type].name.toLowerCase()} alight!`);objectsDirty=true}else S.r.wood=Math.max(0,S.r.wood-2)}if(e.age>48){e.hp=0;log('The dragon flew away. Repair the damage.')}}else{if(t){let wall=nearest(e,targets.filter(b=>['wall','gate'].includes(b.type)&&dist2(b,e)<3));if(wall)p=wall}if((dist2(e,p)<(t?specs[p.type].size/2+1.5:1.5)||walk(e,p,dt*.57))&&e.timer<=0&&dist2(e,p)<(t?specs[p.type].size/2+1.5:1.5)){e.timer=3.2;e.attackAt=S.elapsed;e.attackingBuilding=t?p.id:null;if(t){const damage=raidBuildingDamage(e,p,(e.mobType?3:protectedRaid(e)?5:12)*difficultySettings().damage/(1+.35*(levelOf(p)-1)));p.hp=Math.max(0,p.hp-damage);if(damage>0){buildingIncident(p,e.mobType?'Hostile mob attack':'Raider attack',p.hp<=0?'Destroyed by '+hostileName(e)+'.':'Damaged by '+hostileName(e)+'.');worldSound('attack',e,.78)}if(p.hp===0){navRevision++;log(`${specs[p.type].name} destroyed by raiders.`)};objectsDirty=true}else{S.r.gold=Math.max(0,S.r.gold-5);S.r.food=Math.max(0,S.r.food-2)}}if(e.age>(e.mobType?110:protectedRaid(e)?38:65)){e.hp=0;log(e.mobType?'The hostile creature wandered away.':'Surviving raiders withdrew.')}}}S.events=S.events.filter(e=>e.hp>0);recordFirstTownRaidResolved()}
 function separateWorkers(dt){let list=workers().filter(w=>!portalDuty(w)&&!w.insideMineId&&!w.boatTrip&&!w.station&&!['indoors','camp'].includes(w.sleepState));if(traderVisible())list.push(S.trader);let bins=new Map();for(let i=0;i<list.length;i++){let w=list[i],k=Math.floor(w.x/2)+','+Math.floor(w.z/2);if(!bins.has(k))bins.set(k,[]);bins.get(k).push(i)}for(let i=0;i<list.length;i++){let a=list[i],cx=Math.floor(a.x/2),cz=Math.floor(a.z/2),near=[];for(let x=cx-1;x<=cx+1;x++)for(let z=cz-1;z<=cz+1;z++)for(let j of bins.get(x+','+z)||[])if(j>i)near.push(j);near.sort((a,b)=>a-b);for(let j of near){let b=list[j],dx=b.x-a.x,dz=b.z-a.z,d=Math.hypot(dx,dz);if(d>=.53)continue;let moving=w=>S.elapsed-(w.movedAt??-99)<.1&&!!w.route?.length;for(let [w,other,sign] of [[a,b,-1],[b,a,1]]){if(w.kind==='trader'&&w.phase==='trading')continue;if(w.herd||w.leisureUntil>S.elapsed||w.idleGoal&&!moving(w)||w.role==='Builder'&&(w.buildProbe||S.elapsed-(w.workingAt??-99)<.15))continue;let active=moving(w),push=Math.min(dt*.8,Math.max(0,(.53-d)*.22)),vx=d>.001?dx/d*sign:Math.cos((a.id+b.id)*2.4)*sign,vz=d>.001?dz/d*sign:Math.sin((a.id+b.id)*2.4)*sign;if(active){let next=w.route[0],mx=next.x-w.x,mz=next.z-w.z,mag=Math.hypot(mx,mz);if(mag<.001)continue;mx/=mag;mz/=mag;let side=vx*mz-vz*mx;if(Math.abs(side)<.05)side=1;vx=mz*Math.sign(side);vz=-mx*Math.sign(side);push=Math.min(push,dt*.4)}let x=w.x+vx*push,z=w.z+vz*push;const nav=navData();if(segmentClear(w.x,w.z,x,z)&&workConnector(nav,constructionAccess(nav,w),w,{x,z})){w.x=x;w.z=z}}}}}
 // On narrow bridges agents can pass through each other briefly rather than mutually blocking.
 // The merchant is not a villager: no housing, rations or worker assignment.
@@ -3300,7 +3329,7 @@ function advanceClock(dt){let before=lampsOn(),remaining=dt;while(remaining>1e-8
 function nightWatch(w){return nightHours()&&guardShift(w)?.name==='Night'}
 function sleepReadiness(){
  const people=workers().filter(w=>w.hp>0),present=people.filter(w=>!w.regionalDuty),guards=present.filter(w=>w.role==='Guard'),archers=present.filter(w=>nightHours()&&archerShift(w)==='Night'),sleepers=present.filter(w=>w.role!=='Guard'&&!archers.includes(w));
- const hostiles=activeHostiles(),fire=buildings().some(b=>b.hp>0&&b.fire>0),scheduled=townThreatType(),danger=hostiles||fire||!!scheduled;
+ const hostiles=activeHostiles(),fire=buildings().some(b=>b.hp>0&&b.fire>0),scheduled=townThreatType()||scheduledRaidNotice()?.kind||'',danger=hostiles||fire||!!scheduled;
  const rested=w=>!w.boatTrip&&['indoors','camp'].includes(w.sleepState);
  const asleep=sleepers.filter(rested).length,total=sleepers.length,onWatch=guards.filter(nightWatch).length+archers.length;
  return {total,asleep,onWatch,guards,archers,sleepers,awake:sleepers.filter(w=>!rested(w)),away:S.workers.filter(w=>w.hp>0&&w.regionalDuty),danger,hostiles,fire,scheduled,ready:nightHours()&&present.length>0&&asleep===total&&!danger}
@@ -3315,7 +3344,7 @@ function skipNight(){let r=sleepReadiness();if(!r.ready)return false;let beforeM
  for(const w of S.workers)if(w.sleepState){delete w.sleepState;delete w.sleepHome;delete w.sleepSince;delete w.sleepFallback;delete w.sleepJourney;delete w.sleepRouteStatus;delete w.sleepRetryAt;delete w.sleepRetryRevision;delete w.sleepField;bedtimeAvoid.delete(w);bedtimePendingWait.delete(w);resumeBedtimeDelivery(w);clearWorkerRoute(w)}
  objectsDirty=true;log('The village rested until sunrise.');saveGame(true);return true
 }
-window.skipVillageNight=()=>{if(skipNight()){renderUI();toast('Good morning! Day '+S.day+' · 06:00')}else toast(activeHostiles()?'Cannot skip night · hostile threat active':townThreatType()?'Cannot skip night · an attack is expected':'Wait until local villagers are asleep and the village is safe.')};
+window.skipVillageNight=()=>{if(skipNight()){renderUI();toast('Good morning! Day '+S.day+' · 06:00')}else toast(activeHostiles()?'Cannot skip night · hostile threat active':(townThreatType()||scheduledRaidNotice())?'Cannot skip night · an attack is expected':'Wait until local villagers are asleep and the village is safe.')};
 window.toggleAutoNight=()=>{S.autoSkipNight=!S.autoSkipNight;saveGame(true);renderClock()};
 function formatWorldTime(hour){let min=Math.floor((hour%24+24)%24*60+1e-6)%1440;return String(Math.floor(min/60)).padStart(2,'0')+':'+String(min%60).padStart(2,'0')}
 function awakeSleepReason(w){
@@ -4210,7 +4239,7 @@ window.resetAudioPreferences=()=>{
  audio.reset();syncAudioControls(audio.settings);
 };
 function worldSound(name,p=null,strength=1){if(!window.BlockshireAudio||document.hidden)return;let d=p?Math.hypot(p.x-target[0],p.z-target[2]):0,range=Math.max(10,distance*.9);if(p&&d>range)return;let dx=p?p.x-target[0]:0,dz=p?p.z-target[2]:0,pan=p?clamp((dx*Math.cos(az)-dz*Math.sin(az))/range,-1,1):0;window.BlockshireAudio.sound(name,strength*(p?Math.max(.08,1-d/range):1),pan)}
-let audioUpdateAt=-Infinity;function updateWorldAudio(now){if(!window.BlockshireAudio||now-audioUpdateAt<450)return;audioUpdateAt=now;let water=0;if(R()==='Overworld'){let d=Math.abs(target[2]-river(target[0]));water=Math.max(0,1-d/12)*Math.min(1,24/distance)}window.BlockshireAudio.updateScene({night:nightHours(),realm:R(),danger:activeHostiles(),warning:!!townThreatType(),water,paused:!simulationAllowed()});if(!simulationAllowed())return;let nearby=workers().filter(w=>!w.sleepState&&dist2(w,{x:target[0],z:target[2]})<Math.max(10,distance*.7));let walking=nearby.find(w=>S.elapsed-(w.movedAt??-100)<.16);if(walking)worldSound('step',walking,.28);let working=nearby.find(w=>w.phase==='work'&&S.elapsed-(w.movedAt??-100)>.16);if(working)worldSound(working.role==='Woodcutter'?'chop':working.role==='Miner'?'mine':working.role==='Fisher'?'fish':'step',working,.5)}
+let audioUpdateAt=-Infinity;function updateWorldAudio(now){if(!window.BlockshireAudio||now-audioUpdateAt<450)return;audioUpdateAt=now;let water=0;if(R()==='Overworld'){let d=Math.abs(target[2]-river(target[0]));water=Math.max(0,1-d/12)*Math.min(1,24/distance)}window.BlockshireAudio.updateScene({night:nightHours(),realm:R(),danger:activeHostiles(),...raidCueState(),water,paused:!simulationAllowed()});if(!simulationAllowed())return;let nearby=workers().filter(w=>!w.sleepState&&dist2(w,{x:target[0],z:target[2]})<Math.max(10,distance*.7));let walking=nearby.find(w=>S.elapsed-(w.movedAt??-100)<.16);if(walking)worldSound('step',walking,.28);let working=nearby.find(w=>w.phase==='work'&&S.elapsed-(w.movedAt??-100)>.16);if(working)worldSound(working.role==='Woodcutter'?'chop':working.role==='Miner'?'mine':working.role==='Fisher'?'fish':'step',working,.5)}
 const MOUSE_DRAG_LAYOUTS={
  'pan-left':{label:'Left pan / Right rotate',help:'Left-drag to pan · right-drag to orbit'},
  'orbit-left':{label:'Left rotate / Right pan',help:'Left-drag to orbit · right-drag to pan'}
@@ -10691,7 +10720,7 @@ function drawRestoredWatchtower(d){
 function drawDiscoveries(){for(let d of discoveries())if(d.realm===R()&&d.landmark&&!d.restored&&!d.dismantled&&!blocked(d.x,d.z))drawRuinedLandmark(d);for(let d of discoveries().filter(d=>d.realm===R()&&d.restored&&!d.dismantled&&watchtowerMoveKey(d)!==moveId)){yOffset=ground(d.x,d.z);if(d.landmark===2){for(let a of [-1,1]){cube(d.x+a*.65,0,d.z,.28,.65,1.5,'#8a9387');cube(d.x,0,d.z+a*.65,1.5,.65,.28,'#8a9387')}cube(d.x,.1,d.z,.95,.15,.95,'#5c9ea8')}else if(d.landmark===3){drawRestoredWatchtower(d)}else{for(let a of [-1,1])cube(d.x+a*.6,0,d.z,.45,1.8,.6,'#92978c');cube(d.x,1.8,d.z,1.7,.4,.75,'#a5a79c')}yOffset=0}for(let d of discoveries().filter(d=>d.realm===R()&&!d.claimed&&!d.dismantled&&watchtowerMoveKey(d)!==moveId)){yOffset=ground(d.x,d.z);cube(d.x,0,d.z,.75,.48,.54,'#93673e');cube(d.x,.48,d.z,.80,.13,.58,'#b39159');for(let q of [-1,1])cube(d.x+q*.23,.15,d.z+.28,.07,.4,.035,'#777e79');cube(d.x,.35,d.z+.30,.12,.13,.045,'#f2ca65');yOffset=0}}
 window.claimDiscovery=id=>{let d=discoveries().find(q=>q.id===id&&!q.claimed&&q.realm===R());if(!d||!own(d.x,d.z))return;if(!storageFits(d.reward))return toast('Make room in storage before collecting this discovery.');d.claimed=true;for(let [k,v] of Object.entries(d.reward))add(k,v);let blueprint=lifeChest();if(blueprint)log('Blueprint recovered: '+blueprint);if(d.landmark)lifeLog(lifeLandmark(d)+' discovered.');objectsDirty=true;selected=null;log('Recovered '+d.name.toLowerCase()+'.');saveGame(true);renderUI();toast('Recovered '+costText(d.reward)+(blueprint?' · '+blueprint+' blueprint':''))};
 window.focusDiscovery=id=>{let d=discoveries().find(q=>q.id===id&&!q.dismantled&&(q.landmark||!q.claimed)&&q.realm===R());if(!d)return;closeModal();resetTools();stopFollowing();target=[d.x,ground(d.x,d.z),d.z];distance=14;selected={kind:'discovery',id};revealInspector();renderUI()};
-function villageAlerts(){let out=[],p=S.workers.length,local=workers();if(R()==='Nether'&&local.some(w=>w.carry)&&!buildings().some(b=>complete(b)&&['storage','warehouse','outpost'].includes(b.type)))out.push(['Nether deliveries need a depot','Build Storage or an outpost so villagers can unload supplies.','storage']);if(storagePressure()>=.9)out.push([storagePressure()>=1?'A material store is full':'A material store is nearly full','Check material limits, or build or upgrade storage.','storage']);if(S.r.food<p*4)out.push(['Food supplies low','Assign a Farmer, Fisher or Forager.','people']);if(local.some(w=>!isChild(w)&&!houseFor(w)))out.push(['Villagers need homes','Build cottages for homeless villagers.','house']);if(buildings().some(b=>b.fire>0&&b.hp>0))out.push(['Building fire','Build wells and assign firefighters.','well']);if(activeHostiles())out.push(['Hostiles nearby','Your defenders are responding.','defence']);if(buildings().some(buildJob)&&!local.some(w=>w.role==='Builder'&&!w.clearOrder))out.push(['Construction needs a builder','Assign a Builder to finish queued work.','people']);if(local.some(w=>w.route===null&&w.waitReason?.includes('blocked')))out.push(['Access blocked','Check paths and clear obstructions.','people']);return out}
+function villageAlerts(){let out=[],p=S.workers.length,local=workers();if(!activeHostiles()&&(scheduledRaidNotice()||townThreatType()))out.push(['Raid warning','Lookouts reported an approaching threat. Ready your defenders.','defence']);if(R()==='Nether'&&local.some(w=>w.carry)&&!buildings().some(b=>complete(b)&&['storage','warehouse','outpost'].includes(b.type)))out.push(['Nether deliveries need a depot','Build Storage or an outpost so villagers can unload supplies.','storage']);if(storagePressure()>=.9)out.push([storagePressure()>=1?'A material store is full':'A material store is nearly full','Check material limits, or build or upgrade storage.','storage']);if(S.r.food<p*4)out.push(['Food supplies low','Assign a Farmer, Fisher or Forager.','people']);if(local.some(w=>!isChild(w)&&!houseFor(w)))out.push(['Villagers need homes','Build cottages for homeless villagers.','house']);if(buildings().some(b=>b.fire>0&&b.hp>0))out.push(['Building fire','Build wells and assign firefighters.','well']);if(activeHostiles())out.push(['Hostiles nearby','Your defenders are responding.','defence']);if(buildings().some(buildJob)&&!local.some(w=>w.role==='Builder'&&!w.clearOrder))out.push(['Construction needs a builder','Assign a Builder to finish queued work.','people']);if(local.some(w=>w.route===null&&w.waitReason?.includes('blocked')))out.push(['Access blocked','Check paths and clear obstructions.','people']);return out}
 function updateVillageAlerts(){let el=$('villageAlerts');if(!el){el=document.createElement('div');el.id='villageAlerts';el.style.cssText='margin:6px 0;font-size:12px';$('goals').insertAdjacentElement('beforebegin',el)}let a=villageAlerts();let html=a.length?'<button class="tiny" onclick="openVillageOverview()" title="View village needs">'+a.length+' village '+(a.length===1?'alert':'alerts')+' · '+a[0][0]+'</button>':'<span class="muted">Village running smoothly</span>';let shortcut=$('managementAlert');if(shortcut){shortcut.textContent=a.length?String(a.length):'';shortcut.hidden=!a.length;shortcut.parentElement.title=a.length?a.map(q=>q[0]).join(' · '):'Village overview'}if(el.innerHTML!==html)el.innerHTML=html}
 let villageOverviewTab='summary';
 window.setOverviewTab=t=>{if(['summary','construction','discoveries'].includes(t)){villageOverviewTab=t;window.openVillageOverview()}};
@@ -10956,7 +10985,7 @@ function defaultDefencePatrol(w){
 
 function debugLog(category,message,data=null,key=null,interval=0){try{if(!S)return;let logs=S.diagnosticLog??=[];if(key){let recent=logs.slice(-40).findLast(e=>e.key===key);if(recent&&recent.message===message&&S.elapsed-recent.elapsed<interval)return}logs.push({day:S.day,time:S.time,elapsed:Math.round(S.elapsed*100)/100,realm:S.realm,category,message:String(message),...(data?{data}:{}),...(key?{key}:{})});if(logs.length>300)logs.splice(0,logs.length-300)}catch(_){}}
 window.openDebugLogs=(filter='all')=>{let logs=(S.diagnosticLog||[]).filter(e=>filter==='all'||e.category===filter),cats=['all','worker','quest','mayor','construction','defence','combat','damage','navigation','error','game'];modal('<div class="eyebrow">Support diagnostics</div><h1>Game logs</h1><p>Last '+(S.diagnosticLog||[]).length+' recorded events (maximum 300). Recent events are saved with your world.</p><select onchange="openDebugLogs(this.value)">'+cats.map(c=>'<option value="'+c+'" '+(c===filter?'selected':'')+'>'+(c==='mayor'?'Delegation':c)+'</option>').join('')+'</select><button onclick="exportDebugLogs()">Download diagnostic report</button> <button onclick="copyDebugLogs()">Copy report</button> <button onclick="clearDebugLogs()">Clear logs</button><div style="max-height:45vh;overflow:auto">'+logs.slice(-100).reverse().map(e=>'<div class="upgrade-box"><b>'+escapeText(e.category==='mayor'?'Delegation':e.category)+' · '+incidentTime(e)+'</b><p>'+escapeText(e.message)+'</p>'+(e.data?'<small style="overflow-wrap:anywhere">'+escapeText(JSON.stringify(e.data))+'</small>':'')+'</div>').join('')+'</div><button onclick="openDiagnostics()">‹ Diagnostics</button> <button onclick="closeModal()">Close</button>')};
-function diagnosticReport(){return {format:'blockshire-diagnostics-v1',exportedAt:new Date().toISOString(),state:window.blockshireDiagnostics(),governance:governance(),progression:S.progression,hostileSchedule:S.hostileSchedule,logs:S.diagnosticLog||[]}}
+function diagnosticReport(){return {format:'blockshire-diagnostics-v1',exportedAt:new Date().toISOString(),state:window.blockshireDiagnostics(),governance:governance(),progression:S.progression,hostileSchedule:S.hostileSchedule,audio:window.BlockshireAudio?{...window.BlockshireAudio.settings,state:window.BlockshireAudio.state,trackFailed:window.BlockshireAudio.trackFailed,threat:window.BlockshireAudio.threatStatus}:null,activeThreats:S.events.filter(e=>e.hp>0).map(({id,realm,kind,encounter,introHazard,raidAlert,raidMature,hp,age})=>({id,realm,kind,encounter,introHazard,raidAlert,raidMature,hp,age})),logs:S.diagnosticLog||[]}}
 window.clearDebugLogs=()=>{if(!confirm('Clear diagnostic history and reset navigation statistics? Your village and save will not be reset.'))return;S.diagnosticLog=[];for(let k of Object.keys(routeMetrics))if(typeof routeMetrics[k]==='number')routeMetrics[k]=0;saveGame(true);window.openDebugLogs();toast('Diagnostic logs cleared')};
 window.exportDebugLogs=()=>{let blob=new Blob([JSON.stringify(diagnosticReport(),null,2)],{type:'application/json'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='blockshire-diagnostics-day-'+S.day+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)};
 window.copyDebugLogs=async()=>{try{await navigator.clipboard.writeText(JSON.stringify(diagnosticReport(),null,2));toast('Diagnostic report copied')}catch(e){toast('Clipboard unavailable; download the report instead')}};

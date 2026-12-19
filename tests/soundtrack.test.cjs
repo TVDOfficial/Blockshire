@@ -116,3 +116,29 @@ test('Raid warning and combat stings use the music slider, do not overlap album 
  await p.waitForFunction(pos=>!__album.paused&&__album.currentTime>pos,combat.pos);
  assert.deepEqual(errors,[]);
 });
+
+test('A scheduled raid alarm waits for usable browser audio and never repeats between warning and attack',async t=>{
+ const c=await browser.newContext({viewport:{width:1120,height:720},serviceWorkers:'block'});
+ t.after(()=>c.close());
+ await c.route('**/*',r=>new URL(r.request().url()).origin===origin?r.continue():r.abort());
+ await c.addInitScript(()=>{
+  const write=AudioParam.prototype.setValueAtTime;let alarms=0;
+  AudioParam.prototype.setValueAtTime=function(n,...args){if(Math.abs(n-349.23)<.001)alarms++;return write.call(this,n,...args)};
+  window.__alarms=()=>alarms;
+  localStorage.setItem('blockshire-audio-v1','{"music":false,"effects":true,"effectsVolume":60}');
+ });
+ const p=await c.newPage(),errors=[];p.on('pageerror',e=>errors.push(e.message));
+ await p.goto(origin+'/?cpu=1&offline=1',{waitUntil:'domcontentloaded'});await p.locator('#loading.hidden').waitFor({state:'attached'});
+ await p.evaluate(()=>{audioUpdateAt=Infinity;BlockshireAudio.updateScene({raidAlert:'scheduled-raid:test1',warning:true,paused:false})});
+ assert.deepEqual(await p.evaluate(()=>[__alarms(),BlockshireAudio.threatStatus.pending]),[0,true]);
+ await p.locator('#beginGuided').click();
+ await p.waitForFunction(()=>__alarms()===1&&BlockshireAudio.threatStatus.alarmPlayed);
+ await p.evaluate(()=>{for(let i=0;i<8;i++)BlockshireAudio.updateScene({warning:false,danger:true,raidAlert:'scheduled-raid:test1'})});
+ await p.waitForTimeout(300);assert.equal(await p.evaluate(()=>__alarms()),1);
+ await p.evaluate(()=>{BlockshireAudio.set('effectsVolume',0);BlockshireAudio.updateScene({warning:true,danger:false,raidAlert:'scheduled-raid:test2'})});
+ await p.waitForTimeout(1150);
+ assert.deepEqual(await p.evaluate(()=>[__alarms(),BlockshireAudio.threatStatus.pending]),[1,true]);
+ await p.evaluate(()=>BlockshireAudio.set('effectsVolume',60));
+ await p.waitForFunction(()=>__alarms()===2&&BlockshireAudio.threatStatus.alarmPlayed);
+ assert.deepEqual(errors,[]);
+});
