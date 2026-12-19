@@ -126,3 +126,56 @@ test('old completed Barracks save walks a naturally spawned cow out of every rot
  A.equal(r.dry,true);A.equal(r.fallback,true);A.deepEqual(r.keepers,[['cow',true],['pig',true],['sheep',true]]);A.deepEqual(r.livestock,['cow','pig','sheep']);A.equal(r.stock,3);A.deepEqual(old.errors,[]);
  console.log(JSON.stringify(r));
 });
+
+for(const phone of [false,true])test('Herder chooses the animal closest to the pen and escorts it through the assigned gate on '+(phone?'phone':'desktop'),{timeout:75000},async t=>{
+ const {page,errors}=await boot(t,real,phone?undefined:desktop);
+ const r=await page.evaluate(async()=>{
+  speed=0;
+  S.time=11;S.roads=[];S.workers=[newWorker()];S.owned.Overworld=['0,0','1,0','-1,0','0,-1','0,1'];worldBounds();
+  for(const n of makeNodes(R()))if(n.type!=='animals')permanentlyClear(n);
+  const pen={id:901,x:3,z:0,type:'pen',hp:100,realm:R(),rotation:0,level:1,progress:1};
+  const animals=[{id:'worker-near',kind:'sheep',x:-5,z:5},{id:'pen-near',kind:'horse',x:4,z:4},{id:'later',kind:'pig',x:9,z:2}];
+  S.buildings=[pen];navRevision++;
+  const w=S.workers[0];Object.assign(w,{x:-4,z:5,role:'Herder',primaryRole:'Herder',workplaceId:pen.id});
+  const original=animalList;animalList=()=>animals;
+  try{
+   herderTick(w,.05);
+   const chosen=w.herd?.animal,starts={x:w.x,z:w.z};let maxStep=0,sawGate=false;
+   for(let i=0;i<950&&!penHorses(pen).length;i++){
+    const previous={x:w.x,z:w.z};S.elapsed+=.05;herderTick(w,.05);
+    maxStep=Math.max(maxStep,dist2(previous,w));
+    sawGate ||= w.herd?.stage==='enter';
+    if(i%4===0)await new Promise(r=>setTimeout(r,3));
+   }
+   const reserved=newWorker(4);reserved.huntOrder={animal:'pen-near'};S.workers.push(reserved);
+   const alternate=herdCandidate(w,pen,true,true)?.id;
+   return {chosen,alternate,maxStep,sawGate,moved:dist2(w,starts)>1,stored:penHorses(pen).map(h=>h.id),reason:w.waitReason};
+  }finally{animalList=original}
+ });
+ A.equal(r.chosen,'pen-near',JSON.stringify(r));A.equal(r.alternate,'later');
+ A.ok(r.sawGate&&r.moved,JSON.stringify(r));A.equal(r.stored.length,1,JSON.stringify(r));
+ A.ok(r.maxStep<.30,JSON.stringify(r));A.deepEqual(errors,[]);
+});
+
+test('Herder rejects a genuinely inaccessible closer animal, full horse space, and another worker’s target',{timeout:74000},async t=>{
+ const {page,errors}=await boot(t,real,desktop);
+ const r=await page.evaluate(async()=>{
+  speed=0;S.time=11;S.roads=[];S.workers=[newWorker(),newWorker(6)];S.owned.Overworld=['0,0','1,0','-1,0','0,-1','0,1'];worldBounds();
+  for(const n of makeNodes(R()))if(n.type!=='animals')permanentlyClear(n);
+  const pen={id:901,x:1,z:0,type:'pen',hp:100,realm:R(),rotation:0,level:1,progress:1};
+  // A legacy obstructed animal cannot be reached or safely leashed.
+  const house={id:902,x:5,z:1,type:'house',hp:100,realm:R(),rotation:0,level:1,progress:1};
+  const animals=[{id:'blocked',kind:'pig',x:5,z:1},{id:'reserved',kind:'sheep',x:1,z:4.5},{id:'free',kind:'sheep',x:-6,z:4},{id:'horse-cap',kind:'horse',x:3,z:4}];
+  S.buildings=[pen,house];navRevision++;const w=S.workers[0],p=S.workers[1];
+  Object.assign(w,{x:-4,z:5,role:'Herder',primaryRole:'Herder',workplaceId:pen.id});
+  p.huntOrder={animal:'reserved'};
+  const original=animalList;animalList=()=>animals;
+  try{
+   pen.horses=[{id:10},{id:11}];
+   herderTick(w,.05);const first=w.herd?.animal;
+   for(let i=0;i<650&&w.herd?.animal!=='free';i++){S.elapsed+=.08;herderTick(w,.08);if(i%4===0)await new Promise(r=>setTimeout(r,3))}
+   return {first,next:w.herd?.animal,blockedUntil:w.herdFailures?.blocked,clock:S.elapsed,capacity:penHorses(pen).length};
+  }finally{animalList=original}
+ });
+ A.equal(r.first,'blocked',JSON.stringify(r));A.equal(r.next,'free',JSON.stringify(r));A.ok(r.blockedUntil>r.clock);A.equal(r.capacity,2);A.deepEqual(errors,[]);
+});

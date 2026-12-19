@@ -114,3 +114,28 @@ test('A route through the actual wheat gate opens it without opening for idle by
  assert.equal(result.noRoute,0);assert.equal(result.bystander,0);assert.equal(result.hidden,true);assert.equal(result.joinedTriangles,0);
  assert.deepEqual(errors,[]);
 });
+
+test('Non-farm villagers open real crop gates and cannot take a shortcut through farm or pen fences',{timeout:68000},async t=>{
+ const {p,errors}=await launch(t);
+ const result=await p.evaluate(async()=>{
+  speed=0;S.buildings=[];S.roads=[];baseNodes(R()).splice(0);
+  for(let x=1;x<=12;x++)for(let z=-12;z<=5;z++)S.terrainEdits[R()+':'+x+','+z]=0;
+  const b={x:7,z:-4,id:881,realm:R(),type:'farm',hp:100,level:1,progress:1,rotation:0};
+  S.buildings.push(b);const w=S.workers[0],cases=[];
+  for(let i=0;i<4;i++){
+   b.rotation=i;navRevision++;
+   const q=(structureSize(b)-.30)/2,P=(x,z)=>fieldWorldPoint(b,x,z),a=P(0,q+.45),z=P(0,q-.75),sideA=P(q+.6,0),sideB=P(q-.7,0);
+   Object.assign(w,a,{role:'Builder',primaryRole:'Builder',hp:100,route:[z],sleepState:null});
+   const before=fieldGateOpenness(b,[w]),front=segmentClear(a.x,a.z,z.x,z.z),side=segmentClear(sideA.x,sideA.z,sideB.x,sideB.z);
+   Object.assign(w,sideA,{route:[sideB]});const idle=fieldGateOpenness(b,[w]);
+   const routeCheck=await (async()=>{for(let i=0;i<600;i++){const q=requestLandRoute(w,sideB);if(q?.done)return q.result;await new Promise(r=>setTimeout(r,3));}return null})();
+   const legs=[];if(routeCheck?.route?.length){let last=sideA;for(const n of routeCheck.route){legs.push(segmentClear(last.x,last.z,n.x,n.z));last=n}}
+   cases.push({before,front,side,idle,routeOK:!!routeCheck?.final&&legs.length>1&&legs.every(Boolean)});
+  }
+  b.type='pen';navRevision++;const side=P=>walkable(P.x,P.z),penBlocks= !side({x:b.x+(structureSize(b)-.4)/2,z:b.z});
+  return {cases,penBlocks}
+ });
+ assert.equal(result.cases.length,4);
+ for(const c of result.cases){assert.ok(c.before>.4,JSON.stringify(c));assert.equal(c.front,true);assert.equal(c.side,false);assert.equal(c.idle,0);assert.equal(c.routeOK,true,JSON.stringify(c))}
+ assert.equal(result.penBlocks,true);assert.deepEqual(errors,[]);
+});
