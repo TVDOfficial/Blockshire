@@ -104,7 +104,7 @@ for(const mobile of [false,true])test('Town Hall to real Adviser appointment and
   assert.match(await appointed.locator('.people-profession span').innerText(),new RegExp(role+'$'));
   await act(appointed.locator('.worker-name'));
   await p.locator('#selection .resident-title').getByText(role+' · Adult',{exact:true}).waitFor();
-  if(mobile)await act(p.locator('.worker-overview-jobs button'));
+  if(await p.locator('.worker-overview-jobs button').isVisible())await act(p.locator('.worker-overview-jobs button'));
   assert.equal(await p.locator('#selection [data-profession="Mayor"] b').innerText(),role);
   await p.evaluate(()=>window.gameHUD.dismiss());
  }
