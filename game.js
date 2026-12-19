@@ -6756,11 +6756,10 @@ function cartRod(from,to,width,color){
 }
 function transportHorseCart(w,rig){
  const {a,horse,horsePitch,body,bodyPitch,bodyRoll,wheels,onCart,onHorse,seat}=rig;
+ const moving=speed>0&&S.elapsed-(w.movedAt??-100)<.15, phase=(w.walkDistance||0)*7;
  let st=v.length;
- horseMesh({homeX:w.id,homeZ:17},speed>0&&S.elapsed-(w.movedAt??-100)<.15?Math.sin((w.walkDistance||0)*7)*.29:0);
- // A breast collar and bridle give the shafts and reins actual attachment points.
- cube(0,.78,.45,.48,.10,.085,'#75553b');cube(0,1.31,.85,.38,.057,.065,'#6e4d36');
- for(const side of [-1,1])cube(side*.199,1.40,.66,.046,.28,.062,'#6e4d36');
+ const bridle=horseMesh({id:w.transport?.horse?.id,homeX:w.id,homeZ:17},moving?Math.sin(phase)*.29:0,
+  {tack:'cart',head:moving?Math.sin(phase*2)*.034:0,tail:moving?Math.sin(phase)*.12:0});
  transformGeometry(st,horse.x,horse.y,horse.z,a,horsePitch);
  st=v.length;
  cube(0,.38,-.03,.91,.17,1.10,'#9e7047');cube(0,.54,-.55,.90,.16,.068,'#895a36');
@@ -6775,6 +6774,7 @@ function transportHorseCart(w,rig){
    cube(side*.157,.556,-.22,wood?.25:.27,.25,wood?.48:.31,tone[0]);
    cube(side*.157,.793,-.22,.20,.04,wood?.40:.24,tone[1]);
   }
+  cube(0,.822,-.176,.55,.033,.038,'#694d37');
  }
  transformGeometry(st,body.x,body.y,body.z,a,bodyPitch,0,0,bodyRoll);
  for(const [i,side] of [-1,1].entries()){
@@ -6785,9 +6785,13 @@ function transportHorseCart(w,rig){
   st=v.length;cube(side*.028,.242,0,.14,.135,.135,'#706b61');
   transformGeometry(st,wheel.x,wheel.y,wheel.z,a);
   cartRod(onCart(side*.35,.40,0),hub,.066,'#706b61');
-  cartRod(onCart(side*.32,.46,.42),onHorse(side*.405,.65,.43),.049,'#8f613c');
-  cartRod(onHorse(side*.40,.65,.43),onHorse(side*.21,.83,.48),.036,'#59402e');
-  cartRod(cartPoint(seat,a,side*.35,.43,.43),onHorse(side*.20,1.49,.69),.022,'#5e4431');
+  const {x,y,z}=HORSE_TRACE_POINT,ring=bridle[i],grip=horseGrip(side,HORSE_DRIVER_REACH,-.53);
+  const shaft=onHorse(side*.394,.631,.34),trace=onHorse(side*x,y,z),rear=onCart(side*.32,.46,.42);
+  cartRod(rear,shaft,.049,'#8f613c');
+  cartRod(shaft,trace,.031,HORSE_TACK.edge);
+  cartRod(onCart(side*.35,.481,.41),trace,.027,HORSE_TACK.leather);
+  // One continuous rein reaches from each articulated bit ring to the seated driver's grip.
+  cartRod(cartPoint(seat,a,grip.x,grip.y,grip.z),onHorse(ring.x,ring.y,ring.z),.022,HORSE_TACK.rein);
  }
 }
 function transportActorModel(w,now){
@@ -7052,30 +7056,154 @@ function renderedAnimalHeight(a){let b=a.pen==null?null:buildings().find(b=>b.id
 function renderedAnimalBounds(a){
  const ang=a.angle||0,c=Math.abs(Math.cos(ang)),s=Math.abs(Math.sin(ang));
  const cow=a.kind==='cow',sheep=a.kind==='sheep',chicken=a.kind==='chicken';
- const w=cow?.54:sheep?.365:chicken?.32:.40, d=cow?.91:sheep?.77:chicken?.42:.70;
- return [renderedAnimalHeight(a),c*w+s*d,s*w+c*d,cow?1.38:sheep?.93:chicken?.78:1.07];
+ const horse=a.kind==='horse',w=cow?.54:sheep?.365:chicken?.32:horse?.39:.40,d=cow?.91:sheep?.77:chicken?.42:horse?1.05:.70;
+ return [renderedAnimalHeight(a),c*w+s*d,s*w+c*d,cow?1.38:sheep?.93:chicken?.78:horse?1.89:1.07];
 }
-function horseMesh(a,leg){
- const coat=['#79462d','#966245','#57504e'][Math.floor(hash(a.homeX,a.homeZ,872)*3)%3],mane='#342e2a',hoof='#514840';
- cube(0,.61,-.12,.61,.61,1.14,coat);cube(0,.74,.36,.43,.67,.44,coat);
- cube(0,1.23,.50,.38,.47,.36,coat);cube(0,1.43,.71,.37,.31,.53,coat);
- cube(0,1.40,1.00,.31,.22,.23,'#c0a58b');cube(0,1.20,.347,.24,.57,.17,mane);cube(0,.63,-.78,.16,.52,.19,mane);
+// Horses share one authored silhouette across the pasture, Cartwright and mounted scouts.
+const HORSE_COATS=[
+ ['#805238','#a6744d','#613d2c','#342820','#b19781','#373437'],
+ ['#a56b42','#bd875b','#825037','#513425','#c6a281','#464040'],
+ ['#656066','#8a8183','#49444b','#302c32','#98918b','#343237'],
+ ['#b39973','#d0b68b','#8b704f','#664c38','#cebaa0','#4a4240'],
+ ['#594937','#7b6549','#40362f','#352d29','#a28d78','#363133']
+];
+const HORSE_TACK={leather:'#684735',edge:'#956f51',iron:'#bfb095',rein:'#614332',pad:'#775049'};
+const HORSE_DRIVER_REACH=-1.05,HORSE_RIDER_REACH=-.89;
+const horseBodyArt=new Map(),horseHeadArt=new Map();
+function horseCoatIndex(a){
+ // Preserve the coat of a named stable lease as it moves between pasture and duty.
+ const stableId=typeof a.id==='string'&&a.id.startsWith('horse:')?Number(a.id.slice(a.id.lastIndexOf(':')+1)):a.id;
+ const leased=Number.isSafeInteger(stableId)&&stableId>0;
+ return Math.floor(hash(leased?stableId:a.homeX||0,leased?17:a.homeZ||0,872)*HORSE_COATS.length);
+}
+function horseSection(z,w,lo,hi){
+ const c=w*.29, bevel=(hi-lo)*.19;
+ return [[-w+c,lo,z],[w-c,lo,z],[w,lo+bevel,z],[w,hi-bevel,z],[w-c,hi,z],[-w+c,hi,z],[-w,hi-bevel,z],[-w,lo+bevel,z]];
+}
+function horseMass(sections,side,top,base=side){
+ const rings=sections.map(r=>horseSection(...r));
+ for(let k=1;k<rings.length;k++)for(let i=0;i<8;i++){
+  const a=rings[k-1],b=rings[k],j=(i+1)%8,shade=i===0?base:(i>=3&&i<=5?top:side);
+  artTri(...a[i],...a[j],...b[j],shade);artTri(...a[i],...b[j],...b[i],shade);
+ }
+ const back=rings[0],front=rings.at(-1);
+ // Pair all triangles so both the Canvas and GPU renderers consume the same mesh.
+ for(let j=1;j<7;j++){artTri(...back[0],...back[j+1],...back[j],base);artTri(...front[0],...front[j],...front[j+1],side)}
+}
+function horseBody(index){
+ const cached=horseBodyArt.get(index);if(cached){v.push(...cached);return}
+ const start=v.length,[coat,top,dark,mane]=HORSE_COATS[index];
+ // Hips, barrel and shoulder taper separately. The neck leans forward from the withers.
+ horseMass([[-.74,.170,.725,1.075],[-.49,.298,.63,1.177],[-.07,.314,.605,1.145],[.32,.281,.65,1.198],[.57,.171,.76,1.095]],coat,top,dark);
+ horseMass([[.13,.117,1.03,1.23],[.30,.203,.94,1.48],[.47,.152,1.13,1.63],[.63,.103,1.38,1.58]],coat,top,dark);
+ let j=v.length;cube(0,1.17,.301,.16,.44,.14,mane);transformGeometry(j,0,0,0,0,.40,1.22,.31);
+ j=v.length;cube(0,1.418,.403,.14,.24,.13,mane);transformGeometry(j,0,0,0,0,.50,1.45,.40);
+ horseBodyArt.set(index,v.slice(start));
+}
+function horseHeadPoint(x,y,z,pitch){
+ const c=Math.cos(pitch),s=Math.sin(pitch),dy=y-1.48,dz=z-.48;
+ return {x,y:1.48+dy*c-dz*s,z:.48+dy*s+dz*c};
+}
+function horseGrip(side,reach,seatY){
+ const c=Math.cos(reach),s=Math.sin(reach),dy=.61-1.04,dz=.105;
+ return {x:side*.35,y:seatY+1.04+dy*c-dz*s,z:dy*s+dz*c};
+}
+const HORSE_TRACE_POINT={x:.232,y:.895,z:.481};
+function horseSaddle(tack,detail){
+ const {leather,edge,iron,pad}=HORSE_TACK,mounted=tack==='rider',z=mounted?-.095:.04;
+ // Low padded seat/backband stays on top of the barrel, not floating above its shoulder.
+ cube(0,1.137,z,.569,.047,mounted?.58:.37,pad,'#a37860');
+ cube(0,1.178,z,.389,.075,mounted?.42:.26,leather,edge);
+ if(mounted)cube(0,1.244,z-.171,.423,.066,.127,leather,edge);
  for(const side of [-1,1]){
-  cube(side*.115,1.69,.57,.092,.19,.104,coat);cube(side*.192,1.57,.74,.028,.06,.061,'#211e1b');
-  for(const front of [-1,1]){
-   const x=side*.215,z=front*.45-.12,i=v.length;
-   cube(0,.05,0,.145,.64,.147,coat);cube(0,.005,.028,.162,.107,.196,hoof);
-   transformGeometry(i,x,0,z,0,side*front*leg,.64,0);
+  cube(side*.277,.973,z,.057,.208,mounted?.39:.23,leather);
+  cube(side*.312,.61,z+.052,.045,.561,.080,edge);
+  if(mounted){
+   cube(side*.353,.795,.227,.034,.224,.048,leather);
+   if(detail){cube(side*.353,.791,.272,.086,.035,.135,iron);cube(side*.388,.794,.272,.027,.090,.045,iron)}
+  }else if(detail)cube(side*.342,.86,z+.047,.035,.070,.092,iron);
+ }
+ if(tack==='cart'){
+  const {x,y,z}=HORSE_TRACE_POINT;
+  // Breast collar is wide enough to hug the chest and works with each loaded trace.
+  cube(0,y-.047,z+.045,.485,.106,.095,leather,edge);
+  for(const side of [-1,1]){
+   cartRod({x:side*x,y,z:z+.04},{x:side*.183,y:1.17,z:.387},.062,edge);
+   cube(side*x,y-.03,z,.055,.058,.099,iron);
   }
  }
 }
+function horseHead(index,tack,detail){
+ const key=index*4+(tack?2:0)+(detail?1:0),cached=horseHeadArt.get(key);
+ if(cached){v.push(...cached);return}
+ const start=v.length,[coat,top,dark,mane,muzzle]=HORSE_COATS[index];
+ horseMass([[.433,.132,1.38,1.655],[.578,.193,1.35,1.72],[.777,.15,1.30,1.595],[.963,.112,1.308,1.47]],coat,top,dark);
+ cube(0,1.306,.952,.247,.169,.196,muzzle);
+ for(const side of [-1,1]){
+  const ear=v.length;
+  cube(side*.105,1.684,.552,.088,.163,.108,coat,top);
+  if(detail)cube(side*.105,1.72,.61,.045,.085,.015,mane);
+  transformGeometry(ear,0,0,0,0,.13,1.70,.55,-side*.18,side*.105);
+  cube(side*.177,1.559,.679,.036,.054,.076,mane);
+  if(detail){
+   cube(side*.194,1.584,.695,.011,.019,.018,'#d1bb97');
+   cube(side*.073,1.403,1.053,.043,.034,.013,dark);
+  }
+ }
+ cube(0,1.628,.664,.116,.088,.184,mane);
+ if(tack){
+  const {leather,edge,iron}=HORSE_TACK;
+  cube(0,1.45,.884,.277,.055,.068,leather,edge);
+  cube(0,1.677,.565,.367,.047,.083,edge);
+  for(const side of [-1,1]){
+   cartRod({x:side*.175,y:1.686,z:.564},{x:side*.142,y:1.389,z:.871},.034,leather);
+   cube(side*.147,1.37,.871,.050,.056,.048,iron);
+  }
+ }
+ horseHeadArt.set(key,v.slice(start));
+}
+function horseMesh(a,leg,{tack=null,head=0,tail=0,lod=false,detail=qualityMode!=='Low'}={}){
+ const index=horseCoatIndex(a),[coat,top,dark,mane,muzzle,hoof]=HORSE_COATS[index];
+ if(lod){
+  // Keep a recognizable profile rather than turning a distant horse into a white sheep-shaped block.
+  cube(0,.63,-.075,.538,.51,1.14,coat,top);
+  let k=v.length;cube(0,.92,.405,.279,.58,.31,coat,top);transformGeometry(k,0,0,0,0,.25,1.06,.40);
+  cube(0,1.36,.72,.283,.319,.49,coat,top);cube(0,1.345,.945,.253,.20,.16,muzzle);
+  cube(0,.67,-.78,.121,.363,.19,mane);
+  for(const side of [-1,1]){
+   cube(side*.093,1.65,.59,.081,.142,.10,mane);
+   for(const z of [-.51,.34])cube(side*.181,0,z,.102,.682,.11,dark);
+  }
+  return;
+ }
+ horseBody(index);
+ for(const side of [-1,1])for(const front of [-1,1]){
+  const frontLeg=front===1,x=side*(frontLeg?.143:.204),z=frontLeg?.34:-.492,start=v.length;
+  // Narrow lower leg, broad upper mass and a low square hoof; move diagonal pairs together.
+  let j=v.length;cube(x,.266,z,.088,.387,frontLeg?.128:.153,frontLeg?coat:dark);
+  if(!frontLeg)transformGeometry(j,0,0,0,0,-.22,.47,z);
+  j=v.length;cube(x,.039,z+(frontLeg?.014:.045),.069,.268,.075,dark);
+  if(!frontLeg)transformGeometry(j,0,0,0,0,.16,.255,z+.041);
+  cube(x,.009,z+(frontLeg?.038:.047),.114,.081,.143,hoof);
+  // Lift the forward-moving foot a touch so the hoof doesn't skate below the support plane.
+  const step=side*front*leg;
+  if(step)transformGeometry(start,0,Math.max(0,step)*.087,0,0,step,.624,z);
+ }
+ let j=v.length;
+ cube(0,.684,-.77,.132,.414,.17,mane);
+ cube(0,.513,-.86,.086,.219,.15,mane);
+ transformGeometry(j,0,0,0,0,-.30+tail*.56,1.04,-.695,tail*.62);
+ const h=v.length;horseHead(index,tack,detail);
+ if(head)transformGeometry(h,0,0,0,0,head,1.48,.48);
+ if(tack){horseSaddle(tack,detail);return [-1,1].map(side=>horseHeadPoint(side*.153,1.398,.872,head))}
+}
 function animalModel(a,now){let start=v.length;let kind=a.kind,phase=a.distance*9,walking=speed>0?(a.gait??(a.moving?1:0)):0,leg=Math.sin(phase)*.34*walking,headTilt=Math.sin(S.elapsed*.8+a.homeX)*.075*(1-walking);const pen=a.pen&&buildings().find(b=>b.id===a.pen),leader=workers().find(w=>w.herd?.animal===a.id);const y=pen?foundationHeight(pen.x,pen.z,specs.pen.size)+.025:leader?.herd?.animalY??supportHeight(a.x,a.z,.43);yOffset=0;let body=kind==='sheep'?'#e3dbc8':kind==='cow'?'#65483b':kind==='pig'?'#dc9a91':'#eee9d9',face=kind==='sheep'?'#827e73':kind==='cow'?'#875d4b':kind==='pig'?'#e7a49c':'#f1e8da',foot=kind==='chicken'?'#d7a749':'#51453c';
-if(kind==='horse'){horseMesh(a,leg)}else if(kind==='chicken'){cube(0,.20,0,.38,.38,.48,body);cube(0,.44,.13,.29,.33,.29,face);cube(0,.48,.32,.20,.105,.14,'#daa139');cube(0,.36,.29,.095,.15,.05,'#b34e43');for(let q of [-1,1]){cube(q*.09,.61,.288,.065,.064,.021,'#eee9d9');cube(q*.09,.622,.302,.035,.044,.015,'#332e2a');cube(q*.18,.29,-.02,.09,.23,.29,'#d9d4c6');let l=v.length;cube(q*.085,.035,0,.045,.20,.05,foot);cube(q*.085,0,.06,.09,.05,.15,foot);transformGeometry(l,0,0,0,0,q*leg,.23,0)}cube(0,.38,-.29,.19,.22,.15,body)}else if(kind==='cow'||kind==='sheep'){livestockMesh(a,leg,headTilt);
+if(kind==='horse'){horseMesh(a,leg,{head:speed>0?headTilt*.58+Math.sin(phase*2)*.043*walking:0,tail:speed>0?Math.sin(S.elapsed*1.72+a.homeX)*.21:0})}else if(kind==='chicken'){cube(0,.20,0,.38,.38,.48,body);cube(0,.44,.13,.29,.33,.29,face);cube(0,.48,.32,.20,.105,.14,'#daa139');cube(0,.36,.29,.095,.15,.05,'#b34e43');for(let q of [-1,1]){cube(q*.09,.61,.288,.065,.064,.021,'#eee9d9');cube(q*.09,.622,.302,.035,.044,.015,'#332e2a');cube(q*.18,.29,-.02,.09,.23,.29,'#d9d4c6');let l=v.length;cube(q*.085,.035,0,.045,.20,.05,foot);cube(q*.085,0,.06,.09,.05,.15,foot);transformGeometry(l,0,0,0,0,q*leg,.23,0)}cube(0,.38,-.29,.19,.22,.15,body)}else if(kind==='cow'||kind==='sheep'){livestockMesh(a,leg,headTilt);
 }else{const body='#dc9a91',face='#e7a49c',w=.57,d=.80,h=.54,lo=.31;
 cube(0,lo,0,w,h,d,body);let head=v.length;cube(0,lo+h*.52,d/2+.17,w*.72,h*.76,.43,face);cube(0,lo+h*.45,d/2+.39,w*.58,.17,.14,'#bb746e');for(let q of [-1,1]){cube(q*w*.235,lo+h*.94,d/2+.405,.088,.085,.024,'#eee9dd');cube(q*w*.235,lo+h*.951,d/2+.424,.047,.058,.018,'#312a29');cube(q*w*.40,lo+h*1.06,d/2+.12,.15,.115,.18,face);cube(q*.09,lo+h*.50,d/2+.47,.04,.04,.01,'#885650')}transformGeometry(head,0,0,0,0,headTilt,lo+h*.75,d/2);for(let q of [-1,1])for(let r of [-1,1]){let l=v.length;cube(q*w*.31,.04,r*d*.32,.13,lo+.07,.15,body);cube(q*w*.31,0,r*d*.32+.02,.15,.10,.18,foot);transformGeometry(l,0,0,0,0,q*r*leg,lo+.05,r*d*.32)}cube(0,lo+h*.65,-d/2-.05,.1,.13,.15,body)}
 scaleLivestockMesh(start,kind);transformGeometry(start,a.x,y,a.z,a.angle);raiseGeometry(start)}
 function raiseGeometry(start){let lift=0;for(let i=start;i<v.length;i+=9){let x=v[i],z=v[i+2],g=bridgeAt(x,z)?bridgeDeckHeight(x,z):ground(Math.round(x),Math.round(z));lift=Math.max(lift,g+.015-v[i+1])}if(lift>0)for(let i=start;i<v.length;i+=9)v[i+1]+=lift}
-let dynamicView=null,dynamicCounts={};function prepareDynamicView(){let eye=eyePosition(),f=norm(sub(target,eye)),r=norm(cross(f,[0,1,0])),u=cross(r,f);dynamicView={eye,f,r,u,aspect:Math.max(.4,canvas.clientWidth/Math.max(1,canvas.clientHeight)),tan:Math.tan(.73/2)};dynamicCounts={full:0,lod:0,culled:0}}function dynamicVisible(x,z,pad=8){let {eye,f,r,u,aspect,tan}=dynamicView,v=[x-eye[0],2-eye[1],z-eye[2]],d=dot(v,f);if(d< -pad)return false;return Math.abs(dot(v,r))<=Math.max(0,d)*tan*aspect+pad&&Math.abs(dot(v,u))<=Math.max(0,d)*tan+pad}function distantActor(x,z){let {eye,f}=dynamicView;return dot([x-eye[0],2-eye[1],z-eye[2]],f)>Math.min(42,canvas.clientHeight/18)||dynamicCounts.full>=adaptiveActorBudget}function animateAnimals(now){for(let a of visiblePenLivestock()){if(!dynamicVisible(a.x,a.z)){dynamicCounts.culled++;continue}if(distantActor(a.x,a.z)&&!a.pen){let y=supportHeight(a.x,a.z,.43),c=a.kind==='cow'?'#79523f':a.kind==='pig'?'#dc9a91':'#deddd1';yOffset=0;if(a.kind==='cow'||a.kind==='sheep'){let st=v.length;livestockMesh(a,0,0,true);scaleLivestockMesh(st,a.kind);transformGeometry(st,a.x,y,a.z,a.angle)}else{cube(a.x,y,a.z,.65,.42,.48,c);cube(a.x,y+.25,a.z+.32,.30,.30,.30,c)}dynamicCounts.lod++}else{animalModel(a,now);dynamicCounts.full++}}}
+let dynamicView=null,dynamicCounts={};function prepareDynamicView(){let eye=eyePosition(),f=norm(sub(target,eye)),r=norm(cross(f,[0,1,0])),u=cross(r,f);dynamicView={eye,f,r,u,aspect:Math.max(.4,canvas.clientWidth/Math.max(1,canvas.clientHeight)),tan:Math.tan(.73/2)};dynamicCounts={full:0,lod:0,culled:0}}function dynamicVisible(x,z,pad=8){let {eye,f,r,u,aspect,tan}=dynamicView,v=[x-eye[0],2-eye[1],z-eye[2]],d=dot(v,f);if(d< -pad)return false;return Math.abs(dot(v,r))<=Math.max(0,d)*tan*aspect+pad&&Math.abs(dot(v,u))<=Math.max(0,d)*tan+pad}function distantActor(x,z){let {eye,f}=dynamicView;return dot([x-eye[0],2-eye[1],z-eye[2]],f)>Math.min(42,canvas.clientHeight/18)||dynamicCounts.full>=adaptiveActorBudget}function animateAnimals(now){for(let a of visiblePenLivestock()){if(!dynamicVisible(a.x,a.z)){dynamicCounts.culled++;continue}if(distantActor(a.x,a.z)&&!a.pen){let y=supportHeight(a.x,a.z,.43),c=a.kind==='cow'?'#79523f':a.kind==='pig'?'#dc9a91':'#deddd1';yOffset=0;if(a.kind==='cow'||a.kind==='sheep'){let st=v.length;livestockMesh(a,0,0,true);scaleLivestockMesh(st,a.kind);transformGeometry(st,a.x,y,a.z,a.angle)}else if(a.kind==='horse'){const st=v.length;horseMesh(a,0,{lod:true});transformGeometry(st,a.x,y,a.z,a.angle)}else{cube(a.x,y,a.z,.65,.42,.48,c);cube(a.x,y+.25,a.z+.32,.30,.30,.30,c)}dynamicCounts.lod++}else{animalModel(a,now);dynamicCounts.full++}}}
 
 const sub=(a,b)=>a.map((x,i)=>x-b[i]),dot=(a,b)=>a.reduce((s,x,i)=>s+x*b[i],0),cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]],norm=a=>{let l=Math.hypot(...a);return a.map(x=>x/l)};
 function look(eye,at){let z=norm(sub(eye,at)),x=norm(cross([0,1,0],z)),y=cross(z,x);return [x[0],y[0],z[0],0,x[1],y[1],z[1],0,x[2],y[2],z[2],0,-dot(x,eye),-dot(y,eye),-dot(z,eye),1]}
@@ -8694,7 +8822,11 @@ function scoutFinish(e,success){
 const SCOUT_HORSE_FACTOR=1.36;let scoutUseHorse=true;
 window.setScoutHorsePreference=box=>{scoutUseHorse=box.checked;updateRegionalScoutDraft()};
 function scoutMounted(e){return validStableHorse(e?.horse)}
-function mountedScout(w){return w.regionalDuty<0&&scoutMounted(regionalWorld().expeditions.find(e=>e.kind==='scout'&&e.units[0]===w.id&&e.id===-w.regionalDuty));}
+function mountedScout(w){
+ if(!(w.regionalDuty<0))return null;
+ const expedition=regionalWorld().expeditions.find(e=>e.kind==='scout'&&e.units[0]===w.id&&e.id===-w.regionalDuty);
+ return scoutMounted(expedition)?expedition.horse:null;
+}
 function scoutSurveyDuration(e){return DAY_SECONDS*(scoutMounted(e)?.42:.65)}
 function scoutWorkerTick(w,e,dt){if(e.phase==='survey')return;if(S.elapsed>e.deadline){scoutFinish(e,false);return}let p=e.phase==='return'?e.home:e.points[e.index];if(!p){scoutFinish(e,false);return}w.waitReason=e.phase==='return'?(e.recalled?'Returning after recall':'Returning with scout report'):'Scouting '+SCOUT_SECTORS[e.sector];if(walk(w,p,dt*(scoutMounted(e)?SCOUT_HORSE_FACTOR:1),false)&&dist2(w,p)<.5){if(e.phase==='return'){scoutFinish(e,true);return}e.phase='survey';e.arrive=S.elapsed+scoutSurveyDuration(e);e.exit={x:w.x,z:w.z};clearWorkerRoute(w);return}if(w.route===null&&S.elapsed>(e.retryAt||0)){e.retryAt=S.elapsed+3;if(e.phase==='depart'){e.index++;clearWorkerRoute(w)}}}
 function dispatchRegionalScout(sector){let world=regionalWorld();if(!explorationUnlocked()||!Number.isInteger(sector)||sector<0||sector>7||world.explored?.includes(sector)||world.expeditions.some(e=>e.kind==='scout'&&e.sector===sector)||R()!=='Overworld')return;let w=S.workers.find(q=>q.id===Number($('scoutCandidate')?.value)&&scoutAvailable(q));if(!w)return toast('Choose an available adult scout');let points=scoutExit(w,sector);if(!points.length)return toast('No safe land exit in this direction');let cost=regionalCost(null,'scout');if(!can(cost))return toast('Need '+costText(cost));if(w.transport)releaseTransport(w);const horse=scoutUseHorse?availableStableHorse(w):null;pay(cost);let e={id:world.seq++,kind:'scout',...(horse?{horse}:{}),sector,units:[w.id],phase:'depart',points,index:0,home:{x:w.x,z:w.z},deadline:S.elapsed+DAY_SECONDS*2};w.regionalDuty=-e.id;w.waitReason='Preparing to scout '+SCOUT_SECTORS[sector];clearWorkerRoute(w);world.expeditions.push(e);regionalLog(w.name+' departed to scout '+SCOUT_SECTORS[sector]+(horse?' on horseback':''));saveGame(true);openRegionalWorld(true);toast(w.name+' is scouting '+SCOUT_SECTORS[sector]+'.')}
@@ -9605,7 +9737,12 @@ function actorOverlayBounds(w){
 }
 const poseCache=new Map();function actor(w,now,station=null,rest=0,driver=null){if(w.kind!=='raid')ensureIdentity(w);let actorStart=v.length,key=(w.kind||'worker')+w.id,old=poseCache.get(key),mounted=!rest&&mountedScout(w),moving=!rest&&!driver&&(w.kind==='visitor'?w.moving:speed>0&&S.elapsed-(w.movedAt??-100)<.14&&!station),working=!rest&&!driver&&speed>0&&!moving&&(w.phase==='work'||w.role==='Builder'&&S.elapsed-(w.workingAt??-99)<.16||w.role==='Smith'&&w.route?.length===0||w.role==='Firefighter'&&w.route?.length===0),heading=w.angle||0,attacking=S.elapsed-(w.attackAt??-99)<.5;if(attacking&&Number.isFinite(w.attackAngle))heading=w.attackAngle;if(working&&w.role!=='Builder'&&w.target)heading=Math.atan2(w.target.x-w.x,w.target.z-w.z);if(station){let e=nearest(station,S.events.filter(e=>e.realm===R()&&e.hp>0));if(e)heading=Math.atan2(e.x-station.x,e.z-station.z)}let x=driver?driver.seat.x:rest?0:station?station.x:w.x,z=driver?driver.seat.z:rest?0:station?station.z:w.z,entry=!rest&&w.mineEntry&&buildings().find(b=>b.id===w.mineEntry.id&&complete(b));if(entry){const start=fieldLocalPoint(entry,x,z),f=clamp(w.mineEntry.progress||0,0,1),front=start.z+(1.15-start.z)*f,merge=clamp((MINE_FRONT_INNER-front)/.64,0,1),p=fieldWorldPoint(entry,start.x*(1-merge),front);x=p.x;z=p.z}let gy=driver?driver.seat.y-.53:rest?0:station?ground(x,z)+3.9:entry?(mineStairSurface(x,z)??(foundationHeight(entry.x,entry.z,structureSize(entry))+.055)):w.herd?herderHeight(w):['Guard','Archer'].includes(w.role)?guardGround(x,z):supportHeight(x,z,.33);let dt=old?clamp(now-old.t,0,.12):.04,a=driver?driver.a:rest?0:old?old.a+Math.atan2(Math.sin(heading-old.a),Math.cos(heading-old.a))*Math.min(1,dt*15):heading,base=w.kind==='visitor'?w.y:gy+(mounted?.70:0);if(!rest)poseCache.set(key,{a,y:base,t:now,x,z});let phase=(w.walkDistance||0)*6.8, swing=moving&&!mounted?Math.sin(phase)*.59:0, bob=moving?Math.abs(Math.cos(phase))*.035:0, work=working?(w.role==='Fisher'?(w.fishStage==='reeling'?-0.65-1.15*Math.sin(Math.PI*clamp(w.timer/1.05,0,1)):-.65):-.65-.72*Math.sin(S.elapsed*7)):0;let military=['Guard','Archer'].includes(w.role),shirt=w.kind==='trader'?'#345e91':w.kind==='raid'?(w.mobType==='zombie'?'#497d64':w.mobType==='skeleton'?'#c9c5b3':'#824b43'):military?w.equip?'#a4b5bf':'#68796b':actorUniforms[fireDuty.has(w)?'Firefighter':w.role]||'#b7a27d',skin=w.mobType==='zombie'?'#79965d':w.mobType==='skeleton'?'#ddd8c5':actorSkins[w.skinTone??w.id%5],hair=actorHair[w.hairColor??w.id%5];let co=Math.cos(a),si=Math.sin(a);yOffset=0;
 function part(X,Y,Z,W,H,D,C,pivot=null,rot=0){let start=v.length;cube(X,Y,Z,W,H,D,C);let cr=Math.cos(rot),sr=Math.sin(rot);for(let i=start;i<v.length;i+=9){let lx=v[i],ly=v[i+1],lz=v[i+2],nx=v[i+3],ny=v[i+4],nz=v[i+5];if(pivot){let yy=ly-pivot[0],zz=lz-pivot[1];ly=pivot[0]+yy*cr-zz*sr;lz=pivot[1]+yy*sr+zz*cr;let nY=ny*cr-nz*sr;nz=ny*sr+nz*cr;ny=nY}v[i]=x+lx*co+lz*si;v[i+1]=base+ly+bob;v[i+2]=z-lx*si+lz*co;v[i+3]=nx*co+nz*si;v[i+4]=ny;v[i+5]=-nx*si+nz*co}}
-if(mounted){let first=v.length;horseMesh({homeX:w.id,homeZ:17},moving?Math.sin(phase)*.44:0);cube(0,1.19,-.21,.70,.096,.76,'#76543e');transformGeometry(first,x,gy,z,a);}
+if(mounted){
+ const first=v.length,bridle=horseMesh({id:mounted.id,homeX:w.id,homeZ:17},moving?Math.sin(phase)*.31:0,
+  {tack:'rider',head:moving?Math.sin(phase*2)*.037:0,tail:moving?Math.sin(phase)*.14:0});
+ for(const [i,side] of [-1,1].entries())cartRod(horseGrip(side,HORSE_RIDER_REACH,base-gy+bob),bridle[i],.021,HORSE_TACK.rein);
+ transformGeometry(first,x,gy,z,a);
+}
 // Leave real depth between the animated boot and trouser faces, and between the belt and torso.
 for(let side of [-1,1]){let p=[.55,0],r=mounted?-.47:rest?(side===1?.09:.05)*rest:side*swing,legX=side*(mounted?.33:.135);if(driver){part(legX,.38,.15,.23,.18,.48,'#474e4e');part(legX,.20,.34,.22,.25,.24,'#474e4e');part(legX,.164,.39,.25,.14,.31,'#624b36')}else{part(legX,.10,0,.23,.45,.26,'#474e4e',p,r);part(legX,.015,.025,.25,.15,.365,'#624b36',p,r)}if(military&&w.equip)part(side*.135,.18,.08,.25,.27,.19,'#a2aeb5',p,r)}part(0,.53,0,.53,.59,.32,shirt);
 const adultVillager=w.kind!=='raid'&&w.kind!=='trader'&&w.kind!=='visitor'&&!isChild(w),
@@ -9722,8 +9859,8 @@ if(w.kind==='trader'){part(0,1.53,0,.53,.16,.5,'#345e91');part(0,1.30,-.23,.5,.3
 const cargo=!rest&&!driver&&carriedKind(w);
 let role=fireDuty.has(w)?'Firefighter':w.role,huntSword=!rest&&role!=='Firefighter'&&!!w.huntOrder,arch=!huntSword&&role==='Archer',tool=huntSword||['Woodcutter','Miner','Builder','Guard','Archer','Farmer','Smith','Firefighter','Herder','Fisher'].includes(role);
 for(let side of [-1,1]){
- let armed=!rest&&!driver&&tool&&!cargo&&(arch?side===-1:side===1),swinging=armed&&(working||attacking);
- let r=driver?-1.05:rest?-(side===1?.51:.28)*rest:cargo?-1.08:arch&&attacking?(side===-1?-1.35:-1.05):swinging?(attacking?-1.45+.65*Math.sin((S.elapsed-w.attackAt)*8):work):armed?-.34-side*swing*.36:-side*swing*.8,p=[1.04,0],X=side*.35;
+ let armed=!rest&&!driver&&!mounted&&tool&&!cargo&&(arch?side===-1:side===1),swinging=armed&&(working||attacking);
+ let r=driver?HORSE_DRIVER_REACH:mounted?HORSE_RIDER_REACH:rest?-(side===1?.51:.28)*rest:cargo?-1.08:arch&&attacking?(side===-1?-1.35:-1.05):swinging?(attacking?-1.45+.65*Math.sin((S.elapsed-w.attackAt)*8):work):armed?-.34-side*swing*.36:-side*swing*.8,p=[1.04,0],X=side*.35;
  const joint=(xx,yy,zz,ww,hh,dd,col)=>part(X+xx,yy,zz,ww,hh,dd,col,p,r);
  joint(0,.79,0,.20,.28,.23,shirt);joint(0,.66,.025,.175,.16,.19,skin);joint(0,.53,.085,.19,.16,.21,skin);
  if(!rest&&military&&w.equip){joint(0,.91,0,.25,.18,.27,'#9eafb8');joint(0,.67,.015,.19,.19,.21,'#8799a6');joint(0,.53,.05,.19,.10,.20,'#6c7c86')}
