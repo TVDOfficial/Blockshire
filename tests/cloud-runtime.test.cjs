@@ -21,7 +21,7 @@ test('Vercel entry points use the Neon server SDK to issue, exchange, check and 
   '/api/cloud-lease':require('../api/cloud-lease')
  };
  const attempts=[];
- let revoked=false;
+ let revoked=false,startLocation='https://accounts.google.com/o/oauth2/v2/auth?client_id=test';
  globalThis.fetch=async(input,options)=>{
   const u=new URL(String(input)),headers=new Headers(options?.headers);
   assert.ok(u.href.startsWith(upstream+'/'));assert.equal(headers.get('origin'),origin);
@@ -31,7 +31,7 @@ test('Vercel entry points use the Neon server SDK to issue, exchange, check and 
   if(path==='sign-in/social'){
    assert.deepEqual(JSON.parse(options.body),{provider:'google',callbackURL:origin+'/api/cloud-callback',
     errorCallbackURL:origin+'/?cloudAuth=error',disableRedirect:true});
-   return Response.json({url:'https://accounts.google.com/o/oauth2/v2/auth?client_id=test'},{
+   return Response.json({url:startLocation},{
     headers:{'Set-Cookie':challengeName+'=challenge-1; Path=/neondb/auth; Domain=neon.tech; Secure; HttpOnly; SameSite=None; Partitioned'}});
   }
   if(path==='sign-out'){
@@ -77,5 +77,9 @@ test('Vercel entry points use the Neon server SDK to issue, exchange, check and 
  assert.deepEqual(await (await get('session',cookie)).json(),{user:null});
  assert.equal((await get('save',cookie)).status,401);
  assert.equal((await get('lease',cookie)).status,401);
- assert.equal(attempts.filter(x=>x==='sign-in/social').length,1);
+ startLocation=upstream+'/sign-in/social/init?token=synthetic-provider-token';
+ const neonStart=await post('session',{action:'sign-in'});
+ assert.deepEqual(await neonStart.json(),{url:startLocation,providerOrigin:new URL(upstream).origin,providerPath:'/neondb/auth/sign-in/social/init'});
+ assert.match(neonStart.headers.get('set-cookie'),/SameSite=lax/i);
+ assert.equal(attempts.filter(x=>x==='sign-in/social').length,2);
 });

@@ -99,22 +99,48 @@ function cloudOpenLocalPreview(){
 function cloudReplacementAllowed(){if(!cloud.user)return true;toast('Account worlds cannot be replaced by a local backup. You can still export this world.');return false}
 function cloudSaveShape(s){return s?.version===2&&Array.isArray(s.workers)&&s.workers.length&&Array.isArray(s.buildings)&&s.r&&['Overworld','Nether','End'].every(r=>Array.isArray(s.owned?.[r]))}
 function cloudProjection(s){
- // Ignore clocks within the day, path probes, actors' sub-tile positions,
- // render/diagnostic feedback and audio/graphics. Resource/cargo mutations,
- // real progress stages, durable player decisions and new days are meaningful.
- const building=b=>[b.id,b.type,b.realm,b.x,b.z,b.rotation,b.level,Math.floor((b.progress??0)*20),Math.ceil(b.hp??0),b.fire>0,b.style,
-  b.upgrade&&[b.upgrade.to,Math.floor((b.upgrade.progress??0)*20)],b.paidCost,b.rebuildRequest,b.priority,b.inventory,b.mineLoad,b.ironPickaxes,
-  b.animals,b.animalKinds,b.horses,b.vehicles,b.transportDisabled,b.sensorMode,b.wirePorts,b.repeaterDelay,b.on,b.customSign,b.label,
-  b.wheat?.readyAt,b.gardenCrop?.readyAt,b.timberReady,b.assemblyKits&&[b.assemblyKits.required,b.assemblyKits.delivered]];
- const worker=w=>[w.id,w.name,w.ageStage,w.role,w.primaryRole,w.backupRole,w.workplaceId,w.primaryWorkplaceId,w.backupSiteId,w.homeId,
-  w.partnerId,w.children,w.carry,Math.ceil(w.hp??0),w.realm,w.regionalDuty,w.equip,w.workplaceOrder,w.workplaceOrders];
- const g=s.governance||{},p=s.progression||{},world=s.regionalWorld||s.regional||{},kingdom=s.realmGovernment||{};
- return JSON.stringify([s.day,s.realm,s.r,s.owned,s.roads.map(q=>[q.x,q.z,q.realm,q.type,q.material,!!q.burning]),s.buildings.map(building),s.workers.map(worker),s.terrainEdits,s.cleared,s.depleted,
-  s.storageMaterialLimits,s.storageOverflow,s.unlocks,s.kills,s.harvest,s.townPosition,s.patrol,s.milestones,s.difficulty,s.autoSkipNight,
-  [p.chapter,p.goals,p.journal,p.guideWelcome,p.tutorialDismissed,p.redstoneStory],s.mineStory,s.riverStory,
-  [g.mayorId,g.policies,g.preset,g.pathMaterial,g.layoutStyle],kingdom.rank,kingdom.royalPolicy,
-  world.factions?.map(f=>[f.id,f.discovered,f.relation,f.alliance]),world.explored,world.expeditions?.map(e=>[e.id,e.kind,e.phase,e.sector,e.units]),
-  s.research?.done,[s.realmJournal?.trips||{},s.realmJournal?.reports||{}],s.manualOrders?.map(o=>[o.id,o.realm,o.role]),s.adv?.research?.done]);
+ // Snapshots contain the whole village. This projection decides *when* to write:
+ // intentional actions, earned progress and durable events, not animation,
+ // path probes, diagnostic feedback, worker positions or intra-day clocks.
+ const fields=(o,names)=>names.map(k=>o?.[k]);
+ const band=(value,scale=20)=>Number.isFinite(value)?Math.floor(value*scale+1e-8):null;
+ const crewOrder=o=>o&&fields(o,['id','kind','role','site','targetId','previous','requestedProfession','cleared','total','cancelled','byMayor','phase','stage','realm','course','destination','port','origin','harbor','portal','building','item','qty']);
+ const building=b=>[
+  ...fields(b,['id','type','realm','x','z','rotation','level','style','paidCost','adviserRepair','rebuildRequest','playerRebuildOrder','priority','incident',
+    'previousIncident','homeRebuildOrder','inventory','mineLoad','ironPickaxes','animals','animalKinds','horses','vehicles','transportStock','transportDisabled',
+    'refining','sensorMode','wirePorts','repeaterDelay','on','customSign','label','linkedNetherOrigin','linkedNetherPortal','reservedKits','relocating',
+    'fishStored','farmAuto','constructionPriceZone']),
+  band(b.progress),Math.ceil(b.hp??0),b.fire>0,
+  b.upgrade&&[b.upgrade.to,band(b.upgrade.progress),b.upgrade.paidCost],b.wheat?.readyAt,b.gardenCrop?.readyAt,b.timberReady,
+  b.assemblyKits&&[b.assemblyKits.required,b.assemblyKits.delivered,b.assemblyKits.carrying]];
+ const worker=w=>[
+  ...fields(w,['id','name','gender','hairStyle','hairColor','skinTone','ageStage','role','primaryRole','backupRole','workplaceId','primaryWorkplaceId','backupSiteId','homeId',
+    'partnerId','children','parents','carry','realm','regionalDuty','equip','workplaceOrder','workplaceOrders','newResidentNeedsRole','playerProfession','backupManual','mayorBackup',
+    'reserveDefenceApproved','reserveDefenceDuty','backupActive','priorityBuildId','lastMarketSale','fishCargo']),
+  Math.ceil(w.hp??0),...['manualOrder','clearOrder','huntOrder','netherLootOrder','ferryOrder','boatTrip','transport','foodRelief'].map(k=>crewOrder(w[k]))];
+ const g=s.governance||{},p=s.progression||{},kingdom=s.realmGovernment||{},world=kingdom.regional||s.regionalWorld||s.regional||{},living=s.living||{};
+ const incident=e=>[...fields(e,['id','kind','mobType','realm','stage','phase','attackingBuilding','targetBuilding','raidWave','encounter','introHazard','netherNative']),Math.ceil(e.hp??0)];
+ return JSON.stringify([
+  ...fields(s,['day','realm','r','owned','terrainEdits','cleared','depleted','walkBag','storageMaterialLimits','storageOverflow','unlocks','kills','harvest','townPosition',
+    'patrol','milestones','difficulty','autoSkipNight','mineStory','riverStory','netherLoot','golemArrivalNotices','golemNextDay','council']),
+  (s.roads||[]).map(q=>fields(q,['x','z','realm','type','material','burning','bridgeId','bridgeOrder','width','rotation'])),
+  s.buildings.map(building),s.workers.map(worker),(s.events||[]).map(incident),
+  s.golems?.map(q=>[...fields(q,['id','realm','settlementId','careAllowed']),Math.ceil(q.hp??0)]),
+  // The generated river hint is reproducible and can arrive asynchronously
+  // during startup. It becomes persistent progress when a player works on it.
+  (s.discoveries||[]).filter(d=>!d.riverRuin||d.work||d.restored||d.dismantled).map(d=>[...fields(d,['id','realm','discovered','landmark','x','z','restored','dismantled','claimed','opened','collected']),
+    d.work&&[d.work.kind,band(d.work.progress),d.work.crew,d.work.paid]]),
+  fields(p,['chapter','goals','journal','guideWelcome','tutorialDismissed','guideSeen','redstoneStory','campaignComplete','claimTrader','optionalOfferState','onboardingFarmerTaught']),
+  fields(g,['mayorId','policies','preset','pathMaterial','layoutStyle','rolePreferences','roadProposals','roadProposal','pendingStreetPlan']),
+  fields(kingdom,['rank','monarchId','royalPolicy','settlements']),
+  world.factions?.map(f=>fields(f,['id','name','discovered','population','relation','status','alliance','trade','loyalty','tribute'])),world.explored,
+  world.expeditions?.map(e=>fields(e,['id','kind','phase','sector','county','units','target','horse','destination','arrivalDay'])),
+  s.researchState?.done||s.research?.done,s.adv?.research?.done,[s.realmJournal?.trips||{},s.realmJournal?.reports||{}],
+  fields(living,['styles','style','visitors','visits','projects','reputation','journal','achievements','chests']),
+  fields(s.military,['rally','patrols','gatekeeper']),fields(s.trader,['id','phase','realm','stock','purse','budget','specialist']),
+  fields(s.incoming,['id','name','type','realm','phase']),s.manualOrders?.map(crewOrder)
+ ],(key,value)=>value&&typeof value==='object'&&!Array.isArray(value)?
+   Object.fromEntries(Object.keys(value).sort().map(k=>[k,value[k]])):value)
 }
 function cloudDigest(s){
  const raw=cloudProjection(s);let a=2166136261,b=0x9e3779b9;
@@ -377,13 +403,13 @@ async function cloudPoll({focus=false}={}){
 }
 function cloudOnExit(){
  if(!cloudCanPlay()||!cloud.user)return;
- cloudObserve(S);void cloudWrite({leaving:true})
+ saveGame(true);void cloudWrite({leaving:true})
 }
 function installCloudWatch(){
  if(!cloud.user)return;
  setInterval(()=>{
   if(!cloudCanVerifyExpiry()&&cloud.mode==='ready'){cloud.preserveFailed=!cloudPreserve();cloud.mode='offline';cloud.error='The device lease expired. Play is paused until it can be verified.';cloudLockedUI();return}
-  if(!document.hidden){void cloudPoll();void cloudWrite()}
+  if(!document.hidden){cloudObserve(S);void cloudPoll();void cloudWrite()}
  },5000);
  document.addEventListener('visibilitychange',()=>{if(document.hidden)cloudOnExit();else void cloudPoll({focus:true})});
  window.addEventListener('focus',()=>{if(Date.now()-cloud.pollAt>1000)void cloudPoll({focus:true})});
@@ -15674,7 +15700,7 @@ function initPlayerControls(){
 }
 
 function loadingStage(text,percent){let status=$('loadingStatus'),bar=$('loadingProgress');if(status)status.textContent=text;if(bar)bar.style.width=percent+'%'}
-async function boot(){loadingStage('Reading your saved settlement…',18);await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));await cloudBoot();if(!cloudCanPlay()||loadingReplacementSave){cloudLockedUI();return}document.body.removeAttribute('data-account-pending');$('accountGate').hidden=true;initPlayerControls();migrateRedstonePorts();syncNetherPortalLinks();constructionBook();migrateAutomaticBuilders();for(const w of S.workers)migrateGuardBackup(w);$('toast').hidden=true;$('toast').textContent='';S.diagnosticLog=Array.isArray(S.diagnosticLog)?S.diagnosticLog.slice(-300):[];migrateMayorSigns();worldBounds();lockdownMainState();migrateIronGolems();if(S.townPosition)home();for(let w of S.workers){cancelHerd(w);clearLeisure(w);delete w.idleUntil;delete w.buildLastMove;delete w.dropChoice;delete w.dropRetry}hd=qualityMode!=='Low';$('quality').textContent=graphicsLabel();syncHousing();syncJobs();governance();S.workers.forEach(w=>{ensureIdentity(w);clearWorkerRoute(w);delete w.jobFailures;delete w.jobRetryAt;delete w.waitReason;delete w.idleGoal;delete w.idleUntil;delete w.buildApproach;delete w.buildRouteRevision});if(S.trader)ensureIdentity(S.trader);migrateClearing();lifeInit();riverStoryState();villageMineStory();queueRiverSurvey();let returnReport=settleOffline();reconcileBlockshireCampaign(false);saveGame(true);loadingStage('Preparing villagers and interface…',48);renderTabs();renderUI();await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));loadingStage('Building terrain and starting graphics…',75);await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));try{const started=await tryGPU(true);if(!started){loadingStage('Starting compatibility graphics…',95);const next=makeSoftware();try{primeRenderer(next);switchRenderer(next)}catch(e){next.surface?.remove();throw e}if(!new URLSearchParams(location.search).has('cpu'))showRenderNotice('Compatibility graphics · click FPS for details')}loadingStage('Your settlement is ready',100)}catch(e){console.error(e);$('fatal').style.display='block';$('fatalText').textContent=e.message;return}last=performance.now();installCloudWatch();requestAnimationFrame(frame);if(document.hidden)visibilityChanged();S.tutorialIntroduced=true;if(shouldShowOfflineRecap(returnReport))window.openLifeReturn();else if(!S.progression.guideWelcome&&!S.progression.tutorialDismissed&&S.day===1&&S.elapsed<1&&!S.harvest)tutorialWelcome()};
+async function boot(){loadingStage('Reading your saved settlement…',18);await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));await cloudBoot();if(!cloudCanPlay()||loadingReplacementSave){cloudLockedUI();return}document.body.removeAttribute('data-account-pending');$('accountGate').hidden=true;initPlayerControls();migrateRedstonePorts();syncNetherPortalLinks();constructionBook();migrateAutomaticBuilders();for(const w of S.workers)migrateGuardBackup(w);$('toast').hidden=true;$('toast').textContent='';S.diagnosticLog=Array.isArray(S.diagnosticLog)?S.diagnosticLog.slice(-300):[];migrateMayorSigns();worldBounds();lockdownMainState();migrateIronGolems();if(S.townPosition)home();for(let w of S.workers){cancelHerd(w);clearLeisure(w);delete w.idleUntil;delete w.buildLastMove;delete w.dropChoice;delete w.dropRetry}hd=qualityMode!=='Low';$('quality').textContent=graphicsLabel();syncHousing();syncJobs();governance();S.workers.forEach(w=>{ensureIdentity(w);clearWorkerRoute(w);delete w.jobFailures;delete w.jobRetryAt;delete w.waitReason;delete w.idleGoal;delete w.idleUntil;delete w.buildApproach;delete w.buildRouteRevision});if(S.trader)ensureIdentity(S.trader);migrateClearing();lifeInit();riverStoryState();villageMineStory();queueRiverSurvey();let returnReport=settleOffline();reconcileBlockshireCampaign(false);saveGame(true);loadingStage('Preparing villagers and interface…',48);renderTabs();renderUI();await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));loadingStage('Building terrain and starting graphics…',75);await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));try{const started=await tryGPU(true);if(!started){loadingStage('Starting compatibility graphics…',95);const next=makeSoftware();try{primeRenderer(next);switchRenderer(next)}catch(e){next.surface?.remove();throw e}if(!new URLSearchParams(location.search).has('cpu'))showRenderNotice('Compatibility graphics · click FPS for details')}loadingStage('Your settlement is ready',100)}catch(e){console.error(e);$('fatal').style.display='block';$('fatalText').textContent=e.message;return}last=performance.now();if(cloud.user&&cloud.ready){cloud.base=cloudDigest(S);cloud.pending=false;cloudMeta();saveGame(true)}installCloudWatch();requestAnimationFrame(frame);if(document.hidden)visibilityChanged();S.tutorialIntroduced=true;if(shouldShowOfflineRecap(returnReport))window.openLifeReturn();else if(!S.progression.guideWelcome&&!S.progression.tutorialDismissed&&S.day===1&&S.elapsed<1&&!S.harvest)tutorialWelcome()};
 const CONSTRUCTION_RANK_PREMIUM=[0,.05,.10,.16,.22,.28];
 function constructionSubject(type){return specs[type]?.cat!=='Roads'&&!['wall','gate','redwire','redlamp','lever','daylightsensor','redbutton','pressureplate','repeater','piston','stickypiston','pistonblock','pistonpanel','spiketrap','civic','hall','townmove'].includes(type)}
 let constructionCentersCache=null;
