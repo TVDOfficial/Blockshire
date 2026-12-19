@@ -291,3 +291,29 @@ test('Rendered road planner keeps one coherent shoulder and repairs an interior 
  assert.deepEqual(result.orders,[{x:6,z:-3,type:'road',mayorTag:'road-gap'}]);
  assert.equal(result.spent,1);assert.deepEqual(errors,[]);
 });
+
+test('Adviser reviews a stranded role pair only when its alternative has open and reachable real work',{timeout:80000},async t=>{
+ const {p,errors}=await launch(t);
+ const fixture=await p.evaluate(async()=>{
+  speed=0;S.progression.chapter=2;kingdomState().rank=1;S.day=8;S.time=10;S.events=[];S.roads=[];
+  const t=townPosition(),g=governance(),make=(id,type,x,z,hp=100)=>({id,type,x,z,realm:R(),hp,progress:1,fire:0,level:1,rotation:0});
+  for(const n of makeNodes(R()))if(n.type!=='animals')permanentlyClear(n);
+  S.owned.Overworld=['0,0','1,0','-1,0','0,-1','1,-1','-1,-1'];worldBounds();
+  for(let x=-12;x<12;x++)for(let z=-14;z<=6;z++)if(!wet(x,z))S.terrainEdits[R()+':'+x+','+z]=0;
+  S.buildings=[make(400,'civic',t.x,t.z)];S.r.wood=140;S.r.stone=140;S.r.food=5;
+  const a={...newWorker(0),role:'Mayor',primaryRole:'Mayor'},idle=(i,x)=>({...newWorker(i),x,z:-2,role:'Woodcutter',primaryRole:'Woodcutter',backupRole:'Builder',mayorBackup:true}),w=idle(1,3),
+   pinned={...idle(2,1),backupManual:true},personal={...idle(3,5),playerProfession:true},optOut={...idle(4,7),mayorBackup:false};
+  S.workers=[a,w,pinned,personal,optOut];g.mayorId=a.id;g.policies.roles=true;g.policies.backups=true;S.elapsed=100;navRevision++;
+  const available=q=>!q.backupActive&&(q.mayorRoleNext||0)<=S.elapsed,run=async(n=9)=>{for(let i=0;i<n;i++){adviserIdleWorkforce(g,localAdults(),available);S.elapsed+=6;await new Promise(r=>setTimeout(r,25))}};
+  await run();
+  const missing=adviserIdleWorkText(w),workerMarkup=workerTaskHtml(w),styles=idleAdviserReview.has(pinned)||idleAdviserReview.has(personal)||idleAdviserReview.has(optOut);
+  const farm=make(401,'farm',4.5,-8.5);S.buildings.push(farm);farm.wheat={seededAt:S.elapsed,readyAt:S.elapsed+1000};
+  navRevision++;await run(3);
+  const unripe=w.role==='Woodcutter';
+  farm.wheat.readyAt=S.elapsed;await run(7);
+  return {missing,workerMarkup,styles,unripe,active:w.backupActive,role:w.role,primary:w.primaryRole,backup:w.backupRole,workplace:w.workplaceId,other:[personal,pinned,optOut].map(q=>[q.role,q.backupRole]),logged:g.actions.some(text=>text.includes('switched to farmer'))}
+ });
+ assert.match(fixture.missing,/No alternate job is ready/);assert.match(fixture.workerMarkup,/No alternate job is ready/);assert.ok(!fixture.styles&&fixture.unripe);
+ assert.deepEqual([fixture.active,fixture.role,fixture.primary,fixture.backup,fixture.workplace,fixture.logged],[true,'Farmer','Woodcutter','Farmer',401,true]);
+ assert.deepEqual(fixture.other,[['Woodcutter','Builder'],['Woodcutter','Builder'],['Woodcutter','Builder']]);assert.deepEqual(errors,[]);
+});
