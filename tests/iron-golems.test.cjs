@@ -170,3 +170,46 @@ test('Archers use local day and night shifts, rest off-station, and wake only fo
  await p.locator('#selection').getByText(/Night archer · Night watch · On station/).waitFor();
  assert.deepEqual(errors,[]);
 });
+
+test('Defence and diagnostics explain the exact settlement cap, cooldown, failed site, arrival and withdrawal', {timeout:75000},async t=>{
+ const {p,errors}=await launch(t);
+ const result=await p.evaluate(()=>{
+  S.day=10;S.events=[];S.golems=[];delete S.golemReview;delete S.golemNextDay;
+  const town=townPosition(),outpost={id:490,type:'outpost',realm:'Overworld',x:town.x+34,z:town.z,hp:100,level:1,progress:1,fire:0};
+  S.buildings.push(outpost);navRevision++;kingdomState().settlements[490]={name:'Oakford'};
+  const worker=(i,where,realm='Overworld')=>Object.assign(newWorker(i),where,{id:500+i,realm,hp:100,role:'Idle',primaryRole:'Idle',ageStage:'adult'});
+  const local=Array.from({length:15},(_,i)=>worker(i,town)),far=Array.from({length:4},(_,i)=>worker(30+i,outpost)),foreign=Array.from({length:5},(_,i)=>worker(60+i,outpost,'Nether'));
+  S.workers=[...local.slice(0,14),...far,...foreign];S.seq=650;
+  for(let i=0;i<5;i++)golemCalendarTick();
+  const below=golemDiagnostics(),initialLogs=below.recent.length;
+  S.workers.push(local[14]);golemCalendarTick();
+  const waiting=golemDiagnostics(),planned=S.golemNextDay;
+  const eligibleLogs=waiting.recent.filter(e=>e.code==='eligible').length;
+  S.day=planned-1;golemCalendarTick();
+  const before=golemDiagnostics().settlements[0].nextAttempt;
+  const actualPoint=golemGroundPoint;
+  try{golemGroundPoint=()=>null;S.day=planned;golemCalendarTick()}finally{golemGroundPoint=actualPoint}
+  const failed=golemDiagnostics(),failedDay=failed.settlements[0].last?.day,next=failed.settlements[0].nextAttempt;
+  for(let i=0;i<6;i++)golemCalendarTick();
+  const failedCount=golemDiagnostics().recent.filter(e=>e.code==='noGround').length;
+  S.day=next;golemCalendarTick();const success=golemDiagnostics();
+  S.workers=S.workers.filter(w=>w!==local[14]);S.day++;golemCalendarTick();
+  const report=diagnosticReport(),removed=report.golems;
+  openMilitary();
+  return {initialLogs,initial:below.settlements.map(x=>[x.residents,x.permitted,x.active,x.status,x.nextAttempt]),eligibleLogs,planned,before,failedDay,next,failedCount,reason:failed.settlements[0].last?.reason,success:[success.active,success.settlements[0].status,success.settlements[0].last?.code,success.golems[0]?.realm],removed:[removed.active,removed.settlements[0].status,removed.settlements[0].last?.code],diagnostic:report.logs.filter(x=>x.category==='golem').map(x=>x.data.code),audio:'audio' in report}
+ });
+ assert.equal(result.initialLogs,0);
+ assert.deepEqual(result.initial,[[14,0,0,'belowPopulation',null],[4,0,0,'belowPopulation',null]]);
+ assert.equal(result.eligibleLogs,1);assert.equal(result.planned,result.before);assert.equal(result.failedDay,result.planned);
+ assert.ok(result.next-result.failedDay>=5&&result.next-result.failedDay<=15);
+ assert.equal(result.failedCount,1);assert.match(result.reason,/No safe, dry, claimed space/);
+ assert.deepEqual(result.success,[1,'localFull','arrived','Overworld']);
+ assert.deepEqual(result.removed,[0,'belowPopulation','withdrew']);
+ assert.deepEqual(result.diagnostic,['eligible','noGround','arrived','withdrew','belowPopulation']);
+ assert.equal(result.audio,true);
+ await p.locator('.golem-settlement').getByText('Blockshire',{exact:true}).waitFor();
+ await p.getByText(/14 living Overworld residents · 0 \/ 0 permitted golems/).waitFor();
+ await p.getByText(/Last change.*golem withdrew/i).waitFor();
+ await p.locator('.golem-settlement').getByText('Oakford',{exact:true}).waitFor();
+ assert.deepEqual(errors,[]);
+});

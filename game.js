@@ -3283,7 +3283,72 @@ function migrateIronGolems(){
 function golemSettlements(){
  const centres=settlementCenters(),count=new Map();
  for(const w of S.workers)if(w.realm==='Overworld'&&w.hp>0){const c=nearest(houseFor(w)||w,centres);if(c)count.set(c.id,(count.get(c.id)||0)+1)}
- return centres.map(c=>({...c,slots:Math.floor((count.get(c.id)||0)/IRON_GOLEM_POPULATION)}));
+ return centres.map(c=>({...c,residents:count.get(c.id)||0,slots:Math.floor((count.get(c.id)||0)/IRON_GOLEM_POPULATION)}));
+}
+const GOLEM_STATUS_TEXT={
+ belowPopulation:'Needs at least 15 living Overworld residents in this settlement',
+ localFull:'All permitted settlement slots are filled',
+ realmFull:'The Overworld is at its three-golem limit',
+ eligible:'Eligible to receive a golem',
+ noGround:'No safe, dry, claimed space was found near the settlement',
+ arrived:'A golem arrived safely',
+ withdrew:'A golem withdrew because the settlement no longer had a slot',
+ fell:'A golem fell while defending the settlement'
+};
+function golemReviewState(){
+ const previous=S.golemReview;
+ if(previous?.version===1&&previous.settlements&&Array.isArray(previous.events))return previous;
+ return S.golemReview={version:1,settlements:{},events:[]}
+}
+function golemStatusKey(p,active,total){
+ return p.residents<IRON_GOLEM_POPULATION?'belowPopulation':active>=Math.min(p.slots,IRON_GOLEM_MAX)?'localFull':total>=IRON_GOLEM_MAX?'realmFull':'eligible'
+}
+function golemReviewEvent(code,settlement,message,golemId=null){
+ const book=golemReviewState(),id=settlement?.id??null;
+ const entry={day:S.day,code,settlementId:id,...(golemId!=null?{golemId}:{})};
+ book.events.push(entry);if(book.events.length>12)book.events.splice(0,book.events.length-12);
+ if(id!=null){
+  const row=book.settlements[id]??={};
+  if(code==='eligible'||code==='belowPopulation')row.eligibilityLast=entry;else row.last=entry
+ }
+ debugLog('golem',message,entry);
+ if(code!=='eligible'&&code!=='belowPopulation')log(message);
+}
+function syncGolemEligibility(places,crew,counts){
+ const book=golemReviewState(),known=new Set(places.map(p=>String(p.id)));
+ for(const id of Object.keys(book.settlements))if(!known.has(id))delete book.settlements[id];
+ for(const p of places){
+  const row=book.settlements[p.id]??={},status=golemStatusKey(p,counts.get(p.id)||0,crew.length);
+  if(row.status===status)continue;
+  const previous=row.status;row.status=status;
+  // A new tiny settlement is normal. Only log when crossing the population threshold.
+  if(previous==='belowPopulation'&&status!=='belowPopulation'||previous&&previous!=='belowPopulation'&&status==='belowPopulation'){
+   const message=status==='belowPopulation'?p.name+' no longer meets the 15-resident Iron golem minimum.':p.name+' can now support an Iron golem.';
+   golemReviewEvent(status==='belowPopulation'?'belowPopulation':'eligible',p,message);log(message)
+  }
+ }
+}
+function golemDiagnostics(){
+ const book=golemReviewState(),places=golemSettlements(),crew=ironGolems().filter(g=>g.hp>0),nextDay=Number.isSafeInteger(S.golemNextDay)?S.golemNextDay:null;
+ return {
+  perGolemPopulation:IRON_GOLEM_POPULATION,overworldLimit:IRON_GOLEM_MAX,active:crew.length,nextDay,
+  settlements:places.map(p=>{
+   const active=crew.filter(g=>g.settlementId===p.id).length,status=golemStatusKey(p,active,crew.length);
+   const record=book.settlements[p.id],prior=record?.last||record?.eligibilityLast;
+   const last=prior&&Object.hasOwn(GOLEM_STATUS_TEXT,prior.code)?{day:prior.day,code:prior.code,reason:GOLEM_STATUS_TEXT[prior.code]}:null;
+   return {id:p.id,name:p.name,residents:p.residents,permitted:Math.min(p.slots,IRON_GOLEM_MAX),active,status,reason:GOLEM_STATUS_TEXT[status],nextAttempt:status==='eligible'&&nextDay!=null?Math.max(S.day+1,nextDay):null,last}
+  }),
+  golems:crew.map(g=>({id:g.id,settlementId:g.settlementId,realm:g.realm,hp:Math.ceil(g.hp),x:g.x,z:g.z,activity:g.waitReason||'Patrolling'})),
+  recent:book.events.slice(-12).filter(e=>e&&Object.hasOwn(GOLEM_STATUS_TEXT,e.code)).map(({day,code,settlementId,golemId})=>({day,code,settlementId,...(golemId!=null?{golemId}:{})}))
+ }
+}
+function golemDefenceMarkup(){
+ const report=golemDiagnostics();
+ return '<div class="upgrade-box"><b>Iron golems · '+report.active+' / '+report.overworldLimit+'</b><p class="muted">'+GOLEM_GUIDE+'</p>'+report.settlements.map(p=>{
+  const when=p.status==='eligible'?(p.nextAttempt==null?' · first arrival check is scheduled at the next dawn':' · next arrival check: Day '+p.nextAttempt):'';
+  const last=p.last?' · Last change Day '+p.last.day+': '+p.last.reason:'';
+  return '<p class="golem-settlement"><b>'+escapeText(p.name)+'</b> · '+p.residents+' living Overworld residents · '+p.active+' / '+p.permitted+' permitted golems<br><small class="muted">'+escapeText(p.reason+when+last)+'</small></p>'
+ }).join('')+'</div>'
 }
 function golemSpawnDelay(day){return 5+Math.min(10,Math.floor(hash(day,413,71)*11))}
 function golemGroundPoint(center,index,crew=localIronGolems()){
@@ -3300,9 +3365,12 @@ function golemCalendarTick(){
  for(const g of ironGolems()){
   const slot=places.find(c=>c.id===g.settlementId)?.slots||0,n=counts.get(g.settlementId)||0;
   if(g.hp>0&&n<slot&&kept.length<IRON_GOLEM_MAX){kept.push(g);counts.set(g.settlementId,n+1)}
-  else if(g.hp>0)log('An Iron golem left a settlement that no longer needs it.');
+  else if(g.hp>0){
+   const place=places.find(c=>c.id===g.settlementId);
+   golemReviewEvent('withdrew',place||{id:g.settlementId},'An Iron golem left '+(place?.name||'a former settlement')+' because it no longer had a slot.',g.id)
+  }
  }
- S.golems=kept;
+ S.golems=kept;syncGolemEligibility(places,kept,counts);
  if(!Number.isSafeInteger(S.golemNextDay)){
   if(places.some(c=>c.slots>0))S.golemNextDay=S.day+golemSpawnDelay(S.day);
   return false
@@ -3314,9 +3382,10 @@ function golemCalendarTick(){
   const choices=places.filter(c=>c.slots>(counts.get(c.id)||0)).sort((a,b)=>(counts.get(a.id)||0)-(counts.get(b.id)||0)||hash(a.id,S.day,410)-hash(b.id,S.day,410));
   for(const center of choices){
    const p=golemGroundPoint(center,Math.floor(hash(S.day,center.id,99)*36),kept);
-   if(!p)continue;
-   kept.push({...p,id:S.seq++,realm:'Overworld',settlementId:center.id,hp:IRON_GOLEM_HEALTH,angle:0,timer:0,patrolIndex:0,waitReason:'Patrolling'});
-   log('A friendly Iron golem arrived to protect '+center.name+'.');uiDirty=true;return true
+   if(!p){golemReviewEvent('noGround',center,'An Iron golem could not arrive at '+center.name+': no safe, dry, claimed space nearby.');continue}
+   const golem={...p,id:S.seq++,realm:'Overworld',settlementId:center.id,hp:IRON_GOLEM_HEALTH,angle:0,timer:0,patrolIndex:0,waitReason:'Patrolling'};
+   kept.push(golem);
+   golemReviewEvent('arrived',center,'A friendly Iron golem arrived to protect '+center.name+'.',golem.id);uiDirty=true;return true
   }
   return false
  })
@@ -3372,7 +3441,7 @@ function attackNearbyGolem(e,dt){
   e.timer=ranged?2.5:2.8;e.attackAt=S.elapsed;e.angle=Math.atan2(g.x-e.x,g.z-e.z);
   g.hp=Math.max(0,g.hp-(ranged?7:8)*difficultySettings().damage);uiDirty=true;
   if(ranged)fx.push({kind:'arrow',x:e.x,z:e.z,y:1.5,tx:g.x,tz:g.z,ty:1.1,ttl:.4,max:.4});
-  if(g.hp===0){log('An Iron golem fell defending the village.');S.golems=ironGolems().filter(q=>q!==g)}
+  if(g.hp===0){const place=settlementCenters().find(c=>c.id===g.settlementId);golemReviewEvent('fell',place||{id:g.settlementId},'An Iron golem fell defending '+(place?.name||'the village')+'.',g.id);S.golems=ironGolems().filter(q=>q!==g)}
  }
  return true
 }
@@ -10996,7 +11065,7 @@ function villageMilestones(){let m=S.milestones??={};for(let [id,done,reward,tit
 
 function difficultySettings(){return ({Relaxed:{interval:1.7,damage:.55},Normal:{interval:1,damage:1},Hard:{interval:.7,damage:1.5}})[S.difficulty]||{interval:1,damage:1}}
 function militaryState(){return S.military??={rally:null}}
-window.openMilitary=()=>{let m=militaryState(),crew=workers(),guards=crew.filter(w=>w.role==='Guard').length,archers=crew.filter(w=>w.role==='Archer').length;modal('<div class="eyebrow">Kingdom</div><h1>Defence</h1><div class="game-metrics"><div><small>Guards</small><b>'+guards+'</b></div><div><small>Archers</small><b>'+archers+'</b></div><div><small>Hostiles</small><b>'+S.events.filter(e=>onrealm(e)&&e.hp>0).length+'</b></div></div><p class="muted">Wandering zombies appear only while a finished Barracks has an active Guard. A replacement settler can arrive two game days after a loss and camp if there is no free cottage.</p><div class="upgrade-box"><b>Iron golems · '+localIronGolems().length+' / '+IRON_GOLEM_MAX+'</b><p class="muted">'+GOLEM_GUIDE+'</p></div><h3>Orders</h3>'+menuRow('⚑','Set rally point','Choose where defenders assemble','placeRally()')+(m.rally?menuRow('×','Clear rally point','Return to normal patrols','clearRally()'):'')+'<h3>Difficulty</h3><div class="settings-tabs">'+['Relaxed','Normal','Hard'].map(k=>'<button class="'+((S.difficulty||'Normal')===k?'gold':'')+'" aria-pressed="'+((S.difficulty||'Normal')===k)+'" onclick="setDifficulty(\''+k+'\')">'+k+'</button>').join('')+'</div><p class="muted">Changes enemy damage and encounter frequency, not chapter objectives.</p>')};
+window.openMilitary=()=>{let m=militaryState(),crew=workers(),guards=crew.filter(w=>w.role==='Guard').length,archers=crew.filter(w=>w.role==='Archer').length;modal('<div class="eyebrow">Kingdom</div><h1>Defence</h1><div class="game-metrics"><div><small>Guards</small><b>'+guards+'</b></div><div><small>Archers</small><b>'+archers+'</b></div><div><small>Hostiles</small><b>'+S.events.filter(e=>onrealm(e)&&e.hp>0).length+'</b></div></div><p class="muted">Wandering zombies appear only while a finished Barracks has an active Guard. A replacement settler can arrive two game days after a loss and camp if there is no free cottage.</p>'+golemDefenceMarkup()+'<h3>Orders</h3>'+menuRow('⚑','Set rally point','Choose where defenders assemble','placeRally()')+(m.rally?menuRow('×','Clear rally point','Return to normal patrols','clearRally()'):'')+'<h3>Difficulty</h3><div class="settings-tabs">'+['Relaxed','Normal','Hard'].map(k=>'<button class="'+((S.difficulty||'Normal')===k?'gold':'')+'" aria-pressed="'+((S.difficulty||'Normal')===k)+'" onclick="setDifficulty(\''+k+'\')">'+k+'</button>').join('')+'</div><p class="muted">Changes enemy damage and encounter frequency, not chapter objectives.</p>')};
 window.setDifficulty=k=>{if(!['Relaxed','Normal','Hard'].includes(k))return;S.difficulty=k;saveGame(true);window.openMilitary()};
 window.placeRally=()=>{closeModal();resetTools();stopFollowing();militaryState().placing=true;window.gameHUD?.hidePanels();toast('Click clear owned land to set the guard rally point')};window.clearRally=()=>{militaryState().rally=null;militaryState().placing=false;saveGame(true);window.openMilitary()};
 function chooseMob(){let x=Math.random();return chapterIndex()>=2&&x<.25?'spider':x<.55?'zombie':'skeleton'}
@@ -11429,7 +11498,7 @@ function defaultDefencePatrol(w){
 
 function debugLog(category,message,data=null,key=null,interval=0){try{if(!S)return;let logs=S.diagnosticLog??=[];if(key){let recent=logs.slice(-40).findLast(e=>e.key===key);if(recent&&recent.message===message&&S.elapsed-recent.elapsed<interval)return}logs.push({day:S.day,time:S.time,elapsed:Math.round(S.elapsed*100)/100,realm:S.realm,category,message:String(message),...(data?{data}:{}),...(key?{key}:{})});if(logs.length>300)logs.splice(0,logs.length-300)}catch(_){}}
 window.openDebugLogs=(filter='all')=>{let logs=(S.diagnosticLog||[]).filter(e=>filter==='all'||e.category===filter),cats=['all','worker','quest','mayor','construction','defence','combat','damage','navigation','error','game'];modal('<div class="eyebrow">Support diagnostics</div><h1>Game logs</h1><p>Last '+(S.diagnosticLog||[]).length+' recorded events (maximum 300). Recent events are saved with your world.</p><select onchange="openDebugLogs(this.value)">'+cats.map(c=>'<option value="'+c+'" '+(c===filter?'selected':'')+'>'+(c==='mayor'?'Delegation':c)+'</option>').join('')+'</select><button onclick="exportDebugLogs()">Download diagnostic report</button> <button onclick="copyDebugLogs()">Copy report</button> <button onclick="clearDebugLogs()">Clear logs</button><div style="max-height:45vh;overflow:auto">'+logs.slice(-100).reverse().map(e=>'<div class="upgrade-box"><b>'+escapeText(e.category==='mayor'?'Delegation':e.category)+' · '+incidentTime(e)+'</b><p>'+escapeText(e.message)+'</p>'+(e.data?'<small style="overflow-wrap:anywhere">'+escapeText(JSON.stringify(e.data))+'</small>':'')+'</div>').join('')+'</div><button onclick="openDiagnostics()">‹ Diagnostics</button> <button onclick="closeModal()">Close</button>')};
-function diagnosticReport(){return {format:'blockshire-diagnostics-v1',exportedAt:new Date().toISOString(),state:window.blockshireDiagnostics(),governance:governance(),progression:S.progression,hostileSchedule:S.hostileSchedule,audio:window.BlockshireAudio?{...window.BlockshireAudio.settings,state:window.BlockshireAudio.state,trackFailed:window.BlockshireAudio.trackFailed,threat:window.BlockshireAudio.threatStatus}:null,activeThreats:S.events.filter(e=>e.hp>0).map(({id,realm,kind,encounter,introHazard,raidAlert,raidMature,hp,age})=>({id,realm,kind,encounter,introHazard,raidAlert,raidMature,hp,age})),logs:S.diagnosticLog||[]}}
+function diagnosticReport(){return {format:'blockshire-diagnostics-v1',exportedAt:new Date().toISOString(),state:window.blockshireDiagnostics(),governance:governance(),progression:S.progression,hostileSchedule:S.hostileSchedule,golems:golemDiagnostics(),audio:window.BlockshireAudio?{...window.BlockshireAudio.settings,state:window.BlockshireAudio.state,trackFailed:window.BlockshireAudio.trackFailed,threat:window.BlockshireAudio.threatStatus}:null,activeThreats:S.events.filter(e=>e.hp>0).map(({id,realm,kind,encounter,introHazard,raidAlert,raidMature,hp,age})=>({id,realm,kind,encounter,introHazard,raidAlert,raidMature,hp,age})),logs:S.diagnosticLog||[]}}
 window.clearDebugLogs=()=>{if(!confirm('Clear diagnostic history and reset navigation statistics? Your village and save will not be reset.'))return;S.diagnosticLog=[];for(let k of Object.keys(routeMetrics))if(typeof routeMetrics[k]==='number')routeMetrics[k]=0;saveGame(true);window.openDebugLogs();toast('Diagnostic logs cleared')};
 window.exportDebugLogs=()=>{let blob=new Blob([JSON.stringify(diagnosticReport(),null,2)],{type:'application/json'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='blockshire-diagnostics-day-'+S.day+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)};
 window.copyDebugLogs=async()=>{try{await navigator.clipboard.writeText(JSON.stringify(diagnosticReport(),null,2));toast('Diagnostic report copied')}catch(e){toast('Clipboard unavailable; download the report instead')}};
