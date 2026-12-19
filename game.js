@@ -7374,7 +7374,7 @@ function scoutFinish(e,success){
   regionalLog(report);
   if(governance().mayorId!=null)mayorLog('Scout report: '+report);
  }else regionalLog('Scouting expedition cancelled · no safe route');
- saveGame(true)
+ saveGame(true);refreshRegionalScoutUI(true)
 }
 const SCOUT_HORSE_FACTOR=1.36;let scoutUseHorse=true;
 window.setScoutHorsePreference=box=>{scoutUseHorse=box.checked;updateRegionalScoutDraft()};
@@ -7419,7 +7419,92 @@ function regionalScoutChoices(){
 }
 function scoutLandmarks(world=regionalWorld()){const ids=new Set(Array.isArray(world.scoutLandmarkIds)?world.scoutLandmarkIds:[]);return discoveries().filter(d=>ids.has(d.id)&&d.realm==='Overworld'&&d.landmark&&!d.dismantled)}
 window.focusScoutLandmark=index=>{const d=scoutLandmarks()[index];if(d&&R()==='Overworld')window.focusDiscovery(d.id)};
-function scoutLandmarkPins(sites){const town=townPosition();return sites.map(d=>{const dx=d.x-town.x,dz=d.z-town.z,scale=1.5*Math.min(1,46/Math.max(1,Math.hypot(dx,dz)));return '<text class="scout-ruin-pin" x="'+(160+dx*scale)+'" y="'+(105+dz*scale)+'" fill="#e8b46e">◇<title>'+escapeText(d.name||lifeLandmark(d))+'</title></text>'}).join('')}
+const atlasUI={world:null,near:false,selection:null,allReports:false};
+const ATLAS_AXES=['E','SE','S','SW','W','NW','N','NE'];
+const atlasPoint=(x,z,scale=1)=>({x:300+x*scale,y:200+z*scale});
+const atlasPolar=(i,d)=>atlasPoint(Math.cos(i*Math.PI/4)*d,Math.sin(i*Math.PI/4)*d);
+const atlasXY=p=>p.x.toFixed(1)+' '+p.y.toFixed(1);
+function atlasFrame(){return '<div class="atlas-heading"><div><div class="eyebrow">Overworld atlas</div><h3 id="atlasTitle">Regional chart</h3></div><p id="atlasSurveyCount" class="atlas-count"></p></div>'+
+ '<div class="atlas-tools" role="group" aria-label="Map view"><button type="button" id="atlasOverview" aria-pressed="true" onclick="setRegionalAtlasNear(false)">Region</button><button type="button" id="atlasNear" aria-pressed="false" onclick="setRegionalAtlasNear(true)">Near town</button></div><div class="atlas-jumps" aria-label="World map shortcuts"><button type="button" onclick="jumpRegionalAtlas(&quot;atlasDispatch&quot;)">Plan expedition</button><button type="button" onclick="jumpRegionalAtlas(&quot;atlasReportTitle&quot;)">Read reports</button></div>'+
+ '<div class="atlas-board" role="group" aria-label="Map of reported locations"><svg class="scout-chart" viewBox="0 0 600 400" aria-hidden="true"><defs><pattern id="atlasGrid" width="27" height="27" patternUnits="userSpaceOnUse"><path d="M27 0H0V27" fill="none" stroke="#9abcac" stroke-opacity=".10"/></pattern></defs><rect width="600" height="400" fill="url(#atlasGrid)"/>'+
+ '<g id="atlasTerrain"></g><g id="atlasRegions"></g><g id="atlasRouteLines"></g><circle cx="300" cy="200" r="25" class="atlas-home-rim"/><path d="m300 190 10 8v10h-20v-10z" class="atlas-home-icon"/><text x="300" y="240" class="atlas-home-label">Blockshire</text></svg><div id="atlasMarkers" class="atlas-markers"></div></div>'+
+ '<div class="atlas-key" aria-label="Map legend"><span class="atlas-key-unknown">Unsurveyed</span><span class="atlas-key-known">Surveyed</span><span class="atlas-key-route">Scout route</span></div><div id="atlasDetails" class="atlas-details"></div>'+
+ '<div class="atlas-discoveries"><div><h3>Discovered settlements</h3><div id="scoutKnown"></div></div><div><h3>Sighted ruins</h3><div id="scoutRuins"></div></div></div>'}
+function atlasTerrainPlot(){
+ const town=townPosition(),scale=atlasUI.near?5:2.55;
+ return S.owned.Overworld.map(key=>{
+  const [x,z]=tilecenter(key),p=atlasPoint(x-town.x,z-town.z,scale),s=16*scale;
+  return '<rect class="atlas-claim" x="'+(p.x-s/2).toFixed(1)+'" y="'+(p.y-s/2).toFixed(1)+'" width="'+s.toFixed(1)+'" height="'+s.toFixed(1)+'"/>';
+ }).join('')
+}
+function atlasSectorGraphics(world,active){
+ const explored=new Set(world.explored||[]),busy=new Set(active.map(e=>e.sector)),draft=Number(document.querySelector('#dialog input[name="scout-direction"]:checked')?.value??-1);
+ return [0,1,2,3,4,5,6,7].map(i=>{
+  const a=atlasPolar(i-.5,170),b=atlasPolar(i+.5,170),label=atlasPolar(i,182);
+  const state=explored.has(i)?'surveyed':busy.has(i)?'scouting':draft===i?'draft':'unknown';
+  return '<g class="atlas-sector '+state+'" data-atlas-sector="'+i+'"><path d="M300 200 L'+atlasXY(a)+' A170 170 0 0 1 '+atlasXY(b)+'Z"/><text x="'+label.x+'" y="'+(label.y+5)+'">'+ATLAS_AXES[i]+'</text></g>';
+ }).join('')
+}
+function atlasRouteGraphics(active){
+ const town=townPosition(),scale=atlasUI.near?5:2.55;
+ const point=p=>atlasPoint((p.x-town.x),(p.z-town.z),scale);
+ return active.map(e=>{
+  const w=S.workers.find(v=>v.id===e.units[0]);
+  if(!w||!e.home)return '';
+  const from=point(e.home),at=point(w),dest=point(e.exit||e.points?.[e.index]||w),route=(w.route||[]).slice(0,35).filter(p=>Number.isFinite(p.x)&&Number.isFinite(p.z)).map(point);
+  const remaining=e.phase==='survey'?[at]:[at,...route,e.phase==='return'?from:dest];
+  const phase=e.phase==='return'?(e.recalled?'Recalled':'Returning'):e.phase==='survey'?'Surveying':'Outbound';
+  return '<g class="atlas-route" data-atlas-scout="'+e.id+'"><path class="atlas-trace" d="M'+atlasXY(from)+' L'+atlasXY(dest)+'"/>'+
+   (remaining.length>1?'<path d="M'+remaining.map(atlasXY).join(' L')+'"/>':'')+
+   '<circle cx="'+at.x.toFixed(1)+'" cy="'+at.y.toFixed(1)+'" r="9"/><title>'+escapeText(w.name+' · '+SCOUT_SECTORS[e.sector]+' · '+phase)+'</title></g>';
+ }).join('')
+}
+function atlasLocationMarker(kind,id,name,p){
+ if(p.x<36||p.x>564||p.y<25||p.y>376)return '';
+ return '<button type="button" class="atlas-pin '+kind+'" data-atlas-pin="'+kind+':'+id+'" aria-label="'+escapeText((kind==='ruin'?'Sighted ruin: ':'Discovered settlement: ')+name)+'" title="'+escapeText(name)+'" style="left:'+(p.x/6).toFixed(2)+'%;top:'+(p.y/4).toFixed(2)+'%" onclick="pickRegionalAtlasLocation(&quot;'+kind+'&quot;,'+id+')"><span aria-hidden="true">'+(kind==='ruin'?'◆':'⌂')+'</span></button>'
+}
+function atlasLocationDetails(world,sites){
+ const picked=atlasUI.selection;
+ if(!picked)return '<p class="muted">Unsurveyed regions hide their settlements and ruins. Send a scout and wait for their report. Select a map pin or a discovered location for details.</p>';
+ if(picked.kind==='settlement'){
+  const f=world.factions.find(f=>f.id===picked.id&&f.discovered);
+  if(f)return '<strong>'+escapeText(f.name)+'</strong><span>'+escapeText(regionalRank(f))+' · '+SCOUT_SECTORS[scoutSector(f)]+' · '+escapeText(f.status)+'</span><button type="button" class="gold" onclick="openRegionalFaction('+f.id+')">Manage settlement</button>'
+ }else if(picked.kind==='ruin'){
+  const i=sites.findIndex(d=>d.id===picked.id),d=sites[i];
+  if(d){const town=townPosition();return '<strong>'+escapeText(d.name||lifeLandmark(d))+'</strong><span>Sighted ruin · '+SCOUT_SECTORS[scoutSector({x:d.x-town.x,z:d.z-town.z})]+'</span><button type="button" class="gold" '+(R()==='Overworld'?'':'disabled ')+'onclick="focusScoutLandmark('+i+')">Locate ruin</button>'}
+ }
+ atlasUI.selection=null;
+ return atlasLocationDetails(world,sites)
+}
+function refreshRegionalAtlas(world,active,known,sites){
+ const town=townPosition(),settlementScale=atlasUI.near?64:26,ruinScale=atlasUI.near?5:2.55;
+ updateScoutHTML('atlasTerrain',atlasTerrainPlot());
+ updateScoutHTML('atlasRegions',atlasSectorGraphics(world,active));
+ updateScoutHTML('atlasRouteLines',atlasRouteGraphics(active));
+ updateScoutHTML('atlasMarkers',known.map(f=>atlasLocationMarker('settlement',f.id,f.name,atlasPoint(f.x,f.z,settlementScale))).join('')+
+  sites.map((d,i)=>atlasLocationMarker('ruin',i,d.name||lifeLandmark(d),atlasPoint(d.x-town.x,d.z-town.z,ruinScale))).join(''));
+ for(const pin of $('atlasMarkers').children){
+  const [kind,id]=pin.dataset.atlasPin.split(':'),selection=atlasUI.selection,picked=kind===selection?.kind&&(kind==='ruin'?sites[Number(id)]?.id===selection.id:Number(id)===selection.id);
+  pin.setAttribute('aria-pressed',String(picked));
+ }
+ updateScoutHTML('atlasDetails',atlasLocationDetails(world,sites));
+ const count=(world.explored||[]).length+' of 8 surveyed';
+ if($('atlasSurveyCount').textContent!==count)$('atlasSurveyCount').textContent=count;
+}
+window.setRegionalAtlasNear=near=>{
+ if(!regionalScoutOpen())return;
+ atlasUI.near=near===true;$('atlasOverview').setAttribute('aria-pressed',String(!atlasUI.near));$('atlasNear').setAttribute('aria-pressed',String(atlasUI.near));
+ refreshRegionalScoutUI(true)
+};
+window.pickRegionalAtlasLocation=(kind,id)=>{
+ if(!regionalScoutOpen())return;
+ const world=regionalWorld(),marker=kind==='settlement'?world.factions.find(f=>f.id===id&&f.discovered):kind==='ruin'?scoutLandmarks(world)[id]:null;
+ if(!marker)return;
+ atlasUI.selection={kind,id:marker.id};refreshRegionalScoutUI(true)
+};
+window.jumpRegionalAtlas=id=>{if(!regionalScoutOpen()||!['atlasDispatch','atlasReportTitle'].includes(id))return;const heading=$(id);heading.scrollIntoView({block:'start'});heading.focus({preventScroll:true})};
+window.toggleAtlasReports=()=>{if(!regionalScoutOpen())return;atlasUI.allReports=!atlasUI.allReports;refreshRegionalScoutUI(true)};
+
 function regionalScoutOpen(){return $('dialog')?.dataset.window==='regional-world'&&$('modal')?.classList.contains('show')}
 window.updateRegionalScoutDraft=()=>{
  if(!regionalScoutOpen())return;
@@ -7430,6 +7515,7 @@ window.updateRegionalScoutDraft=()=>{
  const reason=R()!=='Overworld'?'Return to the Overworld to dispatch scouts.':!w?'No available adult right now.':left?'Need '+left+'.':sector<0?'Choose a direction.':w.name+' will scout '+SCOUT_SECTORS[sector]+(horse&&scoutUseHorse?' on horseback. Allow about half a game day.':' on foot. Allow about one game day.');
  if($('scoutDraft').textContent!==reason)$('scoutDraft').textContent=reason;
  $('scoutSend').disabled=R()!=='Overworld'||!w||!can(cost)||!picked||picked.disabled;
+ if($('atlasRegions'))updateScoutHTML('atlasRegions',atlasSectorGraphics(regionalWorld(),activeRegionalScouts()));
 };
 window.confirmRegionalScout=()=>{
  if(!regionalScoutOpen()||$('scoutSend').disabled)return;
@@ -7468,18 +7554,20 @@ function refreshRegionalScoutUI(force=false){
   const eta=document.querySelector('[data-scout-id="'+e.id+'"] [data-scout-eta]'),label=scoutEtaLabel(scoutEta(e));
   if(eta&&eta.textContent!==label)eta.textContent=label;
  }
- const known=world.factions.filter(f=>f.discovered),sites=scoutLandmarks(world),colors={neutral:'#b6ac83',trade:'#7bb8a0',alliance:'#7ac98c',war:'#d86d61',occupied:'#c5a25b',annexed:'#76a9e0',vassal:'#9e92ce'};
- updateScoutHTML('scoutPins',known.map(f=>'<circle cx="'+(160+f.x*15)+'" cy="'+(105+f.z*12)+'" r="9" fill="'+(colors[f.status]||colors.neutral)+'"/><text x="'+(160+f.x*15)+'" y="'+(109+f.z*12)+'">'+escapeText(f.name.slice(0,1))+'</text>').join('')+scoutLandmarkPins(sites));
- updateScoutHTML('scoutKnown',known.map(f=>'<div class="scout-card"><span>'+escapeText(f.name)+' · '+regionalRank(f)+'</span><button type="button" onclick="openRegionalFaction('+f.id+')">Manage</button></div>').join('')||'<p class="muted">None discovered yet.</p>');
+ const known=world.factions.filter(f=>f.discovered),sites=scoutLandmarks(world);
+ refreshRegionalAtlas(world,active,known,sites);
+ updateScoutHTML('scoutKnown',known.map(f=>'<div class="scout-card"><div><strong>'+escapeText(f.name)+'</strong><small>'+SCOUT_SECTORS[scoutSector(f)]+' · '+escapeText(regionalRank(f))+'</small></div><button type="button" onclick="openRegionalFaction('+f.id+')">Manage</button></div>').join('')||'<p class="muted">None discovered yet.</p>');
  updateScoutHTML('scoutRuins',sites.map((d,i)=>'<div class="scout-card"><span>'+escapeText(d.name||lifeLandmark(d))+'</span><button type="button" '+(R()==='Overworld'?'':'disabled ')+'onclick="focusScoutLandmark('+i+')">Locate ruin</button></div>').join('')||'<p class="muted">None sighted yet.</p>');
- updateScoutHTML('scoutReports',world.log.slice(0,6).map(e=>'<li>Day '+e.day+' · '+escapeText(e.msg)+'</li>').join('')||'<li class="muted">No reports yet.</li>');
+ updateScoutHTML('scoutReports',world.log.slice(0,atlasUI.allReports?30:6).map(e=>'<li><time>Day '+e.day+'</time><span>'+escapeText(e.msg)+'</span></li>').join('')||'<li class="muted">No reports yet.</li>');
+ const more=$('atlasMoreReports');more.hidden=world.log.length<=6;more.textContent=atlasUI.allReports?'Show latest six':'Show all reports';more.setAttribute('aria-expanded',String(atlasUI.allReports));
 }
 window.openRegionalWorld=(showActive=false)=>{
  if(!explorationUnlocked())return toast('Proclaim Village rank to unlock exploration');
  const compass=[5,6,7,4,-1,0,3,2,1].map(idx=>idx<0?'<span class="scout-rose" aria-hidden="true">＋</span>':'<label><input type="radio" name="scout-direction" value="'+idx+'" aria-label="'+SCOUT_SECTORS[idx]+'" onchange="updateRegionalScoutDraft()"><span>'+['E','SE','S','SW','W','NW','N','NE'][idx]+'<small aria-hidden="true"></small></span></label>').join('');
- const chart='<svg class="scout-chart" viewBox="0 0 320 210" role="img" aria-label="Regional chart with Blockshire at the centre, discovered settlements, and sighted ruins"><g fill="none" stroke="#6b8578" stroke-opacity=".38"><path d="M25 105h270M160 20v170M90 45l140 120M90 165L230 45" stroke-dasharray="3 6"/><circle cx="160" cy="105" r="39"/><circle cx="160" cy="105" r="76"/></g><text x="160" y="18">N</text><text x="308" y="109">E</text><text x="160" y="200">S</text><text x="12" y="109">W</text><circle cx="160" cy="105" r="20" fill="#528367"/><circle cx="160" cy="105" r="7" fill="#d6b96d"/><text x="160" y="141">Blockshire</text><g id="scoutPins"></g></svg>';
- modal('<div class="eyebrow">Exploration</div><h1>World map</h1><div class="scout-layout'+(showActive?' scout-show-active':'')+'"><section class="scout-orders"><h3>Plan an expedition</h3><label for="scoutCandidate">Scout</label><select id="scoutCandidate" onchange="updateRegionalScoutDraft()"></select><fieldset><legend>Choose a direction</legend><div class="scout-compass">'+compass+'</div></fieldset><label class="scout-mount"><input id="scoutUseHorse" type="checkbox" onchange="setScoutHorsePreference(this)"> Use an available horse</label><p class="muted scout-key">• Scout out · ✓ Explored</p><div class="scout-submit"><div><strong>8 food · 5 gold</strong><small id="scoutDraft" aria-live="polite"></small></div><button type="button" id="scoutSend" class="gold" disabled onclick="confirmRegionalScout()">Dispatch scout</button></div></section><section class="scout-active" aria-labelledby="scoutActiveTitle"><h3 id="scoutActiveTitle" tabindex="-1">Scouts in the field</h3><div id="scoutExpeditions"></div><p class="muted">Estimates use game time. Scouts keep travelling while this map is open.</p></section><section class="scout-map"><h3>Regional chart</h3>'+chart+'<p class="muted">Gold marker: Blockshire · Letter markers: discovered settlements. Diamonds mark ruins sighted by scouts. Reports reveal new locations when scouts return.</p><h3>Discovered settlements</h3><div id="scoutKnown"></div><h3>Sighted ruins</h3><div id="scoutRuins"></div></section><section class="scout-report"><h3>Scout reports</h3><ul id="scoutReports"></ul><button type="button" onclick="openKingdom()">Kingdom overview</button></section></div>',{kind:'regional-world'});
- refreshRegionalScoutUI(true);
+ const world=regionalWorld();if(atlasUI.world!==world){atlasUI.world=world;atlasUI.near=false;atlasUI.selection=null;atlasUI.allReports=false;}
+ const chart=atlasFrame();
+ modal('<div class="eyebrow">Exploration</div><h1>World map</h1><div class="scout-layout'+(showActive?' scout-show-active':'')+'"><section class="scout-map" aria-labelledby="atlasTitle">'+chart+'</section><div class="scout-sidebar"><section class="scout-orders"><h3 id="atlasDispatch" tabindex="-1">Plan an expedition</h3><label for="scoutCandidate">Scout</label><select id="scoutCandidate" onchange="updateRegionalScoutDraft()"></select><fieldset><legend>Choose a direction</legend><div class="scout-compass">'+compass+'</div></fieldset><label class="scout-mount"><input id="scoutUseHorse" type="checkbox" onchange="setScoutHorsePreference(this)"> Use an available horse</label><p class="muted scout-key">• Scout out · ✓ Explored</p><div class="scout-submit"><div><strong>8 food · 5 gold</strong><small id="scoutDraft" aria-live="polite"></small></div><button type="button" id="scoutSend" class="gold" disabled onclick="confirmRegionalScout()">Dispatch scout</button></div></section><section class="scout-active" aria-labelledby="scoutActiveTitle"><h3 id="scoutActiveTitle" tabindex="-1">Scouts in the field</h3><div id="scoutExpeditions"></div><p class="muted">Estimates use game time. Scouts keep travelling while this map is open.</p></section></div><section class="scout-report"><h3 id="atlasReportTitle" tabindex="-1">Scout reports</h3><ul id="scoutReports"></ul><button type="button" id="atlasMoreReports" aria-controls="scoutReports" onclick="toggleAtlasReports()" hidden>Show all reports</button> <button type="button" onclick="openKingdom()">Kingdom overview</button></section></div>',{kind:'regional-world'});
+ window.setRegionalAtlasNear(atlasUI.near);
  if(showActive)$('scoutActiveTitle').focus();
 };
 

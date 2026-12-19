@@ -347,3 +347,51 @@ for(const mobile of [false,true])test('World Map reports a scout return without 
  assert.ok(await p.evaluate(()=>S.elapsed)>paused);
  f.check();
 });
+
+for(const mobile of [false,true])test('regional chart gives reports real map pins, keeps hidden coordinates out, and renders its own live scout route '+(mobile?'on portrait touch':'on desktop'),{timeout:120000},async t=>{
+ const f=await launch(t,{mobile,width:mobile?390:1280,height:mobile?844:820});
+ const {p,click,button,step,snapshot,check}=f;
+ const targets=await p.evaluate(()=>{
+  const w=regionalWorld();w.explored=[];w.expeditions=[];w.log=[];
+  w.factions.forEach(f=>{f.discovered=false});
+  const known=w.factions.find(f=>scoutSector(f)===0);known.name='Cedarwatch';
+  const unknown=w.factions.find(f=>scoutSector(f)!==0);unknown.name='Never shown until surveyed';
+  return {known:known.id,unknown:unknown.id}
+ });
+ await openAtlas(f);
+ const chart=p.locator('.atlas-board'),dialog=p.locator('#dialog');
+ await chart.waitFor();
+ const bounds=await chart.boundingBox();
+ assert.ok(bounds.width>=(mobile?270:520)&&bounds.height>=180,JSON.stringify(bounds));
+ assert.equal(await dialog.evaluate(e=>e.scrollWidth<=e.clientWidth+1),true);
+ assert.equal(await p.locator('#atlasSurveyCount').innerText(),'0 of 8 surveyed');
+ assert.equal(await chart.locator('button.atlas-pin').count(),0);
+ assert.doesNotMatch(await dialog.innerHTML(),/Never shown until surveyed|Cedarwatch/);
+ await click(button('Near town'));
+ assert.equal(await button('Near town').getAttribute('aria-pressed'),'true');
+ await click(button('Region'));
+ await chooseSector(f,'East');
+ assert.equal(await chart.locator('[data-atlas-sector="0"]').evaluate(e=>e.classList.contains('draft')),true);
+ await click(p.locator('#scoutSend'));
+ await chart.locator('[data-atlas-scout]').waitFor();
+ assert.equal(await chart.locator('[data-atlas-sector="0"]').evaluate(e=>e.classList.contains('scouting')),true);
+ assert.doesNotMatch(await dialog.innerHTML(),/Never shown until surveyed|Cedarwatch/);
+ await step({sector:0,phase:'survey'});
+ let speeded=await p.evaluate(()=>{const expedition=regionalWorld().expeditions.find(e=>e.sector===0);S.elapsed=expedition.arrive+.01;regionalTick();return expedition.phase});
+ assert.equal(speeded,'return');
+ await step({sector:0,phase:'done'});
+ const pin=chart.getByRole('button',{name:'Discovered settlement: Cedarwatch',exact:true});
+ await pin.waitFor();
+ assert.equal(await p.locator('#atlasSurveyCount').innerText(),'1 of 8 surveyed');
+ assert.equal(await chart.locator('[data-atlas-sector="0"]').evaluate(e=>e.classList.contains('surveyed')),true);
+ assert.equal(await chart.locator('[data-atlas-scout]').count(),0);
+ assert.doesNotMatch(await dialog.innerHTML(),/Never shown until surveyed/);
+ await click(pin);assert.equal(await pin.getAttribute('aria-pressed'),'true');
+ assert.match(await p.locator('#atlasDetails').innerText(),/Cedarwatch.*East/s);
+ await click(button('Manage settlement'));await p.getByRole('heading',{name:'Cedarwatch',exact:true}).waitFor();
+ await click(button('World map'));
+ assert.equal(await pin.getAttribute('aria-pressed'),'true');
+ assert.deepEqual((await snapshot()).explored,[0]);assert.ok((await snapshot()).revealed.includes(targets.known));
+ if(process.env.BLOCKSHIRE_ATLAS_SHOTS)await p.screenshot({path:path.join(process.env.TEMP||'.','blockshire-atlas-'+(mobile?'portrait':'desktop')+'.png')});
+ check()
+});
