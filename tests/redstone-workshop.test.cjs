@@ -458,7 +458,7 @@ const readyModule=async (page,id,predicate)=>page.waitForFunction(({id,predicate
 test('Advanced redstone kits genuinely travel, hand off, survive reload, and charge exactly once', {timeout:90000}, async t=>{
  const {page,errors}=await boot(t);
  const setup=await assemblySetup(page);
- A.deepEqual(setup,{blocked:'Build a Redstone Workshop first',basic:'',grinder:''});
+ A.deepEqual(setup,{blocked:'Build a Redstone Workshop first',basic:'',grinder:'Build a Redstone Workshop first'});
  await page.getByRole('button',{name:'Build',exact:true}).click();
  await page.getByRole('button',{name:'Redstone',exact:true}).click();
  const tiles=page.locator('#tiles'),workshop=tiles.getByRole('button',{name:/^Redstone Workshop/});
@@ -600,5 +600,52 @@ test('A mature auto farm and partial growth reopen from the save',async t=>{
   const b=S.buildings.find(b=>b.id===951);
   return [complete(b),b.assemblyKits.delivered,b.autoFarmTime>=12&&b.autoFarmTime<15,isPowered(b)];
  }),[true,3,true,true]);
+ A.deepEqual(errors,[]);
+});
+
+test('A newly ordered grinder needs two reachable Workshop trips but ordinary circuit parts do not',{timeout:100000},async t=>{
+ const {page,errors}=await boot(t);
+ await assemblySetup(page);
+ const setup=await page.evaluate(()=>{
+  redstoneStory().plans=true;
+  const forge={id:912,type:'forge',realm:R(),x:-6.5,z:-4.5,hp:100,progress:1,level:1};
+  S.buildings[1]=forge;navRevision++;
+  const stock=S.r.redstone,site={x:8.5,z:3.5},message=canBuild('grinder',site.x,site.z);
+  const hadBuild=build('grinder',site.x,site.z),workshopTier=techLocked('redstoneworkshop'),requires=['redwire','lever','redlamp'].map(assemblyWorkshopRequirement);
+  openRedstoneStoryHelp(true);
+  return {stock,site,message,hadBuild,workshopTier,requires,after:S.r.redstone}
+ });
+ A.equal(setup.message,'Build a Redstone Workshop first');A.equal(setup.hadBuild,false);A.equal(setup.workshopTier,'');A.deepEqual(setup.requires,['','','']);A.equal(setup.stock,setup.after);
+ A.match(await page.locator('#dialog').innerText(),/Redstone Workshop.*two kits/s);
+ const order=await page.evaluate(site=>{
+  closeModal();
+  if(!build('redstoneworkshop',-5,3))throw Error(canBuild('redstoneworkshop',-5,3));
+  const workshop=S.buildings.at(-1);finishBuilding(workshop);
+  const before=S.r.redstone;if(!build('grinder',site.x,site.z))throw Error(canBuild('grinder',site.x,site.z));
+  const b=S.buildings.at(-1);
+  // Only one worker in this exercise, so we prove the same person walks
+  // the repeated path rather than the job occupying multiple hands.
+  setRole(S.workers[1],'Idle');
+  const hud=$('resources').querySelector('.resource-redstone b')?.textContent;
+  return {ws:workshop.id,id:b.id,stock:S.r.redstone,paid:before-S.r.redstone,required:b.assemblyKits?.required,hud,cap:storageMaterialCap('redstone')};
+ },setup.site);
+ A.equal(order.paid,12);A.equal(order.required,2);A.equal(order.hud,order.stock+'/'+order.cap);
+ await page.getByText(/Component kits.*0\/2/).waitFor();
+ for(const [index,phase] of ['picked1','pickedLast'].entries()){
+  await readyModule(page,order.id,phase);
+  const reached=await page.evaluate(({id,ws})=>{
+   const a=S.buildings.find(b=>b.id===id).assemblyKits,source=S.buildings.find(b=>b.id===ws),w=S.workers.find(w=>w.id===a.worker);
+   return {source:a.source,seat:depotFrontApproaches(source).some(q=>dist2(w,q)<=.36),delivered:a.delivered,stock:S.r.redstone};
+  },order);
+  A.deepEqual(reached,{source:order.ws,seat:true,delivered:index,stock:order.stock});
+  if(index===0)await readyModule(page,order.id,'delivered');
+ }
+ await readyModule(page,order.id,'finished');
+ const settled=await page.evaluate(({id})=>{
+  const grinder=S.buildings.find(b=>b.id===id),lever={id:S.seq++,type:'lever',realm:R(),x:grinder.x+3.5,z:grinder.z,hp:100,progress:1,level:1,on:true};
+  S.buildings.push(lever);navRevision++;const before=S.r.gold;tickGrinders(25);
+  return {required:grinder.assemblyKits.required,delivered:grinder.assemblyKits.delivered,stock:S.r.redstone,produces:S.r.gold>before,story:grinderStoryComplete()};
+ },order);
+ A.deepEqual(settled,{required:2,delivered:2,stock:order.stock,produces:true,story:true});
  A.deepEqual(errors,[]);
 });

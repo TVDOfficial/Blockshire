@@ -146,7 +146,8 @@ for(const mobile of [false,true])test('Production builds a cottage-door Mob grin
   Object.assign(S.r,{wood:200,stone:200,ore:100,redstone:100,gold:500});
   const old=S.buildings.find(b=>b.id===90),oldLever=S.buildings.find(b=>b.id===91);oldLever.on=true;
   const forge={id:S.seq++,type:'forge',realm:R(),x:-10.5,z:5.5,hp:100,progress:1,level:1};
-  S.buildings.push(forge);
+  const workshop={id:S.seq++,type:'redstoneworkshop',realm:R(),x:-8,z:-5,hp:100,progress:1,level:1};
+  S.buildings.push(forge,workshop);
   for(let i=0;i<8;i++)S.workers.push({...newWorker(),id:200+i,realm:R(),ageStage:'adult',hp:100});
   for(const n of makeNodes(R()))if(n.type!=='animals')permanentlyClear(n);
   for(let x=-18;x<=20;x++)for(let z=-10;z<=20;z++)S.terrainEdits[R()+':'+x+','+z]=0;

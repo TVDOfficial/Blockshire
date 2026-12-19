@@ -42,7 +42,7 @@ pressureplate:{name:'Pressure plate',icon:'▰',cat:'Redstone',cost:{stone:2,red
 daylightsensor:{name:'Daylight sensor',icon:'☀',cat:'Redstone',cost:{wood:2,stone:2,redstone:2},size:1,time:3,desc:'Makes power in daylight or after dark. Place on the ground or directly on top of a finished lamp.',tech:'redstone'},
 autofarm:{name:'Automatic crop farm',icon:'▦',cat:'Redstone',cost:{wood:24,stone:35,iron:3,redstone:15,gold:38},size:5,time:12,desc:'Grows a mix of irrigated crops. Deliver three kits from a Redstone Workshop, then supply power for automatic harvests.'},
 ironfarm:{name:'Iron farm',icon:'🔩',cat:'Redstone',cost:{stone:54,wood:24,iron:5,redstone:18,gold:90},size:4,time:15,desc:'Automates smelting with redstone power. Converts 3 ore and 2 wood into 2 iron.'},
-grinder:{name:'Mob grinder',icon:'⚙️',cat:'Production',cost:{stone:35,wood:15,ore:8,redstone:12,gold:60},size:6,time:12,desc:'A 6 × 6 production tower. Connect redstone power to earn gold, arrows and ore.',tech:'grinder'},
+grinder:{name:'Mob grinder',icon:'⚙️',cat:'Production',cost:{stone:35,wood:15,ore:8,redstone:12,gold:60},size:6,time:12,desc:'A 6 × 6 production tower. Builders collect two kits from the Redstone Workshop. Connect power to earn gold, arrows and ore.',tech:'grinder'},
 sign:{name:'Road sign',icon:'🪧',cat:'Roads',cost:{wood:2},size:1,time:1,desc:'Editable destination sign.'},
 fishdock:{name:'Fishing dock',icon:'🎣',cat:'Production',cost:{wood:10,stone:2},size:1,time:3,desc:'Build on a dry riverbank; assign a Fisher to catch food.'},
 harbor:{name:'Boat harbour',icon:'⚓',cat:'Roads',cost:{wood:24,stone:10,gold:20},size:1,time:6,desc:'Build on a riverbank. Connect two harbours for boat transport.'},
@@ -2343,7 +2343,7 @@ function releaseBuilder(w){delete w.buildSite;delete w.buildApproach;delete w.bu
 function buildJob(b){return b.hp>0&&adviserSensorReady(b)&&assemblyBuildReady(b)&&(!b.accessRoad||b.accessRoad.every(p=>S.roads.some(r=>r.realm===b.realm&&r.x===p.x&&r.z===p.z&&['road','cobble','quartz','bridge','cobblebridge','quartzbridge'].includes(r.type))))&&(b.progress<1||b.upgrade||b.hp<100&&b.fire<=0&&repairMaterialsReady(b))}
 // The order paid once when placed. These packed kits are reserved work,
  // not another inventory item that a worker can deposit or accidentally sell.
-const ASSEMBLY_TRIPS=Object.freeze({piston:1,stickypiston:1,spiketrap:1,ironfarm:2,autofarm:3});
+const ASSEMBLY_TRIPS=Object.freeze({piston:1,stickypiston:1,spiketrap:1,ironfarm:2,autofarm:3,grinder:2});
 let workshopLookup=null;
 function redstoneWorkshops(realm=R()){
  if(workshopLookup?.world!==S||workshopLookup.rev!==navRevision){
@@ -7817,22 +7817,23 @@ function redstoneStoryRows(row){
  const plans=redstoneStory().plans,done=grinderStoryComplete(),grinder=S.buildings.find(b=>b.realm==='Overworld'&&b.type==='grinder'&&b.hp>0);
  return [
   row('redstonePlans',3,'Study the Redstone plans',plans,plans?'Plans learned':'Build → Redstone → Redstone plans','Open the Redstone tab in Build and read the Redstone plans.','redstonePlansHelp','Where to find the plans'),
-  row('mobGrinder',3,'Run a Mob grinder',done,done?'First haul complete':!plans?'Read Redstone plans first':grinder?(complete(grinder)?'Connect power and wait for the first haul':'Finish construction'):'Build → Production → Mob grinder','Build a Mob grinder, switch on a connected lever and wait for the first delivery.','grinderStoryHelp','How to run a grinder')
+  row('mobGrinder',3,'Run a Mob grinder',done,done?'First haul complete':!plans?'Read Redstone plans first':grinder?(complete(grinder)?'Connect power and wait for the first haul':pendingAssemblyKits(grinder)?'Deliver two Workshop kits and finish construction':'Finish construction'):redstoneWorkshops('Overworld').length?'Build → Production → Mob grinder':'Build → Redstone → Redstone Workshop','Build a Workshop for new grinder parts, run a connected lever and wait for the first delivery.','grinderStoryHelp','How to run a grinder')
  ]
 }
 window.openRedstoneStoryHelp=grinder=>{
  const state=redstoneStory(),done=grinder?grinderStoryComplete():state.plans;
  const title=grinder?'Run a Mob grinder':'Study the Redstone plans';
+ const existing=grinder&&S.buildings.find(b=>b.realm==='Overworld'&&b.type==='grinder'&&b.hp>0),legacy=existing&&!existing.assemblyKits;
  modal('<div class="eyebrow">Chapter 4 · Main quest</div><h1>'+title+'</h1>'+
   (done?'<div class="goal-progress good">✓ Completed</div>':'')+
-  (grinder?'<ol class="goal-steps"><li>First read the <strong>Redstone plans</strong> from <strong>Build → Redstone</strong>.</li><li>Then open <strong>Build → Production</strong> and pick <strong>Mob grinder</strong>. Leave a clear front entrance and space for its 6 × 6 foundation. You need a Town Hall, a Blacksmith, eight adults and '+costText(specs.grinder.cost)+'.</li><li>Once your Builder finishes it, place a Lever against the grinder or connect it with Redstone wire. Select the Lever and switch it on.</li><li>Keep the grinder powered until the first gold, arrows or ore reach storage.</li></ol>':
+  (grinder?'<ol class="goal-steps"><li>First read the <strong>Redstone plans</strong> from <strong>Build → Redstone</strong>.</li>'+(legacy?'<li>Your existing grinder does not need new workshop kits.</li>':'<li>In <strong>Build → Redstone</strong>, place a <strong>Redstone Workshop</strong> and keep its loading door reachable. Wait for construction to finish.</li>')+'<li>In <strong>Build → Production</strong>, pick <strong>Mob grinder</strong>. Leave a clear front entrance and room for its 6 × 6 foundation. You need a Town Hall, a Blacksmith, eight adults and '+costText(specs.grinder.cost)+'.'+(legacy?'':' A Builder will collect two kits, one trip at a time. The redstone is included in the quoted cost.')+'</li><li>Once the grinder is complete, place a Lever against it or connect it with Redstone wire. Select the Lever and switch it on.</li><li>Keep the grinder powered until the first gold, arrows or ore reach storage.</li></ol>':
    '<ol class="goal-steps"><li>Open <strong>Build</strong> on the main toolbar.</li><li>Select the <strong>Redstone</strong> tab.</li><li>Open <strong>Redstone plans</strong> and select <strong>Learn the plans</strong> to unlock the Mob grinder blueprint.</li></ol>')+
   '<button onclick="openObjectives()">Quest journal</button>');
 };
 window.openRedstoneStoryPlans=()=>{
  if(R()!=='Overworld'||chapterIndex()<3||tab!=='Redstone'||document.body.dataset.hudPanel!=='build')return;
  const known=redstoneStory().plans;
- modal('<div class="eyebrow">Build · Redstone blueprint archive</div><h1>Redstone plans</h1><p>A lever is a power source. It powers a component it touches, or sends power to it through a connected line of Redstone wire.</p><p>Use the same circuit to run a Mob grinder from Build → Production. It produces gold, arrows and ore while powered.</p>'+
+ modal('<div class="eyebrow">Build · Redstone blueprint archive</div><h1>Redstone plans</h1><p>A lever is a power source. It powers a component it touches, or sends power to it through a connected line of Redstone wire.</p><p>Use the same circuit to run a Mob grinder from Build → Production. Build a Redstone Workshop in this tab first so the Builder can collect the grinder parts. Powered grinders produce gold, arrows and ore.</p>'+
    (known?'<p class="good">✓ Plans learned</p>':'<button class="gold" onclick="learnRedstoneStoryPlans()">Learn the plans</button>')+
    ' <button onclick="openRedstonePlans()">Back to Redstone</button>',{kind:'redstone-story-plans'});
 };
