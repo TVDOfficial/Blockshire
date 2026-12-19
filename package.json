@@ -5,7 +5,8 @@
     "node": "22.x"
   },
   "scripts": {
-    "test:cloud": "node --test tests/cloud-api.test.cjs tests/cloud-runtime.test.cjs"
+    "test:cloud": "node --test tests/cloud-api.test.cjs tests/cloud-runtime.test.cjs",
+    "build": "node scripts/build-public.cjs"
   },
   "dependencies": {
     "@neon/auth": "0.9.0",

@@ -37,10 +37,12 @@ async function fixture(t){
  await db.exec(migration);
  const store=createCloudStore(async(sql,args)=>(await db.query(sql,args)).rows);
  const testAuth=async(action,req)=>{
-  const id=req.headers.cookie?.match(/^test=(alice|bob)$/)?.[1];
+  const id=req.headers.cookie?.match(/^test=(alice|bob|expired|swapped)$/)?.[1];
   if(action==='sign-in')return Response.json({url:'https://accounts.google.com/oauth/v2/auth?test=1'},{headers:{'Set-Cookie':'test=challenge; Secure; HttpOnly'}});
   if(action==='sign-out')return Response.json({},{headers:{'Set-Cookie':'test=; Max-Age=0; HttpOnly'}});
   if(action==='callback')return Response.json(session('alice'),{headers:{'Set-Cookie':'test=alice; Secure; HttpOnly'}});
+  if(id==='expired'){const bad=session('alice');bad.session.expiresAt=new Date(0);return Response.json(bad)}
+  if(id==='swapped'){const bad=session('alice');bad.session.userId='bob';return Response.json(bad)}
   return id?Response.json(session(id)):null;
  };
  const server=createServer((req,res)=>{
@@ -69,6 +71,8 @@ test('auth derives the owner from a non-expired session, strips token and disall
  assert.equal((await call('session',{id:null})).body.user,null);
  assert.deepEqual((await call('session')).body,{user:{id:'alice',name:'Test alice',email:'alice@example.test'}});
  assert.equal((await call('save',{id:null})).status,401);
+ assert.equal((await call('save',{id:'expired'})).status,401);
+ assert.equal((await call('save',{id:'swapped'})).status,401);
  assert.equal((await call('save')).status,404);
  assert.equal((await call('save',{...saveArgs(0,sample()),headers:{Origin:'https://attacker.invalid'}})).status,403);
  assert.equal((await call('save',{...saveArgs(0,sample()),headers:{Origin:'null'}})).status,403);
