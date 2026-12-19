@@ -48,13 +48,13 @@ test('miner lenses retain their original mesh; local light honors darkness, visi
   const noLens=testWorker=>{prepareDynamicView();return minerLensColor(testWorker,0,testWorker.x,1,testWorker.z)};
   const conditions=[{phase:'seek',target:null},{sleepState:'going'},{insideMineId:2},{insideMayorHall:true},{x:99}].map(p=>noLens({...miner,...p}));
   graphics.bloom=false;const withoutBloom=inspect();
-  graphics.bloom=true;qualityMode='Low';const low=inspect();
+  graphics.bloom=true;qualityMode='Low';const low=inspect();S.time=12;const dayLow=inspect();
   qualityMode='HD';S.time=12;const day=inspect();
-  return {on,withoutBloom,low,day,conditions};
+  return {on,withoutBloom,low,day,dayLow,conditions};
  });
  assert.equal(r.on.lenses,6);
  assert.equal(r.on.lamps,3);assert.deepEqual(r.withoutBloom,r.on);
- assert.equal(r.low.lenses+r.low.lamps,0);assert.equal(r.day.lenses+r.day.lamps,0);
+ assert.equal(r.low.lamps,1);assert.equal(r.low.lenses,r.on.lenses);assert.ok(r.low.vertices<=r.on.vertices);assert.equal(r.dayLow.lamps+r.dayLow.lenses,0);assert.equal(r.day.lenses+r.day.lamps,0);
  assert.deepEqual(r.conditions,Array(5).fill('#fff3be'));
  assert.deepEqual(errors,[]);
 });
@@ -78,7 +78,8 @@ test('the renderer casts a warm pool in front of the miner, follows a turn, and 
    return {front:at(0,1.34),back:at(0,-1.34),head:minerHeadlights().map(q=>[q.x,q.y,q.z]),shader: Array.from(lightArray()).filter(c=>Math.abs(c-.62)<.0001).length};
   };
   render.now=performance.now()/1000+1;
-  return {dark:render(22,0,false),forward:render(22,0,true),backward:render(22,Math.PI,true),day:render(12,0,true),dayWithout:render(12,0,false)};
+  const hd={dark:render(22,0,false),forward:render(22,0,true),backward:render(22,Math.PI,true),day:render(12,0,true),dayWithout:render(12,0,false)};
+  qualityMode='Low';render(22,0,false);return {...hd, low:{dark:render(22,0,false),forward:render(22,0,true),day:render(12,0,true),dayWithout:render(12,0,false)}};
  });
  const change=(a,b)=>a.map((n,i)=>n-b[i]);
  const front=change(proof.forward.front,proof.dark.front),back=change(proof.forward.back,proof.dark.back);
@@ -87,5 +88,8 @@ test('the renderer casts a warm pool in front of the miner, follows a turn, and 
  assert.deepEqual(proof.day,proof.dayWithout);
  assert.ok(proof.forward.head[0][2]>proof.backward.head[0][2]);
  assert.equal(proof.forward.shader,1);assert.equal(proof.day.shader,0);
+ assert.equal(proof.low.forward.shader,1);assert.equal(proof.low.day.shader,0);
+ assert.ok(change(proof.low.forward.front,proof.low.dark.front)[0]>8,JSON.stringify(proof.low));
+ assert.deepEqual(proof.low.day,proof.low.dayWithout);
  assert.deepEqual(errors,[]);
 });

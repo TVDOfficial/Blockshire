@@ -9983,24 +9983,24 @@ function fishingVisual(w,x,base,z,yaw,shoulder){
 const MINER_LENS_LIMIT=6,MINER_LENS_RANGE_SQ=14*14,MINER_LOCAL_LIGHTS=3;
 // Sample bounded light positions from the same detailed poses used to draw the lamps.
 let minerLightFrame=null;
-function minerLightingVisible(){return lampsOn()&&qualityMode!=='Low'&&!(qualityMode==='Auto'&&adaptiveActorBudget<=18)}
+function minerHeadlightLimit(){return qualityMode==='Low'||qualityMode==='Auto'&&adaptiveActorBudget<=18?1:MINER_LOCAL_LIGHTS}
 function minerHeadlights(){
  const f=minerLightFrame;
- return minerLightingVisible()&&f?.world===S&&f.realm===R()?f.sources:[]
+ return lampsOn()&&f?.world===S&&f.realm===R()?f.sources:[]
 }
 function minerLensColor(w,rest,x,y,z,heading=0){
  const eye=dynamicView?.eye;
  if(!eye||rest||w.sleepState||w.insideMineId||w.insideMayorHall||w.regionalDuty||w.kind||w.hp<=0||
-    !minerLightingVisible()||((dynamicCounts.minerLenses||0)>=MINER_LENS_LIMIT)||
+    !lampsOn()||((dynamicCounts.minerLenses||0)>=MINER_LENS_LIMIT)||
     !(w.phase==='work'||w.phase==='return'||w.target||w.mineEntry))return '#fff3be';
  const dx=x-eye[0],dy=y+1.69-eye[1],dz=z-eye[2];
  if(dx*dx+dy*dy+dz*dz>MINER_LENS_RANGE_SQ||!dynamicVisible(x,z,0))return '#fff3be';
  dynamicCounts.minerLenses=(dynamicCounts.minerLenses||0)+1;
  // Bias the illumination ahead, while using the same fixed-size light budget as street lamps.
- const sources=minerLightFrame.sources,l={x:x+1.34*Math.sin(heading),z:z+1.34*Math.cos(heading),y:y+.78,power:.62,rangeSq:dx*dx+dy*dy+dz*dz};
+ const sources=minerLightFrame.sources,limit=minerHeadlightLimit(),l={x:x+1.34*Math.sin(heading),z:z+1.34*Math.cos(heading),y:y+.78,power:.62,rangeSq:dx*dx+dy*dy+dz*dz};
  const at=sources.findIndex(q=>q.rangeSq>l.rangeSq);
- if(at>=0)sources.splice(at,0,l);else if(sources.length<MINER_LOCAL_LIGHTS)sources.push(l);
- if(sources.length>MINER_LOCAL_LIGHTS)sources.length=MINER_LOCAL_LIGHTS;
+ if(at>=0)sources.splice(at,0,l);else if(sources.length<limit)sources.push(l);
+ if(sources.length>limit)sources.length=limit;
  return '#f7ca7b';
 }
 const RAIN_CAPE_LIMIT=8,FOG_LENS_LIMIT=4;
