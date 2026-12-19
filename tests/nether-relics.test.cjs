@@ -89,9 +89,7 @@ test('Nether drops have independent scaled storage, a real Eye recipe, an End co
   const order=S.buildings.find(b=>b.type==='end');
   if(!order)throw Error('End portal did not queue: '+document.querySelector('#toast').textContent);
   const paid={before:prior,after:S.r.eyeOfEnder,quote:order.paidCost.eyeOfEnder};
-  const input={buildings:new Set(Object.keys(specs)),roles:new Set(roles)};
-  const transfer=await BlockshireSaveCode.decode(await BlockshireSaveCode.encode(S,input),input);
-  const saved=JSON.parse(transfer.raw);
+  const saved=hydrateSave(JSON.parse(JSON.stringify(S)));
   S.trader={...townPosition(),id:S.seq++,hp:100,phase:'trading',realm:'Overworld',saleGoldSpent:0};
   const offers=traderQuotes().filter(q=>NETHER_RELICS.has(q[1])||NETHER_RELICS.has(q[3]));
   const quote=offers.find(q=>q[1]==='blazeRod');

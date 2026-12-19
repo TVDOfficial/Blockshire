@@ -110,13 +110,19 @@ test('Existing account save wins, autosave coalesces meaningful changes, and exp
  await q.getByRole('button',{name:'Switch to this device',exact:true}).tap();
  await q.waitForFunction(()=>typeof cloud!=='undefined'&&cloud.ready&&S.r.wood===83);
  await phone.ready();A.equal(store.switches,1);
+ // The second device says plainly whose village it opened, then gets out of the way.
+ const hello=q.locator('#signedInNotice');await hello.waitFor();
+ A.equal(await hello.locator('b').textContent(),'Welcome back, Account');
+ A.match(await hello.locator('small').textContent(),/^Signed in\. Day 5 village loaded from your account\.$/);
+ const box=await hello.boundingBox();A.ok(box.x>=0&&box.x+box.width<=390&&box.height<90,JSON.stringify(box));
+ await hello.tap();A.equal(await hello.isVisible(),false);
  await p.evaluate(async()=>{cloud.pollAt=0;await cloudPoll({focus:true})});
  await p.getByRole('heading',{name:'Play paused on this device',exact:true}).waitFor();
  A.deepEqual(await p.evaluate(()=>{
   const before=S.elapsed;sim(.5);
   return [S.elapsed-before,JSON.parse(localStorage.getItem(cloudKey()+'-unsynced')).r.wood]
  }),[0,90]);
- await p.getByRole('button',{name:'Export unsynced village',exact:true}).waitFor();
+ A.equal(await p.getByText(/export|import/i).count(),0,'cloud saving replaces village files');
  await p.evaluate(async()=>{cloud.lastWrite=-Infinity;await cloudWrite()});
  A.equal(store.writes.length,1);A.equal(store.save.r.wood,83);A.ok(store.reads>0);A.equal(store.renewals,0);
  A.deepEqual(pc.errors,[]);A.deepEqual(phone.errors,[]);

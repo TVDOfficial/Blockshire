@@ -58,8 +58,7 @@ test('Iron golems respect population, a persisted cooldown and the global cap, a
   const cap=ironGolems().length,ok=ironGolems().every(g=>own(g.x,g.z)&&walkable(g.x,g.z)&&!wet(g.x,g.z)&&!g.sleepState&&g.realm==='Overworld');
   const firstGolem=ironGolems()[0],mesh=batches(()=>ironGolemModel(firstGolem)).length;
   const oldFood=dailyFoodNeeded();const oldWorkers=S.workers.length;
-  const rules={buildings:new Set(Object.keys(specs)),roles:new Set(roles)};
-  const decoded=await BlockshireSaveCode.decode(await BlockshireSaveCode.encode(S,rules),rules),world=JSON.parse(decoded.raw);
+  const world=hydrateSave(JSON.parse(JSON.stringify(S)));
   S.golems=[...S.golems,{...firstGolem},{...firstGolem,id:700,realm:'Nether'}];migrateIronGolems();
   const dedup=S.golems.length;
   const playerNeeds={food:dailyFoodNeeded(),people:S.workers.length};

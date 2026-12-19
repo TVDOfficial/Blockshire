@@ -101,8 +101,8 @@ for(const noCottage of [false,true])test('a fatal zombie hit queues a persistent
    const q=S.replacementQueue?.[0];
    if(q){ S.time+=.01;immigrationTick(.04);saveGame(true) }
    const disk=JSON.parse(localStorage.getItem(KEY));
-   const rules=saveTransferOptions().rules; const imported=await BlockshireSaveCode.decode(await BlockshireSaveCode.encode(disk,rules),rules);
-   return {role,q,delay:q?.due-calendarNow(),beforeDue:S.incoming?.replaces??null,queueOnDisk:disk.replacementQueue, importedQueue:JSON.parse(imported.raw).replacementQueue,ids:ages.map(w=>w.id),width:vacant};
+   const imported=hydrateSave(JSON.parse(JSON.stringify(disk)));
+   return {role,q,delay:q?.due-calendarNow(),beforeDue:S.incoming?.replaces??null,queueOnDisk:disk.replacementQueue, importedQueue:imported.replacementQueue,ids:ages.map(w=>w.id),width:vacant};
  },{noCottage});
  A.equal(loss.role,'lost');A.equal(loss.q.role,'Farmer');A.ok(loss.delay>1.99&&loss.delay<=2);
  A.equal(loss.beforeDue,null);A.deepEqual(loss.queueOnDisk,[loss.q]);A.deepEqual(loss.importedQueue,[loss.q]);

@@ -482,7 +482,7 @@ window.cloudDiscardUnsynced=()=>{
 // A short confirmation on every signed-in start, so a second device never leaves you guessing.
 function showSignedInNotice(){
  const el=$('signedInNotice');if(!el||!cloud.user||!cloudCanPlay())return;
- const name=String(cloud.user.name||cloud.user.email||'').trim().split(/\s+/)[0];
+ const name=String(cloud.user.name||'').trim().split(/\s+/)[0];
  el.querySelector('b').textContent=(cloud.fresh?'Welcome to Blockshire':'Welcome back')+(name?', '+name:'');
  el.querySelector('small').textContent=cloud.fresh?'Signed in. Your new village saves to your account.':'Signed in. Day '+S.day+' village loaded from your account.';
  el.hidden=false;clearTimeout(showSignedInNotice.timer);showSignedInNotice.timer=setTimeout(()=>{el.hidden=true},6000)

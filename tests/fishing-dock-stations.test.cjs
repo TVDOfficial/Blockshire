@@ -83,15 +83,17 @@ for(const k of [0,1,2,3])test('Shore '+k+': every level seats its full crew side
    // The mesh is authored before the building's own rotation is applied.
    const [sn,cs]=DOCK_TURN[b.rotation];for(const q of solids){const x=q.x-b.x,z=q.z-b.z;q.x=b.x+x*cs+z*sn;q.z=b.z-x*sn+z*cs;if(sn)[q.w,q.d]=[q.d,q.w]}
    const top=ground(b.x,b.z)+DOCK_TOP+.03,tall=solids.filter(s=>s.y+s.h>top&&s.y<top+1.2),hits=[];
-   let caught=0,before=0,food=0,trips=new Map(S.workers.map(w=>[w.id,0])),held=new Map();
+   let food=0,trips=new Map(S.workers.map(w=>[w.id,0])),held=new Map();
    const seen=await simulate(level===1?110:190,{each(){
+    // Empty the store as it fills, so a full depot never trims a load.
+    food+=S.r.food;S.r.food=0;
     for(const w of S.workers){
      if(onDeck(w)&&!walkable(w.x,w.z))for(const s of tall)if(Math.abs(s.x-w.x)<s.w/2+.26&&Math.abs(s.z-w.z)<s.d/2+.26&&!hits.length)hits.push([w.x-b.x,w.z-b.z,s]);
      if(held.get(w.id)&&!w.carry)trips.set(w.id,trips.get(w.id)+1);held.set(w.id,!!w.carry)
     }
    }});
    const carried=S.workers.reduce((a,w)=>a+(w.carry?.food||0),0);
-   return {n,seen,hits,dir:dockLayout(b).k,food:S.r.food,cap:fishCapacity(level),trips:[...trips.values()],stored:fishStored(b),carried}
+   return {n,seen,hits,dir:dockLayout(b).k,food:food+S.r.food,cap:fishCapacity(level),trips:[...trips.values()],stored:fishStored(b),carried}
   },[k,level]);
   const label='level '+level+': ';
   assert.equal(r.dir,k,label+'deck faces the water');assert.equal(r.seen.most,r.n,label+'whole crew fishes at once');

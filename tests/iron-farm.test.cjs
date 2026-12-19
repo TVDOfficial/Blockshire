@@ -65,7 +65,7 @@ test('Iron Farm is gated, can be built through the normal game build path, and s
    S.r.ore=8;tickGrinders(40);const reserve=quantities();
    S.r.ore=20;S.r.iron=24;tickGrinders(40);const target=quantities();
    const panel=document.createElement('div');renderSelectionContent(panel);
-   const imported=BlockshireSaveCode.readWorld(JSON.stringify(S),saveTransferOptions().rules);
+   const imported=hydrateSave(JSON.parse(JSON.stringify(S)));
    return {old,research,needsSmelter,unlocked,built,limit,before,off,prime,produced,reserve,target,
      electrical:isPowered(farm),imported:imported.buildings.some(b=>b.type==='ironfarm'),inspector:panel.textContent};
  });

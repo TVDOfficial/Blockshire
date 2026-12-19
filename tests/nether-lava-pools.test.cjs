@@ -37,8 +37,7 @@ test('Nether pools render on fresh terrain, stay out of spawn, and are respected
     const edges=path=>{let last=land;return path?.route?.every(p=>{let ok=segmentClear(last.x,last.z,p.x,p.z);last=p;return ok})};
     S.roads.push({x:center[0],z:center[1],realm:'Nether',type:'bridge'});navRevision++;
     const bridge=walkable(...center);S.roads.pop();navRevision++;
-    const encoded=await BlockshireSaveCode.encode(S,rule),decoded=await BlockshireSaveCode.decode(encoded,rule);
-    const transfer=JSON.parse(decoded.raw).netherPoolsVersion;
+    const transfer=hydrateSave(JSON.parse(JSON.stringify(S))).netherPoolsVersion;
     const old=initial();delete old.netherPoolsVersion;old.realm='Nether';old.unlocks.push('Nether');old.workers[0].realm='Nether';Object.assign(old.workers[0],{x:center[0],z:center[1],name:'Dahlia'});old.buildings.push({x:center[0],z:center[1],id:902,type:'house',realm:'Nether',progress:1,hp:100,level:1});old.terrainEdits['Nether:13,-6']=.5;
     const cells=[...netherPoolRows.values()].reduce((n,m)=>n+[...m.values()].filter(v=>v===1).length,0);
     target=[center[0],-.15,center[1]];distance=13;az=.74;el=.73;terrainDirty=objectsDirty=true;renderer.update('terrain',terrainGeometry());renderer.update('water',waterGeometry());renderer.update('objects',worldObjects());renderer.render(.5);
