@@ -1101,6 +1101,9 @@ function constructionEgressTick(w,dt){
  const x=Math.round(w.x),z=Math.round(w.z),here=x+','+z,group=groups.get(here),access=constructionAccess(nav,w);
  if(group&&group===access.workAssigned)return false;
  const water=wet(x,z)&&nav.roads.get(here)==='bridge';
+ // A crew staging at the front of a bridge uses the same already-solid
+ // deck for its return trip. Evacuation here otherwise fights normal travel.
+ if(water&&workingBuilder(w)&&bridgeCrewMayStay(w))return false;
  if(!group&&!water)return false;
  let route=constructionEvacuations.get(w);
  if(route?.rev!==navRevision||route.state!==S||(!route.path?.length&&route.key!==here)){
@@ -2702,7 +2705,7 @@ function gatherTravel(w,dt){
 
 function releaseBuilder(w){delete w.buildSite;delete w.buildApproach;delete w.buildRouteRevision;delete w.workingAt;if(w.autoBuild){let previous=roles.includes(w.previous)&&w.previous!=='Builder'?w.previous:'Idle';delete w.previous;if(!setRole(w,previous,false,!!w.backupActive))setRole(w,'Idle',true);return true}return false}
 // Construction and upgrades can use a small crew. Repairs keep one builder.
-function buildJob(b){return b.hp>0&&(!b.playerRebuildOrder||!rebuildSafetyHold(b))&&adviserSensorReady(b)&&assemblyBuildReady(b)&&(!b.accessRoad||b.accessRoad.every(p=>S.roads.some(r=>r.realm===b.realm&&r.x===p.x&&r.z===p.z&&['road','cobble','quartz','bridge','cobblebridge','quartzbridge'].includes(r.type))))&&(b.progress<1||b.upgrade||b.hp<100&&b.fire<=0&&repairMaterialsReady(b))}
+function buildJob(b){return b.hp>0&&(!isBridge(b.type)||b.progress>=1||bridgeBuildAnchors(b).length>0)&&(!b.playerRebuildOrder||!rebuildSafetyHold(b))&&adviserSensorReady(b)&&assemblyBuildReady(b)&&(!b.accessRoad||b.accessRoad.every(p=>S.roads.some(r=>r.realm===b.realm&&r.x===p.x&&r.z===p.z&&['road','cobble','quartz','bridge','cobblebridge','quartzbridge'].includes(r.type))))&&(b.progress<1||b.upgrade||b.hp<100&&b.fire<=0&&repairMaterialsReady(b))}
 // The order paid once when placed. These packed kits are reserved work,
  // not another inventory item that a worker can deposit or accidentally sell.
 const ASSEMBLY_TRIPS=Object.freeze({piston:1,stickypiston:1,spiketrap:1,ironfarm:2,autofarm:3,grinder:2});
@@ -2783,7 +2786,7 @@ function deliverAssemblyKit(w,b){
 }
 const builderSearches=new WeakMap();function clearBuildJob(w){releaseAssemblyKit(w);builderSearches.delete(w);delete w.buildLastMove;delete w.buildProbe;delete w.buildRetryAt;delete w.buildSite;delete w.buildApproach;delete w.buildRouteRevision;delete w.workingAt;clearWorkerRoute(w)}
 const BUILD_CREW_LIMIT=4,BUILD_CREW_SPACING=.60;
-function builderCrewLimit(b){return pendingAssemblyKits(b)?1:b.progress<1||b.upgrade?BUILD_CREW_LIMIT:1}
+function builderCrewLimit(b){return pendingAssemblyKits(b)||isBridge(b.type)?1:b.progress<1||b.upgrade?BUILD_CREW_LIMIT:1}
 function builderCrewPeers(w){return workers().filter(v=>v!==w&&workingBuilder(v)&&v.hp>0&&!v.sleepState&&!v.clearOrder&&!v.manualOrder&&!v.regionalDuty)}
 // Crew logistics should use the same side as the visible door. Portals,
 // mine layouts, perimeter structures and roads keep their authored staging.
@@ -2804,14 +2807,65 @@ function builderFrontPoints(b){
   points.push({x:b.x+dx*(half+.68)+dz*offset,z:b.z+dz*(half+.68)-dx*offset});
  return points
 }
+let bridgeWorkSupportMemo=null;
+function bridgeWorkSupport(){
+ if(bridgeWorkSupportMemo?.world===S&&bridgeWorkSupportMemo.rev===navRevision&&bridgeWorkSupportMemo.realm===R())return bridgeWorkSupportMemo;
+ const nav=navData(),supported=new Set(),queue=[];
+ const key=(x,z)=>x+','+z,isDeck=(x,z)=>nav.roads.get(key(x,z))==='bridge'&&!nav.burning.has(key(x,z));
+ const usable=(p,q)=>walkable(q.x,q.z)&&netherFireEdge(p,q);
+ for(const r of S.roads){
+  if(!onrealm(r)||!isDeck(r.x,r.z)||!walkable(r.x,r.z))continue;
+  if(!wet(r.x,r.z)||PATH_WORK_STEPS.some(([dx,dz])=>{
+   const p={x:r.x+dx,z:r.z+dz};return inside(p.x,p.z)&&!wet(p.x,p.z)&&usable(r,p)
+  })){supported.add(key(r.x,r.z));queue.push(r)}
+ }
+ for(let i=0;i<queue.length;i++){
+  const a=queue[i];
+  for(const [dx,dz] of PATH_WORK_STEPS){
+   const p={x:a.x+dx,z:a.z+dz},k=key(p.x,p.z);
+   if(!supported.has(k)&&isDeck(p.x,p.z)&&usable(a,p)){supported.add(k);queue.push(p)}
+  }
+ }
+ return bridgeWorkSupportMemo={world:S,rev:navRevision,realm:R(),supported,anchors:new Map()}
+}
+function bridgeBuildAnchors(b){
+ const support=bridgeWorkSupport(),cached=support.anchors.get(b);if(cached)return cached;
+ const points=[];
+ // The origin of a land-side tile is already solid. A water tile may only
+ // be built from an orthogonally adjacent dry tile or shore-backed deck.
+ for(const [dx,dz] of [[0,0],...PATH_WORK_STEPS]){
+  const x=b.x+dx,z=b.z+dz;
+  if(!inside(x,z)||!own(x,z)||!walkable(x,z)||wet(x,z)&&(!support.supported.has(x+','+z)||!dx&&!dz))continue;
+  points.push({x,z})
+ }
+ support.anchors.set(b,points);return points
+}
+function sameBridgeRun(a,b){
+ const key=a.bridgeOrder?.[0];return b.realm===a.realm&&isBridge(b.type)&&(key==null?b.bridgeOrder==null:b.bridgeOrder?.[0]===key)&&dist2(a,b)<=1.01
+}
+function bridgeCrewMayStay(w){
+ const key=Math.round(w.x)+','+Math.round(w.z);
+ if(!bridgeWorkSupport().supported.has(key))return false;
+ const job=buildings().find(b=>b.id===w.buildSite&&isBridge(b.type)&&b.progress<1&&buildJob(b));
+ if(job)return true;
+ const last=bridgeHandoffs.get(w);
+ return !!last&&S.elapsed<last.until&&buildings().some(b=>sameBridgeRun(last.tile,b)&&b.progress<1&&buildJob(b))
+}
+function bridgeWorkAnchorValid(b,p){
+ return bridgeBuildAnchors(b).some(q=>dist2(p,q)<.08)
+}
 function builderApproaches(w,b){
+ if(isBridge(b.type))return bridgeBuildAnchors(b).slice().sort((a,b)=>dist2(w,a)-dist2(w,b)||a.x-b.x||a.z-b.z);
  if(!BUILDER_FRONT_TYPES.has(b.type))return accessibleApproaches(w,b);
  return builderFrontPoints(b).filter(p=>own(Math.round(p.x),Math.round(p.z))&&walkable(p.x,p.z)).sort((a,b)=>dist2(w,a)-dist2(w,b));
 }
 function builderApproachFree(w,b,p,peers){
  return peers.every(q=>{
-  if(q.buildSite!==b.id)return true;
-  const spot=q.buildRouteRevision===navRevision?(q.buildApproach||builderSearches.get(q)?.p):null;
+  if(q===w)return true;
+  const bridge=isBridge(b.type),other=bridge&&buildings().find(c=>c.id===q.buildSite&&isBridge(c.type)&&c.hp>0&&c.progress<1);
+  if(q.buildSite!==b.id&&!other)return true;
+  const spot=(bridge&&q.buildApproach&&bridgeWorkAnchorValid(other||b,q.buildApproach))?q.buildApproach:
+   q.buildRouteRevision===navRevision?(q.buildApproach||builderSearches.get(q)?.p):null;
   return !spot||dist2(spot,p)>=BUILD_CREW_SPACING
  })
 }
@@ -2854,6 +2908,54 @@ function homeWorkRank(b){
  return b.type!=='house'?0:(b.rebuildRequest||b.progress<1&&(b.homeRebuildOrder||b.previousIncident))?2:urgentHomeRepair(b)?1:0
 }
 function priorityBackupJob(b,keep=false){return queuedConstruction(b)||b.adviserRepair&&complete(b)&&b.hp<100||urgentHomeRepair(b)||keep&&b.type==='house'&&complete(b)&&b.hp<100&&!b.fire&&!b.upgrade}
+const builderBridgeStandbys=new WeakMap();
+function builderBridgeStandby(w,dt){
+ let plan=builderBridgeStandbys.get(w);
+ if(plan?.world!==S||plan.realm!==R()){builderBridgeStandbys.delete(w);plan=null}
+ const nav=navData(),tx=Math.round(w.x),tz=Math.round(w.z);
+ if(!plan){
+  let near=false;
+  for(let dx=-2;dx<=2&&!near;dx++)for(let dz=-2;dz<=2&&!near;dz++)near=nav.roads.get((tx+dx)+','+(tz+dz))==='bridge'&&dist2(w,{x:tx+dx,z:tz+dz})<1.65;
+  if(!near)return false
+ }
+ const label='Awaiting construction orders';
+ if(!plan||plan.rev!==navRevision){
+  const town=R()==='Overworld'?(nearest(w,settlementCenters())||townPosition()):townPosition();
+  const start=w.id%16,points=[];
+  for(let i=0;i<16;i++){
+   const j=(start+i)%16,r=3.8+(j%3)*.85,a=j*Math.PI/8,p={x:town.x+Math.cos(a)*r,z:town.z+Math.sin(a)*r};
+   const x=Math.round(p.x),z=Math.round(p.z);
+   if(!inside(x,z)||!own(x,z)||wet(x,z)||!walkable(p.x,p.z)||bridgeAt(x,z)||
+    navData().workGroups.has(x+','+z)||!guardPatrolSafe(p)||
+    workers().some(q=>q!==w&&q.role==='Builder'&&dist2(builderBridgeStandbys.get(q)?.point||q,p)<1.12))continue;
+   points.push(p)
+  }
+  const keep=plan?.point;if(keep&&points.some(p=>dist2(p,keep)<.10))points.sort((a,b)=>dist2(keep,a)-dist2(keep,b));
+  plan={world:S,realm:R(),rev:navRevision,points,index:0,last:{x:w.x,z:w.z},since:S.elapsed};builderBridgeStandbys.set(w,plan);
+ }
+ if(!plan.point){
+  if(S.elapsed<(plan.retry||0)){w.waitReason=label;return true}
+  for(let k=0;k<3&&plan.index<plan.points.length;k++){
+   const p=plan.points[plan.index],ticket=requestLandRoute(w,p,SETTLEMENT_MAX_ROUTE_RADIUS);
+   if(!ticket?.done){w.waitReason=label+' · checking a route to town';return true}
+   if(ticket.result?.final&&dist2(ticket.result.route.at(-1)||w,p)<.22&&
+     workers().every(q=>q===w||!builderBridgeStandbys.get(q)?.point||dist2(builderBridgeStandbys.get(q).point,p)>=1.12)){
+    plan.point=p;plan.last={x:w.x,z:w.z};plan.since=S.elapsed;clearWorkerRoute(w);
+    w.route=ticket.result.route.map(q=>({...q}));w.routeKey=routeKeyFor(p);w.routePartial=false;break
+   }
+   plan.index++
+  }
+  if(!plan.point){
+   if(plan.index>=plan.points.length){plan.retry=S.elapsed+8;plan.index=0}
+   w.waitReason=label+' · no clear route back from the bridge';return true
+  }
+ }
+ const p=plan.point;
+ if(walk(w,p,dt,false,SETTLEMENT_MAX_ROUTE_RADIUS)&&dist2(w,p)<.25){w.waitReason=label+' · waiting near town';return true}
+ if(dist2(w,plan.last)>.22){plan.since=S.elapsed;plan.last={x:w.x,z:w.z}}
+ if(w.route===null&&w.routeKey||S.elapsed-plan.since>8){plan.index++;delete plan.point;clearWorkerRoute(w)}
+ w.waitReason=label+' · heading back to town';return true
+}
 function builderTick(w,dt){
  if(!workingBuilder(w)){clearBuildJob(w);return}
  // A backup waiting for a verified next tile must not take an arbitrary crew slot.
@@ -2869,23 +2971,33 @@ function builderTick(w,dt){
   if(w.buildSite!=null||w.buildApproach||w.buildProbe)clearBuildJob(w);
   const occupied=new Map(jobs.map(b=>[b.id,assigned(b).length]));
   let free=jobs.filter(b=>occupied.get(b.id)<builderCrewLimit(b)&&(w.buildFailures?.[b.id]||0)<=S.elapsed);
-  free.sort((a,b)=>homeWorkRank(b)-homeWorkRank(a)||(b.priority||0)-(a.priority||0)||Number(!!occupied.get(a.id))-Number(!!occupied.get(b.id))||Number(builderCrewLimit(b)>1)-Number(builderCrewLimit(a)>1)||occupied.get(a.id)-occupied.get(b.id)||a.id-b.id);
-  b=free[0];if(!b){if(!jobs.length&&releaseBuilder(w))return;idleWander(w,dt,jobs.length?(jobs.some(j=>BUILDER_FRONT_TYPES.has(j.type)&&(w.buildFailures?.[j.id]||0)>S.elapsed)?'Waiting for clear front access to construction':'Waiting for accessible construction'):'Awaiting construction orders');return}clearLeisure(w);w.buildSite=b.id
+  const handoff=bridgeHandoffs.get(w),continueBridge=b=>handoff&&S.elapsed<handoff.until&&sameBridgeRun(handoff.tile,b);
+  free.sort((a,b)=>homeWorkRank(b)-homeWorkRank(a)||Number(!!continueBridge(b))-Number(!!continueBridge(a))||(b.priority||0)-(a.priority||0)||Number(!!occupied.get(a.id))-Number(!!occupied.get(b.id))||Number(builderCrewLimit(b)>1)-Number(builderCrewLimit(a)>1)||occupied.get(a.id)-occupied.get(b.id)||(isBridge(a.type)&&isBridge(b.type)?dist2(w,a)-dist2(w,b):0)||a.id-b.id);
+  b=free[0];if(!b){if(!jobs.length&&releaseBuilder(w))return;if(builderBridgeStandby(w,dt))return;idleWander(w,dt,jobs.length?(jobs.some(j=>BUILDER_FRONT_TYPES.has(j.type)&&(w.buildFailures?.[j.id]||0)>S.elapsed)?'Waiting for clear front access to construction':'Waiting for accessible construction'):'Awaiting construction orders');return}builderBridgeStandbys.delete(w);clearLeisure(w);w.buildSite=b.id
  }
  w.idleGoal=null;w.waitReason=null;
  if(assemblyPickupTick(w,b,dt))return;
- if(w.buildApproach&&(!builderApproachFree(w,b,w.buildApproach,peers)||BUILDER_FRONT_TYPES.has(b.type)&&!builderAtFront(b,w.buildApproach))){delete w.buildApproach;delete w.buildProbe;builderSearches.delete(w);clearWorkerRoute(w)}
+ const bridge=isBridge(b.type);
+ if(w.buildApproach&&(!builderApproachFree(w,b,w.buildApproach,peers)||bridge&&!bridgeWorkAnchorValid(b,w.buildApproach)||BUILDER_FRONT_TYPES.has(b.type)&&!builderAtFront(b,w.buildApproach))){delete w.buildApproach;delete w.buildProbe;builderSearches.delete(w);clearWorkerRoute(w)}
+ const standing=bridge&&w.buildApproach&&dist2(w,w.buildApproach)<.21&&walkable(w.x,w.z)&&segmentClear(w.x,w.z,w.buildApproach.x,w.buildApproach.z);
+ if(standing&&w.buildRouteRevision!==navRevision){
+  w.buildRouteRevision=navRevision;w.route=[];w.routePartial=false;w.routeKey=routeKeyFor(w.buildApproach);w.buildLastMove=S.elapsed
+ }
  if(!w.buildApproach||w.buildRouteRevision!==navRevision||!walkable(w.buildApproach.x,w.buildApproach.z)){
- if(w.buildRouteRevision!==navRevision||!w.buildProbe){w.buildApproach=null;w.buildRouteRevision=navRevision;w.buildProbe={points:builderApproaches(w,b),index:0};builderSearches.delete(w);w.buildRetryAt=0;clearWorkerRoute(w)}
+ if(w.buildRouteRevision!==navRevision||!w.buildProbe){
+  const retained=bridge&&w.buildApproach,points=builderApproaches(w,b);
+  if(retained)points.sort((a,b)=>Number(dist2(retained,b)<.08)-Number(dist2(retained,a)<.08));
+  w.buildApproach=null;w.buildRouteRevision=navRevision;w.buildProbe={points,index:0};builderSearches.delete(w);w.buildRetryAt=0;clearWorkerRoute(w)
+ }
  if(S.elapsed<(w.buildRetryAt||0)){w.waitReason='Finding access to '+specs[b.type].name;return}
  let probe=w.buildProbe,route=null,p=null,task=builderSearches.get(w);
  while(!task&&probe.index<probe.points.length){p=probe.points[probe.index++];if(!builderApproachFree(w,b,p,peers))continue;task={p,request:null,wide:false,start:{x:w.x,z:w.z},revision:navRevision};builderSearches.set(w,task)}
  if(task&&!builderApproachFree(w,b,task.p,peers)){builderSearches.delete(w);task=null}
- if(task){p=task.p;if(!task.request)task.request=requestLandRoute(w,p,task.wide?SETTLEMENT_MAX_ROUTE_RADIUS:false);if(!task.request||!task.request.done){w.waitReason='Finding access to '+specs[b.type].name;return}let res=task.request.result;if(!res&&!task.wide){task.wide=true;task.request=null;w.waitReason='Checking a longer route to '+specs[b.type].name;return}builderSearches.delete(w);if(res&&(!res.final||dist2(res.route.at(-1)||task.start,p)<.22)){route=res.route.map(q=>({...q}));w.routePartial=!res.final}else if(harbors().length>=2){w.buildApproach=p;delete w.buildProbe;w.routeKey=null;w.route=[];w.buildLastMove=S.elapsed;return}}
+ if(task){p=task.p;if(!task.request)task.request=requestLandRoute(w,p,task.wide?SETTLEMENT_MAX_ROUTE_RADIUS:false);if(!task.request||!task.request.done){w.waitReason='Finding access to '+specs[b.type].name;return}let res=task.request.result;if(!res&&!task.wide){task.wide=true;task.request=null;w.waitReason='Checking a longer route to '+specs[b.type].name;return}builderSearches.delete(w);if(res&&(!res.final||dist2(res.route.at(-1)||task.start,p)<.22)){route=res.route.map(q=>({...q}));w.routePartial=!res.final}else if(!bridge&&harbors().length>=2){w.buildApproach=p;delete w.buildProbe;w.routeKey=null;w.route=[];w.buildLastMove=S.elapsed;return}}
  if(route!==null){w.buildApproach=p;delete w.buildProbe;w.buildLastMove=S.elapsed;w.route=route;w.routeKey=routeKeyFor(p);w.routeRetry=S.elapsed+1.4}
- else {if(probe.index>=probe.points.length){if(probe.points.length&&safeBuilderRescue(w,b,peers))return;w.buildFailures[b.id]=S.elapsed+8;clearBuildJob(w);debugLog('construction','Construction access blocked',{worker:w.id,building:b.id,type:b.type},'build-blocked-'+w.id,5);w.waitReason='Construction blocked · clear '+(BUILDER_FRONT_TYPES.has(b.type)?'the front of ':'access to ')+specs[b.type].name}else{w.buildRetryAt=S.elapsed+.30;w.waitReason='Finding access to '+specs[b.type].name}return}
+ else {if(probe.index>=probe.points.length){if(!bridge&&probe.points.length&&safeBuilderRescue(w,b,peers))return;w.buildFailures[b.id]=S.elapsed+8;clearBuildJob(w);debugLog('construction','Construction access blocked',{worker:w.id,building:b.id,type:b.type},'build-blocked-'+w.id,5);w.waitReason='Construction blocked · clear '+(BUILDER_FRONT_TYPES.has(b.type)?'the front of ':'access to ')+specs[b.type].name}else{w.buildRetryAt=S.elapsed+.30;w.waitReason='Finding access to '+specs[b.type].name}return}
  }
- let bx=w.x,bz=w.z,arrived=walk(w,w.buildApproach,dt);if(Math.hypot(w.x-bx,w.z-bz)>.002)w.buildLastMove=S.elapsed;w.buildLastMove??=S.elapsed;if(!arrived||dist2(w,w.buildApproach)>.36||BUILDER_FRONT_TYPES.has(b.type)&&!builderAtFront(b,w,.14)){if(w.route===null||S.elapsed-w.buildLastMove>8){if(safeBuilderRescue(w,b,peers))return;w.buildFailures[b.id]=S.elapsed+5;clearBuildJob(w);w.waitReason='Rechecking construction access';return}w.waitReason=carryingAssemblyKit(w)?'Carrying components to '+specs[b.type].name:'Walking to '+specs[b.type].name;return}
+ let bx=w.x,bz=w.z,arrived=standing||walk(w,w.buildApproach,dt,!bridge,bridge?SETTLEMENT_MAX_ROUTE_RADIUS:false);if(Math.hypot(w.x-bx,w.z-bz)>.002)w.buildLastMove=S.elapsed;w.buildLastMove??=S.elapsed;if(!arrived||dist2(w,w.buildApproach)>.36||BUILDER_FRONT_TYPES.has(b.type)&&!builderAtFront(b,w,.14)){if(w.route===null||S.elapsed-w.buildLastMove>8){if(!bridge&&safeBuilderRescue(w,b,peers))return;w.buildFailures[b.id]=S.elapsed+5;clearBuildJob(w);w.waitReason='Rechecking construction access';return}w.waitReason=carryingAssemblyKit(w)?'Carrying components to '+specs[b.type].name:'Walking to '+specs[b.type].name;return}
  if(deliverAssemblyKit(w,b))return;
  builderRescueChecks.delete(w);w.workingAt=S.elapsed;worldSound('hammer',w,.55);w.angle=Math.atan2(b.x-w.x,b.z-w.z);w.waitReason='Building '+specs[b.type].name;
  if(b.progress<1){
@@ -2893,8 +3005,7 @@ function builderTick(w,dt){
   if(Math.floor(b.progress*12)!==old)objectsDirty=true;
   if(b.progress>=1){
    finishBuilding(b);clearBuildJob(w);
-   if(w.backupActive&&w.priorityBuildId===b.id&&isBridge(b.type))
-    bridgeHandoffs.set(w,{tile:b,until:S.elapsed+2});
+   if(bridge)bridgeHandoffs.set(w,{tile:b,until:S.elapsed+3});
   }
  }
  else if(b.upgrade){w.waitReason='Upgrading '+specs[b.type].name;let old=Math.floor(b.upgrade.progress*10);b.upgrade.progress=Math.min(1,b.upgrade.progress+dt/(constructionTime(b.type)*.8));if(Math.floor(b.upgrade.progress*10)!==old)objectsDirty=true;if(b.upgrade.progress>=1){finishUpgrade(b);clearBuildJob(w)}}
@@ -2905,7 +3016,7 @@ function builderTick(w,dt){
   b.hp=next;
   if(b.hp>=100){delete b.adviserRepair;clearBuildJob(w);objectsDirty=uiDirty=true}
  }
- if(!w.buildSite){w.waitReason=null;if(!walkable(w.x,w.z)){let p=builderApproaches(w,b)[0];if(p){w.x=p.x;w.z=p.z}}if(!buildings().some(buildJob))releaseBuilder(w);uiDirty=true}
+ if(!w.buildSite){w.waitReason=null;if(!bridge&&!walkable(w.x,w.z)){let p=builderApproaches(w,b)[0];if(p){w.x=p.x;w.z=p.z}}if(!buildings().some(buildJob))releaseBuilder(w);uiDirty=true}
 }
 function mineCapacity(b){return levelOf(b)>=3?40:24}
 function mineLoad(b){b.mineLoad??={};return b.mineLoad}
@@ -15264,12 +15375,11 @@ function workerDiagnosticGroups(){
  return groups
 }
 function workerDiagnosticSummary(groups){
- return Object.entries(groups).map(([group,list])=>'<section class="life-card" data-diagnostic-group="'+group+'"><b>'+WORKER_DIAGNOSTIC_GROUPS[group]+' · '+list.length+'</b>'+
+ return Object.entries(groups).filter(([group])=>group!=='checking').map(([group,list])=>'<section class="life-card" data-diagnostic-group="'+group+'"><b>'+WORKER_DIAGNOSTIC_GROUPS[group]+' · '+list.length+'</b>'+
  (list.length?list.map(w=>'<div class="upgrade-box"><strong>'+escapeText(w.name)+' · '+escapeText(w.role)+'</strong><p>'+escapeText(w.status)+'</p>'+
- (w.probe&&['access','checking'].includes(group)?'<p class="muted">Recent unsuccessful probe: X '+Math.round(w.probe.x)+', Z '+Math.round(w.probe.z)+'. This may be a candidate, not their current destination.</p>':'')+
  '<button onclick="locateSleeper('+w.id+')">Locate '+escapeText(w.name)+'</button></div>').join(''):'')+'</section>').join('')
 }
-window.openDiagnostics=()=>modal('<div class="eyebrow">Support & troubleshooting</div><h1>Diagnostics</h1><div class="game-metrics"><div><small>FPS</small><b>'+perfFPS+'</b></div><div><small>Unsuccessful route probes</small><b>'+routeMetrics.failed+' / '+routeMetrics.searches+'</b></div></div><p class="muted">Route probes since loading or clearing logs. The game tests alternate entrances and destinations, so an unsuccessful probe does not mean a villager is stuck. Worker status below is for this realm.</p>'+workerDiagnosticSummary(workerDiagnosticGroups())+menuRow('≡','Game logs','Filter worker, pathfinding, quest, mayor and error events','openDebugLogs()')+menuRow('▣','Graphics & performance','Renderer, GPU and performance information','showGraphicsInfo()')+menuRow('♟','Worker status','See live job and access information','openWorkerDiagnostics()')+menuRow('↓','Download diagnostics','Export a JSON report for troubleshooting','exportDebugLogs()')+menuRow('▤','Copy diagnostics','Copy the full report to your clipboard','copyDebugLogs()')+'<button onclick="gameMenu()">‹ Settings</button>');
+window.openDiagnostics=()=>modal('<div class="eyebrow">Support & troubleshooting</div><h1>Diagnostics</h1><div class="game-metrics"><div><small>FPS</small><b>'+perfFPS+'</b></div></div><p class="muted">Showing confirmed worker issues in this realm. Download diagnostics for detailed route traces.</p>'+workerDiagnosticSummary(workerDiagnosticGroups())+menuRow('≡','Game logs','Filter worker, pathfinding, quest, mayor and error events','openDebugLogs()')+menuRow('▣','Graphics & performance','Renderer, GPU and performance information','showGraphicsInfo()')+menuRow('♟','Worker status','See live job and access information','openWorkerDiagnostics()')+menuRow('↓','Download diagnostics','Export a JSON report for troubleshooting','exportDebugLogs()')+menuRow('▤','Copy diagnostics','Copy the full report to your clipboard','copyDebugLogs()')+'<button onclick="gameMenu()">‹ Settings</button>');
 window.openWorkerDiagnostics=()=>modal('<h1>Worker diagnostics</h1>'+workers().map(w=>'<div class="life-card"><b>'+escapeText(w.name)+' · '+escapeText(professionLabel(w.role))+'</b>'+workerTaskHtml(w)+'<button onclick="openWorkerHelp('+w.id+')">Inspect job</button></div>').join('')+'<button onclick="openDiagnostics()">‹ Diagnostics</button>');
 
 window.blockshireDiagnostics=()=>({engine:renderer?.name,backgroundEnabled,backgroundMode,backgroundDebt:0,backgroundSkippedSeconds,backgroundSimulatedSeconds,rank:tier(),populationCap:populationCap(),gpuInfo,gpuErrors:gpuErrors.map(e=>({...e})),quality:qualityMode,fps:perfFPS,frameWorkMs:perfMS,framePhases:frameSummary(),framePhaseLast:{...frameProfile},geometryProfile:{totals:geometryTotals,recent:geometrySamples},pathfinding:{...routeMetrics,scope:'since-load-or-clear',recentUnsuccessfulProbes:recentRouteProbes.map(p=>({...p,from:{...p.from},to:{...p.to}}))},workerActivity:workerDiagnosticGroups(),renderStats:renderer?.stats?.(),frames:frameCount,realm:R(),day:S.day,time:S.time,lighting:worldLighting(),elapsed:S.elapsed,resources:{...S.r},storage:{used:storageUsed(),capacity:storageCapacity(),pending:{...S.storageOverflow}},workers:S.workers.map(w=>({...w})),buildings:S.buildings.map(b=>({...b})),owned:[...S.owned[R()]],events:S.events.map(e=>({...e})),depleted:{...S.depleted},trader:S.trader?{...S.trader}:null,nextMerchant:S.nextMerchant,nextEvent:S.nextEvent,mode,regional:regionalWorld()});boot().catch(e=>{console.error('Blockshire startup failed',e);debugLog('error','Startup failed',{message:String(e?.message||e)});loadingStage('Unable to start your settlement',100);$('fatal').style.display='block';$('fatalText').textContent=String(e?.message||e);});

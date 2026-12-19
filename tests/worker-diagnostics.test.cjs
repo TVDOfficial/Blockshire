@@ -6,7 +6,7 @@ const path=require('node:path');
 const test=require('node:test');
 const assert=require('node:assert/strict');
 
-test('Diagnostics distinguishes idle woodcutters, real access, and session route probes on desktop and touch',{timeout:90000},async()=>{
+test('Diagnostics distinguishes idle woodcutters, real access, and exported route details on desktop and touch',{timeout:90000},async()=>{
  const root=path.join(__dirname,'..');
  const server=createServer((req,res)=>{
   const file=new URL(req.url,'http://localhost').pathname.slice(1)||'index.html';
@@ -51,14 +51,19 @@ test('Diagnostics distinguishes idle woodcutters, real access, and session route
     const action=loc=>touch?loc.tap():loc.click();
     await action(page.getByRole('button',{name:/Diagnostics.*worker status/i}));
     const headings=Object.fromEntries(await page.locator('[data-diagnostic-group]').evaluateAll(es=>es.map(e=>[e.dataset.diagnosticGroup,e.firstElementChild.textContent])));
-    const probeCount=(await page.locator('.game-metrics').innerText()).match(/Unsuccessful route probes\s+(\d+) \/ (\d+)/);
-    assert.ok(probeCount&&+probeCount[1]>=14&&+probeCount[2]>=2591);
-    assert.deepEqual(headings,{access:'Confirmed access blocked · 1',bridge:'Waiting for a bridge · 1',checking:'Checking routes · 2',capacity:'Waiting for storage space · 1',work:'No work or resources · 3'});
-    assert.match(await page.locator('[data-diagnostic-group="access"]').innerText(),/Jasper.*Builder[\s\S]*X 12, Z -13/);
+    assert.doesNotMatch(await page.locator('.game-metrics').innerText(),/Unsuccessful route probes|2591/);
+    assert.deepEqual(headings,{access:'Confirmed access blocked · 1',bridge:'Waiting for a bridge · 1',capacity:'Waiting for storage space · 1',work:'No work or resources · 3'});
+    const access=await page.locator('[data-diagnostic-group="access"]').innerText();
+    assert.match(access,/Jasper.*Builder/);
+    assert.doesNotMatch(access,/X 12, Z -13|unsuccessful probe/i);
+    assert.equal(await page.getByRole('button',{name:'Locate Finn'}).count(),0);
+    assert.equal(await page.getByRole('button',{name:'Locate Luna'}).count(),0);
     assert.match(await page.locator('[data-diagnostic-group="capacity"]').innerText(),/Food 500\/500/);
     assert.equal(await page.getByRole('button',{name:'Locate Away'}).count(),0);
     const report=await page.evaluate(()=>diagnosticReport().state);
     assert.equal(report.pathfinding.scope,'since-load-or-clear');
+    assert.ok(report.pathfinding.failed>=14&&report.pathfinding.searches>=2591);
+    assert.deepEqual(report.workerActivity.checking.map(w=>w.name),['Finn','Luna']);
     assert.deepEqual(report.pathfinding.recentUnsuccessfulProbes.find(p=>p.actor===105)?.to,{x:12,z:-13});
     assert.deepEqual(report.workerActivity.work.map(w=>w.name),['Clover','Oak','Freya']);
     assert.equal(await page.evaluate(()=>JSON.stringify(S.workers.map(w=>[w.id,w.role,w.waitReason,w.carry]))),before);
