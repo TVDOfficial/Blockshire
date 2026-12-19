@@ -32,6 +32,7 @@ async function boot(t,raw,device={viewport:{width:390,height:844},isMobile:true,
   if(disableWorker)window.Worker=function(){throw new DOMException('Test disables the route Worker','NotSupportedError')};
   const key='blockshire-save-v2';
   localStorage.setItem(key+'-background','off');
+  localStorage.setItem('blockshire-audio-v1','{"music":false,"effects":false}');
   if(!localStorage.getItem(key))localStorage.setItem(key,JSON.stringify({...raw,offlineAt:Date.now(),offlineEligible:false,diagnosticLog:[]}));
  },{raw,disableWorker:false});
  const page=await context.newPage();page.setDefaultTimeout(10000);
@@ -190,4 +191,69 @@ test('miners prefer a reachable completed shaft, keep cargo and accept explicit 
  A.equal(facts.fallback,null);A.equal(facts.surface,true);A.deepEqual(facts.manual,[facts.rock]);A.deepEqual(facts.holdAfter,facts.holdBefore);
  await p.waitForFunction(()=>{const g=S.workers[2];for(let i=0;i<5&&!g.insideMineId;i++){S.elapsed+=.05;workerTick(g,.05)}return g.insideMineId===901},{},{timeout:20000});
  A.deepEqual(errors,[]);
+});
+
+test('attached mines share rendered stonework but stay separate sites, levels and physical entrances',{timeout:75000},async t=>{
+ const {page:p,errors,missing}=await boot(t,real,{viewport:{width:1280,height:800}});
+ const state=await p.evaluate(()=>{
+  speed=0;closeModal();S.time=11;S.events=[];S.roads=[];S.terrainEdits={};S.progression.chapter=2;
+  S.owned.Overworld=['0,0','-1,0','1,0','0,1','0,-1'];worldBounds();
+  for(const n of makeNodes(R()))if(n.type!=='animals')permanentlyClear(n);
+  const make=(id,x,z,level=1)=>({id,type:'mine',x,z,realm:R(),rotation:0,hp:100,level,progress:1,mineEntranceVersion:1});
+  const a=make(991,-2.5,.5,1),b=make(992,1.5,.5,3);
+  S.buildings=[a,b];
+  const worker=(i,site)=>({...newWorker(i),x:site.x,z:site.z+4.4,role:'Miner',primaryRole:'Miner',workplaceId:site.id});
+  S.workers=[worker(0,a),worker(1,b)];
+  navRevision++;
+  const both=[a,b].map(q=>mineJunctions(q).map(e=>e.peer));
+  const pairMesh=batches(()=>{modelBuilding(a);modelBuilding(b)});
+  const y=foundationHeight(a.x,a.z,specs.mine.size),seam=-.5;
+  const hasSeam=mesh=>mesh.some((val,i)=>i%9===0&&Math.abs(val-seam)<.001&&Math.abs(mesh[i+1]-y-2.52)<.01&&Math.abs(mesh[i+2]-.5)<1.8);
+  const joined=hasSeam(pairMesh);
+  const probes=['gap','corner','different-level-grade','other-building','other-realm','incomplete','front','relocating','overlap','rotated-safe','partial'];
+  const invalid={};
+  for(const name of probes){
+   const peer={...b};
+   if(name==='gap')peer.x+=1;
+   if(name==='corner')peer.z+=4;
+   if(name==='different-level-grade')S.terrainEdits['Overworld:2,0']=.5;
+   if(name==='other-building')peer.type='storage';
+   if(name==='other-realm')peer.realm='End';
+   if(name==='incomplete')peer.progress=.9;
+   if(name==='front')peer.rotation=3;
+   if(name==='relocating')peer.relocating=true;
+   if(name==='overlap')peer.x-=1;
+   if(name==='rotated-safe')peer.rotation=1;
+   if(name==='partial')peer.z+=1;
+   S.buildings=[a,peer];navRevision++;
+   invalid[name]=mineJunctions(a).length;
+   delete S.terrainEdits['Overworld:2,0'];
+  }
+  S.buildings=[a,b];navRevision++;
+  const lanes=[a,b].map(q=>mineEntranceLanes(q).candidates);
+  const badges=[a,b].map(q=>batches(()=>drawMineLevelBadge(q)).length);
+  const perSite=[a,b].map(q=>mineStaff(q,'Miner').map(w=>w.workplaceId));
+  target=[-.5,1,.5];distance=13;az=0;el=.78;worldObjects();objectsDirty=true;
+  const rect=canvas.getBoundingClientRect(),proj=projectionOverlay(rect.width,rect.height);
+  const points=[a,b].map(q=>{
+   const [x,y]=proj([q.x,2.66,q.z+.4]);return {x:x+rect.left,y:y+rect.top}
+  });
+  const picks=points.map(({x,y})=>pickWorld(x,y)?.id??null);
+  return {joined,both,invalid,lanes,badges,perSite,picks,points};
+ });
+ A.equal(state.joined,true);A.deepEqual(state.both,[[992],[991]]);
+ A.deepEqual(state.invalid,{gap:0,corner:0,'different-level-grade':0,'other-building':0,'other-realm':0,incomplete:0,front:0,relocating:0,overlap:0,'rotated-safe':1,partial:1});
+ A.ok(state.lanes.every(j=>j.length===3));
+ A.ok(state.badges[1]>state.badges[0]);A.deepEqual(state.perSite,[[991],[992]]);
+ A.deepEqual(state.picks,[991,992]);
+ if(process.env.BLOCKSHIRE_MINE_PREVIEW)await p.screenshot({path:process.env.BLOCKSHIRE_MINE_PREVIEW});
+ for(const [idx,point] of state.points.entries()){
+  await p.mouse.click(point.x,point.y);
+  A.equal(await p.evaluate(()=>selected?.id),991+idx);
+ }
+ await p.waitForFunction(()=>{
+  for(let i=0;i<4;i++){S.elapsed+=.06;for(const w of S.workers)if(!w.insideMineId)workerTick(w,.06)}
+  return S.workers.every((w,i)=>w.insideMineId===991+i)
+ },{}, {timeout:20000});
+ A.deepEqual(errors,[]);A.deepEqual(missing,[]);
 });

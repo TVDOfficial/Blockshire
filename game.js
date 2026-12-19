@@ -7993,6 +7993,59 @@ function storageDepotModel(b){
   beam(0,1.66,1.07,1.73,.09,.122,'#aca898');
  }
 }
+// A mine complex shares only the stonework where two completed mine
+// footprints touch. Authored fronts, collision, job slots and shafts stay independent.
+let mineJunctionCache;
+function mineJunctionEligible(b){return b.type==='mine'&&complete(b)&&!b.relocating&&b.id!==moveId}
+function mineJunctions(b){
+ if(!mineJunctionEligible(b)||!S.buildings.includes(b))return [];
+ if(mineJunctionCache?.state!==S||mineJunctionCache.revision!==navRevision||mineJunctionCache.realm!==b.realm||mineJunctionCache.move!==moveId){
+  mineJunctionCache={state:S,revision:navRevision,realm:b.realm,move:moveId,
+   mines:S.buildings.filter(q=>q.realm===b.realm&&mineJunctionEligible(q)),seams:new WeakMap()}
+ }
+ const {mines,seams}=mineJunctionCache;
+ if(seams.has(b))return seams.get(b);
+ const joints=[],size=specs.mine.size,grade=foundationHeight(b.x,b.z,size);
+ seams.set(b,joints);
+ for(const peer of mines){
+  if(peer===b||b.realm==='Overworld'&&settlementOf(b)!==settlementOf(peer))continue;
+  const {x,z}=fieldLocalPoint(b,peer.x,peer.z);
+  // No join on either Mine's front, including a perpendicular wing.
+  const side=[[x,z,1],[-z,x,2],[-x,z,3]].find(([d,t])=>Math.abs(d-size)<.02&&Math.abs(t)<=size-2.1);
+  if(!side||Math.abs(foundationHeight(peer.x,peer.z,size)-grade)>.075)continue;
+  const [normal,t,face]=side,reverse=fieldLocalPoint(peer,b.x,b.z);
+  if(Math.abs(reverse.z-size)<.02)continue;
+  const lo=Math.max(-1.78,t-1.78),hi=Math.min(1.78,t+1.78);
+  let dry=true;
+  for(let i=0;i<=Math.ceil((hi-lo)*2);i++)for(const n of [normal*.5-.29,normal*.5+.29]){
+   const point=fieldWorldPoint(b,...fieldSidePoint(face,Math.min(hi,lo+i*.5),n));
+   const x=Math.round(point.x),z=Math.round(point.z);
+   if(!inside(x,z)||wet(x,z,b.realm)||Math.abs(ground(x,z,b.realm)-grade)>.1)dry=false;
+  }
+  if(dry)joints.push({face,lo,hi,edge:normal*.5,peer:peer.id});
+ }
+ return joints
+}
+function drawMineJunctions(b){
+ for(const {face,lo,hi,edge} of mineJunctions(b)){
+  const cross=face%2,mid=(lo+hi)*.5,span=hi-lo,inner=face===2?1.86:1.91;
+  const beam=(base,outer,bottom,height,color,top=color,trim=0)=>{
+   const [x,z]=fieldSidePoint(face,mid,(base+outer)*.5);
+   const across=outer-base,along=span-trim;
+   cube(b.x+x,bottom,b.z+z,cross?across:along,height,cross?along:across,color,top)
+  };
+  // Half-open by ownership: each model contributes stone only up to the
+  // shared centre plane. The two halves also retain their own pick ranges.
+  beam(inner,edge,0,2.36,'#7c8279','#8b9185');
+  beam(1.69,edge,.03,.15,'#777d73','#9a9e91');
+  beam(1.59,edge,2.38,.14,'#68736b','#969f92',.12);
+ }
+}
+function drawMineLevelBadge(b){
+ const {x,z}=b,lv=levelOf(b),metal=['#cc9a61','#c9c4a6','#96d0cb'][lv-1];
+ cube(x,2.095,z+1.858,.69,.292,.14,'#423d35');
+ for(let i=0;i<lv;i++)cube(x+(i-(lv-1)*.5)*.145,2.154,z+1.937,.071,.133,.034,metal);
+}
 function modelBuildingRaw(b){let t=b.type,x=b.x,z=b.z,sz=structureSize(b);stableSeed(x,z,100+b.id);let gy=t==='civic'?(b.previewTown?townHeight(b.previewTown):townHeight()):foundationHeight(x,z,sz);yOffset=gy;if(b.hp<=0){for(let i=0;i<15;i++){let a=(rng()-.5)*sz,d=(rng()-.5)*sz;cube(x+a,0,z+d,.3+rng()*.65,.15+rng()*.55,.35+rng()*.5,pick(['#514b40','#75675a','#60534a']))}yOffset=0;return}if(b.progress<1){constructionModel(b);yOffset=gy;constructionTape(b);yOffset=0;return}if(advancedModel(b)){yOffset=0;return}
 if(t==='bench'){for(let a of [-1,1]){cube(x+a*.32,.03,z,.10,.39,.32,'#64665c');cube(x+a*.36,.39,z-.18,.09,.39,.09,'#795335')}for(let i=0;i<3;i++)cube(x,.40,z+(i-1)*.13,.91,.085,.12,'#a47a4b');for(let i=0;i<2;i++)cube(x,.61+i*.15,z-.20,.91,.12,.09,'#a47a4b')}
 else if(t==='flowerbed'){cube(x,0,z,.97,.15,.97,'#886443');cube(x,.15,z,.79,.035,.79,'#594a37');for(let i=0;i<7;i++){let a=(rng()-.5)*.64,c=(rng()-.5)*.64;cube(x+a,.18,z+c,.045,.20,.045,'#568a3f');cube(x+a,.36,z+c,.13,.08,.13,pick(['#dd7896','#eec66b','#f2eee0','#9475c9']))}}
@@ -8030,7 +8083,7 @@ else if(t==='treefarm'){let y=gy;cube(x,.012,z,sz-.4,.07,sz-.4,'#8c7650');fence(
 else if(t==='farm')farm(x,z,sz-.3,sz-.3,'wheat',wheatStage(b),b);
 else if(t==='melon')marketGardenModel(b);
 else if(t==='pen'){fence(x,z,sz-.4,sz-.4,true);cube(x,0,z-sz*.3,2,.12,.7,'#bc9948')}
-else if(t==='mine'){let lv=levelOf(b);for(let a of [-1,1]){cube(x+a*1.44,0,z,.94,2.35,3.72,pick(stone));for(let j=0;j<3;j++)cube(x+a*(1.45+rng()*.12),2.30,z+(j-1)*1.1,.82,.20+rng()*.28,.95,pick(stone))}cube(x,0,z-1.53,2.0,2.30,.72,'#747d74');cube(x,2.04,z,2.0,.62,3.7,'#91988b');cube(x,0,z-.77,1.94,2.02,.08,'#171e1b');cube(x,0,z+.52,1.94,.055,2.45,'#514a3c');for(let a of [-1,1])cube(x+a*1.04,0,z+1.68,.24,2.22,.26,lv>=3?'#697773':'#805839');cube(x,2.0,z+1.68,2.30,.28,.32,lv>=3?'#8d9b92':'#96693d');if(lv>=2){for(let j=0;j<7;j++)cube(x,.06,z-.48+j*.35,1.14,.07,.13,'#7b573b');for(let a of [-1,1])cube(x+a*.37,.13,z+.58,.07,.065,2.7,'#a3adb0');for(let a of [-1,1])cube(x+a*1.35,2.67,z-.45,.46,lv>=3?.72:.38,.53,'#89938a');cube(x,1.72,z+1.87,.25,.27,.10,'#cfab56');if(lv>=3){cube(x,2.65,z,1.45,.32,2.7,'#7e8984');for(let a of [-1,1])cube(x+a*1.05,1.20,z+1.82,.22,.12,.18,'#b9bcb1');if(b.realm==='Overworld'){cube(x+.66,.67,z-.71,.50,.49,.14,'#455454');for(let [dx,dy,sz] of [[-.12,.07,.12],[.10,-.10,.14],[.13,.13,.085]])cube(x+.66+dx,.67+dy,z-.626,sz,sz,.024,'#5dcac5')}}}}
+else if(t==='mine'){let lv=levelOf(b);for(let a of [-1,1]){cube(x+a*1.44,0,z,.94,2.35,3.72,pick(stone));for(let j=0;j<3;j++)cube(x+a*(1.45+rng()*.12),2.30,z+(j-1)*1.1,.82,.20+rng()*.28,.95,pick(stone))}cube(x,0,z-1.53,2.0,2.30,.72,'#747d74');cube(x,2.04,z,2.0,.62,3.7,'#91988b');cube(x,0,z-.77,1.94,2.02,.08,'#171e1b');cube(x,0,z+.52,1.94,.055,2.45,'#514a3c');for(let a of [-1,1])cube(x+a*1.04,0,z+1.68,.24,2.22,.26,lv>=3?'#697773':'#805839');cube(x,2.0,z+1.68,2.30,.28,.32,lv>=3?'#8d9b92':'#96693d');if(lv>=2){for(let j=0;j<7;j++)cube(x,.06,z-.48+j*.35,1.14,.07,.13,'#7b573b');for(let a of [-1,1])cube(x+a*.37,.13,z+.58,.07,.065,2.7,'#a3adb0');for(let a of [-1,1])cube(x+a*1.35,2.67,z-.45,.46,lv>=3?.72:.38,.53,'#89938a');cube(x,1.72,z+1.87,.25,.27,.10,'#cfab56');if(lv>=3){cube(x,2.65,z,1.45,.32,2.7,'#7e8984');for(let a of [-1,1])cube(x+a*1.05,1.20,z+1.82,.22,.12,.18,'#b9bcb1');if(b.realm==='Overworld'){cube(x+.66,.67,z-.71,.50,.49,.14,'#455454');for(let [dx,dy,sz] of [[-.12,.07,.12],[.10,-.10,.14],[.13,.13,.085]])cube(x+.66+dx,.67+dy,z-.626,sz,sz,.024,'#5dcac5')}}}drawMineJunctions(b);drawMineLevelBadge(b);}
 else if(t==='redwire'){
  const lit=isPowered(b),col=lit?'#ee5139':'#662a28',top=lit?'#ff895b':'#a74638',mask=wireLocalPorts(b);
  const draw=(x,z,w,d)=>cube(x,.034,z,w,.047,d,col,top);
