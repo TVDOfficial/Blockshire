@@ -83,7 +83,7 @@ test('Existing account save wins, autosave coalesces meaningful changes, and exp
  const {store,start}=await fixture(t,saved(5,78));
  const pc=await start({login:false,guest:saved(27,777)}),p=pc.page;
  await p.getByRole('button',{name:'Continue with Google',exact:true}).click();
- await p.waitForFunction(()=>cloud.ready&&cloud.revision===1,{},{timeout:40000});
+ await p.waitForFunction(()=>typeof cloud!=='undefined'&&cloud.ready&&cloud.revision===1,{},{timeout:40000});
  await pc.ready();
  await p.reload();
  await pc.ready(); // Existing HttpOnly session skips the sign-in UI on refresh.
@@ -134,7 +134,7 @@ test('First Google sign-in opens a fresh cloud world, leaves the old browser sav
  const defaultWood=await p.evaluate(()=>initial().r.wood);
  A.equal(store.writes.length,0);
  await signIn.tap();
- await p.waitForFunction(()=>cloud.ready&&cloud.revision===1,{},{timeout:40000});
+ await p.waitForFunction(()=>typeof cloud!=='undefined'&&cloud.ready&&cloud.revision===1,{},{timeout:40000});
  await ready();
  A.equal(store.writes.length,1);A.equal(store.writes[0].base,0);A.equal(store.save.r.wood,defaultWood);A.equal(store.save.day,1);
  A.equal(await p.evaluate(()=>localStorage.getItem(KEY)),old);
@@ -284,7 +284,7 @@ test('Hosted splash follows the configured Neon continuation into Google without
  const {page:p,ctx,errors}=await start({login:false,hosted:true});
  const hops=[];
  await ctx.route('https://accounts.google.com/**',r=>{hops.push(r.request().url());return r.fulfill({status:200,body:'Google authorization fixture',contentType:'text/plain'})});
- await ctx.route(providerOrigin+'/**',r=>{hops.push(r.request().url());return r.fulfill({status:303,headers:{location:google}})});
+ await ctx.route(providerOrigin+'/**',r=>{hops.push(r.request().url());return r.fulfill({status:200,contentType:'text/html',body:'<meta http-equiv="refresh" content="0;url='+google+'">'})});
  await p.getByRole('button',{name:'Continue with Google',exact:true}).click();
  await p.waitForURL(google);
  A.deepEqual(hops,[store.loginTarget.url,google]);
