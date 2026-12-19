@@ -2840,6 +2840,15 @@ function renderClock(){const back=$("backHomeRealm");if(back){const hidden=R()==
 }
 let jobSyncAt=-Infinity,jobSyncState=null;
 /* The player is the decision-maker; residents and appointed officials bring requests. */
+const councilAttentionNews=new WeakSet(), COUNCIL_ATTENTION_TYPES=new Set(['dispute','rations','housing','access']);
+function councilAttention(p){
+ if(!p||!councilAttentionNews.has(p)||document.hidden||!p.choices.some(councilCanChoose))return;
+ const audio=window.BlockshireAudio;
+ if(!audio||!audio.settings.effects||audio.settings.effectsVolume<=0){councilAttentionNews.delete(p);return}
+ // Keep a still-pending decision eligible through the browser's first audio gesture.
+ if(audio.sound('decision'))councilAttentionNews.delete(p)
+}
+
 function councilState(){let c=S.council??={nextDay:Math.max(2,S.day+1),serial:0,history:[],pending:null};c.history??=[];return c}
 function councilAdults(){return adults().filter(w=>w.realm==='Overworld'&&w.hp>0)}
 function councilNeedsRations(people=councilAdults()){return people.length>=2&&S.r.food<people.length*5}
@@ -2891,7 +2900,7 @@ function councilTick(){
  let type=options.find(t=>t!==last)||options[0];
  if(type==='dispute'||type==='rest'||type==='trade'){let routine=options.filter(t=>t!==last&&['dispute','rest','trade'].includes(t));type=routine[c.serial%routine.length]||type}
  let participants=people.slice().sort((a,b)=>needs(a).social-needs(b).social||a.id-b.id);
- c.pending={id:++c.serial,type,day:S.day,...councilOptions(type,participants),shown:false};c.nextDay=S.day+2;uiDirty=true;saveGame(true)
+ c.pending={id:++c.serial,type,day:S.day,...councilOptions(type,participants),shown:false};if(COUNCIL_ATTENTION_TYPES.has(type))councilAttentionNews.add(c.pending);c.nextDay=S.day+2;uiDirty=true;saveGame(true)
 }
 function councilCanChoose(o){return can(o.cost)&&storageFits(o.gain,o.cost)}
 // Advisory only: compare named, authored choices rather than scoring unrelated effects.
@@ -2928,7 +2937,7 @@ function councilChoiceMarkup(p,o,i,recommendation){
 function renderCouncilNotice(){
  let el=$('councilNotice');if(!el)return;
  let c=councilState(),p=councilPendingForPresentation(c);
- el.hidden=!p;if(p&&el.textContent!=='Decision required')el.textContent='Decision required';
+ el.hidden=!p;councilAttention(p);if(p&&el.textContent!=='Decision required')el.textContent='Decision required';
  let menu=$('councilMenu');if(menu){menu.hidden=S.workers.length<2&&!p&&!c.history.length;menu.textContent='Council'+(p?' · 1 decision':'')}
  // Never interrupt placement, camera manipulation, the tutorial inspector or another menu.
  if(p&&!p.shown&&!document.hidden&&speed>0&&!mode&&!expandMode&&!flattenMode&&!inspectTool&&!removePathMode&&!militaryState().placing&&!drag&&!cameraMoving&&!$('modal').classList.contains('show')&&(!document.body.dataset.hudPanel||document.body.dataset.hudPanel==='none')){
@@ -2936,7 +2945,7 @@ function renderCouncilNotice(){
  }
 }
 function councilEffectText(o){let labels={happiness:'Morale',social:'Social',nutrition:'Nutrition',energy:'Energy'};return [Object.keys(o.cost).length?'Cost: '+costText(o.cost):'',Object.keys(o.gain).length?'Gain: '+costText(o.gain):'',...Object.entries(o.effects).map(([k,v])=>labels[k]+' '+(v>0?'+':'')+v)].filter(Boolean).join(' · ')||'No resource cost'}
-window.openCouncil=()=>{let c=councilState(),p=councilPendingForPresentation(c),source=electedMayor()?.name||'Village residents';if(p){const recommendation=councilRecommendation(p);p.shown=true;saveGame(true);modal('<div class="eyebrow">'+escapeText(source)+' · Day '+p.day+'</div><h1>'+escapeText(p.title)+'</h1><p>'+escapeText(p.body)+'</p><div class="council-choices">'+p.choices.slice(0,3).map((o,i)=>councilChoiceMarkup(p,o,i,recommendation)).join('')+'</div><p class="muted">You can close this and decide later. No decision is made without you.</p>');return}
+window.openCouncil=()=>{let c=councilState(),p=councilPendingForPresentation(c),source=electedMayor()?.name||'Village residents';if(p){const recommendation=councilRecommendation(p);councilAttention(p);p.shown=true;saveGame(true);modal('<div class="eyebrow">'+escapeText(source)+' · Day '+p.day+'</div><h1>'+escapeText(p.title)+'</h1><p>'+escapeText(p.body)+'</p><div class="council-choices">'+p.choices.slice(0,3).map((o,i)=>councilChoiceMarkup(p,o,i,recommendation)).join('')+'</div><p class="muted">You can close this and decide later. No decision is made without you.</p>');return}
  modal('<div class="eyebrow">Your rule · '+playerTitle()+'</div><h1>Council</h1><p>No outstanding decisions.</p><h3>Decision history</h3>'+(c.history.length?c.history.map(h=>'<div class="council-record"><small>Day '+h.day+' · '+escapeText(h.title)+'</small><b>'+escapeText(h.choice)+'</b><span>'+escapeText(h.effect)+'</span></div>').join(''):'<p class="muted">Your decisions will be recorded here.</p>'))};
 window.resolveCouncil=(id,index)=>{
  let c=councilState(),p=c.pending,o=p?.choices[index];if(!p||p.id!==id||!o||index<0||index>2||!Number.isInteger(index)||!councilCanChoose(o))return false;

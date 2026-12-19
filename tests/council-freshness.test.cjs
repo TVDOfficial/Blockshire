@@ -31,6 +31,9 @@ async function boot(t,mobile=false){
   p.on('pageerror',err=>errors.push(err.message));
   await p.addInitScript(()=>{
     localStorage.setItem('blockshire-save-v2-background','off');
+    window.councilDingVoices=0;
+    const setValue=AudioParam.prototype.setValueAtTime;
+    AudioParam.prototype.setValueAtTime=function(value,...args){if(value===1567.98)window.councilDingVoices++;return setValue.call(this,value,...args)};
     localStorage.setItem('blockshire-save-v2-graphics','{"preset":"Low"}');
   });
   await p.goto(origin+'/?cpu=1&offline=1',{waitUntil:'domcontentloaded'});
@@ -266,4 +269,53 @@ test('recommendations are calculated when an older pending council decision reop
   A.equal((await consequence(p)).pending,previous.id);
   A.equal((await consequence(p)).food,previous.food);
   A.deepEqual(errors,[]);
+});
+
+test('A fresh actionable council decision dings once using SFX, not on reopen/reload or routine rest',async t=>{
+ const {p,errors}=await boot(t);
+ await p.waitForFunction(()=>BlockshireAudio.state==='running');
+ await seed(p,40);
+ const soundCount=()=>p.evaluate(()=>window.councilDingVoices);
+ const add=(kind)=>p.evaluate(kind=>{
+  const c=councilState(),people=councilAdults();
+  for(const w of people)w.waitReason='';
+  S.r.food=kind==='rations'?0:40;
+  if(kind==='rest')c.history=[{type:'dispute'}];
+  if(kind==='housing')throw Error('Use a real condition for additional decisions');
+  c.pending=null;c.nextCheck=0;c.nextDay=S.day;
+  councilTick();renderCouncilNotice();return c.pending?.type;
+ },kind);
+ // At least one resident uses the two-room cottage, so housing does not preempt the dispute.
+ await p.evaluate(()=>{const home=buildings().find(b=>b.type==='house');councilAdults()[0].homeId=home.id});
+ A.equal(await add('dispute'),'dispute');A.equal(await soundCount(),1);
+ await p.evaluate(()=>{renderCouncilNotice();openCouncil();closeModal();openCouncil();closeModal()});
+ A.equal(await soundCount(),1);
+ await p.waitForTimeout(230);
+ A.equal(await add('rations'),'rations');A.equal(await soundCount(),2);
+ await p.evaluate(()=>{openCouncil();closeModal();saveGame(true)});
+ await p.reload();await p.locator('#loading.hidden').waitFor({state:'attached'});await p.keyboard.press('Tab');
+ await p.waitForFunction(()=>BlockshireAudio.state==='running');
+ await p.evaluate(()=>{speed=0;openCouncil();closeModal();renderCouncilNotice()});
+ A.equal(await soundCount(),0);
+ A.equal(await add('rest'),'rest');A.equal(await soundCount(),0);
+ A.deepEqual(errors,[]);
+});
+test('A muted council event stays silent and hidden tabs do not play until the pending decision is visible',async t=>{
+ const {p,errors}=await boot(t,true);await seed(p,0);await p.waitForFunction(()=>BlockshireAudio.state==='running');
+ const check=await p.evaluate(()=>{
+  const c=councilState();
+  const newRations=()=>{c.pending=null;c.nextCheck=0;c.nextDay=S.day;S.r.food=0;councilTick();renderCouncilNotice();};
+  BlockshireAudio.set('effects',false);newRations();
+  const muted=window.councilDingVoices;BlockshireAudio.set('effects',true);renderCouncilNotice();
+  const unmuted=window.councilDingVoices;BlockshireAudio.set('effectsVolume',0);newRations();
+  const volumeZero=window.councilDingVoices;BlockshireAudio.set('effectsVolume',50);renderCouncilNotice();
+  Object.defineProperty(document,'hidden',{configurable:true,value:true});
+  document.dispatchEvent(new Event('visibilitychange'));newRations();
+  const hidden=window.councilDingVoices;
+  delete document.hidden;document.dispatchEvent(new Event('visibilitychange'));
+  renderCouncilNotice();renderCouncilNotice();
+  return {muted,unmuted,volumeZero,hidden,visible:window.councilDingVoices};
+ });
+ A.deepEqual(check,{muted:0,unmuted:0,volumeZero:0,hidden:0,visible:1});
+ A.deepEqual(errors,[]);
 });
