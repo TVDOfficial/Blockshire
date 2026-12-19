@@ -394,7 +394,10 @@ test('Angled desktop drag and phone taps queue the same shore-anchored flat brid
    for(let z=7;z<24;z++)if(wet(x,z))water.push(z);
    const a=Math.min(...water)-1,b=Math.max(...water)+1;
    for(let xx=0;xx<=7;xx++)for(let z=a-2;z<=b+2;z++)S.terrainEdits[R()+':'+xx+','+z]=z<a||z>=b?1:wet(xx,z)?-.6:1;
-   S.buildings=[];S.roads=[];navRevision++;
+   S.buildings=[];S.roads=[];S.day=2;S.time=12;S.events=[];navRevision++;
+   const w=S.workers[0],helper=newWorker(2);S.workers=[w,helper];
+   Object.assign(w,{x,z:a-1});Object.assign(helper,{x:x+1,z:a-1});
+   setRole(w,'Builder');setRole(helper,'Builder');
    az=.67;el=.65;distance=22;target=[x,1,a+3];
    mode='bridge';updatePlacementControls();renderTouchPlacement();
    const proj=projectionOverlay(canvas.clientWidth,canvas.clientHeight);
@@ -408,15 +411,24 @@ test('Angled desktop drag and phone taps queue the same shore-anchored flat brid
   const draft=await p.evaluate(()=>({start:lineDraw?.start,last:lineDraw?.last,err:lineCheck().err,cells:lineCheck().cells.length}));
   assert.deepEqual(draft,{start:{x:fixture.x,z:fixture.a},last:{x:fixture.x,z:fixture.b},err:'',cells:fixture.b-fixture.a+1},JSON.stringify({mobile,fixture}));
   await p.locator(mobile?'#touchBuildConfirm':'#roadBatchBuild').click();
-  const queued=await p.evaluate(()=>{
+  const queued=await p.evaluate(async touch=>{
    const orders=S.buildings.filter(b=>isBridge(b.type)),heights=orders.map(b=>bridgeDeckHeight(b.x,b.z));
    const data=orders.map(b=>b.deckPlan),end=orders.at(-1),start=orders[0],cost=S.r.wood;
-   for(const b of [...orders])finishBuilding(b);
+   if(touch)for(const b of [...orders])finishBuilding(b);
+   else{
+    resetTools();
+    for(let i=0;i<1400&&S.roads.filter(q=>isBridge(q.type)).length<orders.length;i++){
+     S.elapsed+=.08;
+     for(const w of S.workers)workerTick(w,.08);
+     if(i%4===0)await new Promise(r=>setTimeout(r,10));
+    }
+   }
    const extension=bridgeAnchor(end),finished=S.roads.filter(q=>isBridge(q.type));
-   return {data,heights,cost,finished:finished.every(q=>bridgeDeckHeight(q.x,q.z)===data[0][2]),extension:extension?.y,
+   return {data,heights,cost,completed:finished.length,crossable:segmentClear(start.x,start.z-1,end.x,end.z+1),finished:finished.every(q=>bridgeDeckHeight(q.x,q.z)===data[0][2]),extension:extension?.y,
     ordered:orders.every((q,i)=>q.z===start.z+i&&q.bridgeOrder[0]===start.id)};
-  });
+  },mobile);
   assert.equal(queued.data.length,draft.cells);assert.ok(queued.data.every(d=>JSON.stringify(d)===JSON.stringify([0,1,1.045])));
+  assert.equal(queued.completed,draft.cells,JSON.stringify({mobile,queued}));assert.ok(queued.crossable);
   assert.ok(queued.heights.every(y=>y===1.045)&&queued.finished&&queued.ordered);assert.equal(queued.extension,1.045);
   assert.equal(queued.cost,fixture.stock-draft.cells*3);assert.deepEqual(errors,[]);
  }
